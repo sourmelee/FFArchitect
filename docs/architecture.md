@@ -33,7 +33,7 @@ Arrows describe data flow, not a guarantee of runtime compatibility. The origina
 | Event diagnostics | `ffarchitect/validation.py` |
 | Tiles and render updates | `ffarchitect/map_render.py`, `tile_animation.py`, `terrain_overlay.py` |
 | Native chip decoding | `ffarchitect/chip_properties.py` |
-| Tile brushes | `ffarchitect/tile_brush.py`, `brush_library.py` |
+| Tile brushes | `ffarchitect/tile_brush.py`, `brush_library.py`, `brush_preview.py` |
 | Database edits and UI | `ffarchitect/database_fields.py`, `database.py` |
 | Messages | `ffarchitect/messages.py` |
 | Graphics and selectors | `ffarchitect/graphics.py`, `pickers.py` |
@@ -46,7 +46,7 @@ Arrows describe data flow, not a guarantee of runtime compatibility. The origina
 - Native identity: map bank:pack:map, event entry index, original packet block index, original tile word and encoded bank/index. These IDs are not necessarily chapter progression, localized names or runtime targets.
 - Project: source-bound edits, source fingerprints and optional editor annotations. The sparse effective edit state is separate from original bytes. Project formats 10 and 11 are current, depending on annotations.
 - Workspace: local display settings, not game data.
-- Brush library: local tile words, dimensions and exact fingerprints, without graphics. Locking serializes cooperating writers. The current schema is conservative; older experimental fingerprints may require recapture.
+- Brush library: local tile words, dimensions and exact fingerprints, without graphics. Locking serializes cooperating writers. Thumbnails derive from compatible displayed atlases; labels can be changed or duplicated without modifying tile words or fingerprints. The current schema is conservative; older experimental fingerprints may require recapture.
 - Command clipboard: session-local applied operands, project/map-scoped and draft-only on paste. There is no structural relocation or ID remapping.
 - Command templates: a local bounded JSON library of named numeric operands and protected-layout/schema fingerprints; first allowlist is context-independent wait/fade/flash commands. Loading a preset only drafts compatible existing fields; the original write gate is unchanged.
 

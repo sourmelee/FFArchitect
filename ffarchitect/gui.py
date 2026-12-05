@@ -140,6 +140,11 @@ class CommandDialog(tk.Toplevel):
             f"{event['event_id']}: event at {event['header'][2]}, {event['header'][3]}": event["event_id"]
             for event in app.events if event["type"] == 0 and 0 <= event["event_id"] <= 255
         }
+        self.map_choices = {
+            f"{ref.map_id}: {app.map_names.get(ref.key, 'Unnamed map')} (bank {ref.group}, pack {ref.pack})": ref.map_id
+            for ref in sorted(app.project.maps.values(), key=lambda ref: (ref.map_id, ref.pack))
+            if ref.group == app.current.ref.group and 0 <= ref.map_id <= 32767
+        }
         self.title(f"Event {app.events[event_index]['event_id']} commands")
         self.geometry("850x650")
         ttk.Label(self, text="Existing blocks only. Edits can change story behavior; text is referenced by ID.",
@@ -224,8 +229,12 @@ class CommandDialog(tk.Toplevel):
                              state="readonly", width=32).grid(row=row, column=1, sticky="w")
             elif field.reference:
                 try:
-                    options = (self.actor_choices if field.reference == "events" else
-                               named_choices(self.app, field.reference, field.minimum, field.maximum))
+                    if field.reference == "events":
+                        options = self.actor_choices
+                    elif field.reference == "maps":
+                        options = self.map_choices
+                    else:
+                        options = named_choices(self.app, field.reference, field.minimum, field.maximum)
                     var.set(next((label for label, number in options.items() if number == value), str(value)))
                     ttk.Combobox(self.field_contents, textvariable=var, values=tuple(options),
                                  width=32).grid(row=row, column=1, sticky="w")

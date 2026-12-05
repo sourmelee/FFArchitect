@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.10**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.11**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 ## Prototype scope
 
@@ -81,8 +81,8 @@ python architect.py
    Choose **Event commands...** to browse the event's existing blocks by
    category. Select a block to see its description, raw bytes and adjustable
    operands. Currently supported edits are message and yes/no message IDs
-   (not text), selected movement steps, direct switch actions (not their bank
-   or flag ID), wait and fade durations, direct music, sound and jingle IDs,
+   (not text), selected movement steps, direct switch numbers and actions
+   (not their bank), wait and fade durations, direct music, sound and jingle IDs,
    direct money, inventory and HP/MP operands, selected constant and bulk
    variable values, and actor movement speeds and pixel offsets. Supported
    movement routes also offer direct actor IDs and additional walk/turn actions.
@@ -91,7 +91,11 @@ python architect.py
    collision, map-name IDs and fade colors. Where source names are available,
    select named characters, items, jobs, abilities or spells from a dropdown;
    numeric IDs can also be entered. Actor choices list character events on the
-   current map. Indirect operands and other unsupported layouts remain read-only.
+   current map. Direct map transfer and player-position commands offer map,
+   coordinates, layer and facing controls; map names are from the current
+   source bank, while actual destination selection still depends on runtime
+   state. Some variable destinations and arithmetic operations can be edited.
+   Indirect operands and other unsupported layouts remain read-only.
    Command count, order, packet lengths and unlisted bytes are preserved;
    even supported changes can alter or break story progression.
    Undo/Redo operates per pencil tile, entire fill or rectangle, event move,

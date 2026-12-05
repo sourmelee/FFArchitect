@@ -30,6 +30,12 @@ WALK = ((0, "Walk up"), (1, "Walk down"), (2, "Walk left"), (3, "Walk right"),
 SWITCH = ((0, "Clear / off"), (1, "Set / on"), (2, "Toggle"))
 LEARN = ((0, "Forget"), (1, "Learn"))
 AMOUNT_MODE = ((0, "Change by value"), (1, "Set to value"))
+CALCULATE = ((0, "Set"), (1, "Add"), (2, "Subtract"), (3, "Multiply"),
+             (4, "Divide"), (5, "Remainder"), (6, "Bitwise AND"),
+             (7, "Bitwise OR"), (8, "Bitwise XOR"))
+DIRECTIONS = ((0, "Up"), (1, "Down"), (2, "Left"), (3, "Right"))
+VARIABLE_COUNTS = (128, 80, 32, 24, 8)
+FLAG_COUNTS = (128, 512, 96, 512, 32, 32)
 LABELS = {
     0x00: "Show message", 0x02: "Show map name", 0x03: "Change variable",
     0x04: "Change switch", 0x06: "Control timer", 0x07: "Change money",
@@ -43,7 +49,8 @@ LABELS = {
     0x32: "Wait", 0x34: "Fade music", 0x35: "Play music",
     0x36: "Play sound", 0x3b: "Ask yes or no", 0x68: "Move actor",
     0x6b: "Set variables", 0x6d: "Learn or forget job", 0x73: "Gain JP",
-    0x75: "Play jingle", 0x7c: "Change level",
+    0x75: "Play jingle", 0x7c: "Change level", 0x41: "Transfer to map",
+    0x55: "Move player",
 }
 
 CATEGORIES = {
@@ -151,12 +158,32 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
     if op == 0x13 and len(packet) == 2:
         return (Field("Character ID (-1 = whole party)", 1, 1, -1, 23, signed=True,
                       reference="characters"),)
-    if op == 0x03 and len(packet) == 17 and packet[1] in (9, 10) and not packet[2] & 0x20:
-        return (Field("Constant value", 13, 4, -2147483648, 2147483647, signed=True),)
+    if op == 0x03 and len(packet) == 17:
+        fields = []
+        bank = int.from_bytes(packet[3:5], "big", signed=True)
+        if not packet[2] & 3 and 0 <= bank < len(VARIABLE_COUNTS):
+            fields.append(Field("Destination variable", 5, 2, 0, VARIABLE_COUNTS[bank] - 1, signed=True))
+        if not packet[2] & 4:
+            fields.append(Field("Operation", 7, 2, 0, 8, CALCULATE, True))
+        if packet[1] in (9, 10) and not packet[2] & 0x20:
+            fields.append(Field("Constant value", 13, 4, -2147483648, 2147483647, signed=True))
+        return tuple(fields)
     if op == 0x6b and len(packet) >= 3 and packet[1] <= 5 and len(packet) == 3 + packet[2] * 6:
-        return tuple(Field(f"Variable {int.from_bytes(packet[3 + i * 6:5 + i * 6], 'big', signed=True)} (entry {i + 1}) value",
-                           5 + i * 6, 4, -2147483648, 2147483647, signed=True)
-                     for i in range(packet[2]))
+        fields = []
+        for i in range(packet[2]):
+            index = int.from_bytes(packet[3 + i * 6:5 + i * 6], "big", signed=True)
+            if packet[1] < len(VARIABLE_COUNTS):
+                fields.append(Field(f"Entry {i + 1} variable", 3 + i * 6, 2,
+                                    0, VARIABLE_COUNTS[packet[1]] - 1, signed=True))
+            fields.append(Field(f"Variable {index} (entry {i + 1}) value",
+                                5 + i * 6, 4, -2147483648, 2147483647, signed=True))
+        return tuple(fields)
+    if op in (0x41, 0x55) and len(packet) == 12:
+        labels = ("Map ID", "Layer", "X coordinate", "Y coordinate", "Facing")
+        maxima = (32767, 255, 1023, 1023, 3)
+        return tuple(Field(label, 2 + i * 2, 2, 0, maxima[i],
+                           DIRECTIONS if i == 4 else (), True, reference="maps" if i == 0 else "")
+                     for i, label in enumerate(labels) if not packet[1] & (1 << i))
     if op == 0x1f and len(packet) == 3:
         speed = tuple((n, f"Speed {n}") for n in range(8)) + ((255, "Reset"),)
         return (Field("Actor event ID", 1, 1, 0, 255, reference="events"),
@@ -174,7 +201,9 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
             and 0 <= int.from_bytes(packet[2:4], "big", signed=True) <= 5
             and int.from_bytes(packet[4:6], "big", signed=True) >= 0
             and int.from_bytes(packet[6:8], "big", signed=True) in (0, 1, 2)):
-        return (Field("Switch action (bank and flag preserved)", 6, 2, 0, 2, SWITCH, True),)
+        bank = int.from_bytes(packet[2:4], "big", signed=True)
+        return (Field("Switch number", 4, 2, 0, FLAG_COUNTS[bank] - 1, signed=True),
+                Field("Switch action", 6, 2, 0, 2, SWITCH, True))
     if op == 0x68 and len(packet) >= 5 and 0 < packet[4] <= 32 and len(packet) == 5 + packet[4]:
         supported = {value for value, _ in WALK}
         fields = [] if packet[3] & 4 else [Field("Actor event ID", 1, 1, 0, 255, reference="events")]

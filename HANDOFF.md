@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.10** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.11** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -63,16 +63,22 @@ its older summary near the top. The event command window groups existing
 packets and edits selected message/yes-no IDs, wait and fade frames, direct
 audio and switch actions, money, inventory, HP/MP, literal variable values,
 actor movement and route operands, progression, timers, visibility, collision
-and fade colors (`event_commands.py`); unsupported
+and fade colors, direct map transfers, bounded switch numbers and variable
+destinations/operations (`event_commands.py`); unsupported
 packets/operands are explicitly read-only. Command and event
 insertion/deletion/reordering, dialogue text, variable definitions and
 appearance conditions remain unsupported. Operand layouts follow FFOracle
-`ffd/field/vm_ops.py`, `party_ops.py`, `progression_ops.py` and FFSeraph `field_runtime.cpp`
+`ffd/field/vm_ops.py`, `party_ops.py`, `progression_ops.py`, `scheduler_ops.py`
+and FFSeraph `field_runtime.cpp`
 (HIGH for byte layout; runtime results depend on game state).
 Named ID selectors use source table names, accept numeric IDs when absent, and
 do not establish that a reference is meaningful at runtime. Actor selectors
 list character events from the opened map; dynamic and missing actors can
 still be entered by ID. Flag controls modify only their verified bit.
+Map picker labels describe source contexts in the current bank, not a proof of
+which map the runtime will load. Switch and variable index bounds are
+conservative subsets of FFSeraph `FieldBanks`, not a claim that every index
+has a known gameplay meaning (HIGH for index storage, LOW for meaning).
 FFSeraph `field_event_reference.h` establishes direction 0 up, 1 down for
 movement steps; the older overview in FFOracle events.md reverses those
 labels. Undo/redo is limited to the last 100
@@ -99,7 +105,7 @@ story behavior and are not rewritten in scripts.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -v`: 58 synthetic model/GUI tests
+- `python -m unittest discover -s tests -v`: 61 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - The retail extract's 21 character records all produced a front-facing field
   preview; job 2 produced selected-character battle idle frames for members

@@ -17,7 +17,7 @@ sys.path.insert(0, os.environ.get("FFORACLE_DIR", str(ROOT.parent / "Python")))
 
 from ffd.events.android import parse_android_event_pack
 from ffd.effects.archive import AnmRecord
-from ffd.field import party_ops, progression_ops, vm_ops, vm_vars
+from ffd.field import party_ops, progression_ops, scheduler_ops, vm_ops, vm_vars
 from ffd.services.assets import AssetSource
 from ffd.services.tables import Row
 from PIL import Image
@@ -206,7 +206,7 @@ class ProjectTests(unittest.TestCase):
         key = "0:0:7"
         changes = [
             {"Message ID (signed)": -12},
-            {"Switch action (bank and flag preserved)": 2},
+            {"Switch action": 2},
             {"Frames": 300},
             {"Movement step 1": 3, "Movement step 3": 8},
         ]
@@ -335,13 +335,13 @@ class ProjectTests(unittest.TestCase):
         vm_ops.run_vm_op(memory, changed, frame, {})
         self.assertEqual(vm_vars._s32(vm_vars.get_variable(memory, 2, 3)), -17)
         self.assertEqual(packet[:13], changed[:13])
-        self.assertFalse(command_fields(packet[:1] + b"\x02" + packet[2:]))
-        self.assertFalse(command_fields(packet[:2] + b"\x20" + packet[3:]))
+        self.assertNotIn("Constant value", [f.name for f in command_fields(packet[:1] + b"\x02" + packet[2:])])
+        self.assertNotIn("Constant value", [f.name for f in command_fields(packet[:2] + b"\x20" + packet[3:])])
 
         packet = struct.pack(">BBB", 0x6b, 2, 2) + struct.pack(">hihi", 4, 1, 4, 2)
         fields = command_fields(packet)
-        self.assertEqual(len({field.name for field in fields}), 2)
-        changed = update_fields(packet, {fields[0].name: 30, fields[1].name: -9})
+        self.assertEqual(len({field.name for field in fields}), 4)
+        changed = update_fields(packet, {fields[1].name: 30, fields[3].name: -9})
         vm_ops.run_vm_op(memory, changed, frame, {})
         self.assertEqual(vm_vars._s32(vm_vars.get_variable(memory, 2, 4)), -9)
 
@@ -460,6 +460,61 @@ class ProjectTests(unittest.TestCase):
         for i, packet in enumerate(packets):
             restored.set_command("0:0:7", 0, i, packet)
         self.assertEqual(restored.edits, {})
+
+    def test_map_transfer_and_variable_indices_follow_vm(self):
+        memory = vm_vars.FieldMem()
+        frame = [0] * 20
+        packet = struct.pack(">BBBhhhhhi", 3, 9, 0, 2, 3, 0, 0, 0, 1)
+        changed = update_fields(packet, {"Destination variable": 4, "Operation": 1, "Constant value": 12})
+        vm_vars.set_variable(memory, 2, 4, 3)
+        vm_ops.run_vm_op(memory, changed, frame, {})
+        self.assertEqual(vm_vars.get_variable(memory, 2, 4), 15)
+        with self.assertRaises(ValueError):
+            update_fields(packet, {"Destination variable": 32})
+        switch = bytes.fromhex("04 00 00 02 00 03 00 00")
+        changed = update_fields(switch, {"Switch number": 10, "Switch action": 1})
+        vm_ops.run_vm_op(memory, changed, frame, {})
+        self.assertEqual(vm_vars.is_flag_enabled(memory, 2, 10), 1)
+        with self.assertRaises(ValueError):
+            update_fields(switch, {"Switch number": 96})
+        warp = bytes.fromhex("41 00 00 01 00 00 00 01 00 02 00 00")
+        changed = update_fields(warp, {"Map ID": 50, "X coordinate": 7, "Facing": 3})
+        scheduler = SimpleNamespace(m=memory, hooks=[], set_next_mode=lambda *args: None)
+        scheduler_ops.run_op(scheduler, changed, frame, {})
+        self.assertEqual([memory.r32(scheduler_ops.MAP_CHANGE + 4 * i) for i in range(5)],
+                         [50, 0, 7, 2, 3])
+        self.assertNotIn("X coordinate", [f.name for f in command_fields(
+            warp[:1] + b"\x04" + warp[2:])])
+        validate_change(warp, changed)
+        with self.assertRaises(ValueError):
+            validate_change(warp, changed[:1] + b"\x04" + changed[2:])
+
+    def test_map_and_variable_edits_save_reopen_and_build(self):
+        packets = [
+            bytes.fromhex("41 00 00 01 00 00 00 01 00 02 00 00"),
+            struct.pack(">BBBhhhhhi", 3, 9, 0, 2, 3, 0, 0, 0, 1),
+            struct.pack(">BBB", 0x6b, 2, 1) + struct.pack(">hi", 4, 1),
+        ]
+        changes = [
+            {"Map ID": 7, "X coordinate": 3, "Facing": 1},
+            {"Destination variable": 4, "Operation": 1},
+            {"Entry 1 variable": 5, "Variable 4 (entry 1) value": 10},
+        ]
+        source = self.root / "map-variable"
+        original = fixture(source, packets=packets)
+        project = Project(source)
+        replacements = [update_fields(packet, fields) for packet, fields in zip(packets, changes)]
+        for i, replacement in enumerate(replacements):
+            project.set_command("0:0:7", 0, i, replacement)
+        path = self.root / "map-variable.ffarchitect"
+        project.save(path)
+        restored = Project.load(path)
+        output = self.root / "map-variable-build"
+        restored.build(output)
+        parsed = parse_android_event_pack((output / "mpk0_0.dat").read_bytes())
+        self.assertIsNone(parsed["parse_error"])
+        self.assertEqual(parsed["events"][0]["scripts"], replacements)
+        self.assertEqual((source / "mpk0_0.dat").read_bytes(), original)
 
     def test_command_block_identity_across_events_and_empty_packets(self):
         source = self.root / "multi-events"
@@ -869,6 +924,29 @@ class EditorTests(unittest.TestCase):
         finally:
             if dialog.winfo_exists():
                 dialog.destroy()
+
+    def test_transfer_dialog_named_map_picker(self):
+        source = self.root / "transfer-command"
+        fixture(source, packets=[bytes.fromhex("41 00 00 01 00 00 00 01 00 01 00 00")])
+        Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
+        app = self.app
+        app.set_project(Project(source))
+        app.map_names["0:0:7"] = "Example"
+        app.maps.selection_set(0)
+        app.select_map()
+        app.event_list.selection_set(0)
+        dialog = CommandDialog(app, 0)
+        try:
+            dialog.blocks.selection_set(0)
+            dialog.show_block()
+            variable, choices = dialog.variables["Map ID"]
+            label = "7: Example (bank 0, pack 0)"
+            self.assertEqual(choices[label], 7)
+            variable.set(label)
+            dialog.apply()
+            self.assertEqual(app.events[0]["scripts"][0][2:4], b"\x00\x07")
+        finally:
+            dialog.destroy()
 
     def test_zoom_rejects_oversized_map_and_restores_selection(self):
         app = self.app

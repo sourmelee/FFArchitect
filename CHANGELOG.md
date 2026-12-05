@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-12-05
+
+### Added
+
+- Adjust direct map-transfer and player-position operands with a named map
+  picker, and edit direct switch numbers and variable destinations and operations.
+
 ## [0.1.10] - 2026-12-05
 
 ### Added

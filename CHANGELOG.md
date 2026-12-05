@@ -4,6 +4,17 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.69] - 2026-12-05
+
+### Added
+
+- Selected-layer passage, battle-background category and gameplay effect overlays, using effective tile edits and a separate read-only canvas image.
+- Map-only directional edge evaluation with wrapping, force/blocked flags and unresolved metadata.
+
+### Fixed
+
+- Read flag_b's effect plane after optional flag_a attributes, rather than treating the first extra plane as gameplay effects.
+
 ## [0.1.68] - 2026-12-05
 
 ### Added

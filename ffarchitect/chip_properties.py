@@ -48,13 +48,13 @@ def flag_names(flags):
 
 
 def cell_attribute(m, layer, x, y):
-    """First attribute plane overrides chip flags when its decoded value is nonzero."""
+    """The effect plane (flag_b) follows the optional attribute plane (flag_a)."""
     offset = m.cell_offset(layer,x,y)
     _, plane_a, plane_b = m.info["layer_flags"][layer]
     n = m.info["w"]*m.info["h"]
-    if not plane_a:
+    if not plane_b:
         return None
-    pos = m.offsets[layer]+2*n+(offset-m.offsets[layer])//2
+    pos = m.offsets[layer]+(2+bool(plane_a))*n+(offset-m.offsets[layer])//2
     if pos >= len(m.raw) or pos >= int.from_bytes(m.raw[:4],"big")+4:
         raise ValueError("Truncated cell attribute plane")
     return m.raw[pos]

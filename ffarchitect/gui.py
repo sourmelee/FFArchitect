@@ -31,6 +31,7 @@ from .search_catalogues import search_dialogue, command_catalogue
 from .flow_view import choose_flow_block
 from .tile_animation import TileAnimationPreview
 from .chip_properties import ChipInspector, inspect_chip
+from .terrain_overlay import TerrainOverlay, MODES
 from .annotation_gui import edit_annotation, browse_annotations
 from .themes import apply_theme, THEMES
 from .map_overview import MapOverview
@@ -1064,6 +1065,9 @@ class App(tk.Tk):
         self.tile_tool = tk.StringVar(value="Pencil")
         self.show_grid = tk.BooleanVar(value=workspace.show_grid)
         self.animate_tiles = tk.BooleanVar(value=False)
+        self.overlay_mode = tk.StringVar(value="None")
+        self.overlay_note = tk.StringVar()
+        self.terrain_overlay = TerrainOverlay(self)
         self.animation_note = tk.StringVar(value="Select a map to inspect animated tiles")
         self.tile_animation = TileAnimationPreview(self)
         self.rectangle_start = None
@@ -1123,6 +1127,7 @@ class App(tk.Tk):
         for variable in (self.tile_tool, self.layer, self.slot):
             variable.trace_add("write", lambda *_: self.cancel_rectangle())
         self.layer.trace_add("write", lambda *_: self.clear_tile_selection())
+        self.layer.trace_add("write", lambda *_: self.terrain_overlay.schedule())
         self.slot.trace_add("write", lambda *_: self.cancel_palette_drag())
         self.tile_tool.trace_add("write", lambda *_: self.canvas.delete("stamp-footprint"))
         self.protocol("WM_DELETE_WINDOW", self.close)
@@ -1319,6 +1324,13 @@ class App(tk.Tk):
         ttk.Checkbutton(tools, text="Show tile grid", variable=self.show_grid, command=self.draw_grid).pack(anchor="w", padx=4)
         ttk.Checkbutton(tools, text="Preview animated tiles", variable=self.animate_tiles, command=self.toggle_tile_animation).pack(anchor="w", padx=4)
         ttk.Label(tools, textvariable=self.animation_note, wraplength=320).pack(anchor="w", padx=4)
+        overlay_row = ttk.Frame(tools)
+        overlay_row.pack(fill="x")
+        ttk.Label(overlay_row, text="Overlay").pack(side="left", padx=4)
+        overlay_select = ttk.Combobox(overlay_row, textvariable=self.overlay_mode, values=MODES, state="readonly", width=12)
+        overlay_select.pack(side="left")
+        overlay_select.bind("<<ComboboxSelected>>", lambda _: self.terrain_overlay.refresh())
+        ttk.Label(tools, textvariable=self.overlay_note, wraplength=320).pack(anchor="w", padx=4)
         ttk.Label(palette, text="Drag Select, Ctrl+C to copy, Ctrl+V to activate Stamp, then click to paste. Right-click picks a tile; Escape cancels selection.",
                   wraplength=320).pack(anchor="w")
         self.palette_canvas = tk.Canvas(palette, width=256, height=256, background="#111")
@@ -1480,6 +1492,7 @@ class App(tk.Tk):
                                                parent=self):
                         return
             self.tile_animation.stop()
+            self.terrain_overlay.clear()
             self.destroy()
 
     def set_project(self, project, path=None):
@@ -1506,6 +1519,8 @@ class App(tk.Tk):
                 window.destroy()
         self.message_windows.clear()
         self.tile_animation.stop()
+        self.terrain_overlay.clear()
+        self.overlay_note.set("")
         self.tile_animation.animations = {}
         self.animation_note.set("Select a map to inspect animated tiles")
         self.project, self.path, self.current = project, path, None
@@ -2002,6 +2017,7 @@ class App(tk.Tk):
 
     def render_map(self):
         self.tile_animation.stop()
+        self.terrain_overlay.clear()
         m = self.current
         width, height = m.info["w"], m.info["h"]
         px = self.tile_px
@@ -2043,6 +2059,7 @@ class App(tk.Tk):
         self.overview.schedule()
         self.tile_animation.prepare()
         self.mark_animated_palette()
+        self.terrain_overlay.schedule()
 
     def draw_grid(self):
         self.canvas.delete("tile-grid")
@@ -2087,6 +2104,7 @@ class App(tk.Tk):
         self.tile_animation.update_note()
         self.tile_animation.schedule()
         self.overview.schedule()
+        self.terrain_overlay.schedule()
 
     def coords(self, event):
         return int(self.canvas.canvasx(event.x) // self.tile_px), int(self.canvas.canvasy(event.y) // self.tile_px)

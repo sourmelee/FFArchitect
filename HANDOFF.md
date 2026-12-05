@@ -1,8 +1,18 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.68** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.69** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
+
+v0.1.69 adds selected-layer map-only directional passage, chip battle
+background category and effect overlays. The separate canvas image
+does not alter tile preview pixels, game data or export. FFSeraph
+src/field_walk.cpp fieldTileMap confirms flag_a is the optional first
+attribute plane and flag_b the subsequent effect plane; fix v0.1.68's
+incorrect first-plane interpretation and test distinct values. Passage
+does not simulate actors, motor layer transitions or script state.
+v0.1.68 CI passed 214 tests on both platforms. Next: command clipboard,
+templates and persistent brush library.
 
 v0.1.68 adds native tile and selected-cell properties through a read-only
 inspector. It shares the animation decoder's bounded capk loader, exposes

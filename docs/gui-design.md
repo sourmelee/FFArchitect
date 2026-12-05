@@ -67,3 +67,7 @@ v0.1.67 adds opt-in native chip animation preview and palette metadata markers. 
 ## Tile properties
 
 v0.1.68 exposes base chip properties and per-cell flag overrides without mutating native data. Raw directional bits are not complete movement verdicts; preserve unknown override values as unresolved. Shared chip loader validates bounds before Oracle decoding.
+
+## Terrain overlays
+
+v0.1.69 adds read-only selected-layer overlays for map-only cardinal passage, native chip battle-background categories and effect flags. Use the flag_b effect plane after optional flag_a attributes. Preserve unresolved values and distinguish static map passage from runtime actor/motor/event collision.

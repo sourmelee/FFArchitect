@@ -25,16 +25,18 @@ class ChipPropertiesTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             chip_records(data["capk.dat"][:-1],0,1)
 
-    def test_cell_attribute_uses_first_plane(self):
+    def test_cell_effect_uses_second_plane_when_both_exist(self):
         raw=bytearray(30)
         raw[:4]=(26).to_bytes(4,"big")
-        raw[12:16]=bytes([1,9,7,0])
-        raw[16:20]=bytes([99]*4)
+        raw[12:16]=bytes([99]*4)
+        raw[16:20]=bytes([1,9,7,0])
         m=MapData(SimpleNamespace(),bytes(raw),
                   {"w":2,"h":2,"layer_flags":[(1,1,1)]},[4])
         self.assertEqual(cell_attribute(m,0,1,0),9)
         self.assertEqual(cell_attribute(m,0,0,1),7)
         m.info["layer_flags"]=[(1,0,1)]
+        self.assertEqual(cell_attribute(m,0,1,0),99)
+        m.info["layer_flags"]=[(1,1,0)]
         self.assertIsNone(cell_attribute(m,0,1,0))
 
     def test_inspector_displays_without_mutating_record(self):

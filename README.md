@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.68**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.69**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Source safety gate:** Existing fixed-field edits and copied builds are enabled
 only when 103 core assets match the OBB documented by FFDeus for the reviewed
@@ -15,6 +15,24 @@ Character database edits additionally require the independently matched
 Details: [compatibility evidence](docs/compatibility.md).
 The editing instructions below apply to this exact matched core profile;
 other sources are inspection-only.
+
+## Map passage and terrain overlays
+
+Select Passage, Terrain or Effects from the tile tools' Overlay selector.
+The overlay applies to the selected visible layer only. Passage draws
+cardinal movement edges using source and destination pass bits, effective
+flags and map wrapping, following FFSeraph's map-only directional test.
+Green/red/gray mean open/blocked/unknown; actor collision, events, motor
+layer changes and live script modifications are not simulated. Terrain
+colors encode chip battle-background ID/variant, not named terrain types.
+Effects highlights selected flag categories (damage, water/wading,
+counter, draw/visibility, other). All modes are read-only and use
+effective tile edits. The overlay is a separate image above the map,
+not a mutation of the animated tile preview or exported map.
+
+The inspector and overlay use the actual effect plane (flag_b), after
+the optional attribute plane (flag_a), as verified by FFSeraph's
+fieldTileMap decoder. Unknown effect indices remain unresolved.
 
 ## Native tile properties
 

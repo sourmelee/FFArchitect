@@ -4,13 +4,22 @@ Snapshot: 2026-12-05. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Saved brush QoL: compatible displayed-atlas thumbnails (96×96, base frames,
+checkerboard empty cells), existing searchable picker gallery, rename/move
+category and duplicate operations. Preserve native words and metadata
+fingerprints, keep project history unchanged, update active renamed brush
+label. Library path checks now also cover the lock sidecar. Activation and
+placement still check fresh source graphics. New model/GUI tests pending CI.
+Command templates passed 240 tests per platform (CI 47582555327). Next:
+brush import/export, context-aware templates and multilayer brush design.
+
 Unreleased command templates: `ffarchitect/command_templates.py` stores
 named/categorized numeric operand presets for wait, screen fade, flash and
 music fade only. Strict schema, protected-layout fingerprint, local JSON,
 128 entries/256 KiB, OS lock and atomic replacement. No raw packets or
 project paths, no native writes, no reference remapping or insertion.
 GUI save/load/delete is integrated; load is a draft with normal Apply and
-undo semantics. Model and GUI tests added; template CI pending. Next:
+undo semantics. Model and GUI tests passed on Windows and Linux. Next:
 brush management and explicit context-bound template expansion.
 
 Documentation overhaul: the [README](README.md) is now the entry point;

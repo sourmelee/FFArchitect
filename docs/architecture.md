@@ -28,7 +28,7 @@ Arrows describe data flow, not a guarantee of runtime compatibility. The origina
 | GUI and history | `ffarchitect/gui.py` |
 | Project edits, source checks, builds | `ffarchitect/project.py` |
 | Release and operation gates | `ffarchitect/android_versions.py` |
-| Fixed command operands | `ffarchitect/event_commands.py` |
+| Fixed command operands | `ffarchitect/event_commands.py`, `command_templates.py` |
 | Branch and call inspection | `ffarchitect/event_references.py`, `flow_view.py` |
 | Event diagnostics | `ffarchitect/validation.py` |
 | Tiles and render updates | `ffarchitect/map_render.py`, `tile_animation.py`, `terrain_overlay.py` |
@@ -48,6 +48,7 @@ Arrows describe data flow, not a guarantee of runtime compatibility. The origina
 - Workspace: local display settings, not game data.
 - Brush library: local tile words, dimensions and exact fingerprints, without graphics. Locking serializes cooperating writers. The current schema is conservative; older experimental fingerprints may require recapture.
 - Command clipboard: session-local applied operands, project/map-scoped and draft-only on paste. There is no structural relocation or ID remapping.
+- Command templates: a local bounded JSON library of named numeric operands and protected-layout/schema fingerprints; first allowlist is context-independent wait/fade/flash commands. Loading a preset only drafts compatible existing fields; the original write gate is unchanged.
 
 ## Read and write boundaries
 

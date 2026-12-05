@@ -9,7 +9,8 @@ from test_project import fixture
 from test_tile_animation import metadata
 from ffarchitect.tile_brush import TileBrush
 from ffarchitect.brush_library import (SavedBrush,metadata_identity,load_library,
-    save_library,encode,decode,library_path,library_write_lock)
+    save_library,encode,decode,library_path,library_write_lock,relabel_brush)
+from ffarchitect.brush_preview import brush_thumbnail
 
 
 class BrushLibraryTests(unittest.TestCase):
@@ -26,6 +27,36 @@ class BrushLibraryTests(unittest.TestCase):
         b=TileBrush.capture(2,2,[1,257,0,3],self.info,self.sheets)
         self.entry=SavedBrush("Bridge","Structures",b,metadata_identity(self.source,b,self.info))
         self.path=library_path(self.root/"config"/"workspace.json",self.source)
+
+    def test_relabel_and_duplicate_preserve_native_identity(self):
+        original=(self.entry,)
+        updated,renamed=relabel_brush(original,self.entry,"Stone bridge","Paths")
+        self.assertEqual(updated,(renamed,))
+        self.assertEqual((renamed.brush,renamed.metadata),(self.entry.brush,self.entry.metadata))
+        updated,duplicate=relabel_brush(updated,renamed,"Stone bridge copy","Paths",duplicate=True)
+        self.assertEqual(updated,(renamed,duplicate))
+        self.assertEqual(duplicate.brush,renamed.brush)
+        with self.assertRaises(ValueError):
+            relabel_brush(updated,renamed,"STONE BRIDGE COPY","paths")
+        with self.assertRaises(ValueError):
+            relabel_brush(updated,self.entry,"Missing","Paths")
+        save_library(self.path,updated,expected=())
+        self.assertEqual(load_library(self.path),updated)
+
+    def test_thumbnail_preserves_slot_colors_and_empty_checker(self):
+        image=brush_thumbnail(self.entry.brush,self.info,self.sheets,size=96)
+        self.assertEqual(image.size,(96,96))
+        self.assertEqual(image.getpixel((30,30)),(255,0,0,255))
+        self.assertEqual(image.getpixel((58,30)),(0,0,255,255))
+        self.assertEqual(image.getpixel((30,58))[:3] in ((119,119,119),(170,170,170)),True)
+        self.assertEqual(image.getpixel((58,58)),(255,0,0,255))
+        self.assertEqual(image.getpixel((0,0))[3],0)
+        changed=dict(self.sheets)
+        changed[0]=(Image.new("RGBA",(256,256),"green"),16)
+        with self.assertRaises(ValueError):
+            brush_thumbnail(self.entry.brush,self.info,changed)
+        long=TileBrush.capture(4096,1,[1]*4096,self.info,self.sheets)
+        self.assertEqual(brush_thumbnail(long,self.info,self.sheets).size,(96,96))
 
     def test_roundtrip_and_stale_document(self):
         self.assertEqual(load_library(self.path),())
@@ -166,9 +197,26 @@ class BrushLibraryTests(unittest.TestCase):
                 app.maps.selection_set(0)
                 app.select_map()
                 self.assertIsNone(app.tile_brush)
-                with patch("ffarchitect.gui.choose_label",side_effect=lambda parent,title,choices:next(iter(choices))):
+                with patch("ffarchitect.gui.choose_label",side_effect=lambda parent,title,choices,**kw:next(iter(choices))):
                     app.open_brush_library()
                 self.assertEqual(app.saved_brush,saved[0])
+                def select_and_preview(parent,title,choices,**kw):
+                    key=next(iter(choices))
+                    photo=kw["preview"](choices[key])
+                    self.assertEqual((photo.width(),photo.height()),(96,96))
+                    return key
+                with patch("ffarchitect.gui.choose_label",side_effect=select_and_preview), \
+                     patch("ffarchitect.gui.simpledialog.askstring",side_effect=["Bridge renamed","Paths"]):
+                    app.rename_saved_brush()
+                renamed=load_library(path)[0]
+                self.assertEqual((renamed.name,renamed.category),("Bridge renamed","Paths"))
+                self.assertEqual(app.saved_brush,renamed)
+                with patch("ffarchitect.gui.choose_label",side_effect=select_and_preview), \
+                     patch("ffarchitect.gui.simpledialog.askstring",side_effect=["Bridge copy","Paths"]):
+                    app.duplicate_saved_brush()
+                self.assertEqual(len(load_library(path)),2)
+                self.assertEqual(app.saved_brush,renamed)
+                self.assertFalse(app.dirty)
                 # External change must refuse saved placement without history.
                 atlas=source/"mc1_0.png"
                 Image.new("RGBA",(256,256),"green").save(atlas)
@@ -182,10 +230,10 @@ class BrushLibraryTests(unittest.TestCase):
                 self.assertEqual([app.project.effective_tile(app.current,0,x,1) for x in (0,1)],[1,2])
                 app.undo()
                 self.assertEqual(app.project.edits,{})
-                with patch("ffarchitect.gui.choose_label",side_effect=lambda parent,title,choices:next(iter(choices))), \
+                with patch("ffarchitect.gui.choose_label",side_effect=lambda parent,title,choices,**kw:next(iter(choices))), \
                      patch("ffarchitect.gui.messagebox.askyesno",return_value=True):
                     app.delete_saved_brush()
-                self.assertEqual(load_library(path),())
+                self.assertEqual(len(load_library(path)),1)
                 self.assertEqual(app.tile_brush.words,(1,2))
             finally:
                 app.terrain_overlay.clear()

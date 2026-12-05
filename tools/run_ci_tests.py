@@ -2,6 +2,7 @@
 import faulthandler
 import os
 import sys
+import tempfile
 import tkinter as tk
 from tkinter import filedialog, messagebox
 from pathlib import Path
@@ -43,6 +44,8 @@ def main():
     faulthandler.dump_traceback_later(180, exit=True)
     try:
         with ExitStack() as stack:
+            temporary = stack.enter_context(tempfile.TemporaryDirectory())
+            stack.enter_context(patch.dict(os.environ, {'FFARCHITECT_WORKSPACE_FILE': str(Path(temporary) / 'workspace.json')}))
             stack.enter_context(patch.object(tk.Tk, "report_callback_exception", callback_error))
             stack.enter_context(patch.object(messagebox, "_show", unexpected))
             for name in ("askdirectory", "askopenfilename", "askopenfilenames",

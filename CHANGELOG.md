@@ -4,6 +4,14 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.59] - 2026-12-05
+
+### Added
+
+- Versioned local workspace preferences for theme, map browser, overview, grid, actor graphics, toolbar visibility, zoom and window dimensions.
+- Automatic save on normal exit, explicit save/reset commands, atomic writes and invalid-file recovery.
+- Workspace persistence regression coverage with isolated test preferences.
+
 ## [0.1.58] - 2026-12-05
 
 ### Added

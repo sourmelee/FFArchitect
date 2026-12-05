@@ -29,6 +29,7 @@ from .annotation_gui import edit_annotation, browse_annotations
 from .themes import apply_theme, THEMES
 from .map_overview import MapOverview
 from .map_tree import MapTree
+from .preferences import Workspace, default_path, load_workspace, save_workspace, window_size
 from .mask_dialog import open_mask
 from .project import Project, digest, event_offsets
 from .validation import all_map_findings, edited_map_findings, introduced_command_findings, map_findings
@@ -929,10 +930,13 @@ class CommandDialog(tk.Toplevel):
 
 
 class App(tk.Tk):
-    def __init__(self):
+    def __init__(self, workspace_path=None):
         super().__init__()
+        self.workspace_path = Path(workspace_path) if workspace_path is not None else default_path()
+        workspace, self.workspace_warning = load_workspace(self.workspace_path)
         self.title(f"FFArchitect {__version__} - prototype")
-        self.geometry("1380x850")
+        width, height = window_size(workspace, self.winfo_screenwidth(), self.winfo_screenheight())
+        self.geometry(f"{width}x{height}")
         self.project = None
         self.path = None
         self.current = None
@@ -946,7 +950,7 @@ class App(tk.Tk):
         self.selected_tile = 1
         self.tile_number = tk.StringVar(value="1")
         self.tile_tool = tk.StringVar(value="Pencil")
-        self.show_grid = tk.BooleanVar(value=False)
+        self.show_grid = tk.BooleanVar(value=workspace.show_grid)
         self.rectangle_start = None
         self.undo_stack = []
         self.redo_stack = []
@@ -959,15 +963,16 @@ class App(tk.Tk):
         self.map_forward = []
         self.hidden_layers = set()
         self.solo_layer = tk.BooleanVar(value=False)
-        self.show_overview = tk.BooleanVar(value=True)
-        self.grouped_maps = tk.BooleanVar(value=False)
-        self.theme_choice = tk.StringVar(value="Light")
+        self.show_overview = tk.BooleanVar(value=workspace.show_overview)
+        self.grouped_maps = tk.BooleanVar(value=workspace.grouped_maps)
+        self.show_toolbar = tk.BooleanVar(value=workspace.show_toolbar)
+        self.theme_choice = tk.StringVar(value=workspace.theme)
         self.event_x = tk.StringVar()
         self.event_y = tk.StringVar()
         self.trigger_choice = tk.StringVar()
         self.trigger_values = {}
-        self.tile_px = 16
-        self.zoom = tk.StringVar(value="16")
+        self.tile_px = workspace.zoom
+        self.zoom = tk.StringVar(value=str(workspace.zoom))
         self.cursor = tk.StringVar(value="")
         self.events = []
         self.shown_event_index = None
@@ -980,10 +985,18 @@ class App(tk.Tk):
         self.property_windows = []
         self.verification_window = None
         self.dialogue_window = None
-        self.show_event_sprites = tk.BooleanVar(value=True)
+        self.show_event_sprites = tk.BooleanVar(value=workspace.show_event_sprites)
         self.event_photos = []
         self.event_sprite_note = tk.StringVar(value="")
         self._ui()
+        if workspace.theme != "Light":
+            apply_theme(self, workspace.theme)
+        self.toggle_map_view()
+        self.toggle_overview()
+        self.toggle_toolbar()
+        if self.workspace_warning:
+            self.status.set("Workspace settings could not be loaded; defaults are active. "
+                            "Use View → Save workspace settings to replace the invalid file.")
         for variable in (self.tile_tool, self.layer, self.slot):
             variable.trace_add("write", lambda *_: self.cancel_rectangle())
         self.protocol("WM_DELETE_WINDOW", self.close)
@@ -1021,7 +1034,11 @@ class App(tk.Tk):
         view_menu.add_checkbutton(label="Favorite maps only", variable=self.favorites_only, command=self.fill_maps)
         view_menu.add_checkbutton(label="Map overview", variable=self.show_overview, command=self.toggle_overview)
         view_menu.add_checkbutton(label="Grouped map explorer", variable=self.grouped_maps, command=self.toggle_map_view)
+        view_menu.add_checkbutton(label="Toolbar", variable=self.show_toolbar, command=self.toggle_toolbar)
         view_menu.add_command(label="Names and notes...", command=lambda: browse_annotations(self) if self.project else None)
+        view_menu.add_separator()
+        view_menu.add_command(label="Save workspace settings", command=self.save_workspace_now)
+        view_menu.add_command(label="Reset workspace settings...", command=self.reset_workspace)
         menu.add_cascade(label="View", menu=view_menu)
         self.config(menu=menu)
         self.bind("<Control-o>", lambda _: self._shortcut(self.open_project))
@@ -1030,6 +1047,7 @@ class App(tk.Tk):
         self.bind("<Control-y>", lambda _: self._history_shortcut(self.redo))
         self.bind("<Escape>", self.escape_rectangle)
         bar = ttk.Frame(self, padding=4)
+        self.toolbar = bar
         bar.pack(fill="x")
         for label, fn in (("Open folder", self.open_folder), ("Open project", self.open_project),
                           ("Save project", self.save_project), ("Undo", self.undo), ("Redo", self.redo),
@@ -1044,6 +1062,7 @@ class App(tk.Tk):
         ttk.Label(footer, textvariable=self.compatibility_status).pack(side="left", padx=12)
         ttk.Label(footer, textvariable=self.cursor).pack(side="right")
         panes = ttk.Panedwindow(self, orient="horizontal")
+        self.workspace_panes = panes
         panes.pack(fill="both", expand=True)
         left = ttk.Frame(panes, width=220)
         center = ttk.Frame(panes)
@@ -1289,6 +1308,15 @@ class App(tk.Tk):
                 and not self.dialogue_window.can_discard()):
             return
         if self.can_discard():
+            # Preserve a corrupt/newer preference file until explicitly replaced.
+            if self.workspace_warning is None:
+                try:
+                    save_workspace(self.workspace_path, self.workspace_settings())
+                except (OSError, ValueError) as exc:
+                    if not messagebox.askyesno("Workspace settings not saved",
+                                               f"{exc}\n\nExit without saving workspace settings?",
+                                               parent=self):
+                        return
             self.destroy()
 
     def set_project(self, project, path=None):
@@ -1416,6 +1444,56 @@ class App(tk.Tk):
                 self.status.set(f"Saved project: {self.path.name}")
             except (OSError, ValueError) as exc:
                 self.error(exc)
+
+    def toggle_toolbar(self):
+        if self.show_toolbar.get():
+            self.toolbar.pack(fill="x", before=self.workspace_panes)
+        else:
+            self.toolbar.pack_forget()
+
+    def workspace_settings(self):
+        # A withdrawn/minimized window may report 1x1; do not persist that.
+        previous, _ = load_workspace(self.workspace_path)
+        width = self.winfo_width()
+        height = self.winfo_height()
+        return Workspace(theme=self.theme_choice.get(), grouped_maps=self.grouped_maps.get(),
+                         show_overview=self.show_overview.get(), show_grid=self.show_grid.get(),
+                         show_event_sprites=self.show_event_sprites.get(), show_toolbar=self.show_toolbar.get(),
+                         zoom=self.tile_px, width=width if width >= 320 else previous.width,
+                         height=height if height >= 240 else previous.height)
+
+    def save_workspace_now(self):
+        try:
+            save_workspace(self.workspace_path, self.workspace_settings())
+            self.workspace_warning = None
+            self.status.set("Saved local workspace settings")
+        except (OSError, ValueError) as exc:
+            self.error(exc)
+
+    def reset_workspace(self):
+        if not messagebox.askyesno("Reset workspace settings",
+                                   "Restore default view settings? An unfinished tile rectangle will be cancelled.",
+                                   parent=self):
+            return
+        defaults = Workspace()
+        self.theme_choice.set(defaults.theme)
+        apply_theme(self, defaults.theme)
+        self.grouped_maps.set(defaults.grouped_maps)
+        self.show_overview.set(defaults.show_overview)
+        self.show_grid.set(defaults.show_grid)
+        self.show_event_sprites.set(defaults.show_event_sprites)
+        self.show_toolbar.set(defaults.show_toolbar)
+        self.zoom.set(str(defaults.zoom))
+        self.change_zoom()
+        self.toggle_map_view()
+        self.toggle_overview()
+        self.toggle_toolbar()
+        self.draw_grid()
+        self.draw_event_markers()
+        width, height = window_size(defaults, self.winfo_screenwidth(), self.winfo_screenheight())
+        self.geometry(f"{width}x{height}")
+        self.update_idletasks()
+        self.save_workspace_now()
 
     def toggle_map_view(self):
         if self.grouped_maps.get():

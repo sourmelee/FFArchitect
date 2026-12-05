@@ -1,8 +1,17 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.58** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.59** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
+
+v0.1.59 remembers workspace display preferences in an independent local
+versioned JSON file. It saves on accepted normal exit or explicit save;
+invalid files remain intact until explicitly replaced. Tests use isolated
+settings. v0.1.58 CI run 47561372998 passed all 185 tests on Windows and
+Linux (11.953s and 4.531s respectively). Local original assets remain
+unavailable. Next: visual galleries, multi-tile editing and additional
+workspace customization; this does not change project format or native
+authorization.
 
 v0.1.58 adds a switchable grouped map explorer (bank → pack → map) sharing
 the existing list's search, favorite filtering and map opening guards.

@@ -1,0 +1,96 @@
+"""Local workspace preferences; never include game data or project paths."""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import tempfile
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+from .themes import THEMES
+
+FORMAT = "ffarchitect.workspace/1"
+MAX_BYTES = 16 * 1024
+
+
+@dataclass(frozen=True)
+class Workspace:
+    theme: str = "Light"
+    grouped_maps: bool = False
+    show_overview: bool = True
+    show_grid: bool = False
+    show_event_sprites: bool = True
+    show_toolbar: bool = True
+    zoom: int = 16
+    width: int = 1380
+    height: int = 850
+
+
+def default_path():
+    override = os.environ.get("FFARCHITECT_WORKSPACE_FILE")
+    if override:
+        return Path(override).expanduser()
+    if sys.platform == "win32":
+        root = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming")
+    elif sys.platform == "darwin":
+        root = Path.home() / "Library" / "Application Support"
+    else:
+        root = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    return root / "FFArchitect" / "workspace.json"
+
+
+def validate(data):
+    if not isinstance(data, dict) or set(data) != {"format", *asdict(Workspace())}:
+        raise ValueError("Invalid workspace preference fields")
+    if data["format"] != FORMAT or data["theme"] not in THEMES:
+        raise ValueError("Unsupported workspace preference version or theme")
+    for key in ("grouped_maps", "show_overview", "show_grid", "show_event_sprites", "show_toolbar"):
+        if type(data[key]) is not bool:
+            raise ValueError(f"Invalid workspace setting: {key}")
+    if type(data["zoom"]) is not int or data["zoom"] not in (8, 16, 32):
+        raise ValueError("Invalid workspace zoom")
+    for key, minimum in (("width", 320), ("height", 240)):
+        if type(data[key]) is not int or not minimum <= data[key] <= 16384:
+            raise ValueError(f"Invalid workspace {key}")
+    return Workspace(**{key: data[key] for key in asdict(Workspace())})
+
+
+def load_workspace(path):
+    """Return defaults and a local diagnostic for an unreadable or invalid file."""
+    path = Path(path)
+    try:
+        if path.stat().st_size > MAX_BYTES:
+            raise ValueError("Workspace preferences are too large")
+        with path.open("rb") as stream:
+            raw = stream.read(MAX_BYTES + 1)
+        if len(raw) > MAX_BYTES:
+            raise ValueError("Workspace preferences are too large")
+        return validate(json.loads(raw.decode("utf-8-sig"))), None
+    except FileNotFoundError:
+        return Workspace(), None
+    except (OSError, ValueError, UnicodeError) as exc:
+        return Workspace(), str(exc)
+
+
+def save_workspace(path, workspace):
+    """Atomically replace only the local preference document."""
+    data = {"format": FORMAT, **asdict(workspace)}
+    validate(data)
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix=".workspace-", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(data, stream, indent=2, sort_keys=True)
+            stream.write("\n")
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def window_size(workspace, screen_width, screen_height):
+    # Leave room for title bars and desktop panels on smaller monitors.
+    return (min(workspace.width, max(320, screen_width - 32)),
+            min(workspace.height, max(240, screen_height - 80)))

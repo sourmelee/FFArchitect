@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.58**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.59**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Source safety gate:** Existing fixed-field edits and copied builds are enabled
 only when 103 core assets match the OBB documented by FFDeus for the reviewed
@@ -15,6 +15,19 @@ Character database edits additionally require the independently matched
 Details: [compatibility evidence](docs/compatibility.md).
 The editing instructions below apply to this exact matched core profile;
 other sources are inspection-only.
+
+## Persistent workspace settings
+
+FFArchitect remembers the selected theme, map browser style, overview,
+tile grid, event graphics, toolbar visibility, zoom and window dimensions
+on a normal exit. Use **View → Save workspace settings** to save immediately
+or **Reset workspace settings** to restore defaults. Settings are a small
+versioned JSON document in the OS user configuration directory, separate
+from projects and original assets. No project paths, saves or game content
+are stored. Invalid preference files are preserved until explicitly replaced;
+defaults remain usable. Window dimensions are clamped to the current screen.
+Panel docking, custom shortcuts and toolbar item arrangement are not yet
+implemented.
 
 ## Grouped map explorer
 
@@ -59,7 +72,7 @@ metadata changes. Map searches include notes and names; the star button and
 Favorites only filter provide map bookmarks. Direct switch and variable
 operands use bank-specific names; formation selection uses a candidate
 map bank and the decoded enemy composition, not a confirmed runtime bank.
-Choose Light, Dark or Classic through View → Theme (session only).
+Choose Light, Dark or Classic through View → Theme; the choice is remembered in local workspace settings.
 
 ## Searchable selectors and map navigation
 

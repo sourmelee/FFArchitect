@@ -35,3 +35,7 @@ v0.1.57 adds session-only layer visibility, solo inspection, a clickable overvie
 ## Grouped explorer
 
 v0.1.58 provides a switchable bank/pack tree based on source metadata, sharing names, search, favorites and map navigation with the original list. Do not equate bank or pack identifiers with chapter progression without evidence. Custom folders and persistent layout are pending.
+
+## Workspace persistence
+
+v0.1.59 stores only display settings in a versioned OS-local workspace document, atomically saved on normal exit or explicitly. Malformed files are preserved until explicit replacement. No asset paths or project data. Custom shortcuts, panel arrangement and toolbar item configuration remain pending.

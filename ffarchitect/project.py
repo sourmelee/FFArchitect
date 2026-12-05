@@ -161,6 +161,27 @@ class Project:
             raise ValueError(f"Map {key} tile planes overlap the event section")
         return MapData(ref, raw, info, offsets)
 
+    def map_name_ids(self) -> dict[str, int]:
+        """Read the signed name ID from each indexed map header."""
+        result = {}
+        streams = {}
+        try:
+            for key, ref in self.maps.items():
+                if ref.size < 8:
+                    continue
+                if ref.filename not in streams:
+                    streams[ref.filename] = (self.source / ref.filename).open("rb")
+                stream = streams[ref.filename]
+                stream.seek(ref.offset + 6)
+                raw = stream.read(2)
+                if len(raw) != 2:
+                    raise ValueError(f"Truncated map name header: {key}")
+                result[key] = int.from_bytes(raw, "big", signed=True)
+        finally:
+            for stream in streams.values():
+                stream.close()
+        return result
+
     def _checked_edit(self, m: MapData) -> dict:
         edit = self.edits.get(m.ref.key)
         if edit and (edit["chunk_hash"] != digest(m.raw) or edit["index_hash"] != m.ref.index_hash):

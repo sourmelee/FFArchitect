@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, os.environ.get("FFORACLE_DIR", str(ROOT.parent / "Python")))
 
 from ffd.events.android import parse_android_event_pack
+from ffd.services.tables import Row
 from PIL import Image
 from ffarchitect.gui import App
 from ffarchitect.project import Project, event_offsets
@@ -109,6 +110,12 @@ class ProjectTests(unittest.TestCase):
         index.write_bytes(index.read_bytes()[:-1])
         with self.assertRaisesRegex(ValueError, "Truncated records"):
             Project(self.source)
+
+    def test_map_name_ids_use_each_chunk_header_and_signed_values(self):
+        raw = bytearray(self.original)
+        raw[6:8] = (-2).to_bytes(2, "big", signed=True)
+        (self.source / "mpk0_0.dat").write_bytes(raw)
+        self.assertEqual(self.project.map_name_ids(), {"0:0:7": -2})
 
     def test_changed_index_is_rejected_before_build(self):
         self.project.paint("0:0:7", 0, 0, 0, 5)
@@ -303,8 +310,7 @@ class EditorTests(unittest.TestCase):
             self.temp.cleanup()
             self.skipTest(f"Tk display unavailable: {exc}")
         self.app.withdraw()
-        with patch.object(self.app, "show_table"):
-            self.app.set_project(Project(self.source))
+        self.app.set_project(Project(self.source))
         self.app.maps.selection_set(0)
         self.app.select_map()
 
@@ -511,6 +517,89 @@ class EditorTests(unittest.TestCase):
         app.show_grid.set(False)
         app.draw_grid()
         self.assertFalse(app.canvas.find_withtag("tile-grid"))
+
+    def test_localized_map_names_and_search_keep_map_identity(self):
+        app = self.app
+        raw = bytearray((self.source / "mpk0_0.dat").read_bytes())
+        raw[6:8] = (1).to_bytes(2, "big")
+        (self.source / "mpk0_0.dat").write_bytes(raw)
+        (self.source / "system_message.msd").write_bytes(b"synthetic")
+        names = {"MapName": [{}, {"en": "Example Place\nFloor 1"}], "Character": [{"en": "Hero"}]}
+        with patch("ffarchitect.gui.parse_system_message_msd", return_value=names):
+            app.set_project(Project(self.source))
+        self.assertEqual(app.maps.get(0), "Example Place Floor 1 [0:0:7]")
+        app.filter.set("example")
+        self.assertEqual(app.map_keys, ["0:0:7"])
+        app.maps.selection_set(0)
+        app.select_map()
+        self.assertEqual(app.current.ref.key, "0:0:7")
+        app.filter.set("0:0:7")
+        self.assertEqual(app.maps.size(), 1)
+        app.filter.set("missing")
+        self.assertEqual(app.maps.size(), 0)
+
+    def test_map_without_localization_has_explicit_fallback(self):
+        app = self.app
+        app.set_project(Project(self.source))
+        self.assertEqual(app.maps.get(0), "Unnamed map [0:0:7]")
+        self.assertIn("localized names unavailable", app.status.get())
+        app.filter.set("0:0:7")
+        self.assertEqual(app.maps.size(), 1)
+
+    def test_database_tabs_search_names_details_and_links(self):
+        app = self.app
+        (self.source / "chara_set.dat").write_bytes(b"synthetic")
+        app.character_names = [{"en": "Hero"}, {"en": "Friend"}]
+        characters = [{"id": 0, "name": "Source name", "level": 1},
+                      {"id": 1, "name": "Other source", "level": 5}]
+        job = Row(4, "Knight", body=b"\x01\xff", fields={"hp_pct": 120},
+                  links=[("command", "commands", 2)])
+        command = Row(2, "Attack", fields={"default_action": 1})
+        with patch("ffarchitect.database.parse_chara_set_android", return_value=characters), \
+             patch.object(app.context, "rows", side_effect=lambda key: {"jobs": [job], "commands": [command]}[key]):
+            app.open_database()
+            browser = app.database_window
+            self.assertEqual(len(browser.notebook.tabs()), 7)
+            chars = browser.views["characters"]
+            self.assertEqual(chars["rows"].get(0), "0: Hero")
+            chars["search"].set("friend")
+            self.assertEqual(chars["rows"].size(), 1)
+            chars["rows"].selection_set(0)
+            browser.show_row("characters")
+            details = chars["text"].get("1.0", "end")
+            self.assertIn("Friend", details)
+            self.assertIn("Other source", details)
+            chars["raw"].set(True)
+            browser.show_row("characters")
+            self.assertEqual(json.loads(chars["text"].get("1.0", "end"))["level"], 5)
+            browser.load("jobs")
+            jobs = browser.views["jobs"]
+            jobs["rows"].selection_set(0)
+            browser.show_row("jobs")
+            self.assertIn("Hp pct: 120", jobs["text"].get("1.0", "end"))
+            jobs["raw"].set(True)
+            browser.show_row("jobs")
+            self.assertEqual(json.loads(jobs["text"].get("1.0", "end"))["body_hex"], "01ff")
+            jobs["links"].selection_set(0)
+            browser.open_link("jobs")
+            commands = browser.views["commands"]
+            self.assertEqual(commands["rows"].curselection(), (0,))
+            self.assertIn("Attack", commands["text"].get("1.0", "end"))
+            app.set_project(Project(self.source))
+            self.assertIsNone(app.database_window)
+
+    def test_database_reports_missing_files_and_source_name_fallback(self):
+        app = self.app
+        app.open_database()
+        browser = app.database_window
+        self.assertIn("Missing chara_set.dat", browser.views["characters"]["summary"].get())
+        browser.load("jobs")
+        self.assertIn("boot_data.dat", browser.views["jobs"]["summary"].get())
+        (self.source / "chara_set.dat").write_bytes(b"synthetic")
+        with patch("ffarchitect.database.parse_chara_set_android",
+                   return_value=[{"id": 0, "name": "Source name"}]):
+            browser.load("characters")
+        self.assertEqual(browser.views["characters"]["rows"].get(0), "0: Source name")
 
 
 if __name__ == "__main__":

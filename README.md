@@ -3,16 +3,17 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.4**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.5**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 ## Prototype scope
 
-- Browse indexed Android map contexts by `story bank:pack:map`, view both
+- Browse indexed Android map contexts by English name or `story bank:pack:map`, view both
   tileset slots, select a layer and paint, fill or draw rectangles on existing
   tile cells. An optional grid helps align edits.
 - Inspect and move existing field events and change their start triggers.
-  Inspect character, job, item, magic, ability, command and monster records
-  **read-only**.
+- Open the **Database** window for separate, searchable character, job, item,
+  magic, ability, command and monster tabs with record details and available
+  related-record links. The database is **read-only**.
 - Undo and redo up to 100 tile or event edits in the current session.
 - Save a source-bound `.ffarchitect` project and build a separate copy of the
   extracted folder with fixed-size tile, event-position and trigger edits.
@@ -40,7 +41,8 @@ python architect.py
 
 1. Select **Open folder** and choose an extracted Android folder containing
    `mpkh*.dat`, `mpk*.dat` and decoded `mc*.png` or raw image `.dat` files.
-2. Select a map, a populated layer, a sheet slot and a tile. In the **Tiles**
+2. Search the map list by English name or `bank:pack:map` and select a map,
+   a populated layer, a sheet slot and a tile. In the **Tiles**
    tab, click the palette or enter a tile ID and choose **Select tile**.
    Choose **Pencil** and left-click or drag to paint. **Rectangle** paints a
    filled area: drag to preview, then release to apply; press Escape to cancel.
@@ -76,6 +78,19 @@ python architect.py
 6. To inspect the result, select **Preview in FFSeraph** and locate a built
    `ffseraph_walk.exe`. This is a map explorer, not the running story or a
    validation of event behavior; it does not display event actors.
+
+Select **Database...** in the toolbar to open its own window. Each category
+has a search box, record list, readable fields and a raw JSON option. Select
+an available related record and choose **Open selected related record** to
+navigate to it. Character details retain the original source name alongside
+the English name. These are inspection controls, not database editing.
+
+English names come from the extracted `system_message.msd` (or `.dat`).
+Map labels use the name ID stored in the map header, not an inferred location:
+an unnamed or missing name appears as **Unnamed map** with its unique ID.
+Scripts can change the name at runtime, and multiple maps may share one name.
+If the localization file or an English entry is unavailable, character and
+other database names fall back to source names; map IDs remain searchable.
 
 Changing the source map or index after editing invalidates that edit. Start a
 new project against the intended source rather than applying a patch to a

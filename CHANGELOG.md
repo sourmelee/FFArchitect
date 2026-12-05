@@ -4,6 +4,17 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-05
+
+### Added
+
+- Show and search English map-header names with their unique map identities;
+  identify maps without a usable name rather than guessing.
+- Replace the database dropdown with a larger window of searchable category
+  tabs, readable record details, raw fields and related-record navigation.
+- Use extracted English character names when available, retaining source
+  names in the record details.
+
 ## [0.1.4] - 2026-12-05
 
 ### Added

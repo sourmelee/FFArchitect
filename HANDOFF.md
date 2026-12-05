@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.4** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.5** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -12,6 +12,15 @@ Do not include commercial assets, local projects, save files, or generated
 asset copies in the repository.
 
 Current functionality and user instructions are in [README.md](README.md).
+Map labels use the signed big-endian header name ID at chunk +6 and English
+`MapName` records from the user's `system_message` (HIGH, FFOracle
+`ffd/field/map_header.py` and `ffd/text/system_message.py`); ID 0, missing or
+empty names are shown as unnamed, not guessed. Event op 0x02 can change the
+displayed name at runtime. Map identity remains bank:pack:map. The database
+window has seven independently searchable, lazy-loaded category tabs, human
+readable and JSON fields and available FFOracle record links. Character names
+come from `Character` localization by ID with source-name fallback. All
+database inspection remains read-only.
 Existing tile cells, event X/Y positions and start triggers can be edited.
 The map tools offer a pencil, filled rectangle and four-neighbor fill of the
 selected layer, matching the full tile word including sheet slot. Rectangles
@@ -46,8 +55,12 @@ story behavior and are not rewritten in scripts.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -v`: 27 synthetic model/GUI tests
+- `python -m unittest discover -s tests -v`: 32 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
+- Local extracted Android data: 1,488 of 1,679 map contexts have a nonempty
+  English header name; `0:0:501` displays `Lux`. All seven database categories
+  loaded and showed details; character 0 displayed `Sol`. This verifies
+  inspection only, not runtime name changes or database editing.
 - On the local Android extract, map `0:0:501` was edited with the rectangle
   tool and grid through the GUI, undone/redone, saved, reopened and built.
   The copied map matched the four intended tile-word changes and the source

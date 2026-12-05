@@ -2,20 +2,20 @@
 from __future__ import annotations
 
 import copy
-import json
 import subprocess
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from PIL import Image, ImageTk
-from ffd.characters.parser import parse_chara_set_android
 from ffd.events.android import parse_android_event_pack
 from ffd.events.opcodes import disassemble_script_block
 from ffd.services.assets import AssetSource
 from ffd.services.tables import DataContext
+from ffd.text.system_message import parse_system_message_msd
 
 from . import __version__
+from .database import DatabaseBrowser
 from .project import Project, digest
 
 
@@ -62,6 +62,9 @@ class App(tk.Tk):
         self.zoom = tk.StringVar(value="16")
         self.cursor = tk.StringVar(value="")
         self.events = []
+        self.map_names = {}
+        self.character_names = []
+        self.database_window = None
         self._ui()
         for variable in (self.tile_tool, self.layer, self.slot):
             variable.trace_add("write", lambda *_: self.cancel_rectangle())
@@ -91,6 +94,7 @@ class App(tk.Tk):
         bar.pack(fill="x")
         for label, fn in (("Open folder", self.open_folder), ("Open project", self.open_project),
                           ("Save project", self.save_project), ("Undo", self.undo), ("Redo", self.redo),
+                          ("Database...", self.open_database),
                           ("Build folder", self.build),
                           ("Preview in FFSeraph", self.preview)):
             ttk.Button(bar, text=label, command=fn).pack(side="left", padx=2)
@@ -106,7 +110,7 @@ class App(tk.Tk):
         panes.add(left, weight=1)
         panes.add(center, weight=5)
         panes.add(right, weight=2)
-        ttk.Label(left, text="Maps (story bank : pack : map)").pack(anchor="w")
+        ttk.Label(left, text="Maps - search name or bank:pack:map").pack(anchor="w")
         self.filter = tk.StringVar()
         entry = ttk.Entry(left, textvariable=self.filter)
         entry.pack(fill="x")
@@ -158,11 +162,9 @@ class App(tk.Tk):
         self.tabs.pack(fill="both", expand=True)
         palette = ttk.Frame(self.tabs)
         events = ttk.Frame(self.tabs)
-        database = ttk.Frame(self.tabs)
         self.palette_tab, self.event_tab = palette, events
         self.tabs.add(palette, text="Tiles")
         self.tabs.add(events, text="Events")
-        self.tabs.add(database, text="Database (read-only)")
         self.tabs.bind("<<NotebookTabChanged>>", self.change_tab)
         self.tile_label = ttk.Label(palette, text="Select a map.")
         self.tile_label.pack(anchor="w")
@@ -206,17 +208,6 @@ class App(tk.Tk):
         self.event_text = tk.Text(events, wrap="word", height=25)
         self.event_text.pack(fill="both", expand=True)
         self.event_text.config(state="disabled")
-        self.table = tk.StringVar(value="jobs")
-        selector = ttk.Combobox(database, textvariable=self.table, state="readonly",
-                                values=("characters", "jobs", "items", "magic", "abilities", "commands", "monsters"))
-        selector.pack(fill="x")
-        selector.bind("<<ComboboxSelected>>", lambda _: self.show_table())
-        self.rows = tk.Listbox(database, height=12, exportselection=False)
-        self.rows.pack(fill="x")
-        self.rows.bind("<<ListboxSelect>>", self.show_row)
-        self.row_text = tk.Text(database, wrap="word")
-        self.row_text.pack(fill="both", expand=True)
-        self.row_text.config(state="disabled")
 
     @staticmethod
     def set_text(widget, text):
@@ -250,14 +241,31 @@ class App(tk.Tk):
             self.destroy()
 
     def set_project(self, project, path=None):
+        assets = AssetSource(raw_dir=str(project.source))
+        context = DataContext(assets)
+        map_labels = {}
+        character_names = []
+        raw = assets.get("system_message.msd") or assets.get("system_message.dat")
+        if raw:
+            names = parse_system_message_msd(raw)
+            map_names = names.get("MapName", [])
+            character_names = names.get("Character", [])
+            for key, ident in project.map_name_ids().items():
+                if 0 < ident < len(map_names):
+                    name = " ".join(map_names[ident].get("en", "").split())
+                    if name:
+                        map_labels[key] = name
         self.cancel_rectangle()
+        if self.database_window is not None and self.database_window.winfo_exists():
+            self.database_window.destroy()
+        self.database_window = None
         self.project, self.path, self.current = project, path, None
         self.dirty, self.built = False, None
         self.undo_stack.clear()
         self.redo_stack.clear()
         self.saved_edits = copy.deepcopy(project.edits)
-        self.assets = AssetSource(raw_dir=str(project.source))
-        self.context = DataContext(self.assets)
+        self.assets, self.context = assets, context
+        self.map_names, self.character_names = map_labels, character_names
         self.canvas.delete("all")
         self.events = []
         self.event_list.delete(0, "end")
@@ -269,8 +277,8 @@ class App(tk.Tk):
         self.palette_canvas.delete("all")
         self.update_title()
         self.fill_maps()
-        self.show_table()
-        self.status.set(f"{len(project.maps)} map contexts; {len(project.edits)} edited maps")
+        note = "" if raw and map_names and character_names else "; some localized names unavailable"
+        self.status.set(f"{len(project.maps)} map contexts; {len(project.edits)} edited maps{note}")
 
     def open_folder(self):
         if not self.can_discard():
@@ -311,10 +319,12 @@ class App(tk.Tk):
     def fill_maps(self):
         self.maps.delete(0, "end")
         if self.project:
-            term = self.filter.get().lower().strip()
-            self.map_keys = [key for key in self.project.maps if term in key.lower()]
+            term = self.filter.get().casefold().strip()
+            self.map_keys = [key for key in self.project.maps
+                             if term in key.casefold() or term in self.map_names.get(key, "").casefold()]
             for key in self.map_keys:
-                self.maps.insert("end", key)
+                name = self.map_names.get(key)
+                self.maps.insert("end", f"{name} [{key}]" if name else f"Unnamed map [{key}]")
 
     def select_map(self, _event=None):
         selection = self.maps.curselection()
@@ -335,7 +345,8 @@ class App(tk.Tk):
             self.show_palette()
             self.render_map()
             self.load_events()
-            self.status.set(f"Map {m.ref.key} - {m.info['w']} x {m.info['h']} tiles")
+            name = self.map_names.get(m.ref.key, "Unnamed map")
+            self.status.set(f"{name} [{m.ref.key}] - {m.info['w']} x {m.info['h']} tiles")
         except (OSError, ValueError, KeyError, IndexError) as exc:
             self.current = None
             self.events = []
@@ -836,32 +847,15 @@ class App(tk.Tk):
         except (OSError, ValueError, KeyError) as exc:
             self.error(exc)
 
-    def show_table(self):
-        self.rows.delete(0, "end")
-        self.set_text(self.row_text, "")
+    def open_database(self):
         if not self.project:
+            messagebox.showinfo("FFArchitect", "Open an extracted folder or project first.", parent=self)
             return
-        try:
-            if self.table.get() == "characters":
-                raw = self.assets.get("chara_set.dat")
-                if raw is None:
-                    raise ValueError("Missing chara_set.dat")
-                self.table_rows = parse_chara_set_android(raw)
-            else:
-                self.table_rows = self.context.rows(self.table.get())
-            for row in self.table_rows:
-                ident = row["id"] if isinstance(row, dict) else row.id
-                name = row["name"] if isinstance(row, dict) else row.name
-                self.rows.insert("end", f"{ident}: {name}")
-        except (OSError, ValueError, KeyError, IndexError) as exc:
-            self.error(exc)
-
-    def show_row(self, _event=None):
-        if not self.rows.curselection():
-            return
-        row = self.table_rows[self.rows.curselection()[0]]
-        data = row if isinstance(row, dict) else {"id": row.id, "name": row.name, "description": row.desc, **row.fields}
-        self.set_text(self.row_text, json.dumps(data, indent=2, ensure_ascii=False, default=str))
+        if self.database_window is None or not self.database_window.winfo_exists():
+            self.database_window = DatabaseBrowser(self)
+        else:
+            self.database_window.lift()
+            self.database_window.focus_force()
 
     def build(self):
         if not self.project:

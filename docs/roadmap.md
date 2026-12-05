@@ -21,7 +21,7 @@ This is a priority guide, not a release schedule or percentage-complete estimate
 ## Near-term
 
 1. Extend editor-only command templates with explicit context-bound references and parameter substitution; retain fixed-layout validation.
-2. Brush library management: previews, rename, duplicate and safe import/export; consider versioned fingerprints and multilayer brushes.
+2. Brush import/export and versioned fingerprints; extend single-layer gallery, rename and duplicate workflows toward multilayer brushes.
 3. GUI polish: remaining Windows Tk theme warnings, keyboard workflows and workspace layout preferences.
 4. Performance: benchmark large retail maps, dense animated water, indoor candles and repeated brush stamping; use measurements before optimizing.
 5. Verify representative retail gate placement and native animation behavior with user-owned assets.

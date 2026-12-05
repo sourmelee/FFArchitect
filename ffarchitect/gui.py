@@ -20,6 +20,7 @@ from .android_versions import compare_android_sources
 from .database import DatabaseBrowser, bind_form_scroll, choice_value, named_choices
 from .event_commands import CATEGORIES, COMPARISONS, category, command_fields, description, name, update_fields, clipboard_operands
 from .event_references import event_call, incoming_local_branches, local_branch_references
+from .command_templates import CommandTemplate, template_path, load_templates, save_templates, SIZES
 from .graphics import Graphics, fit_image, event_frame_geometry
 from .messages import message_slots
 from .pickers import choose_label, choose_into, choose_bank, message_choices
@@ -634,6 +635,11 @@ class CommandDialog(tk.Toplevel):
         ttk.Button(navigation, text="Branch graph...", command=self.open_flow_view).pack(side="left", padx=6)
         ttk.Button(navigation, text="Copy operands", command=self.copy_operands).pack(side="left", padx=4)
         ttk.Button(navigation, text="Paste operands", command=self.paste_operands).pack(side="left")
+        templates = ttk.Frame(self)
+        templates.pack(fill="x", padx=8, pady=2)
+        ttk.Button(templates, text="Save template...", command=self.save_command_template).pack(side="left")
+        ttk.Button(templates, text="Load template...", command=self.load_command_template).pack(side="left", padx=4)
+        ttk.Button(templates, text="Delete template...", command=self.delete_command_template).pack(side="left")
         block_frame = ttk.Frame(self)
         block_frame.pack(fill="x", padx=8, pady=4)
         self.blocks = tk.Listbox(block_frame, height=10, exportselection=False)
@@ -940,6 +946,83 @@ class CommandDialog(tk.Toplevel):
                 variable.set(next((label for label, number in (options or {}).items()
                                    if number == value), str(value)))
             self.choice_notes.set("Pasted draft only. IDs are not remapped; review, then Apply.")
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.app.error(exc)
+
+    def command_template_file(self):
+        if self.app.project is not self.project:
+            raise ValueError("Project changed; reopen the command editor")
+        return template_path(self.app.workspace_path, self.project.source)
+
+    def save_command_template(self):
+        try:
+            packet = self.clipboard_packet()
+            if self.has_draft():
+                raise ValueError("Apply or discard the current draft before saving a template")
+            # Validate before showing modal prompts.
+            CommandTemplate.capture("Preview", "General", packet)
+            path = self.command_template_file()
+            entries = load_templates(path)
+            title = simpledialog.askstring("Save command template", "Template name:", parent=self)
+            if title is None:
+                return
+            group = simpledialog.askstring("Save command template", "Category:",
+                                           initialvalue="General", parent=self)
+            if group is None:
+                return
+            entry = CommandTemplate.capture(title.strip(), group.strip(), packet)
+            save_templates(path, (*entries, entry), expected=entries)
+            self.choice_notes.set(f"Saved template: {entry.category} / {entry.name}")
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.app.error(exc)
+
+    def choose_command_template(self, entries, title):
+        choices = {f"{entry.category} / {entry.name} [0x{entry.opcode:02X}] #{i+1}": entry
+                   for i, entry in enumerate(entries)}
+        if not choices:
+            self.choice_notes.set("No matching command templates.")
+            return None
+        return choices.get(choose_label(self, title, choices))
+
+    def load_command_template(self):
+        try:
+            packet = self.clipboard_packet()
+            if not packet or SIZES.get(packet[0]) != len(packet):
+                raise ValueError("Select an existing Wait, Fade screen, Flash screen or Fade music command")
+            entries = load_templates(self.command_template_file())
+            compatible = []
+            for entry in entries:
+                try:
+                    entry.draft(packet)
+                except ValueError:
+                    continue
+                compatible.append(entry)
+            entry = self.choose_command_template(compatible, "Load compatible command template")
+            if entry is None:
+                return
+            values = entry.draft(self.clipboard_packet())
+            if set(values) != set(self.variables):
+                raise ValueError("Command form does not match the template")
+            if not self.confirm_discard_draft():
+                return
+            for field, value in values.items():
+                variable, options = self.variables[field]
+                variable.set(next((label for label, number in (options or {}).items()
+                                   if number == value), str(value)))
+            self.choice_notes.set("Template loaded as draft. Adjust values, review, then Apply.")
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.app.error(exc)
+
+    def delete_command_template(self):
+        try:
+            path = self.command_template_file()
+            entries = load_templates(path)
+            entry = self.choose_command_template(entries, "Delete saved command template")
+            if entry is not None and messagebox.askyesno(
+                    "Delete command template", f"Delete {entry.category} / {entry.name}?",
+                    parent=self):
+                save_templates(path, tuple(e for e in entries if e != entry), expected=entries)
+                self.choice_notes.set("Template deleted. Current draft is unchanged.")
         except (OSError, ValueError, KeyError, IndexError) as exc:
             self.app.error(exc)
 

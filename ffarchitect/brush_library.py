@@ -33,11 +33,19 @@ def metadata_identity(source, brush, info):
     constants=bounded_bytes(source/"field_constant.dat",1024*1024)
     if len(constants)<CONST_SPEED+8:
         raise ValueError("Field constants are truncated")
+    slots=[]
     for slot in sorted({word>>8 for word in brush.words}):
-        rows=chip_records(capk,info[f"mc_id_slot{slot}"],slot)
+        mc,variant=info[f"mc_id_slot{slot}"],info[f"variant_slot{slot}"]
+        slots.append((slot,mc,variant))
+        rows=chip_records(capk,mc,slot)
         if any((word&255)>=len(rows) for word in brush.words if word>>8==slot):
             raise ValueError(f"Brush contains chips without metadata in slot {slot}")
-    return tuple(hashlib.sha256(raw).hexdigest() for raw in (capk,constants))
+    # Include the used slot mapping even when a slot contributes only word 0.
+    # Hash the complete metadata bytes, not just decoded fields.
+    chip_hash=hashlib.sha256(capk).digest()
+    slot_bytes=json.dumps(slots,separators=(",",":")).encode("ascii")
+    return (hashlib.sha256(b"ffarchitect.brush-chip/1\0"+chip_hash+slot_bytes).hexdigest(),
+            hashlib.sha256(constants).hexdigest())
 
 
 def text_field(value, limit, field):

@@ -2320,6 +2320,15 @@ class App(tk.Tk):
             # incomplete sources. Persistence needs complete metadata.
             pass
 
+    def validate_saved_brush(self, entry, info):
+        # Check both the displayed snapshot and newly read source graphics.
+        # This catches external atlas replacement since map selection.
+        entry.validate_destination(info,self.render_sheets,self.project.source)
+        fresh_assets=AssetSource(raw_dir=str(self.project.source))
+        fresh_sheets={slot:tileset_sheet(fresh_assets,info,slot)
+                      for slot,_ in entry.brush.identities}
+        entry.validate_destination(info,fresh_sheets,self.project.source)
+
     def save_current_brush(self):
         if not self.current or self.tile_brush is None:
             self.status.set("Copy a brush before saving it.")
@@ -2336,7 +2345,7 @@ class App(tk.Tk):
             if category is None:
                 return
             entry = SavedBrush(name.strip(),category.strip(),self.tile_brush,self.brush_metadata)
-            entry.validate_destination(self.current.info,self.render_sheets,self.project.source)
+            self.validate_saved_brush(entry,self.current.info)
             save_library(path,(*entries,entry),expected=entries)
             self.status.set(f"Saved brush: {entry.category} / {entry.name}")
         except (OSError,ValueError,KeyError,IndexError) as exc:
@@ -2359,7 +2368,7 @@ class App(tk.Tk):
             entry=self.choose_saved_brush(entries,"Choose saved brush — exact compatibility required")
             if entry is None:
                 return
-            entry.validate_destination(self.current.info,self.render_sheets,self.project.source)
+            self.validate_saved_brush(entry,self.current.info)
             self.tile_brush=entry.brush
             self.brush_metadata=entry.metadata
             self.saved_brush=entry
@@ -2406,7 +2415,7 @@ class App(tk.Tk):
             if digest(fresh.raw) != digest(self.current.raw) or fresh.ref.index_hash != self.current.ref.index_hash:
                 raise ValueError("Source map changed; select it again")
             if self.saved_brush is not None:
-                self.saved_brush.validate_destination(fresh.info,self.render_sheets,self.project.source)
+                self.validate_saved_brush(self.saved_brush,fresh.info)
             changes = self.tile_brush.changes(x, y, fresh.info, self.render_sheets,
                                                mirror_x=self.brush_mirror_x.get(),
                                                mirror_y=self.brush_mirror_y.get(),

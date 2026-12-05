@@ -139,7 +139,9 @@ checkout. It stores tile words, dimensions and fingerprints, not graphics
 or native map records. Up to 128 named brushes, 4096 cells each, with a
 2 MiB file limit. Saving requires valid chip metadata at capture; loading
 and stamping saved brushes require exact decoded atlas identity and
-whole capk.dat/field_constant.dat hashes. This deliberately conservative
+whole capk.dat/field_constant.dat fingerprints, including the used-slot
+mapping even for word zero. Saved placement also re-reads the used
+source graphics to detect changes since map selection. This deliberately conservative
 check can reject otherwise compatible sources. Cell effect/attribute
 planes, event records and collision state are not copied. The existing
 session clipboard remains available without chip metadata. A saved brush

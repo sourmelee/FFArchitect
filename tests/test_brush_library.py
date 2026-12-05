@@ -68,3 +68,85 @@ class BrushLibraryTests(unittest.TestCase):
             library_path(self.source/"workspace.json",self.source)
         with self.assertRaises(ValueError):
             library_path(self.root/"brushes.json",self.source)
+
+
+    def test_empty_word_requires_matching_slot_metadata(self):
+        b=TileBrush.capture(1,1,[0],self.info,self.sheets)
+        entry=SavedBrush("Clear","Terrain",b,metadata_identity(self.source,b,self.info))
+        self.assertEqual(b.identities,())
+        with self.assertRaises(ValueError):
+            entry.validate_destination(dict(self.info,variant_slot0=1),self.sheets,self.source)
+
+    def test_gui_save_reload_stamp_undo_and_delete(self):
+        import tkinter as tk
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from ffarchitect.gui import App
+        from ffarchitect.project import Project
+        from ffarchitect.android_versions import AndroidAssessment,CORE_OPERATIONS
+        try:
+            probe=tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(str(exc))
+        probe.destroy()
+        source=self.root/"gui-assets"
+        fixture(source)
+        data=metadata()
+        section=data["capk.dat"][12:]
+        data["capk.dat"]=(2).to_bytes(4,"little")+(16).to_bytes(4,"little")+(16+len(section)).to_bytes(4,"little")+(16+2*len(section)).to_bytes(4,"little")+section*2
+        for key,raw in data.items():
+            (source/key).write_bytes(raw)
+        Image.new("RGBA",(256,256),"red").save(source/"mc1_0.png")
+        workspace=self.root/"gui-config"/"workspace.json"
+        assessment=AndroidAssessment("synthetic-test",True,"Synthetic fixture",CORE_OPERATIONS)
+        with patch("ffarchitect.project.assess_android",return_value=assessment):
+            app=App(workspace_path=workspace)
+            try:
+                app.withdraw()
+                app.set_project(Project(source))
+                app.maps.selection_set(0)
+                app.select_map()
+                app.tile_tool.set("Select")
+                app.canvas_click(SimpleNamespace(x=8,y=8))
+                app.canvas_drag(SimpleNamespace(x=24,y=8))
+                app.canvas_release(SimpleNamespace(x=24,y=8))
+                app.copy_tile_selection()
+                self.assertEqual(app.tile_brush.words,(1,2))
+                self.assertIsNotNone(app.brush_metadata)
+                with patch("ffarchitect.gui.simpledialog.askstring",side_effect=["Bridge","Structures"]):
+                    app.save_current_brush()
+                path=library_path(workspace,source)
+                saved=load_library(path)
+                self.assertEqual(len(saved),1)
+                self.assertEqual(saved[0].name,"Bridge")
+                self.assertFalse(app.dirty)
+                app.set_project(Project(source))
+                app.maps.selection_set(0)
+                app.select_map()
+                self.assertIsNone(app.tile_brush)
+                with patch("ffarchitect.gui.choose_label",side_effect=lambda parent,title,choices:next(iter(choices))):
+                    app.open_brush_library()
+                self.assertEqual(app.saved_brush,saved[0])
+                # External change must refuse saved placement without history.
+                atlas=source/"mc1_0.png"
+                Image.new("RGBA",(256,256),"green").save(atlas)
+                with patch.object(app,"error") as error:
+                    app.stamp_tiles(SimpleNamespace(x=8,y=24))
+                    error.assert_called_once()
+                self.assertFalse(app.undo_stack)
+                Image.new("RGBA",(256,256),"red").save(atlas)
+                app.stamp_tiles(SimpleNamespace(x=8,y=24))
+                self.assertEqual(len(app.undo_stack),1)
+                self.assertEqual([app.project.effective_tile(app.current,0,x,1) for x in (0,1)],[1,2])
+                app.undo()
+                self.assertEqual(app.project.edits,{})
+                with patch("ffarchitect.gui.choose_label",side_effect=lambda parent,title,choices:next(iter(choices))), \
+                     patch("ffarchitect.gui.messagebox.askyesno",return_value=True):
+                    app.delete_saved_brush()
+                self.assertEqual(load_library(path),())
+                self.assertEqual(app.tile_brush.words,(1,2))
+            finally:
+                app.terrain_overlay.clear()
+                app.tile_animation.stop()
+                app.update_idletasks()
+                app.destroy()

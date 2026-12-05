@@ -4,6 +4,14 @@ Snapshot: 2026-12-05. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Brush follow-up: bind chip metadata to all used native slots including
+zero-only slots, validate fresh atlas reads as well as displayed sheets,
+and add an end-to-end GUI save/reload/stamp/undo/delete regression with
+external atlas replacement rejection. The first chip fingerprint now
+includes the used-slot mapping in addition to the complete capk hash;
+brushes saved from the immediately preceding experimental commit must be
+recaptured if they fail compatibility. No library migration is attempted.
+
 v0.1.73 adds a local persistent brush library beside workspace preferences.
 Saved brushes retain words and exact atlas identities plus whole capk and
 field_constant SHA-256 fingerprints captured from disk. Complete chip

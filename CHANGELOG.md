@@ -4,6 +4,21 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-05
+
+### Added
+
+- Add visual controls for equipment, jobs, ability and magic learning,
+  level and JP changes, timers, actor visibility and collision, map-name IDs,
+  and screen fade colors.
+- Show available character, item, job, magic and ability names in supported
+  event and database ID fields, and current-map actor names in movement fields.
+
+### Changed
+
+- Use human-readable labels for event commands and refresh related-record
+  links after database edits.
+
 ## [0.1.8] - 2026-12-05
 
 ### Added

@@ -212,6 +212,40 @@ class DatabaseFieldTests(unittest.TestCase):
                 app.update_idletasks()
                 app.destroy()
 
+    def test_database_form_named_reference_selection(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "source"
+            fixture(source)
+            (source / "boot_data.dat").write_bytes(boot_fixture())
+            try:
+                app = App()
+            except tkinter.TclError as exc:
+                self.skipTest(f"Tk display unavailable: {exc}")
+            try:
+                app.withdraw()
+                app.set_project(Project(source))
+                rows = {"monsters": [Row(1, "Monster", body=bytes(64))],
+                        "items": [Row(5, "Potion")]}
+                with patch.object(app.context, "rows", side_effect=lambda key: rows[key]):
+                    app.open_database()
+                    browser = app.database_window
+                    browser.load("monsters")
+                    browser.views["monsters"]["rows"].selection_set(0)
+                    browser.edit_fields("monsters")
+                    dialog = next(w for w in browser.winfo_children() if isinstance(w, DatabaseFieldsDialog))
+                    index = next(i for i, f in enumerate(FIELDS["monsters"]) if f.label == "Common drop item ID")
+                    self.assertEqual(dialog.choices[index]["5: Potion"], 5)
+                    dialog.values[index].set("5: Potion")
+                    dialog.apply()
+                    self.assertEqual(app.project.database_values("monsters", 1)[index], 5)
+                    self.assertIn(("items", 5), browser.views["monsters"]["targets"])
+                    app.undo()
+                    self.assertEqual(app.project.database_values("monsters", 1)[index], 0)
+                    self.assertNotIn(("items", 5), browser.views["monsters"]["targets"])
+            finally:
+                app.update_idletasks()
+                app.destroy()
+
 
 if __name__ == "__main__":
     unittest.main()

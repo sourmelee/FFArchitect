@@ -15,7 +15,7 @@ from ffd.services.tables import DataContext
 from ffd.text.system_message import parse_system_message_msd
 
 from . import __version__
-from .database import DatabaseBrowser
+from .database import DatabaseBrowser, choice_value, named_choices
 from .event_commands import CATEGORIES, category, command_fields, description, name, update_fields
 from .graphics import Graphics, fit_image
 from .project import Project, digest
@@ -41,6 +41,10 @@ class CommandDialog(tk.Toplevel):
         self.app, self.project, self.key, self.event_index = app, app.project, app.current.ref.key, event_index
         self.source_hash = digest(app.current.raw)
         self.packets = list(app.events[event_index]["scripts"])
+        self.actor_choices = {
+            f"{event['event_id']}: event at {event['header'][2]}, {event['header'][3]}": event["event_id"]
+            for event in app.events if event["type"] == 0 and 0 <= event["event_id"] <= 255
+        }
         self.title(f"Event {app.events[event_index]['event_id']} commands")
         self.geometry("850x650")
         ttk.Label(self, text="Existing blocks only. Edits can change story behavior; text is referenced by ID.",
@@ -78,6 +82,8 @@ class CommandDialog(tk.Toplevel):
         self.field_contents.bind("<Configure>", lambda _: field_canvas.configure(
             scrollregion=field_canvas.bbox("all")))
         self.variables = {}
+        self.choice_notes = tk.StringVar()
+        ttk.Label(self, textvariable=self.choice_notes, wraplength=800).pack(anchor="w", padx=8)
         self.apply_button = ttk.Button(self, text="Apply command edit", command=self.apply)
         self.apply_button.pack(anchor="e", padx=8, pady=4)
         self.filter("All")
@@ -96,6 +102,7 @@ class CommandDialog(tk.Toplevel):
         for widget in self.field_contents.winfo_children():
             widget.destroy()
         self.variables = {}
+        self.choice_notes.set("")
         if not self.blocks.curselection():
             self.app.set_text(self.details, "Select a block. Unsupported operations are read-only.")
             self.apply_button.configure(state="disabled")
@@ -120,6 +127,18 @@ class CommandDialog(tk.Toplevel):
                 var.set(next(label for label, number in options.items() if number == value))
                 ttk.Combobox(self.field_contents, textvariable=var, values=tuple(options),
                              state="readonly", width=32).grid(row=row, column=1, sticky="w")
+            elif field.reference:
+                try:
+                    options = (self.actor_choices if field.reference == "events" else
+                               named_choices(self.app, field.reference, field.minimum, field.maximum))
+                    var.set(next((label for label, number in options.items() if number == value), str(value)))
+                    ttk.Combobox(self.field_contents, textvariable=var, values=tuple(options),
+                                 width=32).grid(row=row, column=1, sticky="w")
+                except (OSError, ValueError, KeyError, IndexError) as exc:
+                    options = None
+                    self.choice_notes.set(f"Names unavailable for {field.reference}: {exc}. Enter an ID.")
+                    ttk.Spinbox(self.field_contents, textvariable=var, from_=field.minimum, to=field.maximum,
+                                width=12).grid(row=row, column=1, sticky="w")
             else:
                 options = None
                 ttk.Spinbox(self.field_contents, textvariable=var, from_=field.minimum, to=field.maximum,
@@ -135,7 +154,7 @@ class CommandDialog(tk.Toplevel):
         try:
             if self.app.project is not self.project:
                 raise ValueError("Project changed since this dialog was opened")
-            values = {field: options[var.get()] if options is not None else int(var.get())
+            values = {field: choice_value(var.get(), options)
                       for field, (var, options) in self.variables.items()}
             new = update_fields(old, values)
             if new == old:

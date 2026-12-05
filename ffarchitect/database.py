@@ -9,7 +9,7 @@ from tkinter import messagebox, ttk
 
 from PIL import ImageTk
 from ffd.characters.parser import parse_chara_set_android
-from ffd.services.tables import SPECS
+from ffd.services.tables import SPECS, _links
 
 from .database_fields import FIELDS, TABLES as FIELD_TABLES, body_offset, source_file
 from .graphics import fit_image
@@ -27,6 +27,30 @@ def display_name(row, character_names=()):
         record = character_names[ident] if 0 <= ident < len(character_names) else {}
         return record.get("en") or row.get("name") or f"Unnamed {ident}"
     return row.name or f"Unnamed {row.id}"
+
+
+def named_choices(app, table, minimum, maximum):
+    if table == "characters":
+        raw = app.assets.get("chara_set.dat")
+        if raw is None:
+            raise ValueError("Missing chara_set.dat")
+        rows = parse_chara_set_android(raw)
+    else:
+        rows = app.context.rows(table)
+    if not rows:
+        raise ValueError(f"No {table} records available")
+    choices = {}
+    for row in rows:
+        ident = row["id"] if isinstance(row, dict) else row.id
+        if minimum <= ident <= maximum:
+            choices[f"{ident}: {display_name(row, app.character_names)}"] = ident
+    return choices
+
+
+def choice_value(value, choices):
+    if choices is not None and value in choices:
+        return choices[value]
+    return int(value)
 
 
 def row_details(row, character_names=()):
@@ -234,7 +258,8 @@ class DatabaseBrowser(tk.Toplevel):
         data = project.effective_database_file("boot_data.dat")
         start = body_offset(data, key, row.id)
         body = data[start:start + FIELD_TABLES[key][1]]
-        return replace(row, body=body, fields=SPECS[key].decode(body))
+        fields = SPECS[key].decode(body)
+        return replace(row, body=body, fields=fields, links=_links(key, fields, {}))
 
     def edit_fields(self, key):
         view = self.views[key]
@@ -307,12 +332,39 @@ class DatabaseFieldsDialog(tk.Toplevel):
         canvas.create_window((0, 0), window=contents, anchor="nw")
         contents.bind("<Configure>", lambda _: canvas.configure(scrollregion=canvas.bbox("all")))
         self.values = {}
+        self.choices = {}
+        references = {}
+        unavailable = []
         for i, field in enumerate(FIELDS[table]):
             ttk.Label(contents, text=f"{field.label} ({field.minimum}–{field.maximum})").grid(
                 row=i, column=0, sticky="w", padx=(0, 12), pady=2)
             variable = tk.StringVar(value=str(values[i]))
             self.values[i] = variable
-            ttk.Entry(contents, textvariable=variable, width=16).grid(row=i, column=1, sticky="ew", pady=2)
+            choices = None
+            if field.reference:
+                try:
+                    cache_key = (field.reference, field.minimum, field.maximum)
+                    if cache_key not in references:
+                        references[cache_key] = named_choices(browser.parent, *cache_key)
+                    choices = references[cache_key]
+                except (OSError, ValueError, KeyError, IndexError) as exc:
+                    if not any(item.startswith(field.reference + ":") for item in unavailable):
+                        unavailable.append(f"{field.reference}: {exc}")
+                    references[cache_key] = None
+                if choices:
+                    variable.set(next((label for label, number in choices.items()
+                                       if number == values[i]), str(values[i])))
+                    ttk.Combobox(contents, textvariable=variable, values=tuple(choices),
+                                 width=28).grid(row=i, column=1, sticky="ew", pady=2)
+                else:
+                    ttk.Entry(contents, textvariable=variable, width=16).grid(
+                        row=i, column=1, sticky="ew", pady=2)
+            else:
+                ttk.Entry(contents, textvariable=variable, width=16).grid(row=i, column=1, sticky="ew", pady=2)
+            self.choices[i] = choices
+        if unavailable:
+            ttk.Label(frame, text=f"Names unavailable ({'; '.join(unavailable)}); enter an ID.",
+                      wraplength=450).pack(anchor="w")
         buttons = ttk.Frame(frame)
         buttons.pack(anchor="e", pady=(10, 0))
         ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="right", padx=4)
@@ -324,7 +376,7 @@ class DatabaseFieldsDialog(tk.Toplevel):
             if self.browser.parent.project is not self.project:
                 raise ValueError("Project changed since this dialog was opened")
             try:
-                new = {i: int(value.get()) for i, value in self.values.items()}
+                new = {i: choice_value(value.get(), self.choices[i]) for i, value in self.values.items()}
             except ValueError as exc:
                 raise ValueError("Enter a whole number in each field") from exc
             if new != self.original:

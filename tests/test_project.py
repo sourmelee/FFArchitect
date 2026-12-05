@@ -17,7 +17,7 @@ sys.path.insert(0, os.environ.get("FFORACLE_DIR", str(ROOT.parent / "Python")))
 
 from ffd.events.android import parse_android_event_pack
 from ffd.effects.archive import AnmRecord
-from ffd.field import party_ops, vm_ops, vm_vars
+from ffd.field import party_ops, progression_ops, vm_ops, vm_vars
 from ffd.services.assets import AssetSource
 from ffd.services.tables import Row
 from PIL import Image
@@ -363,6 +363,62 @@ class ProjectTests(unittest.TestCase):
         self.assertIsNone(parsed["parse_error"])
         self.assertEqual(parsed["events"][0]["scripts"], replacements)
         self.assertEqual((source / "mpk0_0.dat").read_bytes(), original)
+
+    def test_progression_and_timer_commands_preserve_flags_and_follow_models(self):
+        memory = vm_vars.FieldMem()
+        gc = bytearray(0x35000)
+        progression = progression_ops.Prog()
+        ability = bytes.fromhex("0d 01 02 a0")
+        changed = update_fields(ability, {"Action": 1, "Character ID": 3, "Ability ID": 7})
+        self.assertEqual(changed, bytes.fromhex("0d 03 07 a1"))
+        validate_change(ability, changed)
+        progression_ops.run_prog_op(gc, memory, changed, progression)
+        offset = progression_ops.MEMBER_BASE + 3 * progression_ops.MEMBER_SIZE + progression_ops.M_ABIL
+        self.assertEqual(gc[offset], 0x80)
+        with self.assertRaises(ValueError):
+            validate_change(ability, changed[:-1] + bytes([changed[-1] ^ 0x20]))
+
+        timer = bytes.fromhex("06 00 01 01 00 00 01 00 05")
+        edited = update_fields(timer, {"Minutes": 2, "Seconds": 30})
+        vm_ops.run_vm_op(memory, edited, [0] * 20, {})
+        self.assertEqual(memory.r32(vm_ops.TIMER), 2250)
+        self.assertNotIn("Minutes", [f.name for f in command_fields(
+            bytes.fromhex("06 00 01 01 01 00 01 00 05"))])
+        hp = bytes.fromhex("10 a0 03 00 0a")
+        self.assertEqual(update_fields(hp, {"Amount mode": 1}), bytes.fromhex("10 a2 03 00 0a"))
+        self.assertEqual(update_fields(bytes.fromhex("0e 03 00 04 a2"), {"Action": 1}),
+                         bytes.fromhex("0e 03 00 04 a3"))
+        self.assertNotIn("Character ID", [f.name for f in command_fields(
+            bytes.fromhex("0e 03 00 04 02"))])
+        for raw, field in (("09 00 00 03 00 01 00 02", "Character ID"),
+                           ("0b 02 00 01 00 02", "Job ID"),
+                           ("73 08 01 02", "JP gained"),
+                           ("7c 04 01 00 02", "Character ID")):
+            self.assertNotIn(field, [f.name for f in command_fields(bytes.fromhex(raw))])
+
+    def test_flag_and_actor_controls_round_trip(self):
+        packets = [bytes.fromhex("0d 01 02 a0"), bytes.fromhex("10 a0 03 00 0a"),
+                   bytes.fromhex("21 09 01"), bytes.fromhex("2a 01 02 03 04 05 06 00 0a 01")]
+        changes = [{"Action": 1, "Ability ID": 7}, {"Amount mode": 1},
+                   {"Actor event ID": 8, "Visibility": 0}, {"Red": 200, "Wait for fade": 0}]
+        replacements = [update_fields(packet, fields) for packet, fields in zip(packets, changes)]
+        source = self.root / "control-commands"
+        original = fixture(source, packets=packets)
+        project = Project(source)
+        for i, replacement in enumerate(replacements):
+            project.set_command("0:0:7", 0, i, replacement)
+        path = self.root / "control.ffarchitect"
+        project.save(path)
+        restored = Project.load(path)
+        output = self.root / "control-build"
+        restored.build(output)
+        parsed = parse_android_event_pack((output / "mpk0_0.dat").read_bytes())
+        self.assertIsNone(parsed["parse_error"])
+        self.assertEqual(parsed["events"][0]["scripts"], replacements)
+        self.assertEqual((source / "mpk0_0.dat").read_bytes(), original)
+        for i, packet in enumerate(packets):
+            restored.set_command("0:0:7", 0, i, packet)
+        self.assertEqual(restored.edits, {})
 
     def test_command_block_identity_across_events_and_empty_packets(self):
         source = self.root / "multi-events"
@@ -714,6 +770,31 @@ class EditorTests(unittest.TestCase):
         finally:
             dialog.destroy()
             stale.destroy()
+
+    def test_command_dialog_named_item_picker_and_raw_id(self):
+        source = self.root / "named-command"
+        fixture(source, packets=[bytes.fromhex("08 00 00 01 00 02")])
+        Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
+        app = self.app
+        app.set_project(Project(source))
+        app.maps.selection_set(0)
+        app.select_map()
+        app.event_list.selection_set(0)
+        with patch.object(app.context, "rows", return_value=[Row(1, "Potion"), Row(5, "Elixir")]):
+            dialog = CommandDialog(app, 0)
+            try:
+                dialog.blocks.selection_set(0)
+                dialog.show_block()
+                variable, choices = dialog.variables["Item ID"]
+                self.assertEqual(variable.get(), "1: Potion")
+                self.assertEqual(choices["5: Elixir"], 5)
+                variable.set("5: Elixir")
+                dialog.apply()
+                self.assertEqual(app.events[0]["scripts"][0], bytes.fromhex("08 00 00 05 00 02"))
+                app.undo()
+                self.assertEqual(app.events[0]["scripts"][0], bytes.fromhex("08 00 00 01 00 02"))
+            finally:
+                dialog.destroy()
 
     def test_zoom_rejects_oversized_map_and_restores_selection(self):
         app = self.app

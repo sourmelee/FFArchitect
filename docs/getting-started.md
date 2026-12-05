@@ -7,7 +7,7 @@
 - Python 3.11 or 3.12 with Tkinter available.
 - Pillow and NumPy, plus the dependencies of the matching FFOracle checkout.
 - A legitimately obtained, extracted Final Fantasy Dimensions Android asset folder. Game assets, APKs and OBBs are not supplied by this project.
-- FFOracle (historically developed against version 0.43.1; follow the repository's tested dependency revision).
+- FFOracle, pinned by [CI](../.github/workflows/ci.yml) to commit [`ff04415`](https://github.com/sourmelee/ffl-ffd-analysis/commit/ff04415abef8d0cd50208be531abe894d65d6db9).
 
 The launcher expects a sibling checkout named `Python` or the explicit `FFORACLE_DIR` environment variable. The directory must contain `ffd/__init__.py`. Do not assume the latest upstream revision is compatible.
 
@@ -47,7 +47,7 @@ Install any additional dependencies required by the chosen FFOracle revision. On
 
 ## Workspace and navigation
 
-## Persistent workspace settings
+### Persistent workspace settings
 
 FFArchitect remembers the selected theme, map browser style, overview,
 tile grid, event graphics, toolbar visibility, zoom and window dimensions
@@ -60,7 +60,7 @@ defaults remain usable. Window dimensions are clamped to the current screen.
 Panel docking, custom shortcuts and toolbar item arrangement are not yet
 implemented.
 
-## Visual asset gallery
+### Visual asset gallery
 
 In **Browse sprites with preview**, toggle Thumbnail gallery to switch from
 the searchable list to paginated representative sprite previews. Browse up
@@ -70,7 +70,7 @@ previews remain identifiable in the list. This does not authorize new
 graphics or simulate live animations. The same selector can support future
 visual asset catalogues.
 
-## Editor-only names, notes and favorites
+### Editor-only names, notes and favorites
 
 Use **View → Names and notes** to name existing maps, current map events,
 switches, variables, battle formations, character graphics and database

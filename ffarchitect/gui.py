@@ -39,7 +39,7 @@ from .themes import apply_theme, THEMES
 from .map_overview import MapOverview
 from .map_tree import MapTree
 from .tile_brush import TileBrush, MAX_BRUSH_CELLS, palette_rectangle, palette_brush
-from .brush_library import SavedBrush, metadata_identity, library_path, load_library, save_library, relabel_brush
+from .brush_library import SavedBrush, metadata_identity, library_path, load_library, save_library, relabel_brush, read_brush_document, merge_brushes, export_brushes
 from .brush_preview import brush_thumbnail
 from .preferences import Workspace, default_path, load_workspace, save_workspace, window_size
 from .mask_dialog import open_mask
@@ -1470,6 +1470,10 @@ class App(tk.Tk):
         manage.pack(fill="x")
         ttk.Button(manage, text="Rename / move...", command=self.rename_saved_brush).pack(side="left", padx=2)
         ttk.Button(manage, text="Duplicate...", command=self.duplicate_saved_brush).pack(side="left", padx=2)
+        exchange = ttk.Frame(tools)
+        exchange.pack(fill="x")
+        ttk.Button(exchange, text="Import brushes...", command=self.import_saved_brushes).pack(side="left", padx=2)
+        ttk.Button(exchange, text="Export brushes...", command=self.export_saved_brushes).pack(side="left", padx=2)
         options = ttk.Frame(tools)
         options.pack(fill="x")
         ttk.Checkbutton(options, text="Mirror X", variable=self.brush_mirror_x).pack(side="left")
@@ -2566,6 +2570,59 @@ class App(tk.Tk):
 
     def duplicate_saved_brush(self):
         self.edit_saved_brush_label(duplicate=True)
+
+    def import_saved_brushes(self):
+        if not self.project:
+            self.status.set("Open a project or source first.")
+            return
+        try:
+            path = library_path(self.workspace_path, self.project.source)
+            entries = load_library(path)
+            selected = filedialog.askopenfilename(parent=self, title="Import brush collection",
+                filetypes=[("FFArchitect brushes", "*.ffbrush"), ("JSON", "*.json")])
+            if not selected:
+                return
+            incoming = read_brush_document(selected)
+            merged, added, skipped = merge_brushes(entries, incoming)
+            if not added:
+                self.status.set(f"No new brushes to import ({skipped} identical).")
+                return
+            if messagebox.askyesno("Import brush collection",
+                    f"Import {added} new brushes and skip {skipped} identical entries?\n"
+                    "Compatibility is checked when activating each brush.", parent=self):
+                save_library(path, merged, expected=entries)
+                self.status.set(f"Imported {added} brushes; skipped {skipped} identical.")
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.error(exc)
+
+    def export_saved_brushes(self):
+        if not self.project:
+            self.status.set("Open a project or source first.")
+            return
+        try:
+            entries = load_library(library_path(self.workspace_path, self.project.source))
+            if not entries:
+                self.status.set("Brush library is empty.")
+                return
+            scope = messagebox.askyesnocancel("Export brush collection",
+                "Export the entire library?\nYes: all brushes. No: choose one brush.",
+                parent=self)
+            if scope is None:
+                return
+            if not scope:
+                entry = self.choose_saved_brush(entries, "Choose brush to export")
+                if entry is None:
+                    return
+                entries = (entry,)
+            selected = filedialog.asksaveasfilename(parent=self, title="Export brushes to a new file",
+                defaultextension=".ffbrush", filetypes=[("FFArchitect brushes", "*.ffbrush")])
+            if not selected:
+                return
+            export_brushes(selected, entries, source=self.project.source,
+                           workspace=self.workspace_path)
+            self.status.set(f"Exported {len(entries)} brushes to a new file.")
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.error(exc)
 
     def open_brush_library(self):
         if not self.current:

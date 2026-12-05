@@ -6,6 +6,10 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from test_project import fixture
+from test_tile_animation import metadata
+from dataclasses import replace
+from ffarchitect.structure_library import SavedStructure, structure_path, load_structures, save_structures, encode, decode
+from ffarchitect.brush_preview import structure_thumbnail
 from PIL import Image
 from ffarchitect.tile_brush import LayerBrush
 
@@ -27,6 +31,41 @@ class MultilayerBrushTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             LayerBrush.capture(64, 64, [(0, (1,)*4096), (1, (2,)*4096)], info, sheets)
 
+    def test_structure_library_roundtrip_and_composite(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "assets"
+            source.mkdir()
+            for name, raw in metadata().items():
+                (source / name).write_bytes(raw)
+            info = {"w": 4, "h": 4, "mc_id_slot0": 0, "variant_slot0": 0,
+                    "mc_id_slot1": 0, "variant_slot1": 0}
+            sheets = {0: (Image.new("RGBA", (256,256), "red"), 16),
+                      1: (Image.new("RGBA", (256,256), "blue"), 16)}
+            brush = LayerBrush.capture(2, 1, [(0, (1, 1)), (1, (257, 0))], info, sheets)
+            context = ("0:0:7", "a"*64, "b"*64)
+            entry = SavedStructure.capture("Gate", "Town", brush, context, source, info)
+            path = structure_path(root/"config"/"workspace.json", source)
+            save_structures(path, (entry,), expected=())
+            self.assertEqual(load_structures(path), (entry,))
+            entry.validate_destination(context, info, sheets, source, [1, 2])
+            image = structure_thumbnail(brush, info, sheets)
+            self.assertEqual(image.getpixel((30,48)), (0,0,255,255))
+            self.assertEqual(image.getpixel((58,48)), (255,0,0,255))
+            with self.assertRaises(ValueError):
+                entry.validate_destination(("0:0:8", *context[1:]), info, sheets, source, [1,2])
+            with self.assertRaises(ValueError):
+                entry.validate_destination(context, info, sheets, source, [1,None])
+            with self.assertRaises(ValueError):
+                save_structures(path, (), expected=())
+            with self.assertRaises(ValueError):
+                save_structures(path, (entry,replace(entry,name="gate")), expected=(entry,))
+            bad = encode(entry)
+            bad["planes"][1]["layer"] = 0
+            with self.assertRaises(ValueError):
+                decode(bad)
+            self.assertEqual(load_structures(path), (entry,))
+
     def test_gui_structure_stamp_hidden_layer_and_undo_redo(self):
         import tkinter as tk
         from ffarchitect.gui import App
@@ -36,6 +75,11 @@ class MultilayerBrushTests(unittest.TestCase):
             root = Path(temp)
             source = root / "assets"
             original = fixture(source, extra_layers=((5, 6, 7, 8),))
+            data = metadata()
+            section = data["capk.dat"][12:]
+            data["capk.dat"] = (2).to_bytes(4,"little") + (16).to_bytes(4,"little") + (16+len(section)).to_bytes(4,"little") + (16+2*len(section)).to_bytes(4,"little") + section*2
+            for name, raw in data.items():
+                (source / name).write_bytes(raw)
             atlas = source / "mc1_0.png"
             Image.new("RGBA", (256, 256), "red").save(atlas)
             assessment = AndroidAssessment("synthetic-test", True, "Synthetic fixture", CORE_OPERATIONS)

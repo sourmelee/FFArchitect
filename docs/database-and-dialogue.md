@@ -1,0 +1,79 @@
+# Database and dialogue guide
+
+[Documentation home](README.md) · [Event editor](event-editor.md) · [Project safety](projects-and-builds.md)
+
+## Database
+
+Select **Database...** in the toolbar to open its own window. Each category
+has a search box, record list, readable fields and a raw JSON option. Select
+an available related record and choose **Open selected related record** to
+navigate to it. Character details retain the original source name alongside
+the English name. Characters show a front-facing field idle frame; jobs show
+the selected character's side-facing battle idle frame; monsters show their
+image sheets and items show the icon for their item type. Choose **Preview as
+character** on the Jobs tab to change the job preview.
+Magic, ability and command graphics are not mapped. Missing or unsupported
+graphics are reported in the preview.
+
+Choose **Edit supported fields...** to adjust the listed numeric fields.
+These include character starting job, level, stats and equipment; job growth
+and slots; item prices, combat stats and bonuses; selected magic, ability and
+command values; and monster rewards, drops and model IDs. Scroll the form to
+see all available fields. Related item, job, magic and command IDs offer named
+dropdowns where available; type a numeric ID when the desired record is absent.
+Magic element and status masks also have named **Choose...** controls.
+Item use and equipment flags, elemental properties and status masks, job
+side and progression flags, innate abilities, and magic timed statuses are
+also editable. Named bit pickers preserve unlisted bits; raw numeric fields
+remain available. Changing these values may alter equipment and battle rules.
+Other fields, text, record
+counts and unknown data are not edited. Changes are staged in the project
+and applied only to a new build folder; they can affect game balance or
+behavior and have not been tested on Android devices.
+
+## Story messages
+
+Select **Messages...** to load an English story message and speaker by bank
+and ID; use Previous/Next to browse and **Apply message** to stage changes.
+Supported story-message commands also link to this window. Its initial bank
+is the selected map's bank, not a guarantee of the runtime bank. A message
+ID may be shared by multiple references. Preserve control tags unless
+intentionally changing them: formatting, substitutions and rendering are
+not previewed. Unapplied drafts must be applied or discarded before saving
+or building. Other languages, system messages, record counts and trailing
+bytes are preserved; changing a message bank on disk invalidates its edits.
+
+## Experimental dialogue authoring
+
+Open an extracted source and select **Authoring → Experimental dialogue
+authoring**. Select a story bank, create and duplicate new records, edit the
+six language text/speaker pairs, apply text, and undo/redo draft changes.
+Provisional IDs append after the original records. Removing the last new
+record preserves earlier IDs. Save or load private source-bound
+`.ffdialogue` drafts outside the source and repository.
+
+The experimental export writes a standalone new message bank and report
+to a new directory only for the authorized Android core. This is separate
+from ordinary project and OBB builds. Native message limits, runtime bank
+selection, token rendering and execution still require verification.
+Do not replace the original bank.
+
+## Graphics and localized names
+
+Event graphics require the extracted `field_anm.dat` and matching `fldchr`
+images; item icons use `sysanm.dat` and `sysimg` images. Doors, save points
+and other objects may be tiles, effects or script-controlled rather than
+character events; such graphics are not inferred. An unsupported animation
+may show its entire source sheet in the event details instead of an overlay.
+Job previews also need `btlanm_sp.dat`; character front views use the field
+animation type table in `boot_data.dat`.
+
+English names come from the extracted `system_message.msd` (or `.dat`).
+Map labels use the name ID stored in the map header, not an inferred location:
+an unnamed or missing name appears as **Unnamed map** with its unique ID.
+Scripts can change the name at runtime, and multiple maps may share one name.
+If the localization file or an English entry is unavailable, character and
+other database names fall back to source names; map IDs remain searchable.
+
+For the complete write-authorization contract, see [compatibility](compatibility.md). Keep exported banks private; experimental dialogue export is not a validated in-game installation path.
+

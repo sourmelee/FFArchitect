@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.67] - 2026-12-05
+
+### Added
+
+- Optional native animated chip preview, cyan palette markers and frame/mode/delay inspection using FFOracle capk and field constants.
+- Bounded metadata and atlas validation, static fallback, layer-aware preview and synthetic animation regression coverage.
+
 ## [0.1.66] - 2026-12-05
 
 ### Added

@@ -29,6 +29,7 @@ from .formation_browser import browse_formations
 from .destination_picker import direct_transfer, choose_destination, tileset_sheet
 from .search_catalogues import search_dialogue, command_catalogue
 from .flow_view import choose_flow_block
+from .tile_animation import TileAnimationPreview
 from .annotation_gui import edit_annotation, browse_annotations
 from .themes import apply_theme, THEMES
 from .map_overview import MapOverview
@@ -1061,6 +1062,9 @@ class App(tk.Tk):
         self.tile_number = tk.StringVar(value="1")
         self.tile_tool = tk.StringVar(value="Pencil")
         self.show_grid = tk.BooleanVar(value=workspace.show_grid)
+        self.animate_tiles = tk.BooleanVar(value=False)
+        self.animation_note = tk.StringVar(value="Select a map to inspect animated tiles")
+        self.tile_animation = TileAnimationPreview(self)
         self.rectangle_start = None
         self.tile_selection = None
         self.tile_brush = None
@@ -1310,6 +1314,8 @@ class App(tk.Tk):
         ttk.Checkbutton(options, text="Skip empty", variable=self.brush_skip_empty).pack(side="left")
         ttk.Label(tools, textvariable=self.brush_note, wraplength=320).pack(anchor="w", padx=4)
         ttk.Checkbutton(tools, text="Show tile grid", variable=self.show_grid, command=self.draw_grid).pack(anchor="w", padx=4)
+        ttk.Checkbutton(tools, text="Preview animated tiles", variable=self.animate_tiles, command=self.toggle_tile_animation).pack(anchor="w", padx=4)
+        ttk.Label(tools, textvariable=self.animation_note, wraplength=320).pack(anchor="w", padx=4)
         ttk.Label(palette, text="Drag Select, Ctrl+C to copy, Ctrl+V to activate Stamp, then click to paste. Right-click picks a tile; Escape cancels selection.",
                   wraplength=320).pack(anchor="w")
         self.palette_canvas = tk.Canvas(palette, width=256, height=256, background="#111")
@@ -1470,6 +1476,7 @@ class App(tk.Tk):
                                                f"{exc}\n\nExit without saving workspace settings?",
                                                parent=self):
                         return
+            self.tile_animation.stop()
             self.destroy()
 
     def set_project(self, project, path=None):
@@ -1495,6 +1502,9 @@ class App(tk.Tk):
             if window.winfo_exists():
                 window.destroy()
         self.message_windows.clear()
+        self.tile_animation.stop()
+        self.tile_animation.animations = {}
+        self.animation_note.set("Select a map to inspect animated tiles")
         self.project, self.path, self.current = project, path, None
         self.clear_tile_selection()
         self.cancel_palette_drag()
@@ -1836,6 +1846,7 @@ class App(tk.Tk):
                     palette.alpha_composite(part, ((tile % 16) * 16, (tile // 16) * 16))
             self.palette_photo = ImageTk.PhotoImage(palette, master=self.palette_canvas)
             self.palette_canvas.create_image(0, 0, image=self.palette_photo, anchor="nw")
+            self.mark_animated_palette()
             self.highlight_tile()
         except (OSError, ValueError) as exc:
             self.error(exc)
@@ -1898,11 +1909,32 @@ class App(tk.Tk):
         except ValueError as exc:
             self.error(exc)
 
+    def mark_animated_palette(self):
+        self.palette_canvas.delete("animated-chip")
+        if not self.current:
+            return
+        slot = int(self.slot.get())
+        for word in self.tile_animation.animations:
+            if word >> 8 == slot:
+                x,y = (word&15)*16, ((word&255)>>4)*16
+                self.palette_canvas.create_oval(x+9,y+2,x+14,y+7,fill="#66e5ff",outline="#18252e",tags="animated-chip")
+        self.palette_canvas.tag_raise("tile-highlight")
+
+    def toggle_tile_animation(self):
+        if self.current and getattr(self,"map_image",None) is not None:
+            self.map_photo.paste(self.map_image)
+            self.tile_animation.prepare()
+            self.mark_animated_palette()
+            self.highlight_tile()
+
     def highlight_tile(self):
         self.palette_canvas.delete("tile-highlight")
         x, y = self.selected_tile % 16 * 16, self.selected_tile // 16 * 16
         self.palette_canvas.create_rectangle(x, y, x + 15, y + 15, outline="yellow", width=2, tags="tile-highlight")
-        self.tile_label.config(text=f"Slot {self.slot.get()}, tile {self.selected_tile}; tile 0 / slot 0 clears")
+        word = (int(self.slot.get()) << 8) | self.selected_tile
+        animation = self.tile_animation.animations.get(word)
+        note = f" · {animation.count} frames, {animation.mode}, {animation.delay} ticks/step" if animation else ""
+        self.tile_label.config(text=f"Slot {self.slot.get()}, tile {self.selected_tile}; tile 0 / slot 0 clears"+note)
 
     def toggle_overview(self):
         if self.show_overview.get():
@@ -1966,6 +1998,7 @@ class App(tk.Tk):
         return True
 
     def render_map(self):
+        self.tile_animation.stop()
         m = self.current
         width, height = m.info["w"], m.info["h"]
         px = self.tile_px
@@ -2005,6 +2038,8 @@ class App(tk.Tk):
         self.draw_grid()
         self.draw_tile_selection()
         self.overview.schedule()
+        self.tile_animation.prepare()
+        self.mark_animated_palette()
 
     def draw_grid(self):
         self.canvas.delete("tile-grid")
@@ -2044,6 +2079,10 @@ class App(tk.Tk):
             image.alpha_composite(self.tile_cache[word])
         self.map_image.paste(image, (x * px, y * px))
         self.map_photo.paste(self.map_image)
+        self.tile_animation.update_cell(x,y)
+        self.tile_animation.previous = {}
+        self.tile_animation.update_note()
+        self.tile_animation.schedule()
         self.overview.schedule()
 
     def coords(self, event):

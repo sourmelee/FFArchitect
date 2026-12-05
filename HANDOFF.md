@@ -1,8 +1,17 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.66** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.67** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
+
+v0.1.67 adds an optional read-only animated chip preview based on pinned
+FFOracle chip metadata and frame selection. Map words remain base IDs;
+only the canvas photo changes. The editor uses a sampled approximate
+clock, not native runtime execution. Missing metadata stays static,
+palette animation and custom chip authoring are not supported. The
+preview is bounded and off by default. Local water/candle visual
+verification remains pending. v0.1.66 passed 208 tests on Windows and
+Linux. Next: command clipboard/templates and persistent brushes.
 
 v0.1.66 adds a paginated explicit local branch graph to the command
 editor. It preserves packet order, highlights backward/self and invalid

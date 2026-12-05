@@ -59,3 +59,7 @@ v0.1.65 adds global English dialogue search and current-event command search. Pr
 ## Event branch graph
 
 v0.1.66 adds an optional read-only paginated graph of explicit local references, with raw packet inspection and guarded navigation. Never infer complete control flow, reachability, runtime event call destinations or relocation safety from this graph.
+
+## Animated chips
+
+v0.1.67 adds opt-in native chip animation preview and palette metadata markers. Read capk.dat and field_constant.dat through the pinned FFOracle model; never rewrite base map words to the current displayed frame. No custom animation serialization or runtime timing claim.

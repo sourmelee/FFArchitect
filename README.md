@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.66**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.67**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Source safety gate:** Existing fixed-field edits and copied builds are enabled
 only when 103 core assets match the OBB documented by FFDeus for the reviewed
@@ -15,6 +15,23 @@ Character database edits additionally require the independently matched
 Details: [compatibility evidence](docs/compatibility.md).
 The editing instructions below apply to this exact matched core profile;
 other sources are inspection-only.
+
+## Animated map chips
+
+Existing animated base chips (water, flames and other tile-based effects)
+retain their encoded tile word when painted or copied. Enable **Preview
+animated tiles** in the tile tools to display their native loop/ping-pong
+frames. Cyan palette markers identify decoded animated base tiles; the
+selected tile reports its frame count, mode and delay. The preview uses
+FFOracle's chip decoder and clock with capk.dat and field_constant.dat,
+samples an approximate 30 field ticks/second at 10 Hz, and recomposites
+animated cells with the visible layers. It pauses when the editor is not
+viewable and is capped at 32,768 animated cells. Missing/unsupported
+metadata remains static and is counted in the status. The minimap remains
+a static base-frame overview. The setting is session-local and defaults
+off. No new chip metadata, collision flags, palette animations or
+tileset files are written; original runtime timing and specific retail
+visuals still need local confirmation.
 
 ## Event branch graph
 

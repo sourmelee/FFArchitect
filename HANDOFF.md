@@ -1,8 +1,16 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.61** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.62** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
+
+v0.1.62 builds on the tile clipboard with rectangular palette brushes and a
+hover footprint for stamp placement. The palette uses the displayed
+16-column tile-ID grid; it does not assert a physical atlas layout.
+Bounds and hidden-layer feedback are advisory; the actual stamp retains
+the existing full atlas-identity and atomic paint guards. Local visual
+testing is pending, as are the hosted regression results for the latest
+increments.
 
 v0.1.61 adds single-layer rectangular selection/copy and reusable stamps
 (up to 4096 cells), mirroring cell order, optional skip-zero, full-fit

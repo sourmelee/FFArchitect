@@ -4,6 +4,14 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.62] - 2026-12-05
+
+### Added
+
+- Drag rectangular brushes directly from the displayed tileset palette.
+- Show a non-mutating stamp footprint on the map with bounds and layer feedback.
+- Add palette brush selection, exact slot identity and GUI regressions.
+
 ## [0.1.61] - 2026-12-05
 
 ### Added

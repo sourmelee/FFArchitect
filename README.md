@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.61**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.62**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Source safety gate:** Existing fixed-field edits and copied builds are enabled
 only when 103 core assets match the OBB documented by FFDeus for the reviewed
@@ -25,6 +25,13 @@ Copy activates Stamp; Ctrl+V returns to Stamp later. Click a top-left
 destination tile to paste repeatedly. Each stamp is one undo/redo step.
 Mirror X/Y reverses cell order, not the native graphics themselves; Skip
 empty leaves destination cells unchanged where the clipboard word is zero.
+
+Alternatively enable **Drag a rectangular palette brush** and drag over
+adjacent displayed palette tile IDs. This creates a stamp without copying
+an existing map region. The brush follows the displayed 16-column palette
+layout, which may differ from the physical atlas layout. The map shows a
+hover outline for the stamp footprint (red for bounds/hidden-layer issues;
+full tileset compatibility is checked on placement).
 
 Pasting requires the whole rectangle to fit and each used slot to match
 the original brush's decoded atlas identity, dimensions and tile size.

@@ -29,7 +29,7 @@ from .annotation_gui import edit_annotation, browse_annotations
 from .themes import apply_theme, THEMES
 from .map_overview import MapOverview
 from .map_tree import MapTree
-from .tile_brush import TileBrush, MAX_BRUSH_CELLS
+from .tile_brush import TileBrush, MAX_BRUSH_CELLS, palette_rectangle, palette_brush
 from .preferences import Workspace, default_path, load_workspace, save_workspace, window_size
 from .mask_dialog import open_mask
 from .project import Project, digest, event_offsets
@@ -960,6 +960,8 @@ class App(tk.Tk):
         self.rectangle_start = None
         self.tile_selection = None
         self.tile_brush = None
+        self.palette_drag = None
+        self.palette_brush_mode = tk.BooleanVar(value=False)
         self.brush_mirror_x = tk.BooleanVar(value=False)
         self.brush_mirror_y = tk.BooleanVar(value=False)
         self.brush_skip_empty = tk.BooleanVar(value=False)
@@ -1012,6 +1014,8 @@ class App(tk.Tk):
         for variable in (self.tile_tool, self.layer, self.slot):
             variable.trace_add("write", lambda *_: self.cancel_rectangle())
         self.layer.trace_add("write", lambda *_: self.clear_tile_selection())
+        self.slot.trace_add("write", lambda *_: self.cancel_palette_drag())
+        self.tile_tool.trace_add("write", lambda *_: self.canvas.delete("stamp-footprint"))
         self.protocol("WM_DELETE_WINDOW", self.close)
 
     def _ui(self):
@@ -1160,7 +1164,7 @@ class App(tk.Tk):
         self.canvas.bind("<Button-2>", lambda event: self.canvas.scan_mark(event.x, event.y))
         self.canvas.bind("<B2-Motion>", lambda event: self.canvas.scan_dragto(event.x, event.y, gain=1))
         self.canvas.bind("<Motion>", self.canvas_motion)
-        self.canvas.bind("<Leave>", lambda _: self.cursor.set(""))
+        self.canvas.bind("<Leave>", self.leave_map)
         self.canvas.bind("<MouseWheel>", self.scroll_map)
         self.canvas.bind("<Shift-MouseWheel>", self.scroll_map_horizontal)
         self.canvas.bind("<Button-4>", lambda _: self.canvas.yview_scroll(-3, "units"))
@@ -1204,7 +1208,11 @@ class App(tk.Tk):
                   wraplength=320).pack(anchor="w")
         self.palette_canvas = tk.Canvas(palette, width=256, height=256, background="#111")
         self.palette_canvas.pack(anchor="nw")
-        self.palette_canvas.bind("<Button-1>", self.choose_tile)
+        ttk.Checkbutton(palette, text="Drag a rectangular palette brush", variable=self.palette_brush_mode,
+                        command=self.cancel_palette_drag).pack(anchor="w", before=self.palette_canvas)
+        self.palette_canvas.bind("<Button-1>", self.palette_press)
+        self.palette_canvas.bind("<B1-Motion>", self.palette_motion)
+        self.palette_canvas.bind("<ButtonRelease-1>", self.palette_release)
         self.event_list = tk.Listbox(events, height=12, exportselection=False)
         self.event_list.pack(fill="x")
         self.event_list.bind("<<ListboxSelect>>", self.show_event)
@@ -1371,6 +1379,7 @@ class App(tk.Tk):
         self.message_windows.clear()
         self.project, self.path, self.current = project, path, None
         self.clear_tile_selection()
+        self.cancel_palette_drag()
         self.tile_brush = None
         self.brush_note.set("No tile clipboard")
         if self.tile_tool.get() == "Stamp":
@@ -1631,6 +1640,7 @@ class App(tk.Tk):
         previous_key = self.current.ref.key if self.current else None
         self.cancel_rectangle()
         self.clear_tile_selection()
+        self.cancel_palette_drag()
         try:
             m = self.project.map(self.map_keys[selection[0]])
             if m.info["w"] * m.info["h"] * self.tile_px ** 2 > 16_000_000:
@@ -1699,6 +1709,7 @@ class App(tk.Tk):
         return image, size
 
     def show_palette(self):
+        self.cancel_palette_drag()
         self.palette_canvas.delete("all")
         if not self.current:
             return
@@ -1719,6 +1730,46 @@ class App(tk.Tk):
             self.palette_canvas.create_image(0, 0, image=self.palette_photo, anchor="nw")
             self.highlight_tile()
         except (OSError, ValueError) as exc:
+            self.error(exc)
+
+    def cancel_palette_drag(self):
+        self.palette_drag = None
+        self.palette_canvas.delete("palette-brush-preview")
+
+    def palette_press(self, event):
+        if not self.palette_brush_mode.get():
+            self.choose_tile(event)
+            return
+        self.cancel_palette_drag()
+        if self.current and 0 <= event.x < 256 and 0 <= event.y < 256:
+            self.palette_drag = (self.current.ref.key, self.slot.get(),
+                                 (event.x // 16, event.y // 16))
+            self.palette_motion(event)
+
+    def palette_motion(self, event):
+        if self.palette_drag is None:
+            return
+        _, _, start = self.palette_drag
+        x0, y0, x1, y1 = palette_rectangle(start, (event.x // 16, event.y // 16))
+        self.palette_canvas.delete("palette-brush-preview")
+        self.palette_canvas.create_rectangle(x0*16, y0*16, (x1+1)*16-1, (y1+1)*16-1,
+                                             outline="#66e5ff", width=2,
+                                             tags="palette-brush-preview")
+
+    def palette_release(self, event):
+        if self.palette_drag is None:
+            return
+        key, slot, start = self.palette_drag
+        self.cancel_palette_drag()
+        if not self.current or key != self.current.ref.key or slot != self.slot.get():
+            return
+        try:
+            bounds = palette_rectangle(start, (event.x // 16, event.y // 16))
+            brush = palette_brush(int(slot), bounds, self.current.info, self.render_sheets)
+            self.tile_brush = brush
+            self.brush_note.set(f"Palette brush: {brush.width} × {brush.height} tiles (slot {slot})")
+            self.activate_stamp()
+        except (OSError, ValueError, KeyError) as exc:
             self.error(exc)
 
     def choose_tile(self, event):
@@ -1890,12 +1941,26 @@ class App(tk.Tk):
     def coords(self, event):
         return int(self.canvas.canvasx(event.x) // self.tile_px), int(self.canvas.canvasy(event.y) // self.tile_px)
 
+    def leave_map(self, _event=None):
+        self.cursor.set("")
+        self.canvas.delete("stamp-footprint")
+
     def canvas_motion(self, event):
+        self.canvas.delete("stamp-footprint")
         if not self.current:
             return
         x, y = self.coords(event)
         if 0 <= x < self.current.info["w"] and 0 <= y < self.current.info["h"]:
             self.cursor.set(f"Tile {x}, {y}")
+            if (self.tile_tool.get() == "Stamp" and self.tile_brush is not None
+                    and self.tabs.select() == str(self.palette_tab)):
+                brush = self.tile_brush
+                fits = x + brush.width <= self.current.info["w"] and y + brush.height <= self.current.info["h"]
+                visible = bool(self.layer.get()) and self.layer_visible(int(self.layer.get()))
+                px = self.tile_px
+                self.canvas.create_rectangle(x*px, y*px, (x+brush.width)*px, (y+brush.height)*px,
+                                             outline="#66e5ff" if fits and visible else "#ff6666",
+                                             dash=(4, 3), width=2, tags="stamp-footprint")
         else:
             self.cursor.set("")
 
@@ -2097,6 +2162,10 @@ class App(tk.Tk):
             self.error(exc)
 
     def escape_rectangle(self, _event=None):
+        if self.palette_drag is not None:
+            self.cancel_palette_drag()
+            self.status.set("Palette brush selection cancelled.")
+            return "break"
         if self.rectangle_start:
             self.cancel_rectangle()
             self.status.set("Rectangle cancelled.")
@@ -2108,6 +2177,8 @@ class App(tk.Tk):
 
     def change_tab(self, _event=None):
         self.cancel_rectangle()
+        self.cancel_palette_drag()
+        self.canvas.delete("stamp-footprint")
         self.clear_tile_selection()
         self.draw_event_markers()
 

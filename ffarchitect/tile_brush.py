@@ -30,6 +30,29 @@ def check_word(word, sheets):
             raise ValueError("Clipboard tile lies outside its tileset image")
 
 
+def palette_rectangle(start, end):
+    """Bounds in the displayed 16×16 tile-ID palette, not native atlas columns."""
+    x0, y0 = start
+    x1, y1 = end
+    x1 = max(0, min(15, x1))
+    y1 = max(0, min(15, y1))
+    if not (0 <= x0 < 16 and 0 <= y0 < 16):
+        raise ValueError("Palette selection must start inside the palette")
+    return min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)
+
+
+def palette_brush(slot, bounds, info, sheets):
+    if type(slot) is not int or slot not in (0, 1) or sheets.get(slot) is None:
+        raise ValueError("Select an available tileset slot")
+    x0, y0, x1, y1 = bounds
+    if not (0 <= x0 <= x1 < 16 and 0 <= y0 <= y1 < 16):
+        raise ValueError("Invalid palette selection bounds")
+    return TileBrush.capture(x1-x0+1, y1-y0+1,
+                             ((slot << 8) | (y*16+x)
+                              for y in range(y0, y1+1) for x in range(x0, x1+1)),
+                             info, sheets)
+
+
 @dataclass(frozen=True)
 class TileBrush:
     width: int

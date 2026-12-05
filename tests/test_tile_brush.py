@@ -1,7 +1,7 @@
 import unittest
 
 from PIL import Image
-from ffarchitect.tile_brush import TileBrush
+from ffarchitect.tile_brush import TileBrush, palette_rectangle, palette_brush
 
 
 class TileBrushTests(unittest.TestCase):
@@ -28,6 +28,16 @@ class TileBrushTests(unittest.TestCase):
             self.brush.changes(3, 3, self.info, self.sheets)
         with self.assertRaises(ValueError):
             self.brush.changes(-1, 0, self.info, self.sheets)
+
+    def test_palette_rectangle_reverse_drag_and_slot_identity(self):
+        self.assertEqual(palette_rectangle((2, 1), (-3, 0)), (0, 0, 2, 1))
+        brush = palette_brush(1, (1, 1, 2, 2), self.info, self.sheets)
+        self.assertEqual(brush.words, (273, 274, 289, 290))
+        self.assertEqual(brush.width, 2)
+        self.assertEqual(brush.height, 2)
+        self.assertEqual([slot for slot, identity in brush.identities], [1])
+        with self.assertRaises(ValueError):
+            palette_brush(1, (0, 0, 1, 1), self.info, {0: self.sheets[0]})
 
     def test_invalid_source_words_and_size(self):
         for words in ((512,), (True,), (256,), (1, 2)):

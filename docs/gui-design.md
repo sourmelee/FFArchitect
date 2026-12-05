@@ -47,3 +47,7 @@ v0.1.60 adds switchable list/gallery views for preview-enabled selectors, with p
 ## Tile clipboard
 
 v0.1.61 adds single-layer rectangle selection, copy and repeated stamps with optional mirror-order and skip-zero. Preserve exact encoded words and require full destination bounds and identical used-slot decoded atlas identity. Clipboard is editor-session only; no native project format change, multi-layer operations or structural authoring.
+
+## Palette brush
+
+v0.1.62 permits rectangular selection from the displayed tile-ID grid and a non-mutating stamp footprint. A valid-looking footprint is not runtime/atlas evidence; placement still checks exact slot identity and batch authorization.

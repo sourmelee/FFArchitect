@@ -2782,6 +2782,31 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(app.project.edits, {})
         self.assertEqual(app.undo_stack, [])
 
+    def test_palette_brush_and_stamp_footprint(self):
+        app = self.app
+        app.palette_brush_mode.set(True)
+        app.palette_press(SimpleNamespace(x=40, y=8))
+        app.palette_motion(SimpleNamespace(x=24, y=8))
+        self.assertTrue(app.palette_canvas.find_withtag("palette-brush-preview"))
+        app.palette_release(SimpleNamespace(x=24, y=8))
+        self.assertEqual(app.tile_brush.words, (1, 2))
+        self.assertEqual(app.tile_tool.get(), "Stamp")
+        self.assertFalse(app.palette_canvas.find_withtag("palette-brush-preview"))
+        app.canvas_motion(SimpleNamespace(x=8, y=24))
+        mark = app.canvas.find_withtag("stamp-footprint")
+        self.assertEqual(len(mark), 1)
+        self.assertEqual(app.canvas.itemcget(mark[0], "outline"), "#66e5ff")
+        app.canvas_motion(SimpleNamespace(x=24, y=24))
+        mark = app.canvas.find_withtag("stamp-footprint")
+        self.assertEqual(app.canvas.itemcget(mark[0], "outline"), "#ff6666")
+        app.leave_map()
+        self.assertFalse(app.canvas.find_withtag("stamp-footprint"))
+        app.palette_press(SimpleNamespace(x=24, y=8))
+        self.assertEqual(app.escape_rectangle(), "break")
+        app.palette_release(SimpleNamespace(x=40, y=8))
+        self.assertEqual(app.tile_brush.words, (1, 2))
+        self.assertEqual(app.project.edits, {})
+
     def test_tile_selection_copy_mirror_stamp_and_history(self):
         app = self.app
         app.tile_tool.set("Select")

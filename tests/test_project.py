@@ -28,7 +28,9 @@ from ffarchitect.appearance import validate_appearance
 from ffarchitect.mask_dialog import MaskDialog
 from ffarchitect.event_commands import WALK, command_fields, update_fields, validate_change
 from ffarchitect.graphics import Graphics
-from ffarchitect.project import Project, event_offsets, validate_movement
+from ffarchitect.project import Project, event_offsets, publish_directory, validate_movement
+from ffarchitect.validation import command_findings, edited_map_findings, introduced_command_findings
+from ffarchitect.android_versions import AndroidAssessment, assess_android
 
 
 def fixture(root: Path, width=2, height=2, tile_words=(1, 2, 3, 4), second_slot=False,
@@ -68,6 +70,10 @@ def message_fixture():
 
 class ProjectTests(unittest.TestCase):
     def setUp(self):
+        verifier = patch("ffarchitect.project.assess_android",
+                         return_value=AndroidAssessment("synthetic-test", True, "Synthetic fixture"))
+        verifier.start()
+        self.addCleanup(verifier.stop)
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
         self.source = self.root / "source"
@@ -313,6 +319,10 @@ class ProjectTests(unittest.TestCase):
         self.project.paint("0:0:7", 0, 0, 0, 5)
         index = self.source / "mpkh0.dat"
         index.write_bytes(index.read_bytes() + b"\x00")
+        with self.assertRaisesRegex(ValueError, "index changed"):
+            self.project.map("0:0:7")
+        with self.assertRaisesRegex(ValueError, "index changed"):
+            self.project.paint("0:0:7", 0, 0, 0, 6)
         with self.assertRaisesRegex(ValueError, "changed"):
             self.project.build(self.root / "built")
         self.assertFalse((self.root / "built").exists())
@@ -591,6 +601,120 @@ class ProjectTests(unittest.TestCase):
         validate_change(music, changed_music)
         with self.assertRaises(ValueError):
             update_fields(fade, {"Direction": 2})
+
+    def test_semantic_diagnostics_and_report_preserve_legacy_values(self):
+        fade = bytes.fromhex("2a 00 00 00 00 00 ff 00 01 01")
+        flash = bytes.fromhex("2b 00 00 00 00")
+        divide = struct.pack(">BBBhhhhhi", 3, 9, 0, 2, 3, 4, 0, 0, 0)
+        self.assertEqual(command_findings(divide)[0].code, "event.variable.zero_divisor")
+        indirect = bytearray(divide)
+        indirect[2] = 0x20
+        self.assertEqual(command_findings(indirect), ())
+        self.assertEqual(command_findings(bytes.fromhex("67 02 00 00 00"))[0].code,
+                         "event.key_wait.empty_mask")
+        source = self.root / "diagnostics"
+        fixture(source, packets=[fade, flash, divide])
+        project = Project(source)
+        changed = update_fields(fade, {"Fade duration (frames)": 0})
+        project.set_command("0:0:7", 0, 0, changed)
+        self.assertEqual(len(introduced_command_findings(fade, changed)), 1)
+        findings = edited_map_findings(project)
+        self.assertEqual([(f["block_index"], f["origin"]) for f in findings],
+                         [(0, "introduced"), (1, "preexisting"), (2, "preexisting")])
+        saved = self.root / "diagnostics.ffarchitect"
+        project.save(saved)
+        restored = Project.load(saved)
+        output = self.root / "diagnostics-build"
+        restored.build(output)
+        report = json.loads((output / "ffarchitect-compatibility.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["compatibility"], "unknown")
+        self.assertEqual(report["findings"], findings)
+        self.assertEqual(report["changed_files"][0]["file"], "mpk0_0.dat")
+        self.assertEqual(parse_android_event_pack((output / "mpk0_0.dat").read_bytes())["events"][0]["scripts"],
+                         [changed, flash, divide])
+        self.assertFalse((source / "ffarchitect-compatibility.json").exists())
+
+    def test_build_report_collision_fails_without_output(self):
+        (self.source / "ffarchitect-compatibility.json").write_text("keep", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "already contains"):
+            self.project.build(self.root / "failed-report-build")
+        self.assertFalse((self.root / "failed-report-build").exists())
+        self.assertEqual((self.source / "ffarchitect-compatibility.json").read_text(encoding="utf-8"), "keep")
+
+    def test_build_destination_created_during_build_is_not_replaced(self):
+        destination = self.root / "raced-build"
+        def race(staged, output):
+            output.mkdir()
+            publish_directory(staged, output)
+        with patch("ffarchitect.project.publish_directory", side_effect=race):
+            with self.assertRaises(OSError):
+                self.project.build(destination)
+        self.assertTrue(destination.is_dir())
+        self.assertEqual(list(destination.iterdir()), [])
+        self.assertFalse(any(self.root.glob(".ffarchitect-build-*")))
+
+    def test_edited_appearance_reports_known_ffseraph_discrepancies(self):
+        project = self.project
+        conditions = bytearray(31)
+        conditions[19:22] = b"\x01\x00\x02"
+        conditions[22:25] = b"\x01\x00\x00"
+        conditions[25:31] = b"\x01\x00\x00\x00\x1e\x01"
+        project.set_appearance("0:0:7", 0, bytes(conditions))
+        findings = edited_map_findings(project)
+        self.assertEqual({f["code"] for f in findings},
+                         {"ffseraph.appearance.item", "ffseraph.appearance.timer",
+                          "ffseraph.appearance.member_zero"})
+        self.assertTrue(all(f["origin"] == "introduced" and f["block_index"] is None for f in findings))
+
+    def test_unverified_source_is_inspection_only_and_legacy_edits_load(self):
+        project = self.project
+        project.paint("0:0:7", 0, 0, 0, 9)
+        saved = self.root / "legacy-read-only.ffarchitect"
+        project.save(saved)
+        unknown = AndroidAssessment(None, False, "Unverified Android release; inspection only")
+        with patch("ffarchitect.project.assess_android", return_value=unknown):
+            restored = Project.load(saved)
+            self.assertEqual(restored.effective_tile(restored.map("0:0:7"), 0, 0, 0), 9)
+            calls = (
+                lambda: restored.paint("0:0:7", 0, 0, 0, 3),
+                lambda: restored.paint_many("0:0:7", 0, [(0, 0, 3)]),
+                lambda: restored.fill("0:0:7", 0, 0, 0, 3),
+                lambda: restored.move_event("0:0:7", 0, 1, 1),
+                lambda: restored.set_trigger("0:0:7", 0, 2),
+                lambda: restored.set_command("0:0:7", 0, 0, b"\x57"),
+                lambda: restored.set_event_sprite("0:0:7", 0, 1, 0),
+                lambda: restored.set_appearance("0:0:7", 0, bytes(31)),
+                lambda: restored.set_movement("0:0:7", 0, (1, 1, 1, 1)),
+                lambda: restored.set_database_values("items", 1, {}),
+                lambda: restored.set_message(0, 0, ("x", "y")),
+                lambda: restored.load_database_edits({}, 10),
+                lambda: restored.load_message_edits({}, 10),
+                lambda: restored.build(self.root / "unknown-build"),
+            )
+            for operation in calls:
+                with self.subTest(operation=operation), self.assertRaisesRegex(ValueError, "inspection only"):
+                    operation()
+            self.assertFalse((self.root / "unknown-build").exists())
+            restored.save(self.root / "inspection-copy.ffarchitect")
+            self.assertEqual((self.source / "mpk0_0.dat").read_bytes(), self.original)
+
+    def test_default_assessment_never_recognizes_source_by_filename(self):
+        assessment = assess_android(self.source)
+        self.assertIsNone(assessment.release_id)
+        self.assertFalse(assessment.writable)
+        with patch("ffarchitect.project.assess_android", side_effect=assess_android):
+            unknown = Project(self.source)
+            self.assertEqual(unknown.map("0:0:7").raw, self.original)
+            with self.assertRaisesRegex(ValueError, "inspection only"):
+                unknown.paint("0:0:7", 0, 0, 0, 9)
+
+    def test_project_format_rejects_boolean_and_fractional_versions(self):
+        path = self.root / "malformed-version.ffarchitect"
+        for value in (True, 1.0, "1"):
+            path.write_text(json.dumps({"format": "ffarchitect", "version": value,
+                                        "source": str(self.source), "edits": {}}), encoding="utf-8")
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "Unsupported"):
+                Project.load(path)
 
     def test_expanded_commands_follow_fforacle_models_and_preserve_operands(self):
         memory = vm_vars.FieldMem()
@@ -1138,6 +1262,10 @@ class GraphicsTests(unittest.TestCase):
 
 class EditorTests(unittest.TestCase):
     def setUp(self):
+        verifier = patch("ffarchitect.project.assess_android",
+                         return_value=AndroidAssessment("synthetic-test", True, "Synthetic fixture"))
+        verifier.start()
+        self.addCleanup(verifier.stop)
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
         self.source = self.root / "source"
@@ -1343,6 +1471,42 @@ class EditorTests(unittest.TestCase):
             self.assertEqual(app.events[0]["scripts"][0][1:3], b"\x01\x07")
         finally:
             dialog.destroy()
+
+    def test_fade_dialog_requires_confirmation_for_new_stall(self):
+        source = self.root / "fade-warning"
+        fixture(source, packets=[bytes.fromhex("2a 00 00 00 00 00 ff 00 01 01")])
+        Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
+        app = self.app
+        app.set_project(Project(source))
+        app.maps.selection_set(0)
+        app.select_map()
+        app.event_list.selection_set(0)
+        dialog = CommandDialog(app, 0)
+        try:
+            dialog.blocks.selection_set(0)
+            dialog.show_block()
+            dialog.variables["Fade duration (frames)"][0].set("0")
+            with patch("ffarchitect.gui.messagebox.askyesno", return_value=False) as confirm:
+                dialog.apply()
+            confirm.assert_called_once()
+            self.assertEqual(app.events[0]["scripts"][0][-3:-1], b"\x00\x01")
+            with patch("ffarchitect.gui.messagebox.askyesno", return_value=True):
+                dialog.apply()
+            self.assertEqual(app.events[0]["scripts"][0][-3:-1], b"\x00\x00")
+            app.undo()
+            self.assertEqual(app.events[0]["scripts"][0][-3:-1], b"\x00\x01")
+        finally:
+            dialog.destroy()
+
+    def test_unknown_source_shows_inspection_only_and_blocks_build(self):
+        unknown = AndroidAssessment(None, False, "Unverified Android release; inspection only")
+        with patch("ffarchitect.project.assess_android", return_value=unknown):
+            self.app.set_project(Project(self.source))
+        self.assertIn("INSPECTION ONLY", self.app.compatibility_status.get())
+        with patch.object(self.app, "error") as error, patch("ffarchitect.gui.filedialog.asksaveasfilename") as choose:
+            self.app.build()
+        self.assertIn("inspection only", str(error.call_args.args[0]))
+        choose.assert_not_called()
 
     def test_command_dialog_named_item_picker_and_raw_id(self):
         source = self.root / "named-command"

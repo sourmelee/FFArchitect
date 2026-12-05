@@ -18,6 +18,7 @@ from ffarchitect.database_fields import FIELDS, TABLES, body_offset, field_value
 from ffarchitect.gui import App
 from ffarchitect.mask_dialog import MaskDialog
 from ffarchitect.project import Project
+from ffarchitect.android_versions import AndroidAssessment
 
 
 def boot_fixture():
@@ -45,6 +46,12 @@ def char_fixture():
 
 
 class DatabaseFieldTests(unittest.TestCase):
+    def setUp(self):
+        verifier = patch("ffarchitect.project.assess_android",
+                         return_value=AndroidAssessment("synthetic-test", True, "Synthetic fixture"))
+        verifier.start()
+        self.addCleanup(verifier.stop)
+
     def test_offsets_and_fixed_width_patches(self):
         boot = boot_fixture()
         chara = char_fixture()
@@ -102,7 +109,8 @@ class DatabaseFieldTests(unittest.TestCase):
 
     def test_batch_is_atomic_and_source_bound(self):
         class Project(DatabaseEdits):
-            pass
+            def _require_writable(self):
+                pass
 
         with tempfile.TemporaryDirectory() as temp:
             project = Project()

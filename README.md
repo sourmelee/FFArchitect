@@ -3,7 +3,15 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.23**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.24**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+
+**Inspection-only safety gate:** No Android release or extracted asset layout
+has yet been verified by the new version adapter. Opening folders and existing
+projects remains available, but edits and builds are disabled until an adapter
+is validated. Existing project changes remain readable and can be saved.
+The editing instructions below describe the existing controls when a verified
+adapter becomes available; they are not currently enabled for retail sources.
+See [compatibility](docs/compatibility.md).
 
 ## Prototype scope
 
@@ -150,6 +158,9 @@ python architect.py
 5. **Build folder** asks for a new, non-existing folder beside an existing
    parent. It copies the source, checks edited map, index and database hashes, and
    patches and rereads the copy. Existing output folders are never overwritten.
+   When a verified adapter permits builds, each output includes
+   `ffarchitect-compatibility.json`: changed-file hashes and sizes plus scoped
+   diagnostics, not a declaration of retail or FFSeraph compatibility.
 6. To inspect the result, select **Preview in FFSeraph** and locate a built
    `ffseraph_walk.exe`. This is a map explorer, not the running story or a
    validation of event behavior; it does not display event actors.
@@ -216,6 +227,10 @@ versions cannot open.
 The File and Edit menus expose Ctrl+O (open project), Ctrl+S (save),
 Ctrl+Z (undo) and Ctrl+Y (redo). When a text-entry control has focus, undo
 and redo remain with that control instead of changing the map.
+**Edit > Check edited maps...** identifies selected command hazards and known
+FFSeraph appearance differences in edited maps only. It does not check every
+map, database reference, dynamic command or runtime behavior. Newly introduced
+hazards request confirmation; older unusual values remain preserved.
 
 ## Possible future directions
 
@@ -242,3 +257,5 @@ python -m unittest discover -s tests -v
 
 The test runner also requires `FFORACLE_DIR` or the sibling `Python` checkout.
 GUI tests skip when a Tk display is unavailable.
+The CI workflow specifies Windows and Linux with a virtual display and an
+FFOracle revision; hosted execution has not yet been verified.

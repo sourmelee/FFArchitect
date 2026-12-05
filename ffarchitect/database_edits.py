@@ -21,6 +21,7 @@ def _field_index(table, offset):
 
 class DatabaseEdits:
     def load_database_edits(self, edits, version):
+        self._require_writable()
         if not isinstance(edits, dict) or (version < 5 and edits):
             raise ValueError("Invalid database edits")
         for filename, edit in edits.items():
@@ -71,6 +72,7 @@ class DatabaseEdits:
         return {i: field_value(data, table, ident, i) for i in range(len(FIELDS[table]))}
 
     def set_database_values(self, table, ident, values, expected_current=None, expected_hash=None):
+        self._require_writable()
         filename = source_file(table)
         if not isinstance(values, dict) or set(values) != set(range(len(FIELDS[table]))):
             raise ValueError("Database edit must contain all supported fields")

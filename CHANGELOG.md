@@ -4,6 +4,29 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.24] - 2026-12-05
+
+### Added
+
+- Add conservative Android-release assessment and an inspection-only gate for
+  unverified sources, while retaining access to historical project edits.
+- Report selected event hazards and known FFSeraph appearance discrepancies
+  in edited maps, with warnings for newly introduced command hazards.
+- Write a machine-readable compatibility report into each permitted build.
+- Add Windows and Linux test workflow definitions pinned to an FFOracle revision.
+
+### Changed
+
+- No Android release is currently verified for editing or export; extracted
+  folders remain inspectable until a release adapter is validated.
+
+### Fixed
+
+- Publish staged build folders atomically without replacing a destination
+  created concurrently on Windows or Linux.
+- Reject malformed project versions and detect changed map indexes before
+  reading or editing maps through stale offsets.
+
 ## [0.1.23] - 2026-12-05
 
 ### Added

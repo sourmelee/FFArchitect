@@ -22,6 +22,7 @@ from .graphics import Graphics, fit_image
 from .messages import message_slots
 from .mask_dialog import open_mask
 from .project import Project, digest, event_offsets
+from .validation import edited_map_findings, introduced_command_findings
 
 
 TRIGGER_LABELS = {
@@ -643,6 +644,12 @@ class CommandDialog(tk.Toplevel):
             new = update_fields(old, values)
             if new == old:
                 return
+            warnings = introduced_command_findings(old, new)
+            if warnings and not messagebox.askyesno(
+                    "Potential event problem",
+                    "\n\n".join(f.message for f in warnings) + "\n\nApply this change anyway?",
+                    parent=self):
+                return
             self.app.project.set_command(self.key, self.event_index, index, new,
                                          expected_hash=self.source_hash, expected_current=old)
             self.app.remember(("command", self.key, (self.event_index, index, self.source_hash), old, new))
@@ -667,6 +674,7 @@ class App(tk.Tk):
         self.built = None
         self.photos = []
         self.status = tk.StringVar(value="Open an extracted Android folder or an FFArchitect project.")
+        self.compatibility_status = tk.StringVar(value="No Android source selected")
         self.layer = tk.StringVar()
         self.slot = tk.StringVar(value="0")
         self.selected_tile = 1
@@ -712,6 +720,8 @@ class App(tk.Tk):
         edit_menu = tk.Menu(menu, tearoff=False)
         edit_menu.add_command(label="Undo", command=self.undo, accelerator="Ctrl+Z")
         edit_menu.add_command(label="Redo", command=self.redo, accelerator="Ctrl+Y")
+        edit_menu.add_separator()
+        edit_menu.add_command(label="Check edited maps...", command=self.check_edits)
         menu.add_cascade(label="Edit", menu=edit_menu)
         self.config(menu=menu)
         self.bind("<Control-o>", lambda _: self._shortcut(self.open_project))
@@ -731,6 +741,7 @@ class App(tk.Tk):
         footer = ttk.Frame(self, padding=4)
         footer.pack(side="bottom", fill="x")
         ttk.Label(footer, textvariable=self.status).pack(side="left")
+        ttk.Label(footer, textvariable=self.compatibility_status).pack(side="left", padx=12)
         ttk.Label(footer, textvariable=self.cursor).pack(side="right")
         panes = ttk.Panedwindow(self, orient="horizontal")
         panes.pack(fill="both", expand=True)
@@ -888,6 +899,9 @@ class App(tk.Tk):
             self.destroy()
 
     def set_project(self, project, path=None):
+        self.compatibility_status.set(
+            "Android source verified for editing" if project.android.writable
+            else "INSPECTION ONLY — Android release unverified")
         assets = AssetSource(raw_dir=str(project.source))
         context = DataContext(assets)
         map_labels = {}
@@ -1625,11 +1639,51 @@ class App(tk.Tk):
             return
         MovementDialog(self, index)
 
+    def check_edits(self):
+        if not self.project:
+            messagebox.showinfo("Check edited maps", "Open a project first.", parent=self)
+            return
+        try:
+            findings = edited_map_findings(self.project)
+            window = tk.Toplevel(self)
+            window.title("Edited map diagnostics")
+            window.geometry("720x450")
+            ttk.Label(window, text="Known command hazards and selected FFSeraph differences in edited maps only. "
+                      "This is not a full compatibility check.", wraplength=680).pack(anchor="w", padx=8, pady=8)
+            frame = ttk.Frame(window)
+            frame.pack(fill="both", expand=True, padx=8, pady=8)
+            text = tk.Text(frame, wrap="word")
+            scroll = ttk.Scrollbar(frame, orient="vertical", command=text.yview)
+            text.configure(yscrollcommand=scroll.set)
+            scroll.pack(side="right", fill="y")
+            text.pack(fill="both", expand=True)
+            result = "\n\n".join(
+                f"Map {f['map']}, event {f['event_id']} (index {f['event_index']}), "
+                f"{'appearance' if f['block_index'] is None else 'block ' + str(f['block_index'])}"
+                f" — {f['origin']}\n{f['message']}"
+                for f in findings) or "No known hazards found in edited maps."
+            self.set_text(text, result)
+        except (OSError, ValueError, KeyError) as exc:
+            self.error(exc)
+
     def build(self):
         if not self.project:
             return
+        if not self.project.android.writable:
+            self.error(ValueError(self.project.android.reason))
+            return
         if any(window.winfo_exists() and window.has_draft() for window in self.message_windows):
             messagebox.showinfo("Unapplied message", "Apply or discard message edits before building.", parent=self)
+            return
+        try:
+            introduced = [f for f in edited_map_findings(self.project) if f["origin"] == "introduced"]
+        except (OSError, ValueError, KeyError) as exc:
+            self.error(exc)
+            return
+        if introduced and not messagebox.askyesno(
+                "Potential event problems",
+                f"{len(introduced)} introduced warning(s) were found in edited maps. "
+                "Use Edit > Check edited maps for details. Build anyway?", parent=self):
             return
         path = filedialog.asksaveasfilename(parent=self, title="Name a NEW output folder")
         if path:

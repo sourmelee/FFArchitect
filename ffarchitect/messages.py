@@ -76,6 +76,7 @@ class MessageEdits:
         return tuple(self.message_edits.get(filename, {}).get("values", {}).get(str(ident), values))
 
     def set_message(self, bank, ident, values, expected_current=None, expected_hash=None):
+        self._require_writable()
         filename, data = self.message_source(bank)
         if expected_hash is not None and _digest(data) != expected_hash:
             raise ValueError(f"Source messages changed: {filename}")
@@ -102,6 +103,7 @@ class MessageEdits:
             self.message_edits.pop(filename, None)
 
     def load_message_edits(self, edits, version):
+        self._require_writable()
         if not isinstance(edits, dict) or (version < 7 and edits):
             raise ValueError("Invalid message edits")
         for filename, edit in edits.items():

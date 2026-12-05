@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.23** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.24** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -10,6 +10,17 @@ documented contracts and evidence govern original behavior; FFSeraph is the
 target runtime. FFSmith's baked formats are not FFSeraph's input contract.
 Do not include commercial assets, local projects, save files, or generated
 asset copies in the repository.
+
+Phase II decisions: Android only; FFSeraph is the sole reconstructed runtime;
+Tkinter remains; inspect other repositories read-only and seek separate
+authorization for upstream changes. Dual compatibility, retail-only, extended
+and standalone profiles are targets, not yet implemented. **No extracted
+source is presently accepted for editing or building**: the Android version
+assessment fails closed until an evidence-backed release/format adapter exists.
+Old projects load in inspection mode and may be saved without losing edits.
+The observed 1.1.9 application descriptor is not proof of any extracted
+folder's identity. Details and initial upstream requirements:
+`docs/compatibility.md`.
 
 Current functionality and user instructions are in [README.md](README.md).
 Map labels use the signed big-endian header name ID at chunk +6 and English
@@ -169,7 +180,7 @@ story behavior and are not rewritten in scripts.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -q`: 86 synthetic model/GUI tests
+- `python -m unittest discover -s tests -q`: 95 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - All 16 local story-message banks parsed and their English text matched
   FFOracle's bank reader without writing original assets. Synthetic edits were
@@ -227,8 +238,11 @@ Record validation and limitations separately from planned work.
 
 ## Next milestone
 
-Expand the categorized event editor and database forms incrementally from
-FFOracle's verified layouts. Inserting commands or changing their
+Validate a specific user-supplied Android release and its association with
+extracted assets before enabling any editor or export adapter. Extend scoped
+semantic diagnostics and compatibility profiles without implying that partial
+checks establish compatibility. Investigate lossless structural event and map
+serialization. Inserting commands or changing their
 packet sizes requires source-preserving encoding, map-pack/index resizing and
 branch-target handling; do not infer them from advisory opcode `fmt` strings.
 Prove behavior in FFSeraph where possible, and keep Android-device

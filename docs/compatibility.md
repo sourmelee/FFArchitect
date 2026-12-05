@@ -1,0 +1,61 @@
+# Android and FFSeraph compatibility
+
+Snapshot: 2026-12-05. This is an initial contract, not a compatibility claim.
+
+## Release assessment
+
+The local Android APKtool metadata identifies application version **1.1.9**,
+version code **119** (HIGH for that metadata). Its association with a selected
+extracted folder, other releases, formats, and runtime behavior is **unknown**.
+`ffarchitect/android_versions.py` records this observation without a matching
+fingerprint or writable features. No release is verified for writing; every
+source currently opens in inspection-only mode. Existing project overrides
+load and can be saved as project data, but editing and asset builds are denied.
+The application does not currently have a mechanism for users to bypass this.
+
+Future adapters must establish a trustworthy relationship between the user's
+application, source fingerprints and each editable structure; reject unknown
+or changed identities; specify applicable limits and formats; and include
+independently reproducible evidence. A filename or successful parse alone
+is insufficient. Other obtainable Android releases are research targets.
+
+## Current diagnostic coverage
+
+`ffarchitect/validation.py` provides stable finding codes and evidence for
+selected hazards in **edited map chunks only**. It distinguishes preexisting
+from introduced issues: nonpositive screen-fade and flash durations; an empty
+button-wait mask; direct literal division or remainder by zero; changed routes
+containing jump starts; and three FFSeraph appearance discrepancies.
+Indirect values, other maps, database references and most event semantics are
+not validated. A warning is not a proof that a particular event executes.
+
+The editor requests confirmation when a command edit introduces one of these
+hazards, and before building if edited maps contain introduced findings.
+Historical and unusual values remain loadable. Permitted builds generate
+`ffarchitect-compatibility.json` with findings, changed-file hashes and sizes,
+editor and FFOracle versions, and explicit unknown runtime/target status.
+No project profile is implemented and no output is advertised as dual-target.
+Build publication uses a no-replace atomic directory rename on Windows and
+Linux; other platforms fail explicitly rather than risk replacing an existing
+destination. Linux requires `renameat2` and filesystem support for
+`RENAME_NOREPLACE`.
+
+## FFSeraph discrepancies and upstream requirements
+
+At FFSeraph commit `84abf8f0319e043c15c7a511ad77600f305abbfe`,
+`src/field_runtime.cpp` `fieldEventAppears` throws for item and timer
+conditions and omits the original's final zero in party-member matching
+(HIGH: compare FFOracle `ffd/field/scheduler.py` `check_appear`). FFSeraph
+would need original-equivalent item/timer ownership and character-0 matching,
+plus regression vectors for true/false, boundary and absent-party cases,
+before these conditions can be treated as compatible. This repository does
+not modify FFSeraph. A gameplay testing/debug interface is also required;
+the existing map explorer is event-free and cannot verify events.
+
+## Verification
+
+Synthetic tests exercise diagnostics, source-bound project restoration,
+unchanged bytes, isolated builds and GUI warning confirmation. Build byte
+readback is structural verification, not original Android or FFSeraph gameplay.
+No retail device or full-story runtime test was performed for this milestone.
+The Windows/Linux workflow definition has not yet run on GitHub Actions.

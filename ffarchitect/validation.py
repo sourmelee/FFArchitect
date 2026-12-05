@@ -1,0 +1,99 @@
+"""Conservative semantic diagnostics for known event-command hazards."""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+
+
+@dataclass(frozen=True)
+class Finding:
+    code: str
+    severity: str
+    message: str
+    evidence: str
+
+
+def command_findings(packet: bytes) -> tuple[Finding, ...]:
+    if not packet:
+        return ()
+    op = packet[0]
+    evidence = "FFOracle docs/formats/events.md, Fade, flash and shake"
+    if op == 0x2a and len(packet) == 10 and int.from_bytes(packet[7:9], "big", signed=True) <= 0:
+        return (Finding("event.fade.nonpositive_duration", "warning",
+                        "A nonpositive screen-fade duration does not finish normally; waiting can stall the event.",
+                        evidence),)
+    if op == 0x2b and len(packet) == 5 and int.from_bytes(packet[4:5], "big", signed=True) <= 0:
+        return (Finding("event.flash.nonpositive_duration", "warning",
+                        "A nonpositive flash duration does not generate its completion trigger; the event can stall.",
+                        evidence),)
+    if op == 0x67 and len(packet) == 5 and packet[4] == 0:
+        return (Finding("event.key_wait.empty_mask", "warning",
+                        "No button can satisfy this wait; the event can stall.",
+                        "FFOracle ffd/field/scheduler.py, Scheduler.move_wait"),)
+    if (op == 0x03 and len(packet) == 17 and packet[1] in (9, 10)
+            and not packet[2] & 0x24 and int.from_bytes(packet[7:9], "big", signed=True) in (4, 5)
+            and int.from_bytes(packet[13:17], "big", signed=True) == 0):
+        return (Finding("event.variable.zero_divisor", "warning",
+                        "Division or remainder by zero returns zero in the reference model instead of performing arithmetic.",
+                        "FFOracle ffd/field/vm_vars.py, calculate and get_reference"),)
+    return ()
+
+
+def introduced_command_findings(before: bytes, after: bytes) -> tuple[Finding, ...]:
+    existing = {finding.code for finding in command_findings(before)}
+    findings = [finding for finding in command_findings(after) if finding.code not in existing]
+    if (before != after and len(before) >= 5 and len(after) == len(before)
+            and before[0] == after[0] == 0x68 and before[5:] != after[5:]
+            and any(value in (0x30, 0x32) for value in after[5:])):
+        findings.append(Finding(
+            "event.route.jump_lookahead", "warning",
+            "Changing a route containing a jump can alter its destination or timing.",
+            "FFSeraph src/field_motor.cpp, fieldJumpDestination",
+        ))
+    return tuple(findings)
+
+
+def appearance_findings(header: bytes) -> tuple[Finding, ...]:
+    evidence = "FFSeraph src/field_runtime.cpp, fieldEventAppears; FFOracle ffd/field/scheduler.py, check_appear"
+    findings = []
+    if header[28]:
+        findings.append(Finding("ffseraph.appearance.item", "warning",
+                                "FFSeraph's inspected implementation does not support item appearance conditions.",
+                                evidence))
+    if header[34]:
+        findings.append(Finding("ffseraph.appearance.timer", "warning",
+                                "FFSeraph's inspected implementation does not support timer appearance conditions.",
+                                evidence))
+    if header[31] and int.from_bytes(header[32:34], "big", signed=True) == 0:
+        findings.append(Finding("ffseraph.appearance.member_zero", "warning",
+                                "FFSeraph omits an original character-0 appearance matching case.", evidence))
+    return tuple(findings)
+
+
+def edited_map_findings(project) -> list[dict]:
+    """Inspect all commands in edited map chunks, without inferring dynamic references."""
+    from .project import command_offsets, event_offsets
+
+    findings = []
+    for key in sorted(project.edits):
+        m = project.map(key)
+        effective = project.effective_events(m)
+        for event_index, event_pos in enumerate(event_offsets(m.raw)):
+            event_id = int.from_bytes(m.raw[event_pos:event_pos + 2], "big")
+            original_appearance = {f.code for f in appearance_findings(m.raw[event_pos:event_pos + 63])}
+            for issue in appearance_findings(effective[event_pos:event_pos + 63]):
+                findings.append({**asdict(issue), "map": key, "event_index": event_index,
+                                 "event_id": event_id, "block_index": None,
+                                 "origin": "preexisting" if issue.code in original_appearance else "introduced"})
+            for block_index, (pos, length) in enumerate(command_offsets(m.raw, event_index)):
+                original = m.raw[pos:pos + length]
+                packet = effective[pos:pos + length]
+                introduced = {f.code for f in introduced_command_findings(original, packet)}
+                issues = list(command_findings(packet))
+                issues.extend(f for f in introduced_command_findings(original, packet)
+                              if f.code not in {issue.code for issue in issues})
+                for issue in issues:
+                    findings.append({**asdict(issue), "map": key, "event_index": event_index,
+                                     "event_id": event_id,
+                                     "block_index": block_index,
+                                     "origin": "introduced" if issue.code in introduced else "preexisting"})
+    return findings

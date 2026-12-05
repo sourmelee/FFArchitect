@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import hashlib
+import errno
 import json
 import os
 import re
 import shutil
 import stat
 import tempfile
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -15,9 +17,11 @@ from ffd.maps.android import parse_android_map_engine
 from ffd.maps.mobile import parse_mpkh_index
 
 from .database_edits import DatabaseEdits
+from .android_versions import assess_android
 from .appearance import validate_appearance
 from .event_commands import validate_change
 from .messages import MessageEdits
+from .validation import edited_map_findings
 
 
 SUPPORTED_TRIGGERS = frozenset(range(9))
@@ -25,6 +29,26 @@ SUPPORTED_TRIGGERS = frozenset(range(9))
 
 def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def publish_directory(staged: Path, destination: Path) -> None:
+    """Atomically publish without replacing even an empty destination directory."""
+    if os.name == "nt":
+        os.rename(staged, destination)
+        return
+    if not sys.platform.startswith("linux"):
+        raise OSError(errno.ENOTSUP, "Atomic no-replace directory publication is unavailable")
+    import ctypes
+    libc = ctypes.CDLL(None, use_errno=True)
+    try:
+        rename = libc.renameat2
+    except AttributeError as exc:
+        raise OSError(errno.ENOTSUP, "renameat2 is unavailable") from exc
+    rename.argtypes = (ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint)
+    rename.restype = ctypes.c_int
+    if rename(-100, os.fsencode(staged), -100, os.fsencode(destination), 1) != 0:
+        code = ctypes.get_errno()
+        raise OSError(code, os.strerror(code), str(destination))
 
 
 def checked_index(raw: bytes, name: str):
@@ -143,12 +167,23 @@ class Project(DatabaseEdits, MessageEdits):
         self.source = Path(source).resolve(strict=True)
         if not self.source.is_dir():
             raise ValueError("Choose an extracted Android asset directory")
+        self.android = assess_android(self.source)
+        self._loading = False
         self.maps = self._index()
         if not self.maps:
             raise ValueError("No map records found; select an extracted Android asset folder")
         self.edits: dict[str, dict] = {}
         self.database_edits: dict[str, dict] = {}
         self.message_edits: dict[str, dict] = {}
+
+    def _require_writable(self):
+        if self._loading:
+            return
+        current = assess_android(self.source)
+        if not current.writable:
+            raise ValueError(current.reason)
+        if current != self.android:
+            raise ValueError("Android source assessment changed since this project was opened")
 
     def _index(self) -> dict[str, MapRef]:
         result = {}
@@ -175,6 +210,8 @@ class Project(DatabaseEdits, MessageEdits):
 
     def map(self, key: str) -> MapData:
         ref = self.maps[key]
+        if digest((self.source / f"mpkh{ref.group}.dat").read_bytes()) != ref.index_hash:
+            raise ValueError(f"Source map index changed: {key}")
         with (self.source / ref.filename).open("rb") as stream:
             stream.seek(ref.offset)
             raw = stream.read(ref.size)
@@ -236,6 +273,7 @@ class Project(DatabaseEdits, MessageEdits):
             self.edits.pop(key, None)
 
     def paint(self, key: str, layer: int, x: int, y: int, tile: int) -> None:
+        self._require_writable()
         m = self.map(key)
         original = m.tile(layer, x, y)
         self._validate_tile(m, tile, original)
@@ -258,6 +296,7 @@ class Project(DatabaseEdits, MessageEdits):
             raise ValueError(f"Map has no tileset in slot {slot}")
 
     def _paint_many(self, m: MapData, layer: int, changes) -> list[tuple[int, int, int, int]]:
+        self._require_writable()
         edit = self._checked_edit(m)
         cells = edit["cells"].copy()
         applied = []
@@ -290,6 +329,7 @@ class Project(DatabaseEdits, MessageEdits):
 
     def fill(self, key: str, layer: int, x: int, y: int, tile: int,
              expected_hash: str | None = None) -> list[tuple[int, int, int, int]]:
+        self._require_writable()
         m = self.map(key)
         if expected_hash is not None and digest(m.raw) != expected_hash:
             raise ValueError("Source map changed since it was opened; select it again")
@@ -316,6 +356,7 @@ class Project(DatabaseEdits, MessageEdits):
         return self._paint_many(m, layer, changes)
 
     def set_trigger(self, key: str, event_index: int, trigger: int) -> None:
+        self._require_writable()
         if type(event_index) is not int or type(trigger) is not int:
             raise ValueError("Event index and trigger must be integers")
         m = self.map(key)
@@ -336,6 +377,7 @@ class Project(DatabaseEdits, MessageEdits):
         self._store_edit(key, edit)
 
     def move_event(self, key: str, event_index: int, x: int, y: int) -> None:
+        self._require_writable()
         if any(type(value) is not int for value in (event_index, x, y)):
             raise ValueError("Event index and coordinates must be integers")
         m = self.map(key)
@@ -361,6 +403,7 @@ class Project(DatabaseEdits, MessageEdits):
 
     def set_command(self, key: str, event_index: int, block_index: int, packet: bytes,
                     expected_hash: str | None = None, expected_current: bytes | None = None) -> None:
+        self._require_writable()
         m = self.map(key)
         if expected_hash is not None and digest(m.raw) != expected_hash:
             raise ValueError("Source map changed since it was opened; select it again")
@@ -383,6 +426,7 @@ class Project(DatabaseEdits, MessageEdits):
 
     def set_event_sprite(self, key: str, event_index: int, model: int, variant: int,
                          expected_hash: str | None = None, expected_current=None) -> None:
+        self._require_writable()
         if any(type(value) is not int for value in (event_index, model, variant)):
             raise ValueError("Event index, sprite ID and variant must be integers")
         m = self.map(key)
@@ -410,6 +454,7 @@ class Project(DatabaseEdits, MessageEdits):
 
     def set_appearance(self, key: str, event_index: int, data: bytes,
                        expected_hash: str | None = None, expected_current: bytes | None = None) -> None:
+        self._require_writable()
         m = self.map(key)
         if expected_hash is not None and digest(m.raw) != expected_hash:
             raise ValueError("Source map changed since it was opened; select it again")
@@ -432,6 +477,7 @@ class Project(DatabaseEdits, MessageEdits):
 
     def set_movement(self, key: str, event_index: int, values,
                      expected_hash: str | None = None, expected_current=None) -> None:
+        self._require_writable()
         m = self.map(key)
         if expected_hash is not None and digest(m.raw) != expected_hash:
             raise ValueError("Source map changed since it was opened; select it again")
@@ -513,11 +559,13 @@ class Project(DatabaseEdits, MessageEdits):
     @classmethod
     def load(cls, path: Path) -> "Project":
         data = json.loads(Path(path).read_text(encoding="utf-8"))
-        if not isinstance(data, dict) or data.get("format") != "ffarchitect" or data.get("version") not in range(1, 11):
+        if (not isinstance(data, dict) or data.get("format") != "ffarchitect"
+                or type(data.get("version")) is not int or data["version"] not in range(1, 11)):
             raise ValueError("Unsupported FFArchitect project format")
         if not isinstance(data.get("source"), str) or not isinstance(data.get("edits"), dict):
             raise ValueError("Invalid project source or edits")
         project = cls(Path(data["source"]))
+        project._loading = True
         for key, edit in data["edits"].items():
             if key not in project.maps or not isinstance(edit, dict) or not isinstance(edit.get("cells"), dict):
                 raise ValueError(f"Invalid map edit {key}")
@@ -592,9 +640,11 @@ class Project(DatabaseEdits, MessageEdits):
                 project.set_movement(key, int(event), values)
         project.load_database_edits(data.get("database_edits", {}), data["version"])
         project.load_message_edits(data.get("message_edits", {}), data["version"])
+        project._loading = False
         return project
 
     def build(self, destination: Path) -> None:
+        self._require_writable()
         destination = Path(destination).resolve()
         if destination.exists():
             raise ValueError("Build destination must not already exist")
@@ -608,12 +658,19 @@ class Project(DatabaseEdits, MessageEdits):
                 metadata = entry.lstat()
                 if entry.is_symlink() or getattr(metadata, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0):
                     raise ValueError("Source contains a symbolic link; use a regular extracted folder")
+        findings = edited_map_findings(self)
         with tempfile.TemporaryDirectory(prefix=".ffarchitect-build-", dir=destination.parent) as temp:
             staged = Path(temp) / "assets"
             shutil.copytree(self.source, staged)
+            report_path = staged / "ffarchitect-compatibility.json"
+            if report_path.exists():
+                raise ValueError("Source already contains ffarchitect-compatibility.json; cannot create build report")
             copied = Project(staged)
             copied.load_database_edits(self.database_edits, 5)
             copied.load_message_edits(self.message_edits, 7)
+            changed_files = sorted({self.maps[key].filename for key in self.edits}
+                                   | set(self.database_edits) | set(self.message_edits))
+            original_files = {filename: (staged / filename).read_bytes() for filename in changed_files}
             for key, edit in self.edits.items():
                 if key not in copied.maps:
                     raise ValueError(f"Map {key} is missing from copied source")
@@ -687,4 +744,28 @@ class Project(DatabaseEdits, MessageEdits):
                 path.write_bytes(data)
                 if path.read_bytes() != data:
                     raise OSError(f"Verification failed while writing messages {filename}")
-            os.rename(staged, destination)
+            from ffd import __version__ as oracle_version
+            from . import __version__
+            report = {
+                "format": "ffarchitect-compatibility-report/1",
+                "editor_version": __version__,
+                "project_format": 10,
+                "fforacle_version": oracle_version,
+                "fforacle_revision": None,
+                "android_version": self.android.release_id,
+                "ffseraph_version": None,
+                "project_profile": None,
+                "compatibility": "unknown",
+                "structural_verification": "edited output bytes reread; independent full-format verification not performed",
+                "semantic_verification": "partial",
+                "scope": "Known command hazards and selected FFSeraph appearance discrepancies in edited maps only; not a full project validation.",
+                "runtime_verification": "not performed",
+                "findings": findings,
+                "changed_files": [],
+            }
+            for filename in changed_files:
+                before, after = original_files[filename], (staged / filename).read_bytes()
+                report["changed_files"].append({"file": filename, "source_size": len(before),
+                    "output_size": len(after), "source_sha256": digest(before), "output_sha256": digest(after)})
+            report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+            publish_directory(staged, destination)

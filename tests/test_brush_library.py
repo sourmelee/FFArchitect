@@ -44,6 +44,7 @@ class BrushLibraryTests(unittest.TestCase):
         # A separate interpreter tests the actual platform OS lock, not a mock.
         child=(
             "import sys; from pathlib import Path; "
+            "sys.path[:0] = " + repr([str(p) for p in sys.path]) + "; "
             "from ffarchitect.brush_library import library_write_lock\n"
             "try:\n"
             "    with library_write_lock(Path(sys.argv[1])): pass\n"

@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.ffarchitect
+.ffarchitect-build-*/
+.ffarchitect-*.tmp
+/local/
+/build/
+/exports/
+*.obb
+*.apk
+*.sp
+*.jar
+*.ffsave

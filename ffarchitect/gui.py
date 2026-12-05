@@ -1,0 +1,437 @@
+"""Tk-based map editor and read-only retail-data inspector."""
+from __future__ import annotations
+
+import json
+import subprocess
+import tkinter as tk
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
+
+from PIL import Image, ImageTk
+from ffd.characters.parser import parse_chara_set_android
+from ffd.events.android import parse_android_event_pack
+from ffd.events.opcodes import disassemble_script_block
+from ffd.services.assets import AssetSource
+from ffd.services.tables import DataContext
+
+from . import __version__
+from .project import Project, digest
+
+
+class App(tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.title(f"FFArchitect {__version__} - prototype")
+        self.geometry("1380x850")
+        self.project = None
+        self.path = None
+        self.current = None
+        self.dirty = False
+        self.built = None
+        self.photos = []
+        self.status = tk.StringVar(value="Open an extracted Android folder or an FFArchitect project.")
+        self.layer = tk.StringVar()
+        self.slot = tk.StringVar(value="0")
+        self.selected_tile = 1
+        self._ui()
+        self.protocol("WM_DELETE_WINDOW", self.close)
+
+    def _ui(self):
+        bar = ttk.Frame(self, padding=4)
+        bar.pack(fill="x")
+        for label, fn in (("Open folder", self.open_folder), ("Open project", self.open_project),
+                          ("Save project", self.save_project), ("Build folder", self.build),
+                          ("Preview in FFSeraph", self.preview)):
+            ttk.Button(bar, text=label, command=fn).pack(side="left", padx=2)
+        ttk.Label(bar, textvariable=self.status).pack(side="left", padx=12)
+        panes = ttk.Panedwindow(self, orient="horizontal")
+        panes.pack(fill="both", expand=True)
+        left = ttk.Frame(panes, width=220)
+        center = ttk.Frame(panes)
+        right = ttk.Frame(panes, width=380)
+        panes.add(left, weight=1)
+        panes.add(center, weight=5)
+        panes.add(right, weight=2)
+        ttk.Label(left, text="Maps (story bank : pack : map)").pack(anchor="w")
+        self.filter = tk.StringVar()
+        entry = ttk.Entry(left, textvariable=self.filter)
+        entry.pack(fill="x")
+        self.filter.trace_add("write", lambda *_: self.fill_maps())
+        self.maps = tk.Listbox(left, exportselection=False)
+        self.maps.pack(fill="both", expand=True)
+        self.maps.bind("<<ListboxSelect>>", self.select_map)
+        controls = ttk.Frame(center)
+        controls.pack(fill="x")
+        ttk.Label(controls, text="Layer").pack(side="left")
+        self.layers = ttk.Combobox(controls, textvariable=self.layer, width=5, state="readonly")
+        self.layers.pack(side="left", padx=4)
+        ttk.Label(controls, text="Sheet slot").pack(side="left")
+        self.slots = ttk.Combobox(controls, textvariable=self.slot, values=("0", "1"), width=4, state="readonly")
+        self.slots.pack(side="left", padx=4)
+        self.slots.bind("<<ComboboxSelected>>", lambda _: self.show_palette())
+        ttk.Label(controls, text="Left-click or drag to paint; right-click to pick. Zero clears a tile.").pack(side="left", padx=8)
+        frame = ttk.Frame(center)
+        frame.pack(fill="both", expand=True)
+        self.canvas = tk.Canvas(frame, background="#252525")
+        ys = ttk.Scrollbar(frame, orient="vertical", command=self.canvas.yview)
+        xs = ttk.Scrollbar(frame, orient="horizontal", command=self.canvas.xview)
+        self.canvas.configure(yscrollcommand=ys.set, xscrollcommand=xs.set)
+        self.canvas.grid(row=0, column=0, sticky="nsew")
+        ys.grid(row=0, column=1, sticky="ns")
+        xs.grid(row=1, column=0, sticky="ew")
+        frame.rowconfigure(0, weight=1)
+        frame.columnconfigure(0, weight=1)
+        self.canvas.bind("<Button-1>", self.paint)
+        self.canvas.bind("<B1-Motion>", self.paint)
+        self.canvas.bind("<Button-3>", self.pick)
+        tabs = ttk.Notebook(right)
+        tabs.pack(fill="both", expand=True)
+        palette = ttk.Frame(tabs)
+        events = ttk.Frame(tabs)
+        database = ttk.Frame(tabs)
+        tabs.add(palette, text="Tiles")
+        tabs.add(events, text="Events (read-only)")
+        tabs.add(database, text="Database (read-only)")
+        self.tile_label = ttk.Label(palette, text="Select a map.")
+        self.tile_label.pack(anchor="w")
+        self.palette_canvas = tk.Canvas(palette, width=256, height=256, background="#111")
+        self.palette_canvas.pack(anchor="nw")
+        self.palette_canvas.bind("<Button-1>", self.choose_tile)
+        self.event_list = tk.Listbox(events, height=12, exportselection=False)
+        self.event_list.pack(fill="x")
+        self.event_list.bind("<<ListboxSelect>>", self.show_event)
+        self.event_text = tk.Text(events, wrap="word", height=25)
+        self.event_text.pack(fill="both", expand=True)
+        self.event_text.config(state="disabled")
+        self.table = tk.StringVar(value="jobs")
+        selector = ttk.Combobox(database, textvariable=self.table, state="readonly",
+                                values=("characters", "jobs", "items", "magic", "abilities", "commands", "monsters"))
+        selector.pack(fill="x")
+        selector.bind("<<ComboboxSelected>>", lambda _: self.show_table())
+        self.rows = tk.Listbox(database, height=12, exportselection=False)
+        self.rows.pack(fill="x")
+        self.rows.bind("<<ListboxSelect>>", self.show_row)
+        self.row_text = tk.Text(database, wrap="word")
+        self.row_text.pack(fill="both", expand=True)
+        self.row_text.config(state="disabled")
+
+    @staticmethod
+    def set_text(widget, text):
+        widget.config(state="normal")
+        widget.delete("1.0", "end")
+        widget.insert("end", text)
+        widget.config(state="disabled")
+
+    def error(self, exc):
+        messagebox.showerror("FFArchitect", str(exc), parent=self)
+
+    def can_discard(self):
+        return not self.dirty or messagebox.askyesno("Unsaved edits", "Discard unsaved project edits?", parent=self)
+
+    def close(self):
+        if self.can_discard():
+            self.destroy()
+
+    def set_project(self, project, path=None):
+        self.project, self.path, self.current = project, path, None
+        self.dirty, self.built = False, None
+        self.assets = AssetSource(raw_dir=str(project.source))
+        self.context = DataContext(self.assets)
+        self.canvas.delete("all")
+        self.event_list.delete(0, "end")
+        self.set_text(self.event_text, "")
+        self.palette_canvas.delete("all")
+        self.fill_maps()
+        self.show_table()
+        self.status.set(f"{len(project.maps)} map contexts; {len(project.edits)} edited maps")
+
+    def open_folder(self):
+        if not self.can_discard():
+            return
+        path = filedialog.askdirectory(parent=self, title="Select extracted Android assets")
+        if path:
+            try:
+                self.set_project(Project(Path(path)))
+            except (OSError, ValueError, KeyError) as exc:
+                self.error(exc)
+
+    def open_project(self):
+        if not self.can_discard():
+            return
+        path = filedialog.askopenfilename(parent=self, filetypes=[("FFArchitect project", "*.ffarchitect"), ("All files", "*")])
+        if path:
+            try:
+                self.set_project(Project.load(Path(path)), Path(path))
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                self.error(exc)
+
+    def save_project(self):
+        if not self.project:
+            return
+        path = self.path or filedialog.asksaveasfilename(parent=self, defaultextension=".ffarchitect",
+                                                         filetypes=[("FFArchitect project", "*.ffarchitect")])
+        if path:
+            try:
+                self.project.save(Path(path))
+                self.path, self.dirty = Path(path), False
+                self.status.set(f"Saved project: {self.path.name}")
+            except (OSError, ValueError) as exc:
+                self.error(exc)
+
+    def fill_maps(self):
+        self.maps.delete(0, "end")
+        if self.project:
+            term = self.filter.get().lower().strip()
+            self.map_keys = [key for key in self.project.maps if term in key.lower()]
+            for key in self.map_keys:
+                self.maps.insert("end", key)
+
+    def select_map(self, _event=None):
+        selection = self.maps.curselection()
+        if not selection:
+            return
+        try:
+            m = self.project.map(self.map_keys[selection[0]])
+            if m.info["w"] * m.info["h"] * 256 > 16_000_000:
+                raise ValueError("This map is too large for the prototype preview")
+            edit = self.project.edits.get(m.ref.key)
+            if edit and (digest(m.raw) != edit["chunk_hash"] or m.ref.index_hash != edit["index_hash"]):
+                raise ValueError("The source map changed since editing")
+            self.current = m
+            available = [str(i) for i, offset in enumerate(m.offsets) if offset is not None]
+            self.layers.configure(values=available)
+            self.layer.set(available[0] if available else "")
+            self.show_palette()
+            self.render_map()
+            self.load_events()
+            self.status.set(f"Map {m.ref.key} - {m.info['w']} x {m.info['h']} tiles")
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.current = None
+            self.error(exc)
+
+    def sheet(self, slot):
+        info = self.current.info
+        ident, variant = info[f"mc_id_slot{slot}"], info[f"variant_slot{slot}"]
+        if ident < 0:
+            return None
+        image = self.assets.image(f"mc{ident}_{variant}")
+        if image is None:
+            raise ValueError(f"Missing or invalid tileset mc{ident}_{variant}.dat/.png")
+        if image.width < 16 or image.height < 16:
+            raise ValueError(f"Invalid tileset dimensions for mc{ident}_{variant}")
+        size = 32 if image.width >= 512 else 16
+        return image, size
+
+    def show_palette(self):
+        self.palette_canvas.delete("all")
+        if not self.current:
+            return
+        try:
+            sheet = self.sheet(int(self.slot.get()))
+            if sheet is None:
+                self.tile_label.config(text="This map has no tileset in this slot.")
+                return
+            image, tile_size = sheet
+            columns = image.width // tile_size
+            palette = Image.new("RGBA", (256, 256), (0, 0, 0, 255))
+            for tile in range(256):
+                x, y = tile % columns * tile_size, tile // columns * tile_size
+                if y + tile_size <= image.height:
+                    part = image.crop((x, y, x + tile_size, y + tile_size)).resize((16, 16), Image.Resampling.NEAREST)
+                    palette.alpha_composite(part, ((tile % 16) * 16, (tile // 16) * 16))
+            self.palette_photo = ImageTk.PhotoImage(palette)
+            self.palette_canvas.create_image(0, 0, image=self.palette_photo, anchor="nw")
+            self.tile_label.config(text=f"Slot {self.slot.get()}, tile {self.selected_tile}; tile 0 / slot 0 clears")
+        except (OSError, ValueError) as exc:
+            self.error(exc)
+
+    def choose_tile(self, event):
+        if 0 <= event.x < 256 and 0 <= event.y < 256:
+            self.selected_tile = (event.y // 16) * 16 + event.x // 16
+            self.tile_label.config(text=f"Slot {self.slot.get()}, tile {self.selected_tile}; tile 0 / slot 0 clears")
+
+    def render_map(self):
+        m = self.current
+        width, height = m.info["w"], m.info["h"]
+        out = Image.new("RGBA", (width * 16, height * 16), (0, 0, 0, 255))
+        sheets = {}
+        for slot in (0, 1):
+            sheets[slot] = self.sheet(slot)
+        cache = {}
+        edits = self.project.edits.get(m.ref.key, {}).get("cells", {})
+        for layer, offset in enumerate(m.offsets):
+            if offset is None:
+                continue
+            for i in range(width * height):
+                word = edits.get(f"{layer}:{i % width}:{i // width}")
+                if word is None:
+                    word = int.from_bytes(m.raw[offset + i * 2:offset + i * 2 + 2], "little")
+                if word == 0:
+                    continue
+                slot, tile = word >> 8, word & 255
+                if slot not in sheets or sheets[slot] is None:
+                    raise ValueError(f"Map references unavailable sheet slot {slot}")
+                if word not in cache:
+                    image, size = sheets[slot]
+                    cols = image.width // size
+                    x, y = (tile % cols) * size, (tile // cols) * size
+                    if y + size > image.height:
+                        raise ValueError(f"Tile {tile} is outside sheet slot {slot}")
+                    cache[word] = image.crop((x, y, x + size, y + size)).resize((16, 16), Image.Resampling.NEAREST)
+                out.alpha_composite(cache[word], ((i % width) * 16, (i // width) * 16))
+        self.map_photo = ImageTk.PhotoImage(out)
+        self.map_image = out
+        self.tile_cache = cache
+        self.render_sheets = sheets
+        self.canvas.delete("all")
+        self.canvas.create_image(0, 0, image=self.map_photo, anchor="nw")
+        self.canvas.configure(scrollregion=(0, 0, width * 16, height * 16))
+
+    def redraw_cell(self, x, y):
+        m = self.current
+        image = Image.new("RGBA", (16, 16), (0, 0, 0, 255))
+        for layer, offset in enumerate(m.offsets):
+            if offset is None:
+                continue
+            word = self.project.effective_tile(m, layer, x, y)
+            if not word:
+                continue
+            if word not in self.tile_cache:
+                slot, tile = word >> 8, word & 255
+                sheet = self.render_sheets.get(slot)
+                if sheet is None:
+                    raise ValueError(f"Map references unavailable sheet slot {slot}")
+                atlas, size = sheet
+                cols = atlas.width // size
+                tx, ty = tile % cols * size, tile // cols * size
+                if ty + size > atlas.height:
+                    raise ValueError(f"Tile {tile} is outside sheet slot {slot}")
+                self.tile_cache[word] = atlas.crop((tx, ty, tx + size, ty + size)).resize((16, 16), Image.Resampling.NEAREST)
+            image.alpha_composite(self.tile_cache[word])
+        self.map_image.paste(image, (x * 16, y * 16))
+        self.map_photo.paste(self.map_image)
+
+    def coords(self, event):
+        return int(self.canvas.canvasx(event.x) // 16), int(self.canvas.canvasy(event.y) // 16)
+
+    def paint(self, event):
+        if not self.current or not self.layer.get():
+            return
+        x, y = self.coords(event)
+        if not (0 <= x < self.current.info["w"] and 0 <= y < self.current.info["h"]):
+            return
+        try:
+            slot = int(self.slot.get())
+            tile = (slot << 8) | self.selected_tile
+            if tile:
+                sheet = self.render_sheets.get(slot)
+                if sheet is None:
+                    raise ValueError(f"Map has no tileset in slot {slot}")
+                atlas, size = sheet
+                cols = atlas.width // size
+                if (self.selected_tile // cols + 1) * size > atlas.height:
+                    raise ValueError("Selected tile is outside the tileset image")
+            if self.project.effective_tile(self.current, int(self.layer.get()), x, y) == tile:
+                return
+            self.project.paint(self.current.ref.key, int(self.layer.get()), x, y, tile)
+            self.dirty, self.built = True, None
+            self.redraw_cell(x, y)
+            self.status.set(f"Edited {self.current.ref.key} layer {self.layer.get()} at {x},{y}")
+        except (OSError, ValueError) as exc:
+            self.error(exc)
+
+    def pick(self, event):
+        if not self.current or not self.layer.get():
+            return
+        try:
+            x, y = self.coords(event)
+            word = self.project.effective_tile(self.current, int(self.layer.get()), x, y)
+            if word >> 8 not in (0, 1):
+                raise ValueError("This tile uses an unsupported slot")
+            self.slot.set(str(word >> 8))
+            self.selected_tile = word & 255
+            self.show_palette()
+        except ValueError as exc:
+            self.error(exc)
+
+    def load_events(self):
+        self.event_list.delete(0, "end")
+        result = parse_android_event_pack(self.current.raw)
+        self.events = result["events"]
+        self.set_text(self.event_text, f"Event parse error: {result['parse_error']}" if result["parse_error"] else "")
+        for event in self.events:
+            h = event["header"]
+            self.event_list.insert("end", f"ID {event['event_id']} at {h[2]},{h[3]} - trigger {event['boot']}")
+
+    def show_event(self, _event=None):
+        if not self.event_list.curselection():
+            return
+        event = self.events[self.event_list.curselection()[0]]
+        h = event["header"]
+        text = (f"ID: {event['event_id']}\nPosition: {h[2]}, {h[3]}\n"
+                f"Rectangle: {h[4]} x {h[5]}\nType: {event['type']}\n"
+                f"Trigger: {event['boot']}\nSprite: {event['chara_img']}/{event['chara_var']}\n"
+                f"Appearance bytes: {h[9:40].hex(' ')}\n\n")
+        for i, script in enumerate(event["scripts"]):
+            packet = disassemble_script_block(script, version="android") if script else "(empty)"
+            text += f"{i}: {packet}\n"
+        self.set_text(self.event_text, text)
+
+    def show_table(self):
+        self.rows.delete(0, "end")
+        self.set_text(self.row_text, "")
+        if not self.project:
+            return
+        try:
+            if self.table.get() == "characters":
+                raw = self.assets.get("chara_set.dat")
+                if raw is None:
+                    raise ValueError("Missing chara_set.dat")
+                self.table_rows = parse_chara_set_android(raw)
+            else:
+                self.table_rows = self.context.rows(self.table.get())
+            for row in self.table_rows:
+                ident = row["id"] if isinstance(row, dict) else row.id
+                name = row["name"] if isinstance(row, dict) else row.name
+                self.rows.insert("end", f"{ident}: {name}")
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.error(exc)
+
+    def show_row(self, _event=None):
+        if not self.rows.curselection():
+            return
+        row = self.table_rows[self.rows.curselection()[0]]
+        data = row if isinstance(row, dict) else {"id": row.id, "name": row.name, "description": row.desc, **row.fields}
+        self.set_text(self.row_text, json.dumps(data, indent=2, ensure_ascii=False, default=str))
+
+    def build(self):
+        if not self.project:
+            return
+        path = filedialog.asksaveasfilename(parent=self, title="Name a NEW output folder")
+        if path:
+            try:
+                self.status.set("Copying and building assets...")
+                self.update_idletasks()
+                self.project.build(Path(path))
+                self.built = Path(path)
+                self.status.set(f"Built {self.built.name}; source files were not modified")
+            except (OSError, ValueError, KeyError) as exc:
+                self.status.set("Build failed; source files were not modified")
+                self.error(exc)
+
+    def preview(self):
+        if not self.built or not self.current:
+            messagebox.showinfo("FFArchitect", "Build the current edits and select a map first.", parent=self)
+            return
+        executable = filedialog.askopenfilename(parent=self, title="Select ffseraph_walk.exe",
+                                                filetypes=[("FFSeraph map preview", "*.exe"), ("All files", "*")])
+        if executable:
+            try:
+                subprocess.Popen([executable, str(self.built), "--map", self.current.ref.key, "--explore", "yes"])
+                self.status.set("Launched event-free FFSeraph map preview")
+            except OSError as exc:
+                self.error(exc)
+
+
+def main():
+    App().mainloop()

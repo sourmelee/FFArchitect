@@ -1,0 +1,232 @@
+"""Source-bound, fixed-size tile edits over Android map packs."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import stat
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+
+from ffd.maps.android import parse_android_map_engine
+from ffd.maps.mobile import parse_mpkh_index
+
+
+def digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def checked_index(raw: bytes, name: str):
+    if len(raw) < 8:
+        raise ValueError(f"Truncated map index {name}")
+    count_width, id_width, size_width, count = raw[4:8]
+    if any(width < 1 or width > 4 for width in (count_width, id_width, size_width)):
+        raise ValueError(f"Invalid field widths in map index {name}")
+    pos = 8
+    for _ in range(count):
+        if pos + count_width > len(raw):
+            raise ValueError(f"Truncated pack count in map index {name}")
+        entries = int.from_bytes(raw[pos:pos + count_width], "big")
+        pos += count_width + entries * (id_width + size_width)
+        if pos > len(raw):
+            raise ValueError(f"Truncated records in map index {name}")
+    return parse_mpkh_index(raw)
+
+
+@dataclass(frozen=True)
+class MapRef:
+    group: int
+    pack: int
+    map_id: int
+    offset: int
+    size: int
+    index_hash: str
+
+    @property
+    def key(self) -> str:
+        return f"{self.group}:{self.pack}:{self.map_id}"
+
+    @property
+    def filename(self) -> str:
+        return f"mpk{self.group}_{self.pack}.dat"
+
+
+@dataclass
+class MapData:
+    ref: MapRef
+    raw: bytes
+    info: dict
+    offsets: list[int | None]
+
+    def tile(self, layer: int, x: int, y: int) -> int:
+        offset = self.cell_offset(layer, x, y)
+        return int.from_bytes(self.raw[offset:offset + 2], "little")
+
+    def cell_offset(self, layer: int, x: int, y: int) -> int:
+        if not (0 <= layer < len(self.offsets)) or self.offsets[layer] is None:
+            raise ValueError("Selected layer has no tile plane")
+        if not (0 <= x < self.info["w"] and 0 <= y < self.info["h"]):
+            raise ValueError("Tile coordinate is outside the map")
+        return self.offsets[layer] + 2 * (y * self.info["w"] + x)
+
+
+class Project:
+    def __init__(self, source: Path):
+        self.source = Path(source).resolve(strict=True)
+        if not self.source.is_dir():
+            raise ValueError("Choose an extracted Android asset directory")
+        self.maps = self._index()
+        if not self.maps:
+            raise ValueError("No map records found; select an extracted Android asset folder")
+        self.edits: dict[str, dict] = {}
+
+    def _index(self) -> dict[str, MapRef]:
+        result = {}
+        for path in sorted(self.source.glob("mpkh*.dat")):
+            match = re.fullmatch(r"mpkh(\d+)\.dat", path.name)
+            if not match:
+                continue
+            group = int(match.group(1))
+            raw = path.read_bytes()
+            packs = checked_index(raw, path.name)
+            for pack, records in enumerate(packs):
+                pack_path = self.source / f"mpk{group}_{pack}.dat"
+                if records and not pack_path.is_file():
+                    raise ValueError(f"Missing map pack {pack_path.name}")
+                size = pack_path.stat().st_size if records else 0
+                for map_id, offset, length in records:
+                    if length <= 0 or offset + length > size:
+                        raise ValueError(f"Invalid map range in {path.name}, pack {pack}, map {map_id}")
+                    ref = MapRef(group, pack, map_id, offset, length, digest(raw))
+                    if ref.key in result:
+                        raise ValueError(f"Duplicate map identity {ref.key}")
+                    result[ref.key] = ref
+        return result
+
+    def map(self, key: str) -> MapData:
+        ref = self.maps[key]
+        with (self.source / ref.filename).open("rb") as stream:
+            stream.seek(ref.offset)
+            raw = stream.read(ref.size)
+        if len(raw) != ref.size:
+            raise ValueError(f"Truncated map {key}")
+        info = parse_android_map_engine(raw)
+        if not info or not (1 <= info["w"] <= 1024 and 1 <= info["h"] <= 1024):
+            raise ValueError(f"Map {key} has an unsupported header")
+        cells = info["w"] * info["h"]
+        if cells > 262144:
+            raise ValueError("Map is too large for the prototype")
+        pos = 26 + 7 * info["n_layers"]
+        event_start = int.from_bytes(raw[:4], "big") + 4
+        offsets = []
+        if event_start > len(raw):
+            raise ValueError(f"Map {key} has an invalid event offset")
+        for has_tiles, plane_a, plane_b in info["layer_flags"]:
+            offsets.append(pos if has_tiles else None)
+            if has_tiles:
+                pos += cells * (2 + bool(plane_a) + bool(plane_b))
+        if pos > event_start:
+            raise ValueError(f"Map {key} tile planes overlap the event section")
+        return MapData(ref, raw, info, offsets)
+
+    def paint(self, key: str, layer: int, x: int, y: int, tile: int) -> None:
+        if type(tile) is not int or not (0 <= tile <= 0x1ff):
+            raise ValueError("Tile must use sheet slot 0 or 1 and a byte-sized tile ID")
+        m = self.map(key)
+        slot = tile >> 8
+        if tile and m.info[f"mc_id_slot{slot}"] < 0:
+            raise ValueError(f"Map has no tileset in slot {slot}")
+        original = m.tile(layer, x, y)
+        edit = self.edits.get(key)
+        if edit and (edit["chunk_hash"] != digest(m.raw) or edit["index_hash"] != m.ref.index_hash):
+            raise ValueError(f"Source map {key} changed since it was edited")
+        if not edit:
+            edit = {"chunk_hash": digest(m.raw), "index_hash": m.ref.index_hash, "cells": {}}
+        cell = f"{layer}:{x}:{y}"
+        if tile == original:
+            edit["cells"].pop(cell, None)
+        else:
+            edit["cells"][cell] = tile
+        if edit["cells"]:
+            self.edits[key] = edit
+        else:
+            self.edits.pop(key, None)
+
+    def effective_tile(self, m: MapData, layer: int, x: int, y: int) -> int:
+        edit = self.edits.get(m.ref.key)
+        if edit and (edit["chunk_hash"] != digest(m.raw) or edit["index_hash"] != m.ref.index_hash):
+            raise ValueError(f"Source map {m.ref.key} changed since it was edited")
+        return edit["cells"].get(f"{layer}:{x}:{y}", m.tile(layer, x, y)) if edit else m.tile(layer, x, y)
+
+    def save(self, path: Path) -> None:
+        path = Path(path).resolve()
+        if path == self.source or self.source in path.parents:
+            raise ValueError("Save the project outside the original asset folder")
+        data = {"format": "ffarchitect", "version": 1, "source": str(self.source), "edits": self.edits}
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd, name = tempfile.mkstemp(prefix=".ffarchitect-", suffix=".tmp", dir=path.parent)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                json.dump(data, stream, indent=2, sort_keys=True)
+                stream.write("\n")
+            os.replace(name, path)
+        finally:
+            if os.path.exists(name):
+                os.unlink(name)
+
+    @classmethod
+    def load(cls, path: Path) -> "Project":
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or data.get("format") != "ffarchitect" or data.get("version") != 1:
+            raise ValueError("Unsupported FFArchitect project format")
+        if not isinstance(data.get("source"), str) or not isinstance(data.get("edits"), dict):
+            raise ValueError("Invalid project source or edits")
+        project = cls(Path(data["source"]))
+        for key, edit in data["edits"].items():
+            if key not in project.maps or not isinstance(edit, dict) or not isinstance(edit.get("cells"), dict):
+                raise ValueError(f"Invalid map edit {key}")
+            m = project.map(key)
+            if edit.get("chunk_hash") != digest(m.raw) or edit.get("index_hash") != m.ref.index_hash:
+                raise ValueError(f"Source map or index changed: {key}")
+            for cell, tile in edit["cells"].items():
+                if not re.fullmatch(r"\d+:\d+:\d+", cell):
+                    raise ValueError(f"Invalid cell {cell}")
+                layer, x, y = map(int, cell.split(":"))
+                project.paint(key, layer, x, y, tile)
+        return project
+
+    def build(self, destination: Path) -> None:
+        destination = Path(destination).resolve()
+        if destination.exists():
+            raise ValueError("Build destination must not already exist")
+        if destination == self.source or self.source in destination.parents or destination in self.source.parents:
+            raise ValueError("Build destination must be separate from the source folder")
+        if not destination.parent.is_dir():
+            raise ValueError("Build destination's parent folder does not exist")
+        for root, dirs, files in os.walk(self.source):
+            for name in dirs + files:
+                entry = Path(root) / name
+                metadata = entry.lstat()
+                if entry.is_symlink() or getattr(metadata, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0):
+                    raise ValueError("Source contains a symbolic link; use a regular extracted folder")
+        with tempfile.TemporaryDirectory(prefix=".ffarchitect-build-", dir=destination.parent) as temp:
+            staged = Path(temp) / "assets"
+            shutil.copytree(self.source, staged)
+            copied = Project(staged)
+            for key, edit in self.edits.items():
+                if key not in copied.maps:
+                    raise ValueError(f"Map {key} is missing from copied source")
+                m = copied.map(key)
+                if digest(m.raw) != edit["chunk_hash"] or m.ref.index_hash != edit["index_hash"]:
+                    raise ValueError(f"Source map or index changed: {key}")
+                path = staged / m.ref.filename
+                with path.open("r+b") as stream:
+                    for cell, tile in edit["cells"].items():
+                        layer, x, y = map(int, cell.split(":"))
+                        pos = m.cell_offset(layer, x, y)
+                        stream.seek(m.ref.offset + pos)
+                        stream.write(tile.to_bytes(2, "little"))
+            os.rename(staged, destination)

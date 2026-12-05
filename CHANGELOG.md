@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.16] - 2026-12-05
+
+### Added
+
+- Edit two switch and one variable appearance conditions on existing events,
+  preserving other condition types and supporting undo and copied builds.
+
 ## [0.1.15] - 2026-12-05
 
 ### Added

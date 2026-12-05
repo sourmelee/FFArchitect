@@ -15,6 +15,7 @@ from ffd.maps.android import parse_android_map_engine
 from ffd.maps.mobile import parse_mpkh_index
 
 from .database_edits import DatabaseEdits
+from .appearance import validate_appearance
 from .event_commands import validate_change
 from .messages import MessageEdits
 
@@ -209,10 +210,12 @@ class Project(DatabaseEdits, MessageEdits):
         if edit and (edit["chunk_hash"] != digest(m.raw) or edit["index_hash"] != m.ref.index_hash):
             raise ValueError(f"Source map {m.ref.key} changed since it was edited")
         return edit or {"chunk_hash": digest(m.raw), "index_hash": m.ref.index_hash,
-                        "cells": {}, "events": {}, "triggers": {}, "commands": {}, "sprites": {}}
+                        "cells": {}, "events": {}, "triggers": {}, "commands": {}, "sprites": {},
+                        "appearance": {}}
 
     def _store_edit(self, key: str, edit: dict) -> None:
-        if edit["cells"] or edit["events"] or edit["triggers"] or edit["commands"] or edit["sprites"]:
+        if (edit["cells"] or edit["events"] or edit["triggers"] or edit["commands"]
+                or edit["sprites"] or edit["appearance"]):
             self.edits[key] = edit
         else:
             self.edits.pop(key, None)
@@ -390,13 +393,35 @@ class Project(DatabaseEdits, MessageEdits):
             edit["sprites"][event] = [model, variant]
         self._store_edit(key, edit)
 
+    def set_appearance(self, key: str, event_index: int, data: bytes,
+                       expected_hash: str | None = None, expected_current: bytes | None = None) -> None:
+        m = self.map(key)
+        if expected_hash is not None and digest(m.raw) != expected_hash:
+            raise ValueError("Source map changed since it was opened; select it again")
+        offsets = event_offsets(m.raw)
+        if type(event_index) is not int or not 0 <= event_index < len(offsets):
+            raise ValueError("Event index is outside the map")
+        pos = offsets[event_index] + 9
+        original = m.raw[pos:pos + 19]
+        validate_appearance(original, data)
+        edit = self._checked_edit(m)
+        address = str(event_index)
+        current = bytes.fromhex(edit["appearance"][address]) if address in edit["appearance"] else original
+        if expected_current is not None and current != expected_current:
+            raise ValueError("Appearance conditions changed since the editor opened")
+        if data == original:
+            edit["appearance"].pop(address, None)
+        else:
+            edit["appearance"][address] = data.hex()
+        self._store_edit(key, edit)
+
     def effective_events(self, m: MapData) -> bytes:
         """Return a map chunk with only staged event properties applied."""
         edit = self.edits.get(m.ref.key)
         if not edit:
             return m.raw
         self._checked_edit(m)
-        if not edit["events"] and not edit["triggers"] and not edit["commands"] and not edit["sprites"]:
+        if not any(edit[key] for key in ("events", "triggers", "commands", "sprites", "appearance")):
             return m.raw
         raw = bytearray(m.raw)
         offsets = event_offsets(m.raw)
@@ -408,6 +433,11 @@ class Project(DatabaseEdits, MessageEdits):
         for event, (model, variant) in edit["sprites"].items():
             pos = offsets[int(event)] + 0x2b
             raw[pos:pos + 3] = model.to_bytes(2, "big") + bytes([variant])
+        for event, encoded in edit["appearance"].items():
+            pos = offsets[int(event)] + 9
+            data = bytes.fromhex(encoded)
+            validate_appearance(m.raw[pos:pos + 19], data)
+            raw[pos:pos + 19] = data
         for address, encoded in edit["commands"].items():
             event, block = map(int, address.split(":"))
             pos, length = command_offsets(m.raw, event)[block]
@@ -426,7 +456,7 @@ class Project(DatabaseEdits, MessageEdits):
         path = Path(path).resolve()
         if path == self.source or self.source in path.parents:
             raise ValueError("Save the project outside the original asset folder")
-        data = {"format": "ffarchitect", "version": 7, "source": str(self.source), "edits": self.edits,
+        data = {"format": "ffarchitect", "version": 8, "source": str(self.source), "edits": self.edits,
                 "database_edits": self.database_edits, "message_edits": self.message_edits}
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, name = tempfile.mkstemp(prefix=".ffarchitect-", suffix=".tmp", dir=path.parent)
@@ -442,7 +472,7 @@ class Project(DatabaseEdits, MessageEdits):
     @classmethod
     def load(cls, path: Path) -> "Project":
         data = json.loads(Path(path).read_text(encoding="utf-8"))
-        if not isinstance(data, dict) or data.get("format") != "ffarchitect" or data.get("version") not in (1, 2, 3, 4, 5, 6, 7):
+        if not isinstance(data, dict) or data.get("format") != "ffarchitect" or data.get("version") not in (1, 2, 3, 4, 5, 6, 7, 8):
             raise ValueError("Unsupported FFArchitect project format")
         if not isinstance(data.get("source"), str) or not isinstance(data.get("edits"), dict):
             raise ValueError("Invalid project source or edits")
@@ -496,6 +526,14 @@ class Project(DatabaseEdits, MessageEdits):
                 if not isinstance(sprite, list) or len(sprite) != 2:
                     raise ValueError(f"Invalid event sprite {event}")
                 project.set_event_sprite(key, int(event), *sprite)
+            appearance = edit.get("appearance", {})
+            if not isinstance(appearance, dict) or (data["version"] < 8 and appearance):
+                raise ValueError(f"Invalid event appearance edits for {key}")
+            for event, encoded in appearance.items():
+                if (not isinstance(event, str) or not re.fullmatch(r"\d+", event)
+                        or not isinstance(encoded, str) or not re.fullmatch(r"[0-9a-fA-F]{38}", encoded)):
+                    raise ValueError(f"Invalid event appearance data {event}")
+                project.set_appearance(key, int(event), bytes.fromhex(encoded))
         project.load_database_edits(data.get("database_edits", {}), data["version"])
         project.load_message_edits(data.get("message_edits", {}), data["version"])
         return project
@@ -535,7 +573,7 @@ class Project(DatabaseEdits, MessageEdits):
                         expected[pos:pos + 2] = tile.to_bytes(2, "little")
                         stream.seek(m.ref.offset + pos)
                         stream.write(tile.to_bytes(2, "little"))
-                    if edit["events"] or edit["triggers"] or edit["sprites"]:
+                    if edit["events"] or edit["triggers"] or edit["sprites"] or edit["appearance"]:
                         offsets = event_offsets(m.raw)
                         for event, coords in edit["events"].items():
                             pos = offsets[int(event)] + 2
@@ -553,6 +591,13 @@ class Project(DatabaseEdits, MessageEdits):
                             expected[pos:pos + 3] = sprite
                             stream.seek(m.ref.offset + pos)
                             stream.write(sprite)
+                        for event, encoded in edit["appearance"].items():
+                            pos = offsets[int(event)] + 9
+                            data = bytes.fromhex(encoded)
+                            validate_appearance(m.raw[pos:pos + 19], data)
+                            expected[pos:pos + 19] = data
+                            stream.seek(m.ref.offset + pos)
+                            stream.write(data)
                     for address, encoded in edit["commands"].items():
                         event, block = map(int, address.split(":"))
                         pos, length = command_offsets(m.raw, event)[block]

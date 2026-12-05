@@ -18,12 +18,13 @@ sys.path.insert(0, os.environ.get("FFORACLE_DIR", str(ROOT.parent / "Python")))
 from ffd.events.android import parse_android_event_pack
 from ffd.android_export.ffsmith_bake import _read_msg_bank
 from ffd.effects.archive import AnmRecord
-from ffd.field import dialog_ops, flow_ops, handover, party_data_ops, party_ops, progression_ops, scheduler_ops, vm_ops, vm_vars
+from ffd.field import dialog_ops, flow_ops, handover, party_data_ops, party_ops, progression_ops, scheduler, scheduler_ops, vm_ops, vm_vars
 from ffd.services.assets import AssetSource
 from ffd.services.tables import Row
 from PIL import Image
-from ffarchitect.gui import App, CommandDialog, MessageDialog, SpriteDialog
+from ffarchitect.gui import App, AppearanceDialog, CommandDialog, MessageDialog, SpriteDialog
 from ffarchitect.messages import message_slots
+from ffarchitect.appearance import validate_appearance
 from ffarchitect.event_commands import WALK, command_fields, update_fields, validate_change
 from ffarchitect.graphics import Graphics
 from ffarchitect.project import Project, event_offsets
@@ -126,6 +127,42 @@ class ProjectTests(unittest.TestCase):
         self.assertFalse((self.root / "failed-build").exists())
         with self.assertRaises(ValueError):
             message_slots(b"\x00\x01\x00\x02a")
+
+    def test_event_appearance_conditions_follow_model_and_preserve_other_bytes(self):
+        project = self.project
+        key = "0:0:7"
+        pos = event_offsets(self.original)[0]
+        original = self.original[pos + 9:pos + 28]
+        conditions = bytes.fromhex("01 01 00 07 01 00 00 00 00 00 01 02 00 03 00 00 00 05 04")
+        project.set_appearance(key, 0, conditions, expected_current=original)
+        m = project.map(key)
+        effective = project.effective_events(m)
+        machine = scheduler.Scheduler(vm_vars.FieldMem(), [], 0, lambda *_: None)
+        header = effective[pos:pos + 63]
+        self.assertFalse(machine.check_appear(header))
+        vm_vars.set_flag(machine.m, 1, 7, True)
+        vm_vars.set_variable(machine.m, 2, 3, 5)
+        self.assertTrue(machine.check_appear(header))
+        vm_vars.set_variable(machine.m, 2, 3, 4)
+        self.assertFalse(machine.check_appear(header))
+        with self.assertRaises(ValueError):
+            project.set_appearance(key, 0, conditions[:1] + b"\x09" + conditions[2:])
+        with self.assertRaises(ValueError):
+            project.set_appearance(key, 0, conditions[:12] + b"\x00\x20" + conditions[14:])
+        with self.assertRaises(ValueError):
+            validate_appearance(original, b"\x00\x01" + original[2:])
+        with self.assertRaisesRegex(ValueError, "changed"):
+            project.set_appearance(key, 0, conditions, expected_current=original)
+        saved = self.root / "appearance.ffarchitect"
+        project.save(saved)
+        restored = Project.load(saved)
+        output = self.root / "appearance-build"
+        restored.build(output)
+        built = (output / "mpk0_0.dat").read_bytes()
+        self.assertEqual(built[:pos + 9], self.original[:pos + 9])
+        self.assertEqual(built[pos + 9:pos + 28], conditions)
+        self.assertEqual(built[pos + 28:], self.original[pos + 28:])
+        self.assertEqual((self.source / "mpk0_0.dat").read_bytes(), self.original)
 
     def test_paint_save_reopen_build_preserves_other_bytes(self):
         m = self.project.map("0:0:7")
@@ -1255,6 +1292,32 @@ class EditorTests(unittest.TestCase):
             self.assertEqual(dialog.values(), ("slot14", "slot15"))
         finally:
             dialog.destroy()
+
+    def test_appearance_dialog_and_history(self):
+        app = self.app
+        app.event_list.selection_set(0)
+        dialog = AppearanceDialog(app, 0)
+        try:
+            _offset, enabled, variables, choice, _choices = dialog.groups[0]
+            enabled.set(True)
+            variables[0].set("1")
+            variables[1].set("7")
+            choice.set("1: On")
+            dialog.apply()
+            self.assertEqual(app.events[0]["header"][9:14], bytes.fromhex("01 01 00 07 01"))
+            app.undo()
+            self.assertEqual(app.events[0]["header"][9:14], bytes(5))
+            app.redo()
+            self.assertEqual(app.events[0]["header"][9:14], bytes.fromhex("01 01 00 07 01"))
+            dialog = AppearanceDialog(app, 0)
+            dialog.groups[0][1].set(False)
+            dialog.apply()
+            self.assertEqual(app.events[0]["header"][9:14], bytes(5))
+            app.undo()
+            self.assertEqual(app.events[0]["header"][9:14], bytes.fromhex("01 01 00 07 01"))
+        finally:
+            if dialog.winfo_exists():
+                dialog.destroy()
 
     def test_command_story_message_link_excludes_system_messages(self):
         source = self.root / "message-command"

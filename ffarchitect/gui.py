@@ -17,10 +17,10 @@ from ffd.text.system_message import parse_system_message_msd
 
 from . import __version__
 from .database import DatabaseBrowser, bind_form_scroll, choice_value, named_choices
-from .event_commands import CATEGORIES, category, command_fields, description, name, update_fields
+from .event_commands import CATEGORIES, COMPARISONS, category, command_fields, description, name, update_fields
 from .graphics import Graphics, fit_image
 from .messages import message_slots
-from .project import Project, digest
+from .project import Project, digest, event_offsets
 
 
 TRIGGER_LABELS = {
@@ -139,6 +139,106 @@ class MessageDialog(tk.Toplevel):
                 self.app.remember(("message", bank, (ident, source_hash), old, values))
                 self.loaded = (bank, ident, source_hash, values)
                 self.app.status.set(f"Edited message {bank}:{ident}")
+        except (OSError, ValueError, KeyError) as exc:
+            self.app.error(exc)
+
+
+class AppearanceDialog(tk.Toplevel):
+    def __init__(self, app, event_index):
+        super().__init__(app)
+        self.app, self.project, self.key, self.event_index = app, app.project, app.current.ref.key, event_index
+        self.source_hash = digest(app.current.raw)
+        pos = event_offsets(app.current.raw)[event_index] + 9
+        self.source = app.current.raw[pos:pos + 19]
+        self.original = app.events[event_index]["header"][9:28]
+        self.title(f"Event {app.events[event_index]['event_id']} appearance")
+        frame = ttk.Frame(self, padding=10)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text="All enabled conditions must match. Item, party and timer conditions "
+                  "are preserved and may also affect appearance. Changes can break story logic.",
+                  wraplength=560).pack(anchor="w", pady=(0, 8))
+        self.groups = []
+        for i, offset in enumerate((0, 5, 10)):
+            variable = i == 2
+            group = ttk.LabelFrame(frame, text="Variable condition" if variable else f"Switch condition {i + 1}")
+            group.pack(fill="x", pady=4)
+            enabled = tk.BooleanVar(value=bool(self.original[offset]))
+            ttk.Checkbutton(group, text="Require this condition", variable=enabled).grid(
+                row=0, column=0, columnspan=6, sticky="w")
+            fields = [
+                ("Bank", self.original[offset + 1], 0, 4 if variable else 5),
+                ("Number", int.from_bytes(self.original[offset + 2:offset + 4], "big", signed=True), 0, 511),
+            ]
+            if variable:
+                fields += [("Value", int.from_bytes(self.original[offset + 4:offset + 8], "big", signed=True),
+                            -2147483648, 2147483647)]
+            variables, widgets = [], []
+            for col, (label, value, minimum, maximum) in enumerate(fields):
+                ttk.Label(group, text=label).grid(row=1, column=2 * col, padx=4)
+                var = tk.StringVar(value=str(value))
+                control = ttk.Spinbox(group, textvariable=var, from_=minimum, to=maximum, width=12)
+                control.grid(row=1, column=2 * col + 1, padx=4, pady=4)
+                variables.append(var)
+                widgets.append(control)
+            choices = COMPARISONS if variable else ((0, "Off"), (1, "On"))
+            raw = self.original[offset + (8 if variable else 4)]
+            selected = raw if variable else int(bool(raw))
+            options = {f"{value}: {label}": value for value, label in choices}
+            if selected not in options.values():
+                options[f"{selected}: Original"] = selected
+            choice = tk.StringVar(value=next(label for label, value in options.items() if value == selected))
+            ttk.Label(group, text="Comparison" if variable else "Required state").grid(row=2, column=0, padx=4)
+            combo = ttk.Combobox(group, textvariable=choice, values=tuple(options), state="readonly", width=28)
+            combo.grid(row=2, column=1, columnspan=3, sticky="w", padx=4, pady=4)
+            widgets.append(combo)
+            def toggle(*_args, flag=enabled, controls=widgets):
+                for control in controls:
+                    control.configure(state=("readonly" if isinstance(control, ttk.Combobox) else "normal")
+                                      if flag.get() else "disabled")
+            enabled.trace_add("write", toggle)
+            toggle()
+            self.groups.append((offset, enabled, variables, choice, options))
+        row = ttk.Frame(frame)
+        row.pack(fill="x", pady=8)
+        ttk.Button(row, text="Cancel", command=self.destroy).pack(side="right", padx=4)
+        ttk.Button(row, text="Apply conditions", command=self.apply).pack(side="right")
+
+    def apply(self):
+        try:
+            if self.app.project is not self.project:
+                raise ValueError("Project changed since this dialog was opened")
+            result = bytearray(self.original)
+            for offset, enabled, variables, choice, options in self.groups:
+                size = 9 if offset == 10 else 5
+                if not enabled.get():
+                    result[offset:offset + size] = self.source[offset:offset + size]
+                    result[offset] = 0
+                    continue
+                result[offset] = self.original[offset] or 1
+                bank, index = (int(value.get()) for value in variables[:2])
+                if not 0 <= bank <= 255 or not -32768 <= index <= 32767:
+                    raise ValueError("Condition bank or number is outside its encoded range")
+                result[offset + 1] = bank
+                result[offset + 2:offset + 4] = index.to_bytes(2, "big", signed=True)
+                value = choice_value(choice.get(), options)
+                if size == 5:
+                    previous = self.original[offset + 4]
+                    result[offset + 4] = previous if bool(previous) == bool(value) else value
+                else:
+                    number = int(variables[2].get())
+                    if not -2147483648 <= number <= 2147483647:
+                        raise ValueError("Variable value must fit in a signed 32-bit integer")
+                    result[offset + 4:offset + 8] = number.to_bytes(4, "big", signed=True)
+                    result[offset + 8] = value
+            data = bytes(result)
+            self.project.set_appearance(self.key, self.event_index, data, expected_hash=self.source_hash,
+                                        expected_current=self.original)
+            if data != self.original:
+                self.app.remember(("appearance", self.key, (self.event_index, self.source_hash), self.original, data))
+                if self.app.current and self.app.current.ref.key == self.key:
+                    self.app.load_events(self.event_index)
+                self.app.status.set(f"Changed appearance conditions for event {self.event_index}")
+            self.destroy()
         except (OSError, ValueError, KeyError) as exc:
             self.app.error(exc)
 
@@ -606,6 +706,7 @@ class App(tk.Tk):
         ttk.Button(trigger_controls, text="Apply trigger", command=self.apply_trigger).pack(anchor="w", padx=4)
         ttk.Label(trigger_controls, text="Automatic and parallel events can repeat. Hit triggers require a character event. Changes may break story logic.",
                   wraplength=310).pack(anchor="w", padx=4, pady=4)
+        ttk.Button(events, text="Appearance conditions...", command=self.open_appearance).pack(anchor="w", pady=4)
         ttk.Button(events, text="Event commands...", command=self.open_commands).pack(anchor="w", pady=4)
         self.event_text = tk.Text(events, wrap="word", height=25)
         self.event_text.pack(fill="both", expand=True)
@@ -1137,6 +1238,9 @@ class App(tk.Tk):
             elif kind == "sprite":
                 self.project.set_event_sprite(key, location[0], *value, expected_hash=location[1],
                                               expected_current=new if reverse else old)
+            elif kind == "appearance":
+                self.project.set_appearance(key, location[0], value, expected_hash=location[1],
+                                            expected_current=new if reverse else old)
             elif kind == "database":
                 self.project.set_database_values(key, location[0], value,
                                                  expected_current=new if reverse else old, expected_hash=location[1])
@@ -1364,6 +1468,10 @@ class App(tk.Tk):
             messagebox.showinfo("FFArchitect", "Open an extracted folder or project first.", parent=self)
             return
         MessageDialog(self, self.current.ref.group if self.current else 0)
+
+    def open_appearance(self):
+        if self.current and self.event_list.curselection():
+            AppearanceDialog(self, self.event_list.curselection()[0])
 
     def build(self):
         if not self.project:

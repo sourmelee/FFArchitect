@@ -3,14 +3,15 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.15**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.16**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 ## Prototype scope
 
 - Browse indexed Android map contexts by English name or `story bank:pack:map`, view both
   tileset slots, select a layer and paint, fill or draw rectangles on existing
   tile cells. An optional grid helps align edits.
-- Inspect and move existing field events, change character-event sprites and start triggers, and edit
+- Inspect and move existing field events, change character-event sprites, start triggers and selected
+  appearance conditions, and edit
   supported operands of existing commands in a categorized command window.
 - Open the **Database** window for separate, searchable character, job, item,
   magic, ability, command and monster tabs with record details and available
@@ -25,7 +26,7 @@ Version **0.1.15**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 This is not yet a full RPG Maker-style editor. Only the command operands and
 database fields described below are editable. Creating, deleting or reordering
-events or commands, editing system text or other languages, appearance conditions, variable
+events or commands, editing system text or other languages, other appearance conditions, variable
 definitions, other database fields, map size, collision attributes, Android OBB packing
 and standalone original games are not supported. Rendering is
 an approximate static preview; animations, event sprites, terrain, collision,
@@ -79,6 +80,11 @@ python architect.py
    is displayed and preserved until changed. **Moving an event or changing its
    trigger can change or break story progression**; automatic and parallel events
    can repeat.
+   **Appearance conditions...** edits up to two switch conditions and one
+   variable comparison. All enabled conditions must match; existing item,
+   party and timer conditions are preserved and may also prevent appearance.
+   Switch and variable numbers use their raw bank and index, not project-wide
+   names. Original unsupported conditions stay unchanged unless replaced.
    Choose **Event commands...** to browse the event's existing blocks by
    category. Select a block to see its description, raw bytes and adjustable
    operands. Currently supported edits are message and yes/no message IDs,
@@ -113,7 +119,7 @@ python architect.py
    Command count, order, packet lengths and unlisted bytes are preserved;
    even supported changes can alter or break story progression.
    Undo/Redo operates per pencil tile, entire fill or rectangle, event move,
-   trigger, command, database form or message change; history is session-only.
+   trigger, appearance, command, database form or message change; history is session-only.
 4. **Save project** outside the source folder. The project records the local
    source path and hashes, not the original game data. Keep it private if
    its path or your changes are sensitive. Use File > Save project as to
@@ -175,8 +181,8 @@ other database names fall back to source names; map IDs remain searchable.
 Changing the source map or index after editing invalidates that edit. Start a
 new project against the intended source rather than applying a patch to a
 different version. Builds and original game files should remain outside Git;
-do not redistribute commercial assets. Projects in formats 1–6 can be
-opened; subsequent saves use project format version 7, which older FFArchitect
+do not redistribute commercial assets. Projects in formats 1–7 can be
+opened; subsequent saves use project format version 8, which older FFArchitect
 versions cannot open.
 
 The File and Edit menus expose Ctrl+O (open project), Ctrl+S (save),
@@ -191,7 +197,7 @@ the desired workflow, FFOracle's format evidence and FFSeraph support.
 - **Maps:** create or resize maps, edit collision and terrain, add map
   connections, copy selections and display event sprites and animation.
 - **Events:** create and delete events and commands; edit appearance
-  conditions, variables, other message types and the remaining command operands.
+  item/party/timer conditions, variables, other message types and the remaining command operands.
 - **Database:** add more fields, named choices and cross-record validation,
   and edit names, descriptions and related records.
 - **Assets:** preview, import and replace graphics, audio and text while

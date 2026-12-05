@@ -10,20 +10,20 @@ The reviewed core is associated with Android 1.1.9/code 119; the 103-file gate i
 
 ## Save, build and preview
 
-4. **Save project** outside the source folder. The project records the local
-source path and hashes, not the original game data. Keep it private if
-its path or your changes are sensitive. Use File > Save project as to
-create another project file. An asterisk in the title means unsaved edits.
-5. **Build folder** asks for a new, non-existing folder beside an existing
-parent. It copies the source, checks edited map, index and database hashes, and
-patches and rereads the copy. Existing output folders are never overwritten.
-For an authorized source, each output includes
-`ffarchitect-compatibility.json`: changed-file hashes and sizes plus scoped
-diagnostics for all indexed maps, not a declaration of retail or FFSeraph
-compatibility. If any indexed map cannot be inspected, the build fails.
-6. To inspect the result, select **Preview in FFSeraph** and locate a built
-`ffseraph_walk.exe`. This is a map explorer, not the running story or a
-validation of event behavior; it does not display event actors.
+1. **Save project** outside the source folder. The project records the local
+   source path and hashes, not the original game data. Keep it private if
+   its path or your changes are sensitive. Use File > Save project as to
+   create another project file. An asterisk in the title means unsaved edits.
+2. **Build folder** asks for a new, non-existing folder beside an existing
+   parent. It copies the source, checks edited map, index and database hashes, and
+   patches and rereads the copy. Existing output folders are never overwritten.
+   For an authorized source, each output includes
+   `ffarchitect-compatibility.json`: changed-file hashes and sizes plus scoped
+   diagnostics for all indexed maps, not a declaration of retail or FFSeraph
+   compatibility. If any indexed map cannot be inspected, the build fails.
+3. To inspect the result, select **Preview in FFSeraph** and locate a built
+   `ffseraph_walk.exe`. This is a map explorer, not the running story or a
+   validation of event behavior; it does not display event actors.
 
 Existing projects in formats 1–9 remain readable. Unannotated saves use project format 10; projects with annotations use format 11. Older FFArchitect versions may not open newer files. Changing source map, index or database bytes invalidates affected edits. Start a new project against a different source rather than forcing old edits onto it.
 

@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.34] - 2026-12-05
+
+### Added
+
+- Compare selected Android asset fingerprints across extracted folders without
+  inferring release identity or enabling writes.
+
 ## [0.1.33] - 2026-12-05
 
 ### Changed

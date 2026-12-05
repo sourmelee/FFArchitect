@@ -32,7 +32,7 @@ from ffarchitect.event_commands import WALK, command_fields, update_fields, vali
 from ffarchitect.graphics import Graphics
 from ffarchitect.project import Project, command_offsets, event_offsets, publish_directory, validate_movement
 from ffarchitect.validation import all_map_findings, command_findings, edited_map_findings, introduced_command_findings
-from ffarchitect.android_versions import AndroidAssessment, assess_android
+from ffarchitect.android_versions import AndroidAssessment, assess_android, compare_android_sources
 from ffarchitect.event_ir import decode_event_map
 from ffarchitect.event_references import event_call, local_branch_references
 from ffarchitect.map_pack_ir import decode_map_pack
@@ -113,6 +113,30 @@ class ProjectTests(unittest.TestCase):
         for bad_pack_index in (-1, 2, True):
             with self.assertRaises(ValueError):
                 decode_map_pack(index, pack, bad_pack_index)
+
+    def test_android_asset_comparison_reports_differences_missing_and_aliases(self):
+        left, right = self.root / "compare-left", self.root / "compare-right"
+        left.mkdir()
+        right.mkdir()
+        (left / "msg0.dat").write_bytes(b"same")
+        (right / "msg0.msd").write_bytes(b"same")
+        (left / "boot_data.dat").write_bytes(b"old")
+        (right / "boot_data.dat").write_bytes(b"new")
+        (left / "mpkh0.dat").write_bytes(b"index")
+        (right / "mpk1_0.dat").write_bytes(b"pack")
+        (left / "unrelated.dat").write_bytes(b"ignored")
+        compared = {item.asset: item for item in compare_android_sources(left, right)}
+        self.assertEqual({key: value.status for key, value in compared.items()},
+                         {"boot_data.dat": "different", "mpk1_0.dat": "missing-left",
+                          "mpkh0.dat": "missing-right", "msg0": "identical"})
+        self.assertEqual(compared["msg0"].left_sha256, compared["msg0"].right_sha256)
+        self.assertNotEqual(compared["boot_data.dat"].left_sha256, compared["boot_data.dat"].right_sha256)
+        (left / "msg0.msd").write_bytes(b"same")
+        with self.assertRaisesRegex(ValueError, "Ambiguous asset msg0"):
+            compare_android_sources(left, right)
+        (left / "msg0.msd").unlink()
+        with self.assertRaisesRegex(ValueError, "Not an asset folder"):
+            compare_android_sources(left, self.root / "missing")
 
     def test_all_map_diagnostics_include_unedited_maps_and_fail_explicitly(self):
         source = self.root / "all-maps"
@@ -1876,6 +1900,25 @@ class EditorTests(unittest.TestCase):
             frame = next(child for child in window.winfo_children() if child.winfo_class() == "TFrame")
             text = next(child for child in frame.winfo_children() if isinstance(child, tkinter.Text))
             self.assertIn("Map 0:0:7, event 9 (index 0), block 0 — preexisting", text.get("1.0", "end"))
+        finally:
+            window.destroy()
+
+    def test_android_asset_comparison_window_warns_against_version_claim(self):
+        other = self.root / "compare-gui"
+        fixture(other)
+        (other / "boot_data.dat").write_bytes(b"different asset")
+        app = self.app
+        with patch("ffarchitect.gui.filedialog.askdirectory", return_value=str(other)):
+            app.compare_android_assets()
+        window = next(child for child in app.winfo_children()
+                      if isinstance(child, tkinter.Toplevel)
+                      and child.title() == "Android asset fingerprint comparison")
+        try:
+            label = next(child for child in window.winfo_children() if child.winfo_class() == "TLabel")
+            self.assertIn("do not establish an Android release", label.cget("text"))
+            frame = next(child for child in window.winfo_children() if child.winfo_class() == "TFrame")
+            text = next(child for child in frame.winfo_children() if isinstance(child, tkinter.Text))
+            self.assertIn("database boot_data.dat: missing-left", text.get("1.0", "end"))
         finally:
             window.destroy()
 

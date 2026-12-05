@@ -16,6 +16,7 @@ from ffd.services.tables import DataContext
 from ffd.text.system_message import parse_system_message_msd
 
 from . import __version__
+from .android_versions import compare_android_sources
 from .database import DatabaseBrowser, bind_form_scroll, choice_value, named_choices
 from .event_commands import CATEGORIES, COMPARISONS, category, command_fields, description, name, update_fields
 from .event_references import event_call, local_branch_references
@@ -818,6 +819,7 @@ class App(tk.Tk):
         edit_menu.add_separator()
         edit_menu.add_command(label="Check edited maps...", command=self.check_edits)
         edit_menu.add_command(label="Check all map events...", command=self.check_all_maps)
+        edit_menu.add_command(label="Compare Android asset fingerprints...", command=self.compare_android_assets)
         menu.add_cascade(label="Edit", menu=edit_menu)
         self.config(menu=menu)
         self.bind("<Control-o>", lambda _: self._shortcut(self.open_project))
@@ -1748,6 +1750,40 @@ class App(tk.Tk):
 
     def check_all_maps(self):
         self.check_edits(all_maps=True)
+
+    def compare_android_assets(self):
+        if not self.project:
+            messagebox.showinfo("Compare Android assets", "Open an extracted folder or project first.", parent=self)
+            return
+        path = filedialog.askdirectory(parent=self, title="Select another extracted Android asset folder")
+        if not path:
+            return
+        try:
+            results = compare_android_sources(self.project.source, Path(path))
+            window = tk.Toplevel(self)
+            window.title("Android asset fingerprint comparison")
+            window.geometry("760x500")
+            ttk.Label(window, text="Compares map indexes, map packs, boot data and story/system messages by "
+                      "SHA-256. Matching files do not establish an Android release or runtime compatibility.",
+                      wraplength=720).pack(anchor="w", padx=8, pady=8)
+            frame = ttk.Frame(window)
+            frame.pack(fill="both", expand=True, padx=8, pady=8)
+            text = tk.Text(frame, wrap="word")
+            scroll = ttk.Scrollbar(frame, orient="vertical", command=text.yview)
+            text.configure(yscrollcommand=scroll.set)
+            scroll.pack(side="right", fill="y")
+            text.pack(fill="both", expand=True)
+            counts = {status: sum(item.status == status for item in results)
+                      for status in ("identical", "different", "missing-left", "missing-right")}
+            summary = ", ".join(f"{key}: {value}" for key, value in counts.items())
+            details = "\n".join(
+                f"{item.category} {item.asset}: {item.status}\n"
+                f"  current: {item.left_sha256 or 'missing'}\n"
+                f"  other: {item.right_sha256 or 'missing'}"
+                for item in sorted(results, key=lambda item: (item.status == "identical", item.asset)))
+            self.set_text(text, f"{summary}\n\n{details}")
+        except (OSError, ValueError) as exc:
+            self.error(exc)
 
     def check_edits(self, all_maps=False):
         scope = "all indexed maps" if all_maps else "edited maps"

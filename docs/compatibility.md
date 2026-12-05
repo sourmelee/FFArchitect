@@ -19,6 +19,34 @@ or changed identities; specify applicable limits and formats; and include
 independently reproducible evidence. A filename or successful parse alone
 is insufficient. Other obtainable Android releases are research targets.
 
+## Cross-collection fingerprint evidence
+
+The read-only fingerprint comparator (`compare_android_sources` in
+`ffarchitect/android_versions.py`, also in the Edit menu) hashes selected map
+indexes, map packs, `boot_data.dat` and story/system message banks. It compares
+`.dat` and `.msd` message names as aliases because FFOracle's proper-mode
+extraction renames these bytes without conversion (HIGH:
+`ffd/containers/obb.py` `MSD_BASENAMES`). Duplicate aliases are rejected.
+Graphics, audio, other assets, executable behavior and release identity are
+not compared; no writing capability follows from equality.
+
+On 2026-12-05, three local extracted collections were compared read-only.
+One is the previously studied collection; the other two have folder labels
+suggesting 1.2.0 and 1.0.1, respectively. Those labels do **not** establish
+their releases or association with an APK. Across all three, the 15 map indexes,
+70 map packs and `boot_data.dat` matched byte-for-byte (HIGH for those
+collections). Against the first collection, the 1.2.0-labeled collection
+matched all 16 story banks but differed in the system message bank; the
+1.0.1-labeled collection differed in all 16 story banks and the system bank
+(HIGH for those bytes). This demonstrates that matching maps and database
+files is not sufficient evidence for message-layout or version equivalence.
+
+To reproduce on legitimately supplied folders, open one in FFArchitect and
+select **Edit → Compare Android asset fingerprints**, then choose the other.
+The output includes per-file SHA-256 values and missing-file distinctions.
+The selected files may contain proprietary data; the tool never exports their
+contents.
+
 ## Current diagnostic coverage
 
 `ffarchitect/validation.py` provides stable finding codes and evidence for

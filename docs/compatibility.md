@@ -1,5 +1,7 @@
 # Android and FFSeraph compatibility
 
+[Documentation home](README.md) · [Projects and builds](projects-and-builds.md) · [Architecture](architecture.md)
+
 Snapshot: 2026-12-05. This is an initial contract, not a compatibility claim.
 
 ## Release assessment

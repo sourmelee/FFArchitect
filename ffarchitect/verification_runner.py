@@ -99,7 +99,7 @@ def check_tile_environment(config: TileRunConfig) -> dict:
     def verify(name, predicate, good, bad):
         try:
             passed = bool(predicate())
-            add(name, passed, good if passed else bad
+            add(name, passed, good if passed else bad)
         except (OSError, ValueError, KeyError) as exc:
             add(name, False, f"{bad}: {exc}")
 

@@ -4,6 +4,15 @@ Snapshot: 2026-12-05. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Command clipboard follow-up: existing supported commands can copy applied
+operands and paste a draft into an identical fixed-layout packet on the same
+project/map. Protected bytes, source identity and packet snapshots are checked;
+explicit branches/calls stay in the original event. Apply retains existing
+warnings, authorization and undo history. No structural changes or ID remapping.
+Added model and GUI regression tests; latest clipboard CI is pending. Previous
+teardown CI (47580730609) passed 234 tests per platform, though Windows theme
+warnings remain. Next: editor-only reusable command templates.
+
 Main follow-up: brush writes now use a persistent OS-locked sidecar across
 stale-content validation and atomic replacement. Merge f61f9ad passed all
 233 tests on Windows and Linux (CI 47580549703). Editor root destruction

@@ -23,7 +23,7 @@ The goal is to make the original game's maps, events, database and dialogue appr
 | Tiles and terrain | Native animation preview, chip properties, directional passage, battle-background and effect overlays |
 | Brushes | Session clipboard, rectangular palette brushes, reusable named single-layer brushes with compatibility checks |
 | Events | Existing event positions, triggers, selected appearance/movement settings and representative sprites |
-| Command editor | Supported fixed-layout operands, named selectors, command search, explicit branch graph, draft-only operand clipboard |
+| Command editor | Supported fixed-layout operands, named selectors, command search, explicit branch graph, draft-only operand clipboard, reusable timing/effect templates |
 | Database | Searchable character, job, item, magic, ability, command and monster records; selected numeric field editing |
 | Dialogue | Existing English story messages, global search and separate experimental new-record authoring |
 | Workspace | Light/dark/classic themes, editor-only names, notes, favorites and saved display preferences |
@@ -90,7 +90,7 @@ The project works with user-owned assets only; no commercial game data is suppli
 
 Version **0.1.73** is the current declared version, with additional unreleased work on main. The command clipboard and preceding changes passed **236 automated tests per platform** on Windows and Linux at [CI run 47581044644](https://github.com/sourmelee/FFArchitect/actions/runs/47581044644). Windows Tk theme warnings remain; passing tests do not establish retail visual or device compatibility.
 
-Next priorities include reusable command templates, brush management, further GUI improvements and evidence-gated structural authoring. Full map/event creation, palette animation, custom tileset metadata writing, standalone games and Android deployment are not current supported workflows.
+Next priorities include broader context-aware command templates, brush management, further GUI improvements and evidence-gated structural authoring. Full map/event creation, palette animation, custom tileset metadata writing, standalone games and Android deployment are not current supported workflows.
 
 ## Contributing
 

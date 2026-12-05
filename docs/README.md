@@ -1,0 +1,27 @@
+# FFArchitect documentation
+
+[Project home](../README.md) · [Changelog](../CHANGELOG.md)
+
+## Using FFArchitect
+
+| Guide | What it covers |
+| --- | --- |
+| [Getting started](getting-started.md) | Requirements, installation, first session, controls, workspace and troubleshooting |
+| [Map editor](map-editor.md) | Painting, layers, brushes, animations, native tile properties and overlays |
+| [Event editor](event-editor.md) | Events, commands, operand clipboard, navigation, graph, search and formations |
+| [Database and dialogue](database-and-dialogue.md) | Records, previews, English messages and experimental authoring |
+| [Projects, builds and verification](projects-and-builds.md) | Save/build workflows, source safety, CLI and evidence boundaries |
+
+## Development and research
+
+| Guide | What it covers |
+| --- | --- |
+| [Architecture](architecture.md) | Ecosystem, modules, source/write boundaries and preview architecture |
+| [Compatibility](compatibility.md) | Exact reviewed asset profile, fingerprints, diagnostics and runtime evidence |
+| [Verification](verification.md) | FFDeus probes, OBB repack and scoped scenario/checkpoint contracts |
+| [GUI design](gui-design.md) | Owner-approved design, current milestones and editor constraints |
+| [Roadmap](roadmap.md) | Current scope and evidence-gated future work |
+| [Contributing](../CONTRIBUTING.md) | Tests, evidence, change checklist and issue reporting |
+| [Handoff](../HANDOFF.md) | Detailed engineering history and next steps |
+
+Start with the user guides for day-to-day tasks. Consult the compatibility and verification documents before interpreting a build or runtime result. The handoff is a historical development record; earlier checkpoints are not necessarily the current implementation.

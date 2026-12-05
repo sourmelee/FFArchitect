@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.50**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.51**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Source safety gate:** Existing fixed-field edits and copied builds are enabled
 only when 103 core assets match the OBB documented by FFDeus for the reviewed
@@ -15,6 +15,18 @@ Character database edits additionally require the independently matched
 Details: [compatibility evidence](docs/compatibility.md).
 The editing instructions below apply to this exact matched core profile;
 other sources are inspection-only.
+
+## Verification runner
+
+Open **Verification → Run FFDeus tile regression** to reproduce the documented
+1.1.9-associated tile experiment from an independent test project. Supply the
+matched assets, original archive, prepared FFDeus environment, first-slot
+control replay and copied test saves. Choose a private output parent outside
+the input directories and checkouts. The runner builds and verifies the
+unchanged and edited OBBs, executes three bounded replays and checks frames
+1320 and 1550. A pass concerns this specific original-engine experiment only.
+The shareable summary excludes local paths and raw artifacts. See
+[verification details](docs/verification.md).
 
 ## Prototype scope
 

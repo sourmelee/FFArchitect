@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.51] - 2026-12-05
+
+### Added
+
+- Integrate the reviewed FFDeus three-run tile regression into a Tk verification window, including isolated OBB builds, background execution, bounded checkpoints and a minimal shareable JSON summary.
+- Add agent-independent repository instructions and synthetic orchestration and GUI tests.
+
 ## [0.1.50] - 2026-12-05
 
 ### Added

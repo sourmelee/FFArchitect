@@ -84,11 +84,25 @@ one operation. Undo/redo is atomic across layers and checks expected
 cell values. The native attribute/effect planes, events, and layer
 configuration are not copied.
 
-Multilayer brushes are currently session-only and restricted to the
-original map snapshot. Cross-map layer-role mapping, named persistent
-structures, and multilayer import/export require a separate format and
-compatibility design. Ordinary Copy and saved single-layer brushes
-continue to work as before. Switch projects to clear the clipboard.
+Multilayer brushes remain restricted to the original map snapshot.
+Ordinary Copy and saved single-layer brushes continue to work as before.
+Switch projects to clear the active clipboard.
+
+### Persistent structure library
+
+After copying visible layers, choose **Save brush** to name and categorize
+the structure, provided the capture had complete native chip metadata.
+**Structures...** opens a searchable library with composite base-frame
+thumbnails; **Delete structure...** removes an entry after confirmation,
+without changing the active clipboard or project. The bounded local
+`structures.json` library (128 entries, 2 MiB, 4096 cells per structure)
+is stored beside workspace preferences, separately from single-layer
+brushes. It uses exact map/chunk/index identity and per-plane atlas/chip
+fingerprints, and locked, atomic writes. Missing chip metadata leaves
+session-only capture available. Loading and stamping saved structures
+recheck native identity and graphics. No graphics, source paths or event
+records are stored in the library. Cross-map layer mapping, structure
+rename/duplicate and import/export are not implemented yet.
 
 ## Persistent brush library
 

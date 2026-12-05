@@ -18,7 +18,7 @@ from ffd.text.system_message import parse_system_message_msd
 from . import __version__
 from .android_versions import compare_android_sources
 from .database import DatabaseBrowser, bind_form_scroll, choice_value, named_choices
-from .event_commands import CATEGORIES, COMPARISONS, category, command_fields, description, name, update_fields
+from .event_commands import CATEGORIES, COMPARISONS, category, command_fields, description, name, update_fields, clipboard_operands
 from .event_references import event_call, incoming_local_branches, local_branch_references
 from .graphics import Graphics, fit_image, event_frame_geometry
 from .messages import message_slots
@@ -632,6 +632,8 @@ class CommandDialog(tk.Toplevel):
         navigation.pack(fill="x", padx=8)
         ttk.Button(navigation, text="Search all event commands...", command=self.search_commands).pack(side="left")
         ttk.Button(navigation, text="Branch graph...", command=self.open_flow_view).pack(side="left", padx=6)
+        ttk.Button(navigation, text="Copy operands", command=self.copy_operands).pack(side="left", padx=4)
+        ttk.Button(navigation, text="Paste operands", command=self.paste_operands).pack(side="left")
         block_frame = ttk.Frame(self)
         block_frame.pack(fill="x", padx=8, pady=4)
         self.blocks = tk.Listbox(block_frame, height=10, exportselection=False)
@@ -886,6 +888,61 @@ class CommandDialog(tk.Toplevel):
                          or (len(packet) == 6 and packet[0] == 0x3b and not packet[3] & 1))
         self.message_button.configure(state="normal" if story_message else "disabled")
 
+    def clipboard_packet(self):
+        if self.active_index is None:
+            raise ValueError("Select an existing command first")
+        if self.app.project is not self.project:
+            raise ValueError("Project changed; reopen the command editor")
+        m = self.project.map(self.key)
+        if digest(m.raw) != self.source_hash:
+            raise ValueError("Source map changed; reopen the command editor")
+        ir = self.project.inspect_event_map(self.key)
+        packets = tuple(packet.data for packet in ir.events[self.event_index].packets)
+        if packets != tuple(self.packets):
+            raise ValueError("Event commands changed; reopen the command editor")
+        return packets[self.active_index]
+
+    def copy_operands(self):
+        try:
+            packet = self.clipboard_packet()
+            if self.has_draft():
+                raise ValueError("Apply or discard the current draft before copying")
+            if not command_fields(packet):
+                raise ValueError("This command has no supported editable operands")
+            self.app.command_clipboard = (self.project, self.key, self.event_index,
+                                          self.source_hash, packet)
+            self.choice_notes.set(f"Copied applied operands: {name(packet)}")
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.app.error(exc)
+
+    def paste_operands(self):
+        try:
+            packet = self.clipboard_packet()
+            entry = self.app.command_clipboard
+            if entry is None:
+                raise ValueError("Copy command operands first")
+            project, key, event_index, source_hash, source = entry
+            if (project is not self.project or key != self.key
+                    or source_hash != self.source_hash):
+                raise ValueError("Clipboard operands are scoped to the original project and map")
+            # Block numbers and call context are not relocated across events.
+            if event_index != self.event_index and (
+                    local_branch_references(source) or event_call(source)
+                    or local_branch_references(packet) or event_call(packet)):
+                raise ValueError("Control-flow operands may only be pasted within the original event")
+            values = clipboard_operands(source, packet)
+            if set(values) != set(self.variables):
+                raise ValueError("Command form does not match the clipboard")
+            if not self.confirm_discard_draft():
+                return
+            for field, value in values.items():
+                variable, options = self.variables[field]
+                variable.set(next((label for label, number in (options or {}).items()
+                                   if number == value), str(value)))
+            self.choice_notes.set("Pasted draft only. IDs are not remapped; review, then Apply.")
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.app.error(exc)
+
     def open_flow_view(self):
         if self.app.project is not self.project:
             self.app.error(ValueError("Project changed; reopen the command editor"))
@@ -1113,6 +1170,7 @@ class App(tk.Tk):
         self.database_edit_windows = []
         self.message_windows = []
         self.command_windows = []
+        self.command_clipboard = None
         self.property_windows = []
         self.verification_window = None
         self.dialogue_window = None
@@ -1545,6 +1603,7 @@ class App(tk.Tk):
         self.tile_animation.animations = {}
         self.animation_note.set("Select a map to inspect animated tiles")
         self.project, self.path, self.current = project, path, None
+        self.command_clipboard = None
         self.clear_tile_selection()
         self.cancel_palette_drag()
         self.tile_brush = None

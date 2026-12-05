@@ -1,5 +1,9 @@
 # Owner-approved GUI design
 
+[Documentation home](README.md) · [Roadmap](roadmap.md) · [Architecture](architecture.md)
+
+This is the design contract and historical implementation record, not a list of fully shipped features. Consult the user guides for current workflows.
+
 Accepted 2026-12-05. Keep Tkinter and the existing Android/FFSeraph scope.
 
 1. Hybrid of RPG Maker 2000/2003, XP, VX Ace and MV/MZ: approachable traditional layout, contemporary search and tooling.
@@ -71,3 +75,12 @@ v0.1.68 exposes base chip properties and per-cell flag overrides without mutatin
 ## Terrain overlays
 
 v0.1.69 adds read-only selected-layer overlays for map-only cardinal passage, native chip battle-background categories and effect flags. Use the flag_b effect plane after optional flag_a attributes. Preserve unresolved values and distinguish static map passage from runtime actor/motor/event collision.
+
+## Current follow-ups
+
+- v0.1.70–0.1.72: immutable tile snapshots, dirty animation chunks and incremental overlay refresh; no weakened source validation.
+- v0.1.73 and subsequent main commits: named persistent brushes with exact atlas/metadata identity and concurrent-write protection.
+- Unreleased: copy applied command operands and paste into a compatible draft within the same project/map; do not change native packet structure or relocate control-flow targets.
+- Unreleased: centralized preview shutdown; Windows theme warnings still require investigation.
+
+See the [map editor](map-editor.md), [event editor](event-editor.md) and [roadmap](roadmap.md) for user-visible behavior and remaining work.

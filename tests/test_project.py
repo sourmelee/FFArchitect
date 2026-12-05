@@ -34,7 +34,7 @@ from ffarchitect.project import Project, command_offsets, event_offsets, publish
 from ffarchitect.validation import all_map_findings, command_findings, edited_map_findings, introduced_command_findings
 from ffarchitect.android_versions import AndroidAssessment, assess_android, compare_android_sources
 from ffarchitect.event_ir import decode_event_map
-from ffarchitect.event_references import event_call, local_branch_references
+from ffarchitect.event_references import event_call, incoming_local_branches, local_branch_references
 from ffarchitect.map_pack_ir import decode_map_pack
 
 
@@ -966,6 +966,15 @@ class ProjectTests(unittest.TestCase):
         for packet in (b"", b"\xee\x00\x02", b"\x3f\x00", b"\x40\x00",
                        b"\x40\x02\x00\x01", b"\x3c\x00\x01"):
             self.assertEqual(local_branch_references(packet), ())
+
+    def test_incoming_branches_report_only_explicit_recognized_references(self):
+        packets = (bytes.fromhex("3f 00 02"), bytes.fromhex("40 03 00 02 00 02 ff ff"),
+                   bytes.fromhex("57"), bytes.fromhex("3f 00"))
+        refs = incoming_local_branches(packets, 2)
+        self.assertEqual([(r.source_block, r.reference.kind, r.reference.operand_offset) for r in refs],
+                         [(0, "jump", 1), (1, "random choice", 2), (1, "random choice", 4)])
+        self.assertEqual(incoming_local_branches(packets, 0), ())
+        self.assertEqual(incoming_local_branches(packets, -1)[0].source_block, 1)
 
     def test_event_call_operands_match_fforacle_for_direct_and_indirect_values(self):
         for mask in (0, 1, 2, 3, 0x83):
@@ -1972,6 +1981,43 @@ class EditorTests(unittest.TestCase):
             with patch("ffarchitect.gui.messagebox.askyesno", return_value=True):
                 dialog.go_to_branch()
             self.assertEqual(dialog.indices[dialog.blocks.curselection()[0]], 1)
+        finally:
+            dialog.destroy()
+
+    def test_incoming_branch_navigation_guards_drafts_and_stale_snapshots(self):
+        source = self.root / "incoming-navigation"
+        packets = [bytes.fromhex("3f 00 02"), bytes.fromhex("3b 00 01 00 00 02"),
+                   bytes.fromhex("2b 00 00 00 01")]
+        fixture(source, packets=packets)
+        Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
+        app = self.app
+        app.set_project(Project(source))
+        app.maps.selection_set(0)
+        app.select_map()
+        app.event_list.selection_set(0)
+        dialog = CommandDialog(app, 0)
+        try:
+            dialog.filter("Screen")
+            dialog.blocks.selection_set(0)
+            dialog.show_block()
+            self.assertEqual([r.source_block for r in dialog.incoming_refs], [0, 1])
+            self.assertIn("Fallthrough and other references are not included", dialog.details.get("1.0", "end"))
+            dialog.variables["Duration (two frames per unit)"][0].set("2")
+            dialog.incoming_choice.current(1)
+            with patch("ffarchitect.gui.messagebox.askyesno", return_value=False):
+                dialog.go_to_incoming()
+            self.assertEqual(dialog.variables["Duration (two frames per unit)"][0].get(), "2")
+            with patch("ffarchitect.gui.messagebox.askyesno", return_value=True):
+                dialog.go_to_incoming()
+            self.assertEqual(dialog.indices[dialog.blocks.curselection()[0]], 1)
+            dialog.filter("Screen")
+            dialog.blocks.selection_set(0)
+            dialog.show_block()
+            app.project.set_command("0:0:7", 0, 2, update_fields(packets[2], {"Red": 5}))
+            with patch.object(app, "error") as error:
+                dialog.go_to_incoming()
+            self.assertIn("changed since", str(error.call_args.args[0]))
+            self.assertEqual(dialog.active_index, 2)
         finally:
             dialog.destroy()
 

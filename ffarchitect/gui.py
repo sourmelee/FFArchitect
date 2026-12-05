@@ -19,7 +19,7 @@ from . import __version__
 from .android_versions import compare_android_sources
 from .database import DatabaseBrowser, bind_form_scroll, choice_value, named_choices
 from .event_commands import CATEGORIES, COMPARISONS, category, command_fields, description, name, update_fields
-from .event_references import event_call, local_branch_references
+from .event_references import event_call, incoming_local_branches, local_branch_references
 from .graphics import Graphics, fit_image
 from .messages import message_slots
 from .mask_dialog import open_mask
@@ -555,6 +555,15 @@ class CommandDialog(tk.Toplevel):
                                         state="disabled")
         self.branch_button.pack(side="left")
         self.branch_refs = ()
+        incoming_frame = ttk.Frame(self)
+        incoming_frame.pack(fill="x", padx=8, pady=4)
+        ttk.Label(incoming_frame, text="Known incoming branch").pack(side="left")
+        self.incoming_choice = ttk.Combobox(incoming_frame, state="disabled", width=42)
+        self.incoming_choice.pack(side="left", padx=4)
+        self.incoming_button = ttk.Button(incoming_frame, text="Go to source", command=self.go_to_incoming,
+                                          state="disabled")
+        self.incoming_button.pack(side="left")
+        self.incoming_refs = ()
         self.fields_frame = ttk.LabelFrame(self, text="Adjustable operands")
         self.fields_frame.pack(fill="x", padx=8, pady=4)
         self.field_canvas = field_canvas = tk.Canvas(self.fields_frame, height=150, highlightthickness=0)
@@ -636,6 +645,10 @@ class CommandDialog(tk.Toplevel):
         self.branch_choice.configure(values=(), state="disabled")
         self.branch_choice.set("")
         self.branch_button.configure(state="disabled")
+        self.incoming_refs = ()
+        self.incoming_choice.configure(values=(), state="disabled")
+        self.incoming_choice.set("")
+        self.incoming_button.configure(state="disabled")
         if not self.blocks.curselection():
             self.app.set_text(self.details, "Select a block. Unsupported operations are read-only.")
             self.apply_button.configure(state="disabled")
@@ -659,6 +672,16 @@ class CommandDialog(tk.Toplevel):
                 f"{ref.kind}: block {ref.destination_block}" for ref in refs), state="readonly")
             self.branch_choice.current(0)
             self.update_branch_navigation()
+        self.incoming_refs = incoming_local_branches(self.packets, index)
+        if self.incoming_refs:
+            details += "\nKnown incoming branches: " + ", ".join(
+                f"block {ref.source_block} ({ref.reference.kind})" for ref in self.incoming_refs)
+            details += ". Fallthrough and other references are not included."
+            self.incoming_choice.configure(values=tuple(
+                f"block {ref.source_block}: {ref.reference.kind} (operand +{ref.reference.operand_offset})"
+                for ref in self.incoming_refs), state="readonly")
+            self.incoming_choice.current(0)
+            self.incoming_button.configure(state="normal")
         call = event_call(packet)
         if call:
             def describe_operand(operand):
@@ -733,7 +756,28 @@ class CommandDialog(tk.Toplevel):
         destination = self.branch_refs[selected].destination_block
         if not 0 <= destination < len(self.packets):
             return
+        self.go_to_block(destination)
+
+    def go_to_incoming(self):
+        selected = self.incoming_choice.current()
+        if 0 <= selected < len(self.incoming_refs):
+            self.go_to_block(self.incoming_refs[selected].source_block)
+
+    def go_to_block(self, destination):
         if self.blocks.curselection() and self.indices[self.blocks.curselection()[0]] == destination:
+            return
+        try:
+            if self.app.project is not self.project:
+                raise ValueError("Project changed since this dialog was opened")
+            m = self.project.map(self.key)
+            if digest(m.raw) != self.source_hash:
+                raise ValueError("Source map changed since this dialog was opened")
+            ir = self.project.inspect_event_map(self.key)
+            packets = tuple(packet.data for packet in ir.events[self.event_index].packets)
+            if packets != tuple(self.packets):
+                raise ValueError("Event commands changed since this dialog was opened")
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.app.error(exc)
             return
         if not self.filter("All"):
             return

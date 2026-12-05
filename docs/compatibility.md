@@ -100,7 +100,8 @@ the existing map explorer is event-free and cannot verify events.
 destinations for recognized layouts of opcodes 0x3d, 0x3f, 0x40, 0x3b and
 0x3c (HIGH for these operands: FFOracle `ffd/field/vm_vars.py` `script_if`,
 `vm_ops.py` `run_vm_op` and `dialog_ops.py` `run_dialog_op`, ARM-verified
-models). The command window displays them without modifying packets. Malformed
+models). The command window displays them and their incoming sources without
+modifying packets; navigation rechecks the event command snapshot. Malformed
 or unrecognized layouts have no extracted references. Implicit fallthrough
 and other control flow are not covered; an empty result does not prove
 that a packet has no references or is safe to relocate.

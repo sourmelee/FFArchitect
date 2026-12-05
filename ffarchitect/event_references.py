@@ -10,6 +10,12 @@ class BranchReference:
 
 
 @dataclass(frozen=True)
+class IncomingBranch:
+    source_block: int
+    reference: BranchReference
+
+
+@dataclass(frozen=True)
 class CallOperand:
     operand_offset: int
     value: int
@@ -50,3 +56,11 @@ def local_branch_references(packet: bytes) -> tuple[BranchReference, ...]:
     return tuple(BranchReference(kind, offset,
                                  int.from_bytes(packet[offset:offset + 2], "big", signed=True))
                  for kind, offset in offsets)
+
+
+def incoming_local_branches(packets: list[bytes] | tuple[bytes, ...], destination: int) -> tuple[IncomingBranch, ...]:
+    """Return explicit references only; absence does not prove a block unreachable."""
+    return tuple(IncomingBranch(index, ref)
+                 for index, packet in enumerate(packets)
+                 for ref in local_branch_references(packet)
+                 if ref.destination_block == destination)

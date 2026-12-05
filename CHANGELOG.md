@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.43] - 2026-12-05
+
+### Added
+
+- Inspect and navigate recognized incoming local branch operands, with stale
+  command-snapshot checks and draft protection.
+
 ## [0.1.42] - 2026-12-05
 
 ### Fixed

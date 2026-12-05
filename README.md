@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.42**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.43**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Inspection-only safety gate:** No Android release or extracted asset layout
 has yet been verified by the new version adapter. Opening folders and existing
@@ -57,7 +57,9 @@ reorder or relocate content.
 Reference inspection is partial: unsupported layouts and implicit or other
 control flow are not a complete reference graph or a safety check. Event calls
 are not resolved to a local or common event; indirect values require runtime
-state.
+state. The command window lists known incoming local branches and can navigate
+to their source blocks. Branch navigation rejects a changed command snapshot;
+an empty incoming list does not mean a block is unreachable.
 The command window asks before discarding an unapplied command draft when
 changing blocks or filters, navigating a branch, or closing the window.
 Saving or building is blocked while the active project has a command draft;

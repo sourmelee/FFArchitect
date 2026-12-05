@@ -4,6 +4,15 @@ Snapshot: 2026-12-05. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Unreleased command templates: `ffarchitect/command_templates.py` stores
+named/categorized numeric operand presets for wait, screen fade, flash and
+music fade only. Strict schema, protected-layout fingerprint, local JSON,
+128 entries/256 KiB, OS lock and atomic replacement. No raw packets or
+project paths, no native writes, no reference remapping or insertion.
+GUI save/load/delete is integrated; load is a draft with normal Apply and
+undo semantics. Model and GUI tests added; template CI pending. Next:
+brush management and explicit context-bound template expansion.
+
 Documentation overhaul: the [README](README.md) is now the entry point;
 [docs index](docs/README.md) links to installation, map editor, event editor,
 database/dialogue, builds, architecture and roadmap guides. Existing

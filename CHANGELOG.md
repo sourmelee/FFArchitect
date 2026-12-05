@@ -4,6 +4,14 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.64] - 2026-12-05
+
+### Added
+
+- Graphical destination selection for direct map transfer commands, with a named candidate-bank map chooser and clickable effective tile preview.
+- Preserve indirect operands, duplicate-ID ambiguity, layer and facing; route the draft through existing command validation and undo history.
+- Shared tileset decoding helper and synthetic destination-picker tests.
+
 ## [0.1.63] - 2026-12-05
 
 ### Added

@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.63**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.64**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Source safety gate:** Existing fixed-field edits and copied builds are enabled
 only when 103 core assets match the OBB documented by FFDeus for the reviewed
@@ -15,6 +15,16 @@ Character database edits additionally require the independently matched
 Details: [compatibility evidence](docs/compatibility.md).
 The editing instructions below apply to this exact matched core profile;
 other sources are inspection-only.
+
+## Graphical transfer destination picker
+
+In an existing direct Transfer to map command, use **Choose transfer
+destination visually** to search named maps in the candidate bank and
+click a tile on the effective static map preview. Apply command edit to
+commit the draft. Layer and facing remain unchanged; indirect map or
+coordinate operands and ambiguous duplicate map IDs are excluded from
+visual selection. Raw editing remains available. The picker does not
+verify passability, event state, runtime bank or actual transfer execution.
 
 ## Battle formation browser
 

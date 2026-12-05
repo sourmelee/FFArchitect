@@ -26,6 +26,7 @@ from .pickers import choose_label, choose_into, choose_bank, message_choices
 from .annotations import entry as annotation_entry, display as annotation_name, label as annotation_label, command_number_choices, bank_number_choices
 from .catalogs import map_label, event_label, formation_catalogue
 from .formation_browser import browse_formations
+from .destination_picker import direct_transfer, choose_destination, tileset_sheet
 from .annotation_gui import edit_annotation, browse_annotations
 from .themes import apply_theme, THEMES
 from .map_overview import MapOverview
@@ -658,6 +659,9 @@ class CommandDialog(tk.Toplevel):
         self.active_index = None
         self.choice_notes = tk.StringVar()
         ttk.Label(self, textvariable=self.choice_notes, wraplength=800).pack(anchor="w", padx=8)
+        self.destination_button = ttk.Button(self, text="Choose transfer destination visually...",
+                                             command=self.browse_destination, state="disabled")
+        self.destination_button.pack(anchor="e", padx=8)
         self.apply_button = ttk.Button(self, text="Apply command edit", command=self.apply)
         self.apply_button.pack(anchor="e", padx=8, pady=4)
         self.message_button = ttk.Button(self, text="Open referenced story message...", command=self.open_message,
@@ -717,6 +721,7 @@ class CommandDialog(tk.Toplevel):
         self.variables = {}
         self.initial_values = {}
         self.choice_notes.set("")
+        self.destination_button.configure(state="disabled")
         self.branch_refs = ()
         self.branch_choice.configure(values=(), state="disabled")
         self.branch_choice.set("")
@@ -850,9 +855,29 @@ class CommandDialog(tk.Toplevel):
             self.variables[field.name] = (var, options)
             self.initial_values[field.name] = var.get()
         self.apply_button.configure(state="normal" if fields else "disabled")
+        self.destination_button.configure(state="normal" if direct_transfer(packet) else "disabled")
         story_message = ((len(packet) == 8 and packet[0] == 0x00 and packet[6] & 0x10)
                          or (len(packet) == 6 and packet[0] == 0x3b and not packet[3] & 1))
         self.message_button.configure(state="normal" if story_message else "disabled")
+
+    def browse_destination(self):
+        if self.active_index is None or not direct_transfer(self.packets[self.active_index]):
+            return
+        try:
+            if self.app.project is not self.project:
+                raise ValueError("Project changed; reopen the command editor")
+            fields = ("Map ID", "X coordinate", "Y coordinate")
+            current = [choice_value(self.variables[f][0].get(), self.variables[f][1]) for f in fields]
+            result = choose_destination(self, self.app, self.project.maps[self.key].group, *current)
+            if result is None:
+                return
+            # Draft only; normal Apply retains all existing validation and history.
+            for field, value in zip(fields, result):
+                variable, options = self.variables[field]
+                variable.set(next((label for label, ident in (options or {}).items() if ident == value), str(value)))
+            self.choice_notes.set("Destination selected in candidate map bank. Apply to commit; layer and facing unchanged.")
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.app.error(exc)
 
     def browse_formation_operand(self, variable, options):
         if self.app.project is not self.project:
@@ -1729,17 +1754,7 @@ class App(tk.Tk):
             self.error(exc)
 
     def sheet(self, slot):
-        info = self.current.info
-        ident, variant = info[f"mc_id_slot{slot}"], info[f"variant_slot{slot}"]
-        if ident < 0:
-            return None
-        image = self.assets.image(f"mc{ident}_{variant}")
-        if image is None:
-            raise ValueError(f"Missing or invalid tileset mc{ident}_{variant}.dat/.png")
-        if image.width < 16 or image.height < 16:
-            raise ValueError(f"Invalid tileset dimensions for mc{ident}_{variant}")
-        size = 32 if image.width >= 512 else 16
-        return image, size
+        return tileset_sheet(self.assets, self.current.info, slot)
 
     def show_palette(self):
         self.cancel_palette_drag()

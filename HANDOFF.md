@@ -1,8 +1,16 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.63** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.64** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
+
+v0.1.64 adds a graphical direct-transfer destination picker. Map IDs are
+scoped to the candidate source bank and duplicate IDs are excluded because
+the packet does not encode pack identity. The bounded static map preview
+includes effective tile edits. The picker changes draft map ID and X/Y
+only; existing Apply/undo and authorization remain authoritative. No
+passability or runtime-bank claim. v0.1.63 CI passed all 199 tests on
+Windows and Linux. Next: global dialogue search and command navigation.
 
 v0.1.63 adds a read-only formation browser and candidate-bank Formation ID
 picker. Native coordinates are fitted as markers, not live sprite anchors;

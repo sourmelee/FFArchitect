@@ -6,6 +6,7 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- Session-local multilayer structure clipboard with visible drawable layer capture, same-map placement, mirror/skip-empty options, atomic tile edits and stale-checked undo/redo.
 - Brush collection import/export in the existing bounded JSON schema, with single/full library export, strict conflict-safe import, atomic no-clobber publication and regression coverage.
 - Saved brush gallery and static compatible-atlas thumbnails, metadata-only rename/recategorize and duplication, with regression coverage.
 - Named local command templates for Wait, Fade screen, Flash screen and Fade music, with exact layout/schema matching, draft-only load, and bounded, locked atomic storage.

@@ -1,8 +1,9 @@
 """Source-bound, fixed-size map edits over Android map packs."""
 from __future__ import annotations
 
-import hashlib
+import copy
 import errno
+import hashlib
 import json
 import os
 import re
@@ -22,7 +23,7 @@ from .event_commands import validate_change
 from .event_ir import decode_event_map
 from .map_pack_ir import checked_index
 from .messages import MessageEdits
-from .validation import edited_map_findings
+from .validation import all_map_findings
 
 
 SUPPORTED_TRIGGERS = frozenset(range(9))
@@ -647,7 +648,6 @@ class Project(DatabaseEdits, MessageEdits):
                 metadata = entry.lstat()
                 if entry.is_symlink() or getattr(metadata, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0):
                     raise ValueError("Source contains a symbolic link; use a regular extracted folder")
-        findings = edited_map_findings(self)
         with tempfile.TemporaryDirectory(prefix=".ffarchitect-build-", dir=destination.parent) as temp:
             staged = Path(temp) / "assets"
             shutil.copytree(self.source, staged)
@@ -655,8 +655,12 @@ class Project(DatabaseEdits, MessageEdits):
             if report_path.exists():
                 raise ValueError("Source already contains ffarchitect-compatibility.json; cannot create build report")
             copied = Project(staged)
+            if copied.maps != self.maps:
+                raise ValueError("Source map indexes changed since the project was opened")
+            copied.edits = copy.deepcopy(self.edits)
             copied.load_database_edits(self.database_edits, 5)
             copied.load_message_edits(self.message_edits, 7)
+            findings = all_map_findings(copied)
             changed_files = sorted({self.maps[key].filename for key in self.edits}
                                    | set(self.database_edits) | set(self.message_edits))
             original_files = {filename: (staged / filename).read_bytes() for filename in changed_files}
@@ -747,7 +751,7 @@ class Project(DatabaseEdits, MessageEdits):
                 "compatibility": "unknown",
                 "structural_verification": "edited output bytes reread; independent full-format verification not performed",
                 "semantic_verification": "partial",
-                "scope": "Known command hazards and selected FFSeraph appearance discrepancies in edited maps only; not a full project validation.",
+                "scope": "Known command hazards and selected FFSeraph appearance discrepancies in all indexed maps; not a full project validation.",
                 "runtime_verification": "not performed",
                 "findings": findings,
                 "changed_files": [],

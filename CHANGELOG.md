@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.33] - 2026-12-05
+
+### Changed
+
+- Include selected findings from all indexed maps in build compatibility
+  reports, evaluated against the staged source snapshot and applied edits.
+
 ## [0.1.32] - 2026-12-05
 
 ### Added

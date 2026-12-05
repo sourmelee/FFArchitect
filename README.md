@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.32**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.33**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Inspection-only safety gate:** No Android release or extracted asset layout
 has yet been verified by the new version adapter. Opening folders and existing
@@ -179,7 +179,8 @@ python architect.py
    patches and rereads the copy. Existing output folders are never overwritten.
    When a verified adapter permits builds, each output includes
    `ffarchitect-compatibility.json`: changed-file hashes and sizes plus scoped
-   diagnostics, not a declaration of retail or FFSeraph compatibility.
+   diagnostics for all indexed maps, not a declaration of retail or FFSeraph
+   compatibility. If any indexed map cannot be inspected, the build fails.
 6. To inspect the result, select **Preview in FFSeraph** and locate a built
    `ffseraph_walk.exe`. This is a map explorer, not the running story or a
    validation of event behavior; it does not display event actors.

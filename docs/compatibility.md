@@ -36,7 +36,9 @@ The editor requests confirmation when a command edit introduces one of these
 hazards, and before building if edited maps contain introduced findings.
 Historical and unusual values remain loadable. Permitted builds generate
 `ffarchitect-compatibility.json` with findings, changed-file hashes and sizes,
-editor and FFOracle versions, and explicit unknown runtime/target status.
+editor and FFOracle versions, and explicit unknown runtime/target status. The
+report scans all indexed maps against the staged source snapshot and applied
+event edits. A changed map index or an uninspectable map aborts the build.
 No project profile is implemented and no output is advertised as dual-target.
 Build publication uses a no-replace atomic directory rename on Windows and
 Linux; other platforms fail explicitly rather than risk replacing an existing

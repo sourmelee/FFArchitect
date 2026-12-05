@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.32** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.33** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -210,7 +210,7 @@ not a pack/index writer or permission to resize maps.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -q`: 108 synthetic model/GUI tests
+- `python -m unittest discover -s tests -q`: 109 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - All 16 local story-message banks parsed and their English text matched
   FFOracle's bank reader without writing original assets. Synthetic edits were
@@ -230,7 +230,9 @@ not a pack/index writer or permission to resize maps.
   1,679-map set it found six preexisting static FFSeraph appearance warnings
   (one timer, one item and four character-0 cases). It does not check drafts,
   database references or most event behavior; it fails explicitly on an
-  uninspectable map. Build reports remain scoped to edited maps.
+  uninspectable map. Permitted builds report the same all-map findings against
+  the staged source snapshot and applied edits; changed indexes or an
+  uninspectable map abort publication.
 - The retail extract's 21 character records all produced a front-facing field
   preview; job 2 produced selected-character battle idle frames for members
   0–7. Individual source files were not written.

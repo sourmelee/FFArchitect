@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import struct
 import sys
 import tempfile
@@ -29,7 +30,7 @@ from ffarchitect.appearance import validate_appearance
 from ffarchitect.mask_dialog import MaskDialog
 from ffarchitect.event_commands import WALK, command_fields, update_fields, validate_change
 from ffarchitect.graphics import Graphics
-from ffarchitect.project import Project, event_offsets, publish_directory, validate_movement
+from ffarchitect.project import Project, command_offsets, event_offsets, publish_directory, validate_movement
 from ffarchitect.validation import all_map_findings, command_findings, edited_map_findings, introduced_command_findings
 from ffarchitect.android_versions import AndroidAssessment, assess_android
 from ffarchitect.event_ir import decode_event_map
@@ -128,9 +129,39 @@ class ProjectTests(unittest.TestCase):
                           for f in all_findings],
                          [("0:0:7", 0, 0, "introduced"), ("1:0:7", 0, 0, "preexisting")])
         self.assertEqual(all_findings[:1], edited)
+        destination = self.root / "all-maps-build"
+        project.build(destination)
+        report = json.loads((destination / "ffarchitect-compatibility.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["findings"], all_findings)
+        self.assertIn("all indexed maps", report["scope"])
         (source / "mpkh1.dat").write_bytes(b"changed")
         with self.assertRaisesRegex(ValueError, "Cannot inspect map 1:0:7"):
             all_map_findings(project)
+        with self.assertRaises(ValueError):
+            project.build(self.root / "uninspectable-build")
+        self.assertFalse((self.root / "uninspectable-build").exists())
+
+    def test_build_report_scans_the_staged_snapshot(self):
+        source = self.root / "report-snapshot"
+        original = fixture(source, packets=[bytes.fromhex("2b 00 00 00 00")])
+        project = Project(source)
+        copytree = shutil.copytree
+
+        def copy_then_change_source(*args, **kwargs):
+            result = copytree(*args, **kwargs)
+            changed = bytearray(original)
+            packet_offset, _ = command_offsets(original, 0)[0]
+            changed[packet_offset + 4] = 1
+            (source / "mpk0_0.dat").write_bytes(changed)
+            return result
+
+        destination = self.root / "snapshot-build"
+        with patch("ffarchitect.project.shutil.copytree", side_effect=copy_then_change_source):
+            project.build(destination)
+        report = json.loads((destination / "ffarchitect-compatibility.json").read_text(encoding="utf-8"))
+        self.assertEqual([f["code"] for f in report["findings"]], ["event.flash.nonpositive_duration"])
+        self.assertEqual((destination / "mpk0_0.dat").read_bytes(), original)
+        self.assertNotEqual((source / "mpk0_0.dat").read_bytes(), original)
 
     def test_story_message_edit_preserves_other_slots_and_trailing_bytes(self):
         source = self.source / "msg0.msd"

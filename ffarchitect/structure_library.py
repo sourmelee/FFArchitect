@@ -1,0 +1,141 @@
+"""Persistent, exact-map-bound multilayer structures, independent of native files."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import json
+import os
+from pathlib import Path
+import re
+import tempfile
+
+from .brush_library import (SavedBrush, bounded_bytes, decode as decode_brush,
+    encode as encode_brush, hash_field, library_write_lock, metadata_identity,
+    no_duplicates, text_field)
+from .tile_brush import LayerBrush, MAX_BRUSH_CELLS
+
+FORMAT = "ffarchitect.structures/1"
+MAX_ENTRIES = 128
+MAX_BYTES = 2 * 1024 * 1024
+
+
+def checked_context(value):
+    if (not isinstance(value, (tuple, list)) or len(value) != 3
+            or not isinstance(value[0], str) or len(value[0]) > 40
+            or not re.fullmatch(r"[0-9]+:[0-9]+:[0-9]+", value[0])):
+        raise ValueError("Invalid structure map identity")
+    return value[0], hash_field(value[1]), hash_field(value[2])
+
+
+@dataclass(frozen=True)
+class SavedStructure:
+    name: str
+    category: str
+    brush: LayerBrush
+    context: tuple[str, str, str]
+    metadata: tuple[tuple[str, str], ...]
+
+    @classmethod
+    def capture(cls, name, category, brush, context, source, info):
+        return decode(encode(cls(name, category, brush, checked_context(context),
+                                tuple(metadata_identity(source, plane, info)
+                                      for _, plane in brush.planes))))
+
+    def validate_destination(self, context, info, sheets, source, offsets):
+        if checked_context(context) != self.context:
+            raise ValueError("Saved structure requires its original map and index snapshot")
+        for (layer, plane), metadata in zip(self.brush.planes, self.metadata, strict=True):
+            if layer >= len(offsets) or offsets[layer] is None:
+                raise ValueError(f"Destination layer {layer} is missing")
+            SavedBrush(self.name, self.category, plane, metadata).validate_destination(
+                info, sheets, source)
+
+
+def encode(entry):
+    b = entry.brush
+    planes = []
+    for (layer, plane), metadata in zip(b.planes, entry.metadata, strict=True):
+        data = encode_brush(SavedBrush(entry.name, entry.category, plane, metadata))
+        planes.append({"layer": layer, **{k: data[k] for k in ("words", "identities", "metadata")}})
+    return {"name": entry.name, "category": entry.category, "context": list(entry.context),
+            "width": b.width, "height": b.height, "planes": planes}
+
+
+def decode(data):
+    if not isinstance(data, dict) or set(data) != {"name", "category", "context", "width", "height", "planes"}:
+        raise ValueError("Invalid saved structure fields")
+    name = text_field(data["name"], 100, "name")
+    category = text_field(data["category"], 60, "category")
+    context = checked_context(data["context"])
+    w, h, planes = data["width"], data["height"], data["planes"]
+    if (type(w) is not int or type(h) is not int or w < 1 or h < 1
+            or not isinstance(planes, list) or not 2 <= len(planes) <= 255
+            or w*h*len(planes) > MAX_BRUSH_CELLS):
+        raise ValueError("Invalid structure dimensions or layer count")
+    result, metadata = [], []
+    for item in planes:
+        if not isinstance(item, dict) or set(item) != {"layer", "words", "identities", "metadata"}:
+            raise ValueError("Invalid structure plane")
+        layer = item["layer"]
+        if type(layer) is not int or not 0 <= layer < 255 or (result and layer <= result[-1][0]):
+            raise ValueError("Invalid or duplicate structure layer")
+        entry = decode_brush({"name": name, "category": category, "width": w, "height": h,
+                              **{k: item[k] for k in ("words", "identities", "metadata")}})
+        result.append((layer, entry.brush))
+        metadata.append(entry.metadata)
+    return SavedStructure(name, category, LayerBrush(w, h, tuple(result)), context, tuple(metadata))
+
+
+def validated(entries):
+    if len(entries) > MAX_ENTRIES:
+        raise ValueError("Structure library is full")
+    result = tuple(decode(encode(e)) for e in entries)
+    names = [(e.category.casefold(), e.name.casefold()) for e in result]
+    if len(set(names)) != len(names):
+        raise ValueError("Structure name already exists in this category")
+    return result
+
+
+def structure_path(workspace, source):
+    workspace = Path(workspace).resolve()
+    path = workspace.with_name("structures.json")
+    source = Path(source).resolve()
+    checkout = Path(__file__).resolve().parents[1]
+    for candidate in (path, path.with_name(path.name + ".lock")):
+        resolved = candidate.resolve()
+        if (candidate.is_symlink() or resolved == workspace or resolved == source
+                or source in resolved.parents or resolved == checkout or checkout in resolved.parents):
+            raise ValueError("Structure library must be outside the source and editor checkout")
+    return path
+
+
+def load_structures(path):
+    try:
+        raw = bounded_bytes(path, MAX_BYTES)
+    except FileNotFoundError:
+        return ()
+    data = json.loads(raw.decode("utf-8"), object_pairs_hook=no_duplicates)
+    if (not isinstance(data, dict) or set(data) != {"format", "structures"}
+            or data["format"] != FORMAT or not isinstance(data["structures"], list)
+            or len(data["structures"]) > MAX_ENTRIES):
+        raise ValueError("Invalid structure library format")
+    return validated(tuple(decode(e) for e in data["structures"]))
+
+
+def save_structures(path, entries, *, expected):
+    path = Path(path)
+    entries = validated(tuple(entries))
+    raw = (json.dumps({"format": FORMAT, "structures": [encode(e) for e in entries]},
+                      ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    if len(raw) > MAX_BYTES:
+        raise ValueError("Structure library exceeds size limit")
+    with library_write_lock(path, kind="Structure"):
+        if load_structures(path) != expected:
+            raise ValueError("Structure library changed; reopen it")
+        fd, tmp = tempfile.mkstemp(prefix=".structures-", suffix=".tmp", dir=path.parent)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(raw)
+            os.replace(tmp, path)
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)

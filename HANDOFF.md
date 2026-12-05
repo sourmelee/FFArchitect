@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.27** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.28** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -188,6 +188,12 @@ unimplemented. Opcode 0x66 call inspection identifies direct operands and
 bank-2 indirect indices without resolving event IDs or runtime values (HIGH:
 FFOracle `ffd/field/flow_ops.py` `run_flow_op`). Map and common-event lookup
 and target validity remain unverified.
+The command window navigates to recognized in-range local branch targets,
+including across its command filters, and asks before discarding a draft via
+that navigation. Other ways of changing selection or closing the dialog do
+not yet protect unapplied drafts. Out-of-range targets are not labeled invalid:
+the reference scheduler documents jumps beyond the end as ending a script
+(HIGH, FFOracle `docs/formats/events.md` MoveEventScript).
 
 ## Evidence and validation
 
@@ -195,7 +201,7 @@ and target validity remain unverified.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -q`: 101 synthetic model/GUI tests
+- `python -m unittest discover -s tests -q`: 103 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - All 16 local story-message banks parsed and their English text matched
   FFOracle's bank reader without writing original assets. Synthetic edits were

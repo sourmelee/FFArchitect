@@ -517,6 +517,16 @@ class CommandDialog(tk.Toplevel):
         detail_scroll.pack(side="right", fill="y")
         self.details.pack(side="left", fill="both", expand=True)
         self.details.configure(state="disabled")
+        branch_frame = ttk.Frame(self)
+        branch_frame.pack(fill="x", padx=8, pady=4)
+        ttk.Label(branch_frame, text="Local destination").pack(side="left")
+        self.branch_choice = ttk.Combobox(branch_frame, state="disabled", width=42)
+        self.branch_choice.pack(side="left", padx=4)
+        self.branch_choice.bind("<<ComboboxSelected>>", self.update_branch_navigation)
+        self.branch_button = ttk.Button(branch_frame, text="Go to block", command=self.go_to_branch,
+                                        state="disabled")
+        self.branch_button.pack(side="left")
+        self.branch_refs = ()
         self.fields_frame = ttk.LabelFrame(self, text="Adjustable operands")
         self.fields_frame.pack(fill="x", padx=8, pady=4)
         self.field_canvas = field_canvas = tk.Canvas(self.fields_frame, height=150, highlightthickness=0)
@@ -531,6 +541,7 @@ class CommandDialog(tk.Toplevel):
         bind_form_scroll(field_canvas, field_canvas)
         bind_form_scroll(field_canvas, self.field_contents)
         self.variables = {}
+        self.initial_values = {}
         self.choice_notes = tk.StringVar()
         ttk.Label(self, textvariable=self.choice_notes, wraplength=800).pack(anchor="w", padx=8)
         self.apply_button = ttk.Button(self, text="Apply command edit", command=self.apply)
@@ -554,7 +565,12 @@ class CommandDialog(tk.Toplevel):
         for widget in self.field_contents.winfo_children():
             widget.destroy()
         self.variables = {}
+        self.initial_values = {}
         self.choice_notes.set("")
+        self.branch_refs = ()
+        self.branch_choice.configure(values=(), state="disabled")
+        self.branch_choice.set("")
+        self.branch_button.configure(state="disabled")
         if not self.blocks.curselection():
             self.app.set_text(self.details, "Select a block. Unsupported operations are read-only.")
             self.apply_button.configure(state="disabled")
@@ -573,6 +589,11 @@ class CommandDialog(tk.Toplevel):
             details += "\nKnown local destinations: " + ", ".join(
                 f"{ref.kind} → block {ref.destination_block}" for ref in refs)
             details += ". Other control flow may exist."
+            self.branch_refs = refs
+            self.branch_choice.configure(values=tuple(
+                f"{ref.kind}: block {ref.destination_block}" for ref in refs), state="readonly")
+            self.branch_choice.current(0)
+            self.update_branch_navigation()
         call = event_call(packet)
         if call:
             def describe_operand(operand):
@@ -628,10 +649,37 @@ class CommandDialog(tk.Toplevel):
                 button.grid(row=row, column=2, padx=4)
                 bind_form_scroll(self.field_canvas, button, focus=True)
             self.variables[field.name] = (var, options)
+            self.initial_values[field.name] = var.get()
         self.apply_button.configure(state="normal" if fields else "disabled")
         story_message = ((len(packet) == 8 and packet[0] == 0x00 and packet[6] & 0x10)
                          or (len(packet) == 6 and packet[0] == 0x3b and not packet[3] & 1))
         self.message_button.configure(state="normal" if story_message else "disabled")
+
+    def update_branch_navigation(self, _event=None):
+        selected = self.branch_choice.current()
+        valid = (0 <= selected < len(self.branch_refs)
+                 and 0 <= self.branch_refs[selected].destination_block < len(self.packets))
+        self.branch_button.configure(state="normal" if valid else "disabled")
+
+    def go_to_branch(self):
+        selected = self.branch_choice.current()
+        if not 0 <= selected < len(self.branch_refs):
+            return
+        destination = self.branch_refs[selected].destination_block
+        if not 0 <= destination < len(self.packets):
+            return
+        if self.blocks.curselection() and self.indices[self.blocks.curselection()[0]] == destination:
+            return
+        if any(var.get() != self.initial_values[field]
+               for field, (var, _options) in self.variables.items()):
+            if not messagebox.askyesno("Discard command draft?",
+                                       "The current command has unapplied changes. Discard them and navigate?",
+                                       parent=self):
+                return
+        self.filter("All")
+        self.blocks.selection_set(destination)
+        self.blocks.see(destination)
+        self.show_block()
 
     def open_message(self):
         try:

@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.28] - 2026-12-05
+
+### Added
+
+- Navigate to known in-range local branch destinations from command details,
+  with confirmation before discarding an unapplied command draft.
+
 ## [0.1.27] - 2026-12-05
 
 ### Added

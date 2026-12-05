@@ -1641,6 +1641,59 @@ class EditorTests(unittest.TestCase):
         finally:
             dialog.destroy()
 
+    def test_command_dialog_navigates_known_branch_from_filtered_list(self):
+        source = self.root / "branch-navigation"
+        fixture(source, packets=[bytes.fromhex("40 02 00 02 00 03"),
+                                 bytes.fromhex("57"), bytes.fromhex("2b 00 00 00 01")])
+        Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
+        app = self.app
+        app.set_project(Project(source))
+        app.maps.selection_set(0)
+        app.select_map()
+        app.event_list.selection_set(0)
+        dialog = CommandDialog(app, 0)
+        try:
+            dialog.filter("Flow")
+            dialog.blocks.selection_set(0)
+            dialog.show_block()
+            self.assertEqual(str(dialog.branch_button["state"]), "normal")
+            dialog.branch_choice.current(1)
+            dialog.update_branch_navigation()
+            self.assertEqual(str(dialog.branch_button["state"]), "disabled")
+            dialog.branch_choice.current(0)
+            dialog.update_branch_navigation()
+            dialog.go_to_branch()
+            self.assertEqual(dialog.indices[dialog.blocks.curselection()[0]], 2)
+            self.assertIn("Block 2", dialog.details.get("1.0", "end"))
+            self.assertEqual(str(dialog.branch_button["state"]), "disabled")
+        finally:
+            dialog.destroy()
+
+    def test_branch_navigation_preserves_unapplied_draft_when_cancelled(self):
+        source = self.root / "branch-draft"
+        fixture(source, packets=[bytes.fromhex("3b 00 01 00 00 01"), bytes.fromhex("57")])
+        Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
+        app = self.app
+        app.set_project(Project(source))
+        app.maps.selection_set(0)
+        app.select_map()
+        app.event_list.selection_set(0)
+        dialog = CommandDialog(app, 0)
+        try:
+            dialog.blocks.selection_set(0)
+            dialog.show_block()
+            dialog.variables["Message ID (signed)"][0].set("12")
+            with patch("ffarchitect.gui.messagebox.askyesno", return_value=False) as confirm:
+                dialog.go_to_branch()
+            confirm.assert_called_once()
+            self.assertEqual(dialog.blocks.curselection(), (0,))
+            self.assertEqual(dialog.variables["Message ID (signed)"][0].get(), "12")
+            with patch("ffarchitect.gui.messagebox.askyesno", return_value=True):
+                dialog.go_to_branch()
+            self.assertEqual(dialog.indices[dialog.blocks.curselection()[0]], 1)
+        finally:
+            dialog.destroy()
+
     def test_command_dialog_named_item_picker_and_raw_id(self):
         source = self.root / "named-command"
         fixture(source, packets=[bytes.fromhex("08 00 00 01 00 02")])

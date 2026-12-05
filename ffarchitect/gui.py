@@ -518,7 +518,7 @@ class SpriteDialog(EventPropertyDraft, tk.Toplevel):
         def preview(value):
             model, variant = value
             image, _ = self.app.graphics.event(dict(self.event, chara_img=model, chara_var=variant))
-            return ImageTk.PhotoImage(fit_image(image, 128, 128))
+            return ImageTk.PhotoImage(fit_image(image, 128, 128), master=self)
         current = next((label for label, (model, variant) in self.choices.items()
                         if (str(model), str(variant)) == (self.model.get(), self.variant.get())), "")
         label = choose_label(self, "Character graphics", self.choices, current, preview)
@@ -545,7 +545,7 @@ class SpriteDialog(EventPropertyDraft, tk.Toplevel):
         try:
             model, variant = self.sprite()
             image, description = self.app.graphics.event(dict(self.event, chara_img=model, chara_var=variant))
-            photo = ImageTk.PhotoImage(fit_image(image, 128, 128))
+            photo = ImageTk.PhotoImage(fit_image(image, 128, 128), master=self)
             self.image.configure(image=photo)
             self.image.image = photo
             self.note.set(description)
@@ -1687,7 +1687,7 @@ class App(tk.Tk):
                 if y + tile_size <= image.height:
                     part = image.crop((x, y, x + tile_size, y + tile_size)).resize((16, 16), Image.Resampling.NEAREST)
                     palette.alpha_composite(part, ((tile % 16) * 16, (tile // 16) * 16))
-            self.palette_photo = ImageTk.PhotoImage(palette)
+            self.palette_photo = ImageTk.PhotoImage(palette, master=self.palette_canvas)
             self.palette_canvas.create_image(0, 0, image=self.palette_photo, anchor="nw")
             self.highlight_tile()
         except (OSError, ValueError) as exc:
@@ -1808,7 +1808,7 @@ class App(tk.Tk):
                         raise ValueError(f"Tile {tile} is outside sheet slot {slot}")
                     cache[word] = image.crop((x, y, x + size, y + size)).resize((px, px), Image.Resampling.NEAREST)
                 out.alpha_composite(cache[word], ((i % width) * px, (i // width) * px))
-        self.map_photo = ImageTk.PhotoImage(out)
+        self.map_photo = ImageTk.PhotoImage(out, master=self.canvas)
         self.map_image = out
         self.tile_cache = cache
         self.render_sheets = sheets
@@ -2039,7 +2039,7 @@ class App(tk.Tk):
                         continue
                     (x, y), size = event_frame_geometry(image, event["header"], self.tile_px)
                     image = image.resize(size, Image.Resampling.NEAREST)
-                    photo = ImageTk.PhotoImage(image)
+                    photo = ImageTk.PhotoImage(image, master=self.canvas)
                     self.event_photos.append(photo)
                     self.canvas.create_image(x, y, image=photo, anchor="nw", tags="event-sprite")
                 except (OSError, ValueError, KeyError, IndexError):
@@ -2267,7 +2267,7 @@ class App(tk.Tk):
         event = self.events[index]
         try:
             image, description = self.graphics.event(event)
-            photo = ImageTk.PhotoImage(fit_image(image, 96, 96))
+            photo = ImageTk.PhotoImage(fit_image(image, 96, 96), master=self.event_preview)
             self.event_preview.configure(image=photo)
             self.event_preview.image = photo
             self.event_preview_text.set(description)

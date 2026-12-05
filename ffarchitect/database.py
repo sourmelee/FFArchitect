@@ -254,7 +254,7 @@ class DatabaseBrowser(tk.Toplevel):
                 image, description = self.parent.graphics.database(key, row, character)
             else:
                 image, description = self.parent.graphics.database(key, row)
-            photo = ImageTk.PhotoImage(fit_image(image, 128, 128))
+            photo = ImageTk.PhotoImage(fit_image(image, 128, 128), master=view["preview"])
             view["preview"].configure(image=photo)
             view["preview"].image = photo
             view["preview_text"].set(description)

@@ -31,7 +31,7 @@ def apply_theme(root, name):
     root.option_add("*Menu.foreground", fg, 80)
 
     def visit(widget):
-        if isinstance(widget, (tk.Listbox, tk.Text, tk.Entry)):
+        if isinstance(widget, (tk.Listbox, tk.Text, tk.Entry)) and not isinstance(widget, ttk.Widget):
             widget.configure(background=field, foreground=fg,
                              selectbackground=select, selectforeground=fg)
             if isinstance(widget, (tk.Text, tk.Entry)):

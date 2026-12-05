@@ -49,12 +49,17 @@ class WorkspaceTests(unittest.TestCase):
                              show_overview=False, show_toolbar=False, show_grid=True, zoom=8)
             save_workspace(path, custom)
             try:
-                app = App(workspace_path=path)
+                probe = tk.Tk()
             except tk.TclError as exc:
                 self.skipTest(str(exc))
+            probe.destroy()
+            app = App(workspace_path=path)
             try:
                 app.withdraw()
                 self.assertEqual(app.theme_choice.get(), "Dark")
+                from ffarchitect.themes import apply_theme
+                for theme in ("Light", "Classic", "Dark"):
+                    apply_theme(app, theme)
                 self.assertEqual(app.tile_px, 8)
                 self.assertTrue(app.grouped_maps.get())
                 self.assertFalse(app.show_overview.get())

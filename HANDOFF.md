@@ -4,6 +4,13 @@ Snapshot: 2026-12-05. Version: **0.1.60** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+CI exposed a pre-existing theme widget-type defect when persistent Dark
+mode was restored at startup: ttk.Entry inherits the classic Entry class
+but rejects classic selection-color options. Restrict classic styling to
+non-ttk widgets, bind preview images to their actual Tk owners, and make
+the preference regression fail on application-construction errors rather
+than skipping them. Recheck hosted CI after this correction.
+
 v0.1.60 adds a paginated thumbnail mode to preview-enabled shared pickers,
 initially used for character graphics. The list and gallery share exact
 selection identities and the same search. Each page decodes at most eight

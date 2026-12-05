@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.19** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.20** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -110,6 +110,13 @@ can alter story execution and are not runtime-previewed. The original member
 check also matches the member count and character 0. FFSeraph
 `field_runtime.cpp` `fieldEventAppears` does not support item or timer slots
 and omits the original character-0 quirk.
+Character-event movement settings edit header bytes +0x35, +0x36, +0x38 and
++0x3b for initial mode, facing, speed and frequency. Other header bytes and
+unrecognized original values are preserved. Mode 2 wandering is bounded by the
+event rectangle; scripts may change these settings. Frame labels use retail
+constant values, which modified assets could change (HIGH, FFOracle
+`ffd/events/android.py`, `docs/formats/events.md` NPC auto-wander, FFSeraph
+`field_actors.cpp` `initialize` and `field_event_reference.h`).
 The Messages window edits existing English story text and speaker slots by
 bank and ID with source hashes, project history and copied builds. The command
 link is offered only for story-bank message operands; the initial map bank may
@@ -126,11 +133,12 @@ Projects pin edited map chunks and indexes by hash; builds copy the input,
 refuse existing destinations and read back changed chunks. These checks do
 not prove Android retail compatibility.
 
-Project format v9 extends appearance overrides to all six condition slots; v8 adds switch/variable appearance overrides; v7 adds source-hashed English story-message overrides; v6 adds character-event sprite overrides; v5 adds source-hashed `boot_data.dat` / `chara_set.dat` field
+Project format v10 adds character-event movement overrides; v9 extends appearance overrides to all six condition slots; v8 adds switch/variable appearance overrides; v7 adds source-hashed English story-message overrides; v6 adds character-event sprite overrides; v5 adds source-hashed `boot_data.dat` / `chara_set.dat` field
 overrides, addressed by table, record ID and body offset; v4 adds fixed-size
-command patches; v3 adds trigger edits. Versions 1–8 remain readable.
+command patches; v3 adds trigger edits. Versions 1–9 remain readable.
 `event_offsets` strictly walks length-prefixed scripts before patching header
-bytes 2 and 3 (position), 8 (trigger), 0x2b..0x2d (sprite), or supported command operands in place.
+bytes 2 and 3 (position), 8 (trigger), 0x09..0x27 (appearance),
+0x2b..0x2d (sprite), selected movement bytes, or supported command operands in place.
 No packet lengths, block indexes or unlisted bytes are rewritten.
 Database builds patch verified field offsets in a copied source and read it
 back. Source hashes protect record identity. Position bounds include
@@ -144,7 +152,7 @@ story behavior and are not rewritten in scripts.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -q`: 78 synthetic model/GUI tests
+- `python -m unittest discover -s tests -q`: 80 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - All 16 local story-message banks parsed and their English text matched
   FFOracle's bank reader without writing original assets. Synthetic edits were

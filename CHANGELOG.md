@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.20] - 2026-12-05
+
+### Added
+
+- Edit character-event initial facing and autonomous movement, speed and
+  frequency with source-preserving project history and copied builds.
+
 ## [0.1.19] - 2026-12-05
 
 ### Added

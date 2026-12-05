@@ -3,16 +3,16 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.19**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.20**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 ## Prototype scope
 
 - Browse indexed Android map contexts by English name or `story bank:pack:map`, view both
   tileset slots, select a layer and paint, fill or draw rectangles on existing
   tile cells. An optional grid helps align edits.
-- Inspect and move existing field events, change character-event sprites, start triggers and selected
-  appearance conditions, and edit
-  supported operands of existing commands in a categorized command window.
+- Inspect and move existing field events, change character-event sprites and
+  movement, start triggers and selected appearance conditions, and edit supported
+  operands of existing commands in a categorized command window.
 - Open the **Database** window for separate, searchable character, job, item,
   magic, ability, command and monster tabs with record details and available
   related-record links. Character, job, item and monster records include
@@ -89,6 +89,12 @@ python architect.py
    currently does not support item or timer appearance conditions**, and its
    party condition does not implement every original quirk. Original unsupported
    values remain unchanged unless replaced.
+   **Movement settings...** sets a character event's initial facing, stand or
+   wander mode, speed and wander frequency. Rectangle-bound wandering uses the
+   event rectangle; scripts may override these initial settings. Frame counts
+   describe retail defaults and may differ with modified constants. Original
+   unsupported values are preserved until replaced; the static preview does
+   not simulate the selected movement.
    Choose **Event commands...** to browse the event's existing blocks by
    category. Select a block to see its description, raw bytes and adjustable
    operands. Currently supported edits are message and yes/no message IDs,
@@ -126,7 +132,7 @@ python architect.py
    Command count, order, packet lengths and unlisted bytes are preserved;
    even supported changes can alter or break story progression.
    Undo/Redo operates per pencil tile, entire fill or rectangle, event move,
-   trigger, appearance, command, database form or message change; history is session-only.
+   trigger, appearance, movement, command, database form or message change; history is session-only.
 4. **Save project** outside the source folder. The project records the local
    source path and hashes, not the original game data. Keep it private if
    its path or your changes are sensitive. Use File > Save project as to
@@ -193,8 +199,8 @@ other database names fall back to source names; map IDs remain searchable.
 Changing the source map or index after editing invalidates that edit. Start a
 new project against the intended source rather than applying a patch to a
 different version. Builds and original game files should remain outside Git;
-do not redistribute commercial assets. Projects in formats 1–8 can be
-opened; subsequent saves use project format version 9, which older FFArchitect
+do not redistribute commercial assets. Projects in formats 1–9 can be
+opened; subsequent saves use project format version 10, which older FFArchitect
 versions cannot open.
 
 The File and Edit menus expose Ctrl+O (open project), Ctrl+S (save),

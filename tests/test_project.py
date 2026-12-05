@@ -22,13 +22,13 @@ from ffd.field import dialog_ops, flow_ops, handover, party_data_ops, party_ops,
 from ffd.services.assets import AssetSource
 from ffd.services.tables import Row
 from PIL import Image
-from ffarchitect.gui import App, AppearanceDialog, CommandDialog, MessageDialog, SpriteDialog
+from ffarchitect.gui import App, AppearanceDialog, CommandDialog, MessageDialog, MovementDialog, SpriteDialog
 from ffarchitect.messages import message_slots
 from ffarchitect.appearance import validate_appearance
 from ffarchitect.mask_dialog import MaskDialog
 from ffarchitect.event_commands import WALK, command_fields, update_fields, validate_change
 from ffarchitect.graphics import Graphics
-from ffarchitect.project import Project, event_offsets
+from ffarchitect.project import Project, event_offsets, validate_movement
 
 
 def fixture(root: Path, width=2, height=2, tile_words=(1, 2, 3, 4), second_slot=False,
@@ -169,6 +169,49 @@ class ProjectTests(unittest.TestCase):
         legacy["edits"][key]["appearance"]["0"] = conditions[:19].hex()
         saved.write_text(json.dumps(legacy), encoding="utf-8")
         self.assertEqual(Project.load(saved).effective_events(m)[pos + 9:pos + 40], conditions)
+
+    def test_character_movement_persistence_validation_and_build(self):
+        project, key = self.project, "0:0:7"
+        pos = event_offsets(self.original)[0]
+        original = (0, 0, 0, 0)
+        values = (2, 1, 5, 3)
+        project.set_movement(key, 0, values, expected_current=original)
+        with self.assertRaisesRegex(ValueError, "changed"):
+            project.set_movement(key, 0, values, expected_current=original)
+        for bad in ((4, 1, 5, 3), (2, 4, 5, 3), (2, 1, 8, 3), (2, 1, 5, 5),
+                    (True, 1, 5, 3), (2, 1, 5)):
+            with self.assertRaises(ValueError):
+                project.set_movement(key, 0, bad)
+        non_character = bytearray(self.original)
+        non_character[pos + 7] = 1
+        with self.assertRaisesRegex(ValueError, "character"):
+            validate_movement(non_character, pos, values)
+        project.move_event(key, 0, 1, 1)
+        saved = self.root / "movement.ffarchitect"
+        project.save(saved)
+        restored = Project.load(saved)
+        output = self.root / "movement-build"
+        restored.build(output)
+        built = (output / "mpk0_0.dat").read_bytes()
+        expected = bytearray(self.original)
+        expected[pos + 2:pos + 4] = b"\x01\x01"
+        for offset, value in zip((0x35, 0x36, 0x38, 0x3b), values):
+            expected[pos + offset] = value
+        self.assertEqual(built, expected)
+        self.assertEqual(restored.effective_events(restored.map(key)), built)
+        self.assertEqual((self.source / "mpk0_0.dat").read_bytes(), self.original)
+        legacy = json.loads(saved.read_text(encoding="utf-8"))
+        legacy["version"] = 9
+        saved.write_text(json.dumps(legacy), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            Project.load(saved)
+        project.set_movement(key, 0, original, expected_current=values)
+        self.assertEqual(project.edits[key]["movement"], {})
+        with self.assertRaisesRegex(ValueError, "changed"):
+            project.set_movement(key, 0, values, expected_hash="stale")
+        (self.source / "mpk0_0.dat").write_bytes(self.original[:-1] + b"\x56")
+        with self.assertRaisesRegex(ValueError, "changed"):
+            project.set_movement(key, 0, values)
 
     def test_item_member_and_timer_appearance_conditions(self):
         project, key = self.project, "0:0:7"
@@ -1361,6 +1404,32 @@ class EditorTests(unittest.TestCase):
         finally:
             if dialog.winfo_exists():
                 dialog.destroy()
+
+    def test_character_movement_dialog_and_history(self):
+        app = self.app
+        app.event_list.selection_set(0)
+        dialog = MovementDialog(app, 0)
+        stale = MovementDialog(app, 0)
+        try:
+            for (variable, choices), value in zip(dialog.values, (2, 1, 5, 3)):
+                variable.set(next(label for label, choice in choices.items() if choice == value))
+            dialog.apply()
+            self.assertEqual(tuple(app.events[0][name] for name in ("move_type", "facing", "speed", "freq")),
+                             (2, 1, 5, 3))
+            app.undo()
+            self.assertEqual(tuple(app.events[0][name] for name in ("move_type", "facing", "speed", "freq")),
+                             (0, 0, 0, 0))
+            app.redo()
+            self.assertEqual(tuple(app.events[0][name] for name in ("move_type", "facing", "speed", "freq")),
+                             (2, 1, 5, 3))
+            with patch.object(app, "error") as error:
+                stale.apply()
+            self.assertIn("changed", str(error.call_args.args[0]))
+        finally:
+            if dialog.winfo_exists():
+                dialog.destroy()
+            if stale.winfo_exists():
+                stale.destroy()
 
     def test_other_appearance_controls_and_undo(self):
         app = self.app

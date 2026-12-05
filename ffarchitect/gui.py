@@ -322,6 +322,60 @@ class AppearanceDialog(tk.Toplevel):
             self.app.error(exc)
 
 
+class MovementDialog(tk.Toplevel):
+    def __init__(self, app, event_index):
+        super().__init__(app)
+        self.app, self.project, self.key, self.event_index = app, app.project, app.current.ref.key, event_index
+        self.source_hash = digest(app.current.raw)
+        event = app.events[event_index]
+        self.original = (event["move_type"], event["facing"], event["speed"], event["freq"])
+        self.title(f"Event {event['event_id']} movement")
+        frame = ttk.Frame(self, padding=10)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text="Scripts may change these initial settings. Wander within rectangle "
+                  "uses the event rectangle as its bounds. Frame counts use retail defaults.",
+                  wraplength=480).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
+        groups = (
+            ("Movement", ((1, "Stand still"), (2, "Wander within rectangle"), (3, "Wander freely"))),
+            ("Facing", ((0, "Up"), (1, "Down"), (2, "Left"), (3, "Right"))),
+            ("Speed", tuple((n, f"{frames} frames per step") for n, frames in
+                            enumerate((44, 30, 14, 6, 4, 22, 8, 6)))),
+            ("Wander frequency", tuple((n, f"{frames} frames wait after a walk") for n, frames in
+                                       enumerate((180, 90, 45, 21, 0)))),
+        )
+        self.values = []
+        for i, (label, choices) in enumerate(groups):
+            options = {f"{value}: {name}": value for value, name in choices}
+            old = self.original[i]
+            if old not in options.values():
+                options[f"{old}: Original (preserved)"] = old
+            variable = tk.StringVar(value=next(label for label, value in options.items() if value == old))
+            ttk.Label(frame, text=label).grid(row=i + 1, column=0, sticky="w", padx=(0, 10), pady=4)
+            ttk.Combobox(frame, textvariable=variable, values=tuple(options), state="readonly", width=36).grid(
+                row=i + 1, column=1, sticky="ew", pady=4)
+            self.values.append((variable, options))
+        buttons = ttk.Frame(frame)
+        buttons.grid(row=5, column=0, columnspan=2, sticky="e", pady=(8, 0))
+        ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="right", padx=4)
+        ttk.Button(buttons, text="Apply", command=self.apply).pack(side="right")
+
+    def apply(self):
+        try:
+            if self.app.project is not self.project:
+                raise ValueError("Project changed since this dialog was opened")
+            values = tuple(choice_value(variable.get(), choices) for variable, choices in self.values)
+            self.project.set_movement(self.key, self.event_index, values, expected_hash=self.source_hash,
+                                      expected_current=self.original)
+            if values != self.original:
+                self.app.remember(("movement", self.key, (self.event_index, self.source_hash), self.original, values))
+                if self.app.current and self.app.current.ref.key == self.key:
+                    self.app.load_events(self.event_index)
+                self.app.status.set(f"Changed movement for event {self.event_index}")
+            self.destroy()
+        except (OSError, ValueError, KeyError) as exc:
+            self.app.error(exc)
+
+
 class SpriteDialog(tk.Toplevel):
     def __init__(self, app, event_index):
         super().__init__(app)
@@ -792,6 +846,7 @@ class App(tk.Tk):
         ttk.Label(trigger_controls, text="Automatic and parallel events can repeat. Hit triggers require a character event. Changes may break story logic.",
                   wraplength=310).pack(anchor="w", padx=4, pady=4)
         ttk.Button(events, text="Appearance conditions...", command=self.open_appearance).pack(anchor="w", pady=4)
+        ttk.Button(events, text="Movement settings...", command=self.open_movement).pack(anchor="w", pady=4)
         ttk.Button(events, text="Event commands...", command=self.open_commands).pack(anchor="w", pady=4)
         self.event_text = tk.Text(events, wrap="word", height=25)
         self.event_text.pack(fill="both", expand=True)
@@ -1326,6 +1381,9 @@ class App(tk.Tk):
             elif kind == "appearance":
                 self.project.set_appearance(key, location[0], value, expected_hash=location[1],
                                             expected_current=new if reverse else old)
+            elif kind == "movement":
+                self.project.set_movement(key, location[0], value, expected_hash=location[1],
+                                          expected_current=new if reverse else old)
             elif kind == "database":
                 self.project.set_database_values(key, location[0], value,
                                                  expected_current=new if reverse else old, expected_hash=location[1])
@@ -1557,6 +1615,15 @@ class App(tk.Tk):
     def open_appearance(self):
         if self.current and self.event_list.curselection():
             AppearanceDialog(self, self.event_list.curselection()[0])
+
+    def open_movement(self):
+        if not self.current or not self.event_list.curselection():
+            return
+        index = self.event_list.curselection()[0]
+        if self.events[index]["type"] != 0:
+            self.error(ValueError("Only character events have movement settings"))
+            return
+        MovementDialog(self, index)
 
     def build(self):
         if not self.project:

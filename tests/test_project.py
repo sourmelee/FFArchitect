@@ -2532,7 +2532,7 @@ class EditorTests(unittest.TestCase):
                 dialog.show_block()
                 variable, choices = dialog.variables["Called event ID"]
                 label = next(label for label, value in choices.items() if value == 9)
-                self.assertIn("map event", label)
+                self.assertIn("[ID 9, entry 0]", label)
                 variable.set("257")
                 dialog.variables["Starting block"][0].set("11")
                 dialog.apply()

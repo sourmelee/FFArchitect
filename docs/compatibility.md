@@ -22,12 +22,15 @@ is insufficient. Other obtainable Android releases are research targets.
 ## Current diagnostic coverage
 
 `ffarchitect/validation.py` provides stable finding codes and evidence for
-selected hazards in **edited map chunks only**. It distinguishes preexisting
+selected hazards in edited maps or, through the all-map inspector, every
+indexed map. It distinguishes preexisting
 from introduced issues: nonpositive screen-fade and flash durations; an empty
 button-wait mask; direct literal division or remainder by zero; changed routes
 containing jump starts; and three FFSeraph appearance discrepancies.
-Indirect values, other maps, database references and most event semantics are
-not validated. A warning is not a proof that a particular event executes.
+Indirect values, database references and most event semantics are not
+validated. The all-map inspector includes applied project edits, not open
+drafts, and explicitly fails if an indexed map cannot be inspected. A warning
+is not a proof that a particular event executes.
 
 The editor requests confirmation when a command edit introduces one of these
 hazards, and before building if edited maps contain introduced findings.
@@ -86,6 +89,11 @@ a NUL, and the 32-byte SHA-256 of that file. This identifies the inspected
 index set only, not the application release or the contents of the packs.
 No asset bytes were exported or modified. Structural changes and runtime
 behavior remain unverified.
+
+The all-map inspector completed on the same local dataset and reported six
+preexisting FFSeraph appearance discrepancy warnings (one timer, one item and
+four character-0 cases). These are static findings against the inspected
+FFSeraph revision, not executed tests or a complete compatibility assessment.
 
 The read-only map-pack representation also round-tripped the full index and
 pack bytes of all 70 packs in this same local dataset (1,679 indexed chunks;

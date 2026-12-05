@@ -30,7 +30,7 @@ from ffarchitect.mask_dialog import MaskDialog
 from ffarchitect.event_commands import WALK, command_fields, update_fields, validate_change
 from ffarchitect.graphics import Graphics
 from ffarchitect.project import Project, event_offsets, publish_directory, validate_movement
-from ffarchitect.validation import command_findings, edited_map_findings, introduced_command_findings
+from ffarchitect.validation import all_map_findings, command_findings, edited_map_findings, introduced_command_findings
 from ffarchitect.android_versions import AndroidAssessment, assess_android
 from ffarchitect.event_ir import decode_event_map
 from ffarchitect.event_references import event_call, local_branch_references
@@ -112,6 +112,25 @@ class ProjectTests(unittest.TestCase):
         for bad_pack_index in (-1, 2, True):
             with self.assertRaises(ValueError):
                 decode_map_pack(index, pack, bad_pack_index)
+
+    def test_all_map_diagnostics_include_unedited_maps_and_fail_explicitly(self):
+        source = self.root / "all-maps"
+        fixture(source, packets=[bytes.fromhex("2b 00 00 00 01")])
+        extra = self.root / "extra-map"
+        fixture(extra, packets=[bytes.fromhex("2b 00 00 00 00")])
+        (source / "mpkh1.dat").write_bytes((extra / "mpkh0.dat").read_bytes())
+        (source / "mpk1_0.dat").write_bytes((extra / "mpk0_0.dat").read_bytes())
+        project = Project(source)
+        project.set_command("0:0:7", 0, 0, bytes.fromhex("2b 00 00 00 00"))
+        edited = edited_map_findings(project)
+        all_findings = all_map_findings(project)
+        self.assertEqual([(f["map"], f["event_index"], f["block_index"], f["origin"])
+                          for f in all_findings],
+                         [("0:0:7", 0, 0, "introduced"), ("1:0:7", 0, 0, "preexisting")])
+        self.assertEqual(all_findings[:1], edited)
+        (source / "mpkh1.dat").write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "Cannot inspect map 1:0:7"):
+            all_map_findings(project)
 
     def test_story_message_edit_preserves_other_slots_and_trailing_bytes(self):
         source = self.source / "msg0.msd"
@@ -1811,6 +1830,23 @@ class EditorTests(unittest.TestCase):
             for dialog in (first, second):
                 if dialog.winfo_exists():
                     dialog.destroy()
+
+    def test_all_map_diagnostics_window_reports_preexisting_findings(self):
+        source = self.root / "all-diagnostics"
+        fixture(source, packets=[bytes.fromhex("2b 00 00 00 00")])
+        app = self.app
+        app.set_project(Project(source))
+        app.check_all_maps()
+        window = next(child for child in app.winfo_children()
+                      if isinstance(child, tkinter.Toplevel) and child.title() == "All-map diagnostics")
+        try:
+            label = next(child for child in window.winfo_children() if child.winfo_class() == "TLabel")
+            self.assertIn("not a full compatibility check", label.cget("text"))
+            frame = next(child for child in window.winfo_children() if child.winfo_class() == "TFrame")
+            text = next(child for child in frame.winfo_children() if isinstance(child, tkinter.Text))
+            self.assertIn("Map 0:0:7, event 9 (index 0), block 0 — preexisting", text.get("1.0", "end"))
+        finally:
+            window.destroy()
 
     def test_command_dialog_named_item_picker_and_raw_id(self):
         source = self.root / "named-command"

@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.32] - 2026-12-05
+
+### Added
+
+- Inspect selected event hazards and FFSeraph appearance discrepancies across
+  all indexed maps, including unedited maps.
+
 ## [0.1.31] - 2026-12-05
 
 ### Added

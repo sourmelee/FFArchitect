@@ -23,7 +23,7 @@ from .graphics import Graphics, fit_image
 from .messages import message_slots
 from .mask_dialog import open_mask
 from .project import Project, digest, event_offsets
-from .validation import edited_map_findings, introduced_command_findings
+from .validation import all_map_findings, edited_map_findings, introduced_command_findings
 
 
 TRIGGER_LABELS = {
@@ -817,6 +817,7 @@ class App(tk.Tk):
         edit_menu.add_command(label="Redo", command=self.redo, accelerator="Ctrl+Y")
         edit_menu.add_separator()
         edit_menu.add_command(label="Check edited maps...", command=self.check_edits)
+        edit_menu.add_command(label="Check all map events...", command=self.check_all_maps)
         menu.add_cascade(label="Edit", menu=edit_menu)
         self.config(menu=menu)
         self.bind("<Control-o>", lambda _: self._shortcut(self.open_project))
@@ -1745,17 +1746,22 @@ class App(tk.Tk):
             return
         MovementDialog(self, index)
 
-    def check_edits(self):
+    def check_all_maps(self):
+        self.check_edits(all_maps=True)
+
+    def check_edits(self, all_maps=False):
+        scope = "all indexed maps" if all_maps else "edited maps"
         if not self.project:
-            messagebox.showinfo("Check edited maps", "Open a project first.", parent=self)
+            messagebox.showinfo("Map diagnostics", "Open a project first.", parent=self)
             return
         try:
-            findings = edited_map_findings(self.project)
+            findings = all_map_findings(self.project) if all_maps else edited_map_findings(self.project)
             window = tk.Toplevel(self)
-            window.title("Edited map diagnostics")
+            window.title("All-map diagnostics" if all_maps else "Edited map diagnostics")
             window.geometry("720x450")
-            ttk.Label(window, text="Known command hazards and selected FFSeraph differences in edited maps only. "
-                      "This is not a full compatibility check.", wraplength=680).pack(anchor="w", padx=8, pady=8)
+            ttk.Label(window, text=f"Known command hazards and selected FFSeraph differences in {scope}. "
+                      "Only applied edits are included. This is not a full compatibility check.",
+                      wraplength=680).pack(anchor="w", padx=8, pady=8)
             frame = ttk.Frame(window)
             frame.pack(fill="both", expand=True, padx=8, pady=8)
             text = tk.Text(frame, wrap="word")
@@ -1767,7 +1773,7 @@ class App(tk.Tk):
                 f"Map {f['map']}, event {f['event_id']} (index {f['event_index']}), "
                 f"{'appearance' if f['block_index'] is None else 'block ' + str(f['block_index'])}"
                 f" — {f['origin']}\n{f['message']}"
-                for f in findings) or "No known hazards found in edited maps."
+                for f in findings) or f"No known hazards found in {scope}."
             self.set_text(text, result)
         except (OSError, ValueError, KeyError) as exc:
             self.error(exc)

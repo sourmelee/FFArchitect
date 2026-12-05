@@ -69,15 +69,18 @@ def appearance_findings(header: bytes) -> tuple[Finding, ...]:
     return tuple(findings)
 
 
-def edited_map_findings(project) -> list[dict]:
-    """Inspect all commands in edited map chunks, without inferring dynamic references."""
+def _map_findings(project, keys) -> list[dict]:
     from .project import command_offsets, event_offsets
 
     findings = []
-    for key in sorted(project.edits):
-        m = project.map(key)
-        effective = project.effective_events(m)
-        for event_index, event_pos in enumerate(event_offsets(m.raw)):
+    for key in sorted(keys):
+        try:
+            m = project.map(key)
+            effective = project.effective_events(m)
+            offsets = event_offsets(m.raw)
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            raise ValueError(f"Cannot inspect map {key}: {exc}") from exc
+        for event_index, event_pos in enumerate(offsets):
             event_id = int.from_bytes(m.raw[event_pos:event_pos + 2], "big")
             original_appearance = {f.code for f in appearance_findings(m.raw[event_pos:event_pos + 63])}
             for issue in appearance_findings(effective[event_pos:event_pos + 63]):
@@ -97,3 +100,13 @@ def edited_map_findings(project) -> list[dict]:
                                      "block_index": block_index,
                                      "origin": "introduced" if issue.code in introduced else "preexisting"})
     return findings
+
+
+def edited_map_findings(project) -> list[dict]:
+    """Inspect known hazards in edited maps, without inferring dynamic references."""
+    return _map_findings(project, project.edits)
+
+
+def all_map_findings(project) -> list[dict]:
+    """Inspect known hazards in every indexed map, including unedited maps."""
+    return _map_findings(project, project.maps)

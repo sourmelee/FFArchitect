@@ -3,15 +3,17 @@ from __future__ import annotations
 
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox, simpledialog, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from .dialogue_authoring import DialogueDraft, LANGUAGES, SUFFIX
+from .pickers import choose_bank
 
 
 class DialogueAuthoring(tk.Toplevel):
     def __init__(self, app, draft):
         super().__init__(app)
         self.draft = draft
+        self.app = app
         self.selected = None
         self.loaded = None
         self.title("Experimental dialogue authoring")
@@ -167,8 +169,7 @@ class DialogueAuthoring(tk.Toplevel):
     def new_bank(self):
         if not self.can_discard():
             return
-        bank = simpledialog.askinteger("Story bank", "New draft bank (0–15)",
-                                       minvalue=0, maxvalue=15, parent=self)
+        bank = choose_bank(self, self.app, source=self.draft.source, current=self.draft.bank)
         if bank is not None:
             def action():
                 self.draft = DialogueDraft(self.draft.source, bank)

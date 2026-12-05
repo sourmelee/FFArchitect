@@ -14,6 +14,7 @@ from ffd.services.tables import SPECS, _links
 from .database_fields import FIELDS, TABLES as FIELD_TABLES, body_offset, source_file
 from .graphics import fit_image
 from .mask_dialog import open_mask
+from .pickers import choose_into
 
 TABLES = (
     ("characters", "Characters"), ("jobs", "Jobs"), ("items", "Items"),
@@ -407,6 +408,12 @@ class DatabaseFieldsDialog(tk.Toplevel):
                 button = ttk.Button(contents, text="Choose...",
                                     command=lambda var=variable, f=field:
                                     open_mask(self, var, f.bit_labels, f.size * 8, f.signed))
+                button.grid(row=i, column=2, padx=4)
+                bind_form_scroll(canvas, button, focus=True)
+            if choices and not field.bit_labels:
+                button = ttk.Button(contents, text="Browse...",
+                                    command=lambda var=variable, opts=choices, title=field.label:
+                                    choose_into(self, title, var, opts))
                 button.grid(row=i, column=2, padx=4)
                 bind_form_scroll(canvas, button, focus=True)
             self.choices[i] = choices

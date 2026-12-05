@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.53**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.54**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Source safety gate:** Existing fixed-field edits and copied builds are enabled
 only when 103 core assets match the OBB documented by FFDeus for the reviewed
@@ -15,6 +15,19 @@ Character database edits additionally require the independently matched
 Details: [compatibility evidence](docs/compatibility.md).
 The editing instructions below apply to this exact matched core profile;
 other sources are inspection-only.
+
+## Searchable selectors and map navigation
+
+Use **Browse...** beside named database and event operands to search by
+name or ID. Story-message references show existing text/speaker from the
+candidate map bank; choose the correct bank when runtime state differs.
+The message editor can search existing messages by text and speaker.
+The sprite browser shows a representative preview for each selection.
+Use Find event and Locate on map to navigate, double-click an event list
+entry to open commands, middle-drag to pan, and right-click a tile in Event
+mode to draft the selected event's position (apply with Move event).
+Raw numeric input remains available where encoded IDs or runtime references
+are unresolved.
 
 ## Experimental dialogue authoring
 

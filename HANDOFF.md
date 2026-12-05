@@ -1,8 +1,16 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.53** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.54** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
+
+v0.1.54 starts the RPG Maker-like UX pass: common searchable selectors,
+story bank/message browsing, sprite preview selection and map event navigation
+and placement. Existing numeric fallback remains, and the message picker
+explicitly uses the candidate map bank rather than asserting runtime bank
+selection. No serialization or authorization boundaries changed. Future
+work: visual map tree, named project-local switches/variables, formation and
+asset pickers backed by verified metadata, reusable event templates.
 
 v0.1.53 repairs the v0.1.52 preflight import failure and adds an independent
 experimental dialogue authoring GUI. The source-bound draft model allocates

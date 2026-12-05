@@ -4,6 +4,16 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.54] - 2026-12-05
+
+### Added
+
+- Shared searchable name/ID pickers for database references, event operands, item and party appearance conditions, and story-message browsing.
+- Search existing dialogue by speaker or text; select banks using observed map names as context.
+- Browse character sprites with representative previews.
+- Find and locate map events, double-click event commands, middle-drag pan and right-click draft event placement.
+- Retain active map selection when filtering, and add selector regression tests.
+
 ## [0.1.53] - 2026-12-05
 
 ### Fixed

@@ -22,6 +22,7 @@ from .event_commands import CATEGORIES, COMPARISONS, category, command_fields, d
 from .event_references import event_call, incoming_local_branches, local_branch_references
 from .graphics import Graphics, fit_image
 from .messages import message_slots
+from .pickers import choose_label, choose_into, choose_bank, message_choices
 from .mask_dialog import open_mask
 from .project import Project, digest, event_offsets
 from .validation import all_map_findings, edited_map_findings, introduced_command_findings, map_findings
@@ -62,6 +63,10 @@ class MessageDialog(tk.Toplevel):
         ttk.Label(row, text="Message ID").pack(side="left")
         ttk.Spinbox(row, textvariable=self.ident, from_=0, to=32766, width=8).pack(side="left", padx=4)
         ttk.Button(row, text="Load", command=self.load_record).pack(side="left", padx=6)
+        browse = ttk.Frame(frame)
+        browse.pack(fill="x", pady=(0, 6))
+        ttk.Button(browse, text="Choose story bank...", command=self.browse_bank).pack(side="left")
+        ttk.Button(browse, text="Find message by text or speaker...", command=self.browse_message).pack(side="left", padx=6)
         self.previous = ttk.Button(row, text="Previous", command=lambda: self.move_record(-1), state="disabled")
         self.previous.pack(side="left", padx=2)
         self.next = ttk.Button(row, text="Next", command=lambda: self.move_record(1), state="disabled")
@@ -120,6 +125,32 @@ class MessageDialog(tk.Toplevel):
             self.apply_button.configure(state="normal")
             self.previous.configure(state="normal" if ident > 0 else "disabled")
             self.next.configure(state="normal" if ident + 1 < len(message_slots(raw)) else "disabled")
+        except (OSError, ValueError, KeyError) as exc:
+            self.app.error(exc)
+
+    def browse_bank(self):
+        if self.app.project is not self.project:
+            return
+        try:
+            bank = choose_bank(self, self.app, current=int(self.bank.get()))
+            if bank is not None:
+                self.browse_message(bank)
+        except (OSError, ValueError, KeyError) as exc:
+            self.app.error(exc)
+
+    def browse_message(self, bank=None):
+        if self.app.project is not self.project:
+            return
+        try:
+            bank = int(self.bank.get()) if bank is None else bank
+            choices = message_choices(self.project, bank)
+            current = next((label for label, ident in choices.items()
+                            if str(ident) == self.ident.get()), "")
+            label = choose_label(self, f"Story messages — bank {bank}", choices, current)
+            if label is not None and self.can_discard():
+                self.bank.set(str(bank))
+                self.ident.set(str(choices[label]))
+                self.load_record(confirm=False)
         except (OSError, ValueError, KeyError) as exc:
             self.app.error(exc)
 
@@ -246,6 +277,13 @@ class AppearanceDialog(EventPropertyDraft, tk.Toplevel):
             enabled.trace_add("write", lambda *_args, flag=enabled, widget=control:
                               widget.configure(state="normal" if flag.get() else "disabled"))
             control.configure(state="normal" if enabled.get() else "disabled")
+            if options:
+                browse = ttk.Button(group, text="Browse...",
+                                    command=lambda v=var, o=options, title=title: choose_into(self, title, v, o))
+                browse.pack(anchor="w", padx=4)
+                enabled.trace_add("write", lambda *_args, flag=enabled, widget=browse:
+                                  widget.configure(state="normal" if flag.get() else "disabled"))
+                browse.configure(state="normal" if enabled.get() else "disabled")
             self.other_groups.append((offset, enabled, var, options))
         ttk.Label(other_tab, text="Party matching follows the original's unusual member-count and "
                   "character-0 behavior, not just the visible party.", wraplength=520).pack(anchor="w")
@@ -432,6 +470,7 @@ class SpriteDialog(EventPropertyDraft, tk.Toplevel):
                                   state="readonly", width=28)
         self.combo.pack(anchor="w", fill="x", pady=6)
         self.combo.bind("<<ComboboxSelected>>", self.select_sprite)
+        ttk.Button(frame, text="Browse sprites with preview...", command=self.browse_sprite).pack(anchor="w")
         row = ttk.Frame(frame)
         row.pack(anchor="w")
         self.model, self.variant = tk.StringVar(value=str(self.original[0])), tk.StringVar(value=str(self.original[1]))
@@ -451,6 +490,16 @@ class SpriteDialog(EventPropertyDraft, tk.Toplevel):
         ttk.Button(buttons, text="Apply", command=self.apply).pack(side="right")
         self.show_preview()
         self.watch_draft((self.model, self.variant))
+
+    def browse_sprite(self):
+        def preview(value):
+            model, variant = value
+            image, _ = self.app.graphics.event(dict(self.event, chara_img=model, chara_var=variant))
+            return ImageTk.PhotoImage(fit_image(image, 128, 128))
+        label = choose_label(self, "Character graphics", self.choices, self.choice.get(), preview)
+        if label is not None:
+            self.choice.set(label)
+            self.select_sprite()
 
     def select_sprite(self, _event=None):
         model, variant = self.choices[self.choice.get()]
@@ -691,6 +740,8 @@ class CommandDialog(tk.Toplevel):
                         f"starting block {describe_operand(call.start_block)}. "
                         "Indirect values and event lookup are resolved at runtime.")
         self.app.set_text(self.details, details)
+        story_message = ((len(packet) == 8 and packet[0] == 0x00 and packet[6] & 0x10)
+                         or (len(packet) == 6 and packet[0] == 0x3b and not packet[3] & 1))
         for row, field in enumerate(fields):
             label = ttk.Label(self.field_contents, text=field.name)
             label.grid(row=row, column=0, sticky="w", padx=4)
@@ -704,6 +755,16 @@ class CommandDialog(tk.Toplevel):
                 var.set(next(label for label, number in options.items() if number == value))
                 control = ttk.Combobox(self.field_contents, textvariable=var, values=tuple(options),
                                        state="readonly", width=32)
+            elif field.name == "Message ID (signed)" and story_message:
+                try:
+                    options = message_choices(self.project, self.project.maps[self.key].group)
+                    var.set(next((label for label, number in options.items() if number == value), str(value)))
+                    control = ttk.Combobox(self.field_contents, textvariable=var, values=tuple(options), width=32)
+                    self.choice_notes.set("Message choices use the map's story bank as a candidate; runtime bank may differ.")
+                except (OSError, ValueError, KeyError, IndexError):
+                    options = None
+                    control = ttk.Spinbox(self.field_contents, textvariable=var,
+                                          from_=field.minimum, to=field.maximum, width=12)
             elif field.reference:
                 try:
                     if field.reference == "events":
@@ -734,6 +795,12 @@ class CommandDialog(tk.Toplevel):
                 button = ttk.Button(self.field_contents, text="Choose...",
                                     command=lambda variable=var, f=field:
                                     open_mask(self, variable, f.bit_labels, f.size * 8, f.signed))
+                button.grid(row=row, column=2, padx=4)
+                bind_form_scroll(self.field_canvas, button, focus=True)
+            if options and not field.bit_labels and (field.reference or field.name == "Message ID (signed)"):
+                button = ttk.Button(self.field_contents, text="Browse...",
+                                    command=lambda v=var, o=options, title=field.name:
+                                    choose_into(self, title, v, o))
                 button.grid(row=row, column=2, padx=4)
                 bind_form_scroll(self.field_canvas, button, focus=True)
             self.variables[field.name] = (var, options)
@@ -973,6 +1040,8 @@ class App(tk.Tk):
         self.canvas.bind("<B1-Motion>", self.canvas_drag)
         self.canvas.bind("<ButtonRelease-1>", self.canvas_release)
         self.canvas.bind("<Button-3>", self.canvas_pick)
+        self.canvas.bind("<Button-2>", lambda event: self.canvas.scan_mark(event.x, event.y))
+        self.canvas.bind("<B2-Motion>", lambda event: self.canvas.scan_dragto(event.x, event.y, gain=1))
         self.canvas.bind("<Motion>", self.canvas_motion)
         self.canvas.bind("<Leave>", lambda _: self.cursor.set(""))
         self.canvas.bind("<MouseWheel>", self.scroll_map)
@@ -1010,6 +1079,11 @@ class App(tk.Tk):
         self.event_list = tk.Listbox(events, height=12, exportselection=False)
         self.event_list.pack(fill="x")
         self.event_list.bind("<<ListboxSelect>>", self.show_event)
+        self.event_list.bind("<Double-Button-1>", lambda _: self.open_commands())
+        event_nav = ttk.Frame(events)
+        event_nav.pack(fill="x")
+        ttk.Button(event_nav, text="Find event...", command=self.find_event).pack(side="left", padx=2)
+        ttk.Button(event_nav, text="Locate on map", command=self.locate_event).pack(side="left", padx=2)
         ttk.Checkbutton(events, text="Show actor graphics on map", variable=self.show_event_sprites,
                         command=self.draw_event_markers).pack(anchor="w")
         ttk.Label(events, textvariable=self.event_sprite_note, wraplength=320).pack(anchor="w")
@@ -1027,6 +1101,8 @@ class App(tk.Tk):
         ttk.Label(event_controls, text="Y").pack(side="left")
         ttk.Entry(event_controls, textvariable=self.event_y, width=5).pack(side="left", padx=3)
         ttk.Button(event_controls, text="Move event", command=self.move_event).pack(side="left", padx=4)
+        ttk.Label(events, text="Right-click a map tile to set the selected event's draft position; "
+                  "Move event applies it. Middle-drag pans the map.", wraplength=320).pack(anchor="w")
         ttk.Label(events, text="Moving an event also moves its trigger rectangle and actor spawn; story logic may change.",
                   wraplength=320).pack(anchor="w")
         trigger_controls = ttk.LabelFrame(events, text="When does this event start?")
@@ -1104,11 +1180,9 @@ class App(tk.Tk):
         if self.project is None:
             self.error(ValueError("Open an extracted source or project first"))
             return
-        from tkinter import simpledialog
         from .dialogue_authoring import DialogueDraft
         from .dialogue_gui import DialogueAuthoring
-        bank = simpledialog.askinteger("Story bank", "Author new dialogue in bank (0–15)",
-                                       minvalue=0, maxvalue=15, parent=self)
+        bank = choose_bank(self, self, current=self.current.ref.group if self.current else 0)
         if bank is not None:
             try:
                 self.dialogue_window = DialogueAuthoring(self, DialogueDraft(self.project.source, bank))
@@ -1259,6 +1333,10 @@ class App(tk.Tk):
             for key in self.map_keys:
                 name = self.map_names.get(key)
                 self.maps.insert("end", f"{name} [{key}]" if name else f"Unnamed map [{key}]")
+            if self.current and self.current.ref.key in self.map_keys:
+                index = self.map_keys.index(self.current.ref.key)
+                self.maps.selection_set(index)
+                self.maps.see(index)
 
     def select_map(self, _event=None, discard_confirmed=False):
         selection = self.maps.curselection()
@@ -1586,6 +1664,36 @@ class App(tk.Tk):
     def canvas_pick(self, event):
         if self.tabs.select() == str(self.palette_tab):
             self.pick(event)
+        elif self.current and self.event_list.curselection():
+            x, y = self.coords(event)
+            if 0 <= x < min(256, self.current.info["w"]) and 0 <= y < min(256, self.current.info["h"]):
+                self.event_x.set(str(x))
+                self.event_y.set(str(y))
+                self.status.set(f"Draft event position {x}, {y}; choose Move event to apply.")
+
+    def find_event(self):
+        if not self.events:
+            return
+        choices = {f"{self.event_list.get(i)} [entry {i}]": i for i in range(len(self.events))}
+        label = choose_label(self, "Find map event", choices)
+        if label is not None:
+            self.event_list.selection_clear(0, "end")
+            self.event_list.selection_set(choices[label])
+            self.event_list.see(choices[label])
+            self.show_event()
+            if self.shown_event_index == choices[label]:
+                self.locate_event()
+
+    def locate_event(self):
+        if not self.current or not self.event_list.curselection():
+            return
+        h = self.events[self.event_list.curselection()[0]]["header"]
+        width = self.current.info["w"] * self.tile_px
+        height = self.current.info["h"] * self.tile_px
+        x = (h[2] + max(1, h[4]) / 2) * self.tile_px
+        y = (h[3] + max(1, h[5]) / 2) * self.tile_px
+        self.canvas.xview_moveto(max(0, (x - self.canvas.winfo_width() / 2) / width))
+        self.canvas.yview_moveto(max(0, (y - self.canvas.winfo_height() / 2) / height))
 
     def draw_event_markers(self):
         self.canvas.delete("event-marker")

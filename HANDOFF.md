@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.24** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.25** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -174,19 +174,32 @@ the stored rectangle and actor offset; original coordinates and unrecognized
 original triggers can be restored. Edits can influence trigger, wander and
 story behavior and are not rewritten in scripts.
 
+`ffarchitect/event_ir.py` independently walks the event section into immutable
+source-indexed event headers and packet payloads, retaining prefix and trailing
+bytes. `encode_unchanged` reconstructs and hash-checks the exact input and
+rejects modifications; it is **not** a structural editor or relocation
+serializer. `Project.inspect_event_map` accepts effective legacy edits even in
+inspection-only mode. HIGH for the observed no-op format; branch semantics,
+relocation, cross-references and new content remain unimplemented.
+
 ## Evidence and validation
 
 - FFOracle 0.43.1, commit `ff04415`: `docs/formats/maps.md` and
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -q`: 95 synthetic model/GUI tests
+- `python -m unittest discover -s tests -q`: 97 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - All 16 local story-message banks parsed and their English text matched
   FFOracle's bank reader without writing original assets. Synthetic edits were
   saved, reopened and built, with other slots and trailing bytes preserved.
   An in-memory edit of bank 0 record 0 also reparsed through FFOracle and
   preserved surrounding retail bytes; no gameplay or device test was run.
+- The local extracted asset set's 1,679 map chunks all decoded and encoded
+  byte-identically with the event IR; event headers and packet payloads
+  matched FFOracle's event parser for all 1,679. Index fingerprint and scope
+  are in `docs/compatibility.md`; this does not establish a release identity,
+  safe structural edits or runtime compatibility.
 - The retail extract's 21 character records all produced a front-facing field
   preview; job 2 produced selected-character battle idle frames for members
   0–7. Individual source files were not written.
@@ -242,7 +255,7 @@ Validate a specific user-supplied Android release and its association with
 extracted assets before enabling any editor or export adapter. Extend scoped
 semantic diagnostics and compatibility profiles without implying that partial
 checks establish compatibility. Investigate lossless structural event and map
-serialization. Inserting commands or changing their
+serialization and relocation, building on the read-only event IR. Inserting commands or changing their
 packet sizes requires source-preserving encoding, map-pack/index resizing and
 branch-target handling; do not infer them from advisory opcode `fmt` strings.
 Prove behavior in FFSeraph where possible, and keep Android-device

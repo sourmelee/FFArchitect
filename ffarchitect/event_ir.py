@@ -1,0 +1,81 @@
+"""Lossless read-only representation of an Android map's event section."""
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Packet:
+    source_index: int
+    source_offset: int
+    data: bytes
+
+
+@dataclass(frozen=True)
+class Event:
+    source_index: int
+    source_offset: int
+    header: bytes
+    packets: tuple[Packet, ...]
+
+
+@dataclass(frozen=True)
+class EventMap:
+    prefix: bytes
+    events: tuple[Event, ...]
+    trailing: bytes
+    source_sha256: str
+
+    def encode_unchanged(self) -> bytes:
+        """Reconstruct only the exact input; structural edits are not yet safe."""
+        if len(self.events) > 255:
+            raise ValueError("Too many event records")
+        out = bytearray(self.prefix)
+        out.append(len(self.events))
+        for event in self.events:
+            if len(event.header) != 63 or len(event.packets) > 65535:
+                raise ValueError("Invalid event record")
+            out.extend(event.header)
+            out.extend(len(event.packets).to_bytes(2, "big"))
+            for packet in event.packets:
+                if len(packet.data) > 255:
+                    raise ValueError("Event packet exceeds one-byte length")
+                out.append(len(packet.data))
+                out.extend(packet.data)
+        out.extend(self.trailing)
+        result = bytes(out)
+        if hashlib.sha256(result).hexdigest() != self.source_sha256:
+            raise ValueError("Structural edits are not supported")
+        return result
+
+
+def decode_event_map(raw: bytes) -> EventMap:
+    if not isinstance(raw, bytes) or len(raw) < 5:
+        raise ValueError("Truncated map event section")
+    start = int.from_bytes(raw[:4], "big") + 4
+    if start >= len(raw):
+        raise ValueError("Event count is outside the map")
+    count = raw[start]
+    pos = start + 1
+    events = []
+    for event_index in range(count):
+        event_pos = pos
+        if pos + 65 > len(raw):
+            raise ValueError("Truncated event header")
+        header = raw[pos:pos + 63]
+        packet_count = int.from_bytes(raw[pos + 63:pos + 65], "big")
+        pos += 65
+        packets = []
+        for packet_index in range(packet_count):
+            if pos >= len(raw):
+                raise ValueError("Truncated event packet length")
+            length = raw[pos]
+            pos += 1
+            packet_pos = pos
+            if pos + length > len(raw):
+                raise ValueError("Truncated event packet")
+            packets.append(Packet(packet_index, packet_pos, raw[pos:pos + length]))
+            pos += length
+        events.append(Event(event_index, event_pos, header, tuple(packets)))
+    return EventMap(raw[:start], tuple(events), raw[pos:], hashlib.sha256(raw).hexdigest())

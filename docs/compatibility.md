@@ -59,3 +59,14 @@ unchanged bytes, isolated builds and GUI warning confirmation. Build byte
 readback is structural verification, not original Android or FFSeraph gameplay.
 No retail device or full-story runtime test was performed for this milestone.
 The Windows/Linux workflow definition has not yet run on GitHub Actions.
+
+On the local extracted asset set, the read-only event-map IR reconstructed
+all 1,679 indexed map chunks byte-for-byte, and event headers and packet
+payloads matched FFOracle's independent event parser in all 1,679 (HIGH for
+this dataset, 2026-12-05). The aggregate map-index fingerprint is SHA-256
+`0309d884ccb565c967c6f800dff3cfb334dd795363c389594a768bd856a421fb`:
+for each of the 15 `mpkh*.dat` files in name order, hash the ASCII filename,
+a NUL, and the 32-byte SHA-256 of that file. This identifies the inspected
+index set only, not the application release or the contents of the packs.
+No asset bytes were exported or modified. Structural changes and runtime
+behavior remain unverified.

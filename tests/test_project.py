@@ -7,6 +7,7 @@ import sys
 import tempfile
 import tkinter
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -31,6 +32,7 @@ from ffarchitect.graphics import Graphics
 from ffarchitect.project import Project, event_offsets, publish_directory, validate_movement
 from ffarchitect.validation import command_findings, edited_map_findings, introduced_command_findings
 from ffarchitect.android_versions import AndroidAssessment, assess_android
+from ffarchitect.event_ir import decode_event_map
 
 
 def fixture(root: Path, width=2, height=2, tile_words=(1, 2, 3, 4), second_slot=False,
@@ -715,6 +717,49 @@ class ProjectTests(unittest.TestCase):
                                         "source": str(self.source), "edits": {}}), encoding="utf-8")
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, "Unsupported"):
                 Project.load(path)
+
+    def test_lossless_event_map_ir_preserves_unknown_packets_and_trailing_data(self):
+        source = self.root / "ir-source"
+        raw = bytearray(fixture(source, packets=[b"", b"\xee\x00\xff", b"\x57"]))
+        start = int.from_bytes(raw[:4], "big") + 4
+        raw[start] = 2
+        second_header = bytearray(63)
+        second_header[:2] = b"\x01\x34"
+        second_header[40:43] = b"\xa1\xb2\xc3"
+        raw.extend(second_header + b"\x00\x02\x01\x57\x02\xff\xfe" + b"\xde\xad\xbe\xef")
+        raw = bytes(raw)
+        ir = decode_event_map(raw)
+        reference = parse_android_event_pack(raw)
+        self.assertIsNone(reference["parse_error"])
+        self.assertEqual(len(ir.events), 2)
+        self.assertEqual([e.header for e in ir.events], [e["header"] for e in reference["events"]])
+        self.assertEqual([[p.data for p in e.packets] for e in ir.events],
+                         [e["scripts"] for e in reference["events"]])
+        self.assertEqual(ir.trailing, b"\xde\xad\xbe\xef")
+        self.assertEqual(ir.encode_unchanged(), raw)
+        self.assertEqual(raw[ir.events[1].source_offset:ir.events[1].source_offset + 63], bytes(second_header))
+        for event in ir.events:
+            for packet in event.packets:
+                self.assertEqual(raw[packet.source_offset:packet.source_offset + len(packet.data)], packet.data)
+        modified = replace(ir.events[0].packets[1], data=b"\xee\x01\xff")
+        event = replace(ir.events[0], packets=(ir.events[0].packets[0], modified, ir.events[0].packets[2]))
+        with self.assertRaisesRegex(ValueError, "Structural edits"):
+            replace(ir, events=(event, ir.events[1])).encode_unchanged()
+
+    def test_event_map_ir_rejects_truncation_and_inspects_legacy_edits(self):
+        raw = self.original
+        for bad in (b"", b"\x00\x00\x01\x00\x00", raw[:-1], raw[:event_offsets(raw)[0] + 63]):
+            with self.subTest(length=len(bad)), self.assertRaises(ValueError):
+                decode_event_map(bad)
+        self.project.move_event("0:0:7", 0, 1, 1)
+        saved = self.root / "ir-project.ffarchitect"
+        self.project.save(saved)
+        unknown = AndroidAssessment(None, False, "Unverified Android release; inspection only")
+        with patch("ffarchitect.project.assess_android", return_value=unknown):
+            project = Project.load(saved)
+            ir = project.inspect_event_map("0:0:7")
+            self.assertEqual(ir.events[0].header[2:4], b"\x01\x01")
+            self.assertEqual(ir.encode_unchanged(), project.effective_events(project.map("0:0:7")))
 
     def test_expanded_commands_follow_fforacle_models_and_preserve_operands(self):
         memory = vm_vars.FieldMem()

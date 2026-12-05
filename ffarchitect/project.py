@@ -20,6 +20,7 @@ from .database_edits import DatabaseEdits
 from .android_versions import assess_android
 from .appearance import validate_appearance
 from .event_commands import validate_change
+from .event_ir import decode_event_map
 from .messages import MessageEdits
 from .validation import edited_map_findings
 
@@ -532,6 +533,11 @@ class Project(DatabaseEdits, MessageEdits):
             validate_change(m.raw[pos:pos + length], packet)
             raw[pos:pos + length] = packet
         return bytes(raw)
+
+    def inspect_event_map(self, key: str):
+        """Inspect the effective event section without enabling structural edits."""
+        m = self.map(key)
+        return decode_event_map(self.effective_events(m))
 
     def effective_tile(self, m: MapData, layer: int, x: int, y: int) -> int:
         edit = self.edits.get(m.ref.key)

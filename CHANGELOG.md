@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.25] - 2026-12-05
+
+### Added
+
+- Add a read-only, lossless event-map representation with original event and
+  packet locations, opaque packet bytes, trailing data and exact no-op encoding.
+
 ## [0.1.24] - 2026-12-05
 
 ### Added

@@ -1500,9 +1500,21 @@ class App(tk.Tk):
                                                f"{exc}\n\nExit without saving workspace settings?",
                                                parent=self):
                         return
-            self.tile_animation.stop()
-            self.terrain_overlay.clear()
             self.destroy()
+
+    def destroy(self):
+        """Cancel preview work on every root teardown, not only menu exit."""
+        if getattr(self, "_destroying", False):
+            return
+        self._destroying = True
+        if hasattr(self, "tile_animation"):
+            self.tile_animation.stop()
+        if hasattr(self, "terrain_overlay") and hasattr(self, "canvas"):
+            self.terrain_overlay.clear()
+        # Flush Tk's deferred geometry/theme notifications while its root
+        # and child widgets are still alive. Do not process timed events.
+        self.update_idletasks()
+        super().destroy()
 
     def set_project(self, project, path=None):
         assets = AssetSource(raw_dir=str(project.source))

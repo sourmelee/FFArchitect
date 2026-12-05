@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.17**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.18**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 ## Prototype scope
 
@@ -109,6 +109,9 @@ python architect.py
    Conditional comparison operators and literal operands, message choice
    values, status masks and direct battle setup parameters are also adjustable;
    existing branch destinations are preserved.
+   The status-mask **Choose...** button selects named effects and preserves
+   unlisted bits. A negative event status mask is sign-extended by the game,
+   so its high bit affects status bits above the 16 shown.
    Party commands can adjust existing available-member lists, five lineup
    slots and their values, direct join/leave operands, and active party side
    and item bag (0–2). Lineup changes clear all eight party slots first;
@@ -152,6 +155,7 @@ and slots; item prices, combat stats and bonuses; selected magic, ability and
 command values; and monster rewards, drops and model IDs. Scroll the form to
 see all available fields. Related item, job, magic and command IDs offer named
 dropdowns where available; type a numeric ID when the desired record is absent.
+Magic element and status masks also have named **Choose...** controls.
 Other fields, text, record
 counts and unknown data are not edited. Changes are staged in the project
 and applied only to a new build folder; they can affect game balance or

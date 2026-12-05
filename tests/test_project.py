@@ -25,6 +25,7 @@ from PIL import Image
 from ffarchitect.gui import App, AppearanceDialog, CommandDialog, MessageDialog, SpriteDialog
 from ffarchitect.messages import message_slots
 from ffarchitect.appearance import validate_appearance
+from ffarchitect.mask_dialog import MaskDialog
 from ffarchitect.event_commands import WALK, command_fields, update_fields, validate_change
 from ffarchitect.graphics import Graphics
 from ffarchitect.project import Project, event_offsets
@@ -1385,6 +1386,43 @@ class EditorTests(unittest.TestCase):
         finally:
             if dialog.winfo_exists():
                 dialog.destroy()
+
+    def test_event_status_mask_picker_preserves_signed_high_bit(self):
+        source = self.root / "status-mask-command"
+        fixture(source, packets=[bytes.fromhex("12 00 01 80 00")])
+        Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
+        app = self.app
+        app.set_project(Project(source))
+        app.maps.selection_set(0)
+        app.select_map()
+        app.event_list.selection_set(0)
+        dialog = CommandDialog(app, 0)
+        try:
+            dialog.blocks.selection_set(0)
+            dialog.show_block()
+            variable, _ = dialog.variables["Status mask (signed)"]
+            button = next(widget for widget in dialog.field_contents.winfo_children()
+                          if widget.winfo_class() == "TButton" and widget.cget("text") == "Choose...")
+            button.invoke()
+            picker = next(widget for widget in dialog.winfo_children() if isinstance(widget, MaskDialog))
+            picker.flags[0].set(True)
+            picker.apply()
+            self.assertEqual(variable.get(), "-32767")
+            dialog.apply()
+            self.assertEqual(app.events[0]["scripts"][0], bytes.fromhex("12 00 01 80 01"))
+            app.undo()
+            self.assertEqual(app.events[0]["scripts"][0], bytes.fromhex("12 00 01 80 00"))
+            dialog.show_block()
+            variable, _ = dialog.variables["Status mask (signed)"]
+            picker = MaskDialog(dialog, variable, ("Poison",), 16, signed=True)
+            variable.set("3")
+            with patch("ffarchitect.mask_dialog.messagebox.showerror") as error:
+                picker.apply()
+            error.assert_called_once()
+            self.assertEqual(variable.get(), "3")
+            picker.destroy()
+        finally:
+            dialog.destroy()
 
     def test_command_story_message_link_excludes_system_messages(self):
         source = self.root / "message-command"

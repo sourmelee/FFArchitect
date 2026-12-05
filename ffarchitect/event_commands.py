@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import re
 
 from ffd.events.opcodes import EVENT_SCRIPT_OPCODES
+from ffd.constants import STATUSES
 
 
 @dataclass(frozen=True)
@@ -16,6 +17,7 @@ class Field:
     signed: bool = False
     bit_mask: int = 0
     reference: str = ""
+    bit_labels: tuple[str, ...] = ()
 
     def read(self, packet: bytes) -> int:
         value = int.from_bytes(packet[self.offset:self.offset + self.size], "big", signed=self.signed)
@@ -171,7 +173,8 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
     if op == 0x12 and len(packet) == 5:
         fields = [Field("Status action", 1, 1, 0, 1, ((0, "Clear"), (1, "Set")), bit_mask=4),
                   Field("Repair HP", 1, 1, 0, 1, ((0, "No"), (1, "Yes")), bit_mask=8),
-                  Field("Status mask (signed)", 3, 2, -32768, 32767, signed=True)]
+                  Field("Status mask (signed)", 3, 2, -32768, 32767, signed=True,
+                        bit_labels=tuple(STATUSES[:15]))]
         if not packet[1] & 3:
             fields.append(Field("Character ID", 2, 1, 0, 23, reference="characters"))
         return tuple(fields)

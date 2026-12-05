@@ -15,6 +15,7 @@ from ffarchitect.database import DatabaseFieldsDialog
 from ffarchitect.database_edits import DatabaseEdits
 from ffarchitect.database_fields import FIELDS, TABLES, body_offset, field_value, patch_field
 from ffarchitect.gui import App
+from ffarchitect.mask_dialog import MaskDialog
 from ffarchitect.project import Project
 
 
@@ -242,6 +243,42 @@ class DatabaseFieldTests(unittest.TestCase):
                     app.undo()
                     self.assertEqual(app.project.database_values("monsters", 1)[index], 0)
                     self.assertNotIn(("items", 5), browser.views["monsters"]["targets"])
+            finally:
+                app.update_idletasks()
+                app.destroy()
+
+    def test_magic_mask_picker_applies_and_preserves_unlisted_status_bit(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "source"
+            fixture(source)
+            raw = bytearray(boot_fixture())
+            start = body_offset(raw, "magic", 1)
+            raw[start + 33:start + 35] = b"\x80\x00"
+            (source / "boot_data.dat").write_bytes(raw)
+            try:
+                app = App()
+            except tkinter.TclError as exc:
+                self.skipTest(f"Tk display unavailable: {exc}")
+            try:
+                app.withdraw()
+                app.set_project(Project(source))
+                row = Row(1, "Example", body=bytes(54))
+                with patch.object(app.context, "rows", return_value=[row]):
+                    app.open_database()
+                    browser = app.database_window
+                    browser.load("magic")
+                    browser.views["magic"]["rows"].selection_set(0)
+                    browser.edit_fields("magic")
+                    dialog = next(w for w in browser.winfo_children() if isinstance(w, DatabaseFieldsDialog))
+                    index = next(i for i, f in enumerate(FIELDS["magic"]) if f.label == "Status mask")
+                    field = FIELDS["magic"][index]
+                    picker = MaskDialog(dialog, dialog.values[index], field.bit_labels, 16)
+                    picker.flags[6].set(True)
+                    picker.apply()
+                    dialog.apply()
+                    self.assertEqual(app.project.database_values("magic", 1)[index], 0x8040)
+                    app.undo()
+                    self.assertEqual(app.project.database_values("magic", 1)[index], 0x8000)
             finally:
                 app.update_idletasks()
                 app.destroy()

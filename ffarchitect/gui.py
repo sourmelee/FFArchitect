@@ -20,6 +20,7 @@ from .database import DatabaseBrowser, bind_form_scroll, choice_value, named_cho
 from .event_commands import CATEGORIES, COMPARISONS, category, command_fields, description, name, update_fields
 from .graphics import Graphics, fit_image
 from .messages import message_slots
+from .mask_dialog import open_mask
 from .project import Project, digest, event_offsets
 
 
@@ -551,6 +552,12 @@ class CommandDialog(tk.Toplevel):
                                       from_=field.minimum, to=field.maximum, width=12)
             control.grid(row=row, column=1, sticky="w")
             bind_form_scroll(self.field_canvas, control, focus=True)
+            if field.bit_labels:
+                button = ttk.Button(self.field_contents, text="Choose...",
+                                    command=lambda variable=var, f=field:
+                                    open_mask(self, variable, f.bit_labels, f.size * 8, f.signed))
+                button.grid(row=row, column=2, padx=4)
+                bind_form_scroll(self.field_canvas, button, focus=True)
             self.variables[field.name] = (var, options)
         self.apply_button.configure(state="normal" if fields else "disabled")
         story_message = ((len(packet) == 8 and packet[0] == 0x00 and packet[6] & 0x10)

@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.17** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.18** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -83,6 +83,9 @@ has a known gameplay meaning (HIGH for index storage, LOW for meaning).
 Conditional literals/comparisons, choice values, status masks and direct
 battle setup operands are editable, but branch destinations and indirect
 operands remain unchanged. Battle flags modify only their verified bits.
+Event status masks and magic status/element masks have named bit selectors
+that preserve unlisted bits (HIGH, FFOracle `ffd/constants.py`). Event status
+masks are signed and sign-extended by the original, including bits above 15.
 Party 0x14 / 0x17 / 0x18 and side/bag 0x71 expose bounded, directly encoded
 operands; lineup values remain numeric and indirect operands remain protected
 (HIGH, FFOracle `ffd/field/party_ops.py` and `docs/formats/events.md`).
@@ -135,7 +138,7 @@ story behavior and are not rewritten in scripts.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -q`: 75 synthetic model/GUI tests
+- `python -m unittest discover -s tests -q`: 77 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - All 16 local story-message banks parsed and their English text matched
   FFOracle's bank reader without writing original assets. Synthetic edits were

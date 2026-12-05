@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.18] - 2026-12-05
+
+### Added
+
+- Choose named status effects for event and magic masks, and named elements
+  for magic masks, while retaining unlisted bits.
+
 ## [0.1.17] - 2026-12-05
 
 ### Added

@@ -13,6 +13,7 @@ from ffd.services.tables import SPECS, _links
 
 from .database_fields import FIELDS, TABLES as FIELD_TABLES, body_offset, source_file
 from .graphics import fit_image
+from .mask_dialog import open_mask
 
 TABLES = (
     ("characters", "Characters"), ("jobs", "Jobs"), ("items", "Items"),
@@ -65,7 +66,8 @@ def bind_form_scroll(canvas, widget, focus=False):
         if not bounds or bounds[3] <= bounds[1]:
             return
         top, bottom = canvas.canvasy(0), canvas.canvasy(canvas.winfo_height())
-        y, end = widget.winfo_y(), widget.winfo_y() + widget.winfo_height()
+        y = widget.winfo_rooty() - canvas.winfo_rooty() + top
+        end = y + widget.winfo_height()
         if y < top or end > bottom:
             target = y if y < top else end - canvas.winfo_height()
             canvas.yview_moveto(max(0, (target - bounds[1]) / (bounds[3] - bounds[1])))
@@ -388,6 +390,12 @@ class DatabaseFieldsDialog(tk.Toplevel):
                 control = ttk.Entry(contents, textvariable=variable, width=16)
             control.grid(row=i, column=1, sticky="ew", pady=2)
             bind_form_scroll(canvas, control, focus=True)
+            if field.bit_labels:
+                button = ttk.Button(contents, text="Choose...",
+                                    command=lambda var=variable, f=field:
+                                    open_mask(self, var, f.bit_labels, f.size * 8, f.signed))
+                button.grid(row=i, column=2, padx=4)
+                bind_form_scroll(canvas, button, focus=True)
             self.choices[i] = choices
         if unavailable:
             ttk.Label(frame, text=f"Names unavailable ({'; '.join(unavailable)}); enter an ID.",

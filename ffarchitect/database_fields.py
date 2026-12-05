@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import struct
 from dataclasses import dataclass
+from ffd.constants import ELEMENTS, STATUSES
 
 
 @dataclass(frozen=True)
@@ -14,6 +15,7 @@ class Field:
     maximum: int = 255
     signed: bool = False
     reference: str = ""
+    bit_labels: tuple[str, ...] = ()
 
 
 # Source: FFOracle ffd/{characters,items,jobs,abilities,monsters}/parser.py
@@ -53,7 +55,8 @@ FIELDS = {
         Field("Factor", 20),
         Field("School ID", 0), Field("Effect kind ID", 15),
         Field("Effect mode ID", 16), Field("Formula ID", 18),
-        Field("Element mask", 31), Field("Status mask", 33, 2, maximum=65535),
+        Field("Element mask", 31, bit_labels=tuple(ELEMENTS)),
+        Field("Status mask", 33, 2, maximum=65535, bit_labels=tuple(STATUSES[:15])),
     ),
     "abilities": (
         Field("Ability slot cost", 0), Field("Flat stat bonus", 2),

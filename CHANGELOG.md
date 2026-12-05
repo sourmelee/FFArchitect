@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.12] - 2026-12-05
+
+### Added
+
+- Add controls for verified conditional comparisons and literals, message
+  choice values, party status effects and direct battle setup operands.
+
 ## [0.1.11] - 2026-12-05
 
 ### Added

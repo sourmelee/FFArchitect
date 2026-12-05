@@ -17,7 +17,7 @@ sys.path.insert(0, os.environ.get("FFORACLE_DIR", str(ROOT.parent / "Python")))
 
 from ffd.events.android import parse_android_event_pack
 from ffd.effects.archive import AnmRecord
-from ffd.field import party_ops, progression_ops, scheduler_ops, vm_ops, vm_vars
+from ffd.field import handover, party_ops, progression_ops, scheduler_ops, vm_ops, vm_vars
 from ffd.services.assets import AssetSource
 from ffd.services.tables import Row
 from PIL import Image
@@ -514,6 +514,68 @@ class ProjectTests(unittest.TestCase):
         parsed = parse_android_event_pack((output / "mpk0_0.dat").read_bytes())
         self.assertIsNone(parsed["parse_error"])
         self.assertEqual(parsed["events"][0]["scripts"], replacements)
+        self.assertEqual((source / "mpk0_0.dat").read_bytes(), original)
+
+    def test_conditional_status_and_battle_controls_follow_models(self):
+        memory = vm_vars.FieldMem()
+        branch = bytearray(26)
+        branch[0], branch[3], branch[13] = 0x3d, 9, 10
+        struct.pack_into(">i", branch, 8, 3)
+        struct.pack_into(">i", branch, 18, 5)
+        struct.pack_into(">h", branch, 24, 7)
+        branch = bytes(branch)
+        changed = update_fields(branch, {"Comparison": 3, "Right constant": 4})
+        self.assertIsNone(vm_vars.script_if(memory, changed))
+        changed = update_fields(changed, {"Comparison": 2})
+        self.assertEqual(vm_vars.script_if(memory, changed), 7)
+        indirect = bytearray(branch)
+        indirect[1] = 0x64
+        names = {field.name for field in command_fields(bytes(indirect))}
+        self.assertNotIn("Left constant", names)
+        self.assertNotIn("Right constant", names)
+        self.assertNotIn("Comparison", names)
+
+        packet = bytes.fromhex("12 a0 00 00 01")
+        changed = update_fields(packet, {"Status action": 1})
+        member = party_ops.Member(hp=10, max_hp=10, status=0)
+        party_ops.run_op(memory, changed, [member] + [None] * 7, [0] + [-1] * 7, [])
+        self.assertEqual(member.status, 1)
+        self.assertEqual(changed[1], 0xa4)
+
+        packet = b"\x50" + b"\x00\x00\x00" * 7
+        changed = update_fields(packet, {"Formation ID": 4, "Initiative": 1, "Escape": 1, "Defeat": 1})
+        form = struct.pack("<ii", 0, 8) + bytes(32)
+        result = handover.script_encount([0] * 200, bytes(48), 0, changed, form, 0, 4)
+        self.assertEqual(result.formation_id, 4)
+        self.assertEqual(result.start_flags & 0x17, 1)
+        self.assertEqual(result.encounter_flags & 2, 2)
+        validate_change(packet, changed)
+        indirect = bytearray(packet)
+        indirect[19] = 1
+        self.assertNotIn("Escape", {field.name for field in command_fields(bytes(indirect))})
+
+    def test_choice_and_battle_edits_preserve_branches_and_flags(self):
+        choice = bytes.fromhex("3c 00 02 00 01 00 05 00 02 00 09")
+        battle = bytes.fromhex("50 00 00 01 01 00 02 00 00 03 00 00 00 00 00 04 00 00 05 00 a0 00")
+        changed_choice = update_fields(choice, {"Choice 1 value": -2, "Choice 2 value": 8})
+        changed_battle = update_fields(battle, {"Initiative": 3, "Escape": 1})
+        self.assertEqual(changed_choice[5:7], choice[5:7])
+        self.assertEqual(changed_choice[9:11], choice[9:11])
+        self.assertEqual(changed_battle[20:22], b"\xa0\x01")
+        self.assertNotIn("Background ID", {field.name for field in command_fields(battle)})
+        source = self.root / "battle-choice"
+        original = fixture(source, packets=[choice, battle])
+        project = Project(source)
+        project.set_command("0:0:7", 0, 0, changed_choice)
+        project.set_command("0:0:7", 0, 1, changed_battle)
+        path = self.root / "battle-choice.ffarchitect"
+        project.save(path)
+        restored = Project.load(path)
+        output = self.root / "battle-choice-build"
+        restored.build(output)
+        parsed = parse_android_event_pack((output / "mpk0_0.dat").read_bytes())
+        self.assertIsNone(parsed["parse_error"])
+        self.assertEqual(parsed["events"][0]["scripts"], [changed_choice, changed_battle])
         self.assertEqual((source / "mpk0_0.dat").read_bytes(), original)
 
     def test_command_block_identity_across_events_and_empty_packets(self):

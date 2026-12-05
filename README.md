@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.11**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.12**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 ## Prototype scope
 
@@ -95,6 +95,9 @@ python architect.py
    coordinates, layer and facing controls; map names are from the current
    source bank, while actual destination selection still depends on runtime
    state. Some variable destinations and arithmetic operations can be edited.
+   Conditional comparison operators and literal operands, message choice
+   values, status masks and direct battle setup parameters are also adjustable;
+   existing branch destinations are preserved.
    Indirect operands and other unsupported layouts remain read-only.
    Command count, order, packet lengths and unlisted bytes are preserved;
    even supported changes can alter or break story progression.

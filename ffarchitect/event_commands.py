@@ -34,6 +34,9 @@ CALCULATE = ((0, "Set"), (1, "Add"), (2, "Subtract"), (3, "Multiply"),
              (4, "Divide"), (5, "Remainder"), (6, "Bitwise AND"),
              (7, "Bitwise OR"), (8, "Bitwise XOR"))
 DIRECTIONS = ((0, "Up"), (1, "Down"), (2, "Left"), (3, "Right"))
+COMPARISONS = ((0, "Equal"), (1, "Not equal"), (2, "Greater than"),
+               (3, "Less than"), (4, "Greater than or equal"), (5, "Less than or equal"),
+               (6, "Share any set bit"), (7, "Either value is nonzero"), (8, "Not equal (alternate)"))
 VARIABLE_COUNTS = (128, 80, 32, 24, 8)
 FLAG_COUNTS = (128, 512, 96, 512, 32, 32)
 LABELS = {
@@ -50,7 +53,8 @@ LABELS = {
     0x36: "Play sound", 0x3b: "Ask yes or no", 0x68: "Move actor",
     0x6b: "Set variables", 0x6d: "Learn or forget job", 0x73: "Gain JP",
     0x75: "Play jingle", 0x7c: "Change level", 0x41: "Transfer to map",
-    0x55: "Move player",
+    0x55: "Move player", 0x12: "Change status conditions", 0x3c: "Choose an option",
+    0x3d: "Conditional branch", 0x50: "Start battle",
 }
 
 CATEGORIES = {
@@ -158,6 +162,36 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
     if op == 0x13 and len(packet) == 2:
         return (Field("Character ID (-1 = whole party)", 1, 1, -1, 23, signed=True,
                       reference="characters"),)
+    if op == 0x12 and len(packet) == 5:
+        fields = [Field("Status action", 1, 1, 0, 1, ((0, "Clear"), (1, "Set")), bit_mask=4),
+                  Field("Repair HP", 1, 1, 0, 1, ((0, "No"), (1, "Yes")), bit_mask=8),
+                  Field("Status mask (signed)", 3, 2, -32768, 32767, signed=True)]
+        if not packet[1] & 3:
+            fields.append(Field("Character ID", 2, 1, 0, 23, reference="characters"))
+        return tuple(fields)
+    if op == 0x3c and len(packet) >= 3 and len(packet) == 3 + packet[2] * 4:
+        return tuple(Field(f"Choice {i + 1} value", 3 + 4 * i, 2, -32768, 32767, signed=True)
+                     for i in range(packet[2]))
+    if op == 0x3d and len(packet) == 26:
+        fields = []
+        if packet[3] in (9, 10) and not packet[1] & 4:
+            fields.append(Field("Left constant", 8, 4, -2147483648, 2147483647, signed=True))
+        if packet[13] in (9, 10) and not packet[1] & 0x20:
+            fields.append(Field("Right constant", 18, 4, -2147483648, 2147483647, signed=True))
+        if not packet[1] & 0x40:
+            fields.append(Field("Comparison", 22, 2, 0, 8, COMPARISONS, True))
+        return tuple(fields)
+    if op == 0x50 and len(packet) == 22:
+        labels = ("Formation ID", "Background ID", "Background variant",
+                  "Initiative", "Battle music ID", "Keep-music comparison ID")
+        initiative = ((0, "Normal"), (1, "Preemptive"), (2, "Sneak attack"), (3, "Back attack"))
+        fields = [Field(label, 2 + i * 3, 2, 0, 3 if i == 3 else 32767,
+                        initiative if i == 3 else (), True)
+                  for i, label in enumerate(labels) if packet[1 + i * 3] == 0]
+        if packet[19] == 0:
+            fields.extend((Field("Escape", 21, 1, 0, 1, ((0, "Forbidden"), (1, "Allowed")), bit_mask=1),
+                           Field("Defeat", 21, 1, 0, 1, ((0, "Game over"), (1, "Return to field")), bit_mask=2)))
+        return tuple(fields)
     if op == 0x03 and len(packet) == 17:
         fields = []
         bank = int.from_bytes(packet[3:5], "big", signed=True)

@@ -1,8 +1,17 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.64** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.65** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
+
+v0.1.65 adds a read-only global English dialogue catalogue with explicit
+coverage diagnostics and a current-event command search including decoded
+operands, available name labels and raw bytes. Existing editor navigation
+and unsaved-draft guards are reused. The search does not include unapplied
+form changes or experimental appended messages, and no structural editing
+or new runtime claims are introduced. v0.1.64 CI passed 202 tests on both
+platforms (6.021s Linux, 15.764s Windows). Next: known-branch control-flow
+visualization, command templates and persistent brush library.
 
 v0.1.64 adds a graphical direct-transfer destination picker. Map IDs are
 scoped to the candidate source bank and duplicate IDs are excluded because

@@ -27,6 +27,7 @@ from .annotations import entry as annotation_entry, display as annotation_name, 
 from .catalogs import map_label, event_label, formation_catalogue
 from .formation_browser import browse_formations
 from .destination_picker import direct_transfer, choose_destination, tileset_sheet
+from .search_catalogues import search_dialogue, command_catalogue
 from .annotation_gui import edit_annotation, browse_annotations
 from .themes import apply_theme, THEMES
 from .map_overview import MapOverview
@@ -76,7 +77,8 @@ class MessageDialog(tk.Toplevel):
         browse = ttk.Frame(frame)
         browse.pack(fill="x", pady=(0, 6))
         ttk.Button(browse, text="Choose story bank...", command=self.browse_bank).pack(side="left")
-        ttk.Button(browse, text="Find message by text or speaker...", command=self.browse_message).pack(side="left", padx=6)
+        ttk.Button(browse, text="Find in bank...", command=self.browse_message).pack(side="left", padx=6)
+        ttk.Button(browse, text="Search all banks...", command=self.browse_all_messages).pack(side="left")
         self.previous = ttk.Button(row, text="Previous", command=lambda: self.move_record(-1), state="disabled")
         self.previous.pack(side="left", padx=2)
         self.next = ttk.Button(row, text="Next", command=lambda: self.move_record(1), state="disabled")
@@ -160,6 +162,20 @@ class MessageDialog(tk.Toplevel):
             if label is not None and self.can_discard():
                 self.bank.set(str(bank))
                 self.ident.set(str(choices[label]))
+                self.load_record(confirm=False)
+        except (OSError, ValueError, KeyError) as exc:
+            self.app.error(exc)
+
+    def browse_all_messages(self):
+        if self.app.project is not self.project:
+            return
+        current = self.loaded[:2] if self.loaded else None
+        try:
+            selected, readable, issues = search_dialogue(self, self.project, current)
+            self.app.show_dialogue_coverage(readable, issues)
+            if selected is not None and self.can_discard():
+                self.bank.set(str(selected[0]))
+                self.ident.set(str(selected[1]))
                 self.load_record(confirm=False)
         except (OSError, ValueError, KeyError) as exc:
             self.app.error(exc)
@@ -606,6 +622,7 @@ class CommandDialog(tk.Toplevel):
         for i, label in enumerate(("All", *CATEGORIES, "Other / unknown")):
             ttk.Button(buttons, text=label, command=lambda label=label: self.filter(label)).grid(
                 row=i // 6, column=i % 6, sticky="ew", padx=2, pady=2)
+        ttk.Button(self, text="Search all event commands...", command=self.search_commands).pack(anchor="w", padx=8)
         block_frame = ttk.Frame(self)
         block_frame.pack(fill="x", padx=8, pady=4)
         self.blocks = tk.Listbox(block_frame, height=10, exportselection=False)
@@ -860,6 +877,36 @@ class CommandDialog(tk.Toplevel):
                          or (len(packet) == 6 and packet[0] == 0x3b and not packet[3] & 1))
         self.message_button.configure(state="normal" if story_message else "disabled")
 
+    def search_commands(self):
+        if self.app.project is not self.project:
+            self.app.error(ValueError("Project changed; reopen the command editor"))
+            return
+        cache = {}
+        def resolve(packet, field, value):
+            try:
+                options = command_number_choices(self.project, packet, field)
+                if not options and field.reference:
+                    ref = field.reference
+                    if ref == "events":
+                        options = self.actor_choices
+                    elif ref == "call_events":
+                        options = self.call_event_choices
+                    elif ref == "maps":
+                        options = self.map_choices
+                    else:
+                        key = (ref, field.minimum, field.maximum)
+                        if key not in cache:
+                            cache[key] = named_choices(self.app, *key)
+                        options = cache[key]
+                return " / ".join(label for label, number in (options or {}).items() if number == value)
+            except (OSError, ValueError, KeyError, IndexError):
+                return ""
+        choices = command_catalogue(self.packets, resolve)
+        current = next((label for label, index in choices.items() if index == self.active_index), "")
+        selected = choose_label(self, "Search existing event commands", choices, current)
+        if selected is not None:
+            self.go_to_block(choices[selected])
+
     def browse_destination(self):
         if self.active_index is None or not direct_transfer(self.packets[self.active_index]):
             return
@@ -1099,6 +1146,7 @@ class App(tk.Tk):
         view_menu.add_checkbutton(label="Toolbar", variable=self.show_toolbar, command=self.toggle_toolbar)
         view_menu.add_command(label="Names and notes...", command=lambda: browse_annotations(self) if self.project else None)
         view_menu.add_command(label="Battle formations...", command=self.open_formation_browser)
+        view_menu.add_command(label="Search all story dialogue...", command=self.open_dialogue_search)
         view_menu.add_separator()
         view_menu.add_command(label="Save workspace settings", command=self.save_workspace_now)
         view_menu.add_command(label="Reset workspace settings...", command=self.reset_workspace)
@@ -2602,6 +2650,26 @@ class App(tk.Tk):
         else:
             self.database_window.lift()
             self.database_window.focus_force()
+
+    def show_dialogue_coverage(self, readable, issues):
+        self.status.set(f"Dialogue search: {readable}/16 banks readable; {len(issues)} coverage warnings.")
+        if issues:
+            # Show partial coverage explicitly, including the actual omitted banks.
+            messagebox.showwarning("Dialogue search coverage",
+                                   f"{readable}/16 banks readable. Some records may be missing.\n\n"
+                                   + "\n".join(issues), parent=self)
+
+    def open_dialogue_search(self):
+        if not self.project:
+            return
+        try:
+            project = self.project
+            selected, readable, issues = search_dialogue(self, project)
+            self.show_dialogue_coverage(readable, issues)
+            if selected is not None and self.project is project:
+                MessageDialog(self, *selected)
+        except (OSError, ValueError, KeyError) as exc:
+            self.error(exc)
 
     def open_messages(self):
         if not self.project:

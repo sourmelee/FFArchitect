@@ -4,6 +4,15 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.65] - 2026-12-05
+
+### Added
+
+- Global English story dialogue search across the 16 bank slots, including applied edits and explicit partial-coverage diagnostics.
+- Search within the message editor or directly from View and open the exact bank/record identity.
+- Search all commands in the current event by operation, category, decoded fields, available names, raw bytes and descriptions, using guarded block navigation.
+- Synthetic search catalogue and draft-protection regressions.
+
 ## [0.1.64] - 2026-12-05
 
 ### Added

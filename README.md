@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.64**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.65**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Source safety gate:** Existing fixed-field edits and copied builds are enabled
 only when 103 core assets match the OBB documented by FFDeus for the reviewed
@@ -15,6 +15,23 @@ Character database edits additionally require the independently matched
 Details: [compatibility evidence](docs/compatibility.md).
 The editing instructions below apply to this exact matched core profile;
 other sources are inspection-only.
+
+## Global dialogue and event command search
+
+Use **View → Search all story dialogue** or **Search all banks** in the
+message editor to search across the effective English story banks by
+speaker, text or bank:ID. The search reads each bank once, reports missing
+or malformed banks and undecodable records, and opens the exact selected
+record in the existing editor. Applied project edits are included; unsaved
+form drafts and experimental appended records are not indexed. Existing
+draft protections remain in effect.
+
+In an event command window, **Search all event commands** searches the
+entire current event irrespective of its category filter. Search by
+operation, category, block number, decoded operand names and values,
+available named references, descriptions or raw hex. Jumping uses existing
+source/packet checks and draft confirmation. Search does not edit packets
+or interpret unsupported bytes as known operands.
 
 ## Graphical transfer destination picker
 

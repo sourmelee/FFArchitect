@@ -2444,6 +2444,19 @@ class EditorTests(unittest.TestCase):
             if dialog.winfo_exists():
                 dialog.destroy()
 
+    def test_command_search_routes_to_guarded_navigation(self):
+        app = self.app
+        dialog = CommandDialog(app, 0)
+        try:
+            with patch("ffarchitect.gui.choose_label", side_effect=lambda parent, title, choices, current: next(iter(choices))), patch.object(dialog, "go_to_block") as navigate:
+                dialog.search_commands()
+                navigate.assert_called_once_with(0)
+            with patch("ffarchitect.gui.choose_label", return_value=None), patch.object(dialog, "go_to_block") as navigate:
+                dialog.search_commands()
+                navigate.assert_not_called()
+        finally:
+            dialog.destroy()
+
     def test_transfer_dialog_named_map_picker(self):
         source = self.root / "transfer-command"
         fixture(source, packets=[bytes.fromhex("41 00 00 01 00 00 00 01 00 01 00 00")])

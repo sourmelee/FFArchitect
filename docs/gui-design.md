@@ -51,3 +51,7 @@ v0.1.61 adds single-layer rectangle selection, copy and repeated stamps with opt
 ## Palette brush
 
 v0.1.62 permits rectangular selection from the displayed tile-ID grid and a non-mutating stamp footprint. A valid-looking footprint is not runtime/atlas evidence; placement still checks exact slot identity and batch authorization.
+
+## Search navigation
+
+v0.1.65 adds global English dialogue search and current-event command search. Preserve bank and block identities, report incomplete index coverage, and use existing draft guards. Search names only where decoded references are available; never imply unknown bytes are understood.

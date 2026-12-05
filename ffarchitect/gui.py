@@ -6,7 +6,7 @@ import re
 import subprocess
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from PIL import Image, ImageTk
 from ffd.events.android import parse_android_event_pack
@@ -38,6 +38,7 @@ from .themes import apply_theme, THEMES
 from .map_overview import MapOverview
 from .map_tree import MapTree
 from .tile_brush import TileBrush, MAX_BRUSH_CELLS, palette_rectangle, palette_brush
+from .brush_library import SavedBrush, metadata_identity, library_path, load_library, save_library
 from .preferences import Workspace, default_path, load_workspace, save_workspace, window_size
 from .mask_dialog import open_mask
 from .project import Project, digest, event_offsets
@@ -1074,6 +1075,8 @@ class App(tk.Tk):
         self.rectangle_start = None
         self.tile_selection = None
         self.tile_brush = None
+        self.brush_metadata = None
+        self.saved_brush = None
         self.palette_drag = None
         self.palette_brush_mode = tk.BooleanVar(value=False)
         self.brush_mirror_x = tk.BooleanVar(value=False)
@@ -1316,6 +1319,11 @@ class App(tk.Tk):
         ttk.Radiobutton(brush_row, text="Stamp", variable=self.tile_tool, value="Stamp").pack(side="left", padx=4)
         ttk.Button(brush_row, text="Copy", command=self.copy_tile_selection).pack(side="left", padx=2)
         ttk.Button(brush_row, text="Clear", command=self.clear_tile_selection).pack(side="left", padx=2)
+        library = ttk.Frame(tools)
+        library.pack(fill="x")
+        ttk.Button(library, text="Save brush...", command=self.save_current_brush).pack(side="left", padx=2)
+        ttk.Button(library, text="Brush library...", command=self.open_brush_library).pack(side="left", padx=2)
+        ttk.Button(library, text="Delete...", command=self.delete_saved_brush).pack(side="left", padx=2)
         options = ttk.Frame(tools)
         options.pack(fill="x")
         ttk.Checkbutton(options, text="Mirror X", variable=self.brush_mirror_x).pack(side="left")
@@ -1528,6 +1536,8 @@ class App(tk.Tk):
         self.clear_tile_selection()
         self.cancel_palette_drag()
         self.tile_brush = None
+        self.brush_metadata = None
+        self.saved_brush = None
         self.brush_note.set("No tile clipboard")
         if self.tile_tool.get() == "Stamp":
             self.tile_tool.set("Pencil")
@@ -1905,6 +1915,7 @@ class App(tk.Tk):
             bounds = palette_rectangle(start, (event.x // 16, event.y // 16))
             brush = palette_brush(int(slot), bounds, self.current.info, self.render_sheets)
             self.tile_brush = brush
+            self.capture_brush_metadata()
             self.brush_note.set(f"Palette brush: {brush.width} × {brush.height} tiles (slot {slot})")
             self.activate_stamp()
         except (OSError, ValueError, KeyError) as exc:
@@ -2293,9 +2304,82 @@ class App(tk.Tk):
             words = (snapshot.tile(layer, x, y)
                      for y in range(y1, y2+1) for x in range(x1, x2+1))
             self.tile_brush = TileBrush.capture(width, height, words, current.info, self.render_sheets)
+            self.capture_brush_metadata()
             self.brush_note.set(f"Clipboard: {width} × {height} tiles (one layer)")
             self.activate_stamp()
         except (OSError, ValueError, KeyError) as exc:
+            self.error(exc)
+
+    def capture_brush_metadata(self):
+        self.saved_brush = None
+        self.brush_metadata = None
+        try:
+            self.brush_metadata = metadata_identity(self.project.source,self.tile_brush,self.current.info)
+        except (OSError,ValueError,KeyError,IndexError):
+            # Session clipboard remains available for inspection-only or
+            # incomplete sources. Persistence needs complete metadata.
+            pass
+
+    def save_current_brush(self):
+        if not self.current or self.tile_brush is None:
+            self.status.set("Copy a brush before saving it.")
+            return
+        try:
+            if self.brush_metadata is None:
+                raise ValueError("Brush has no verified chip metadata; capture it again from complete assets")
+            path = library_path(self.workspace_path,self.project.source)
+            entries = load_library(path)
+            name = simpledialog.askstring("Save brush","Brush name:",parent=self)
+            if name is None:
+                return
+            category = simpledialog.askstring("Save brush","Category:",initialvalue="General",parent=self)
+            if category is None:
+                return
+            entry = SavedBrush(name.strip(),category.strip(),self.tile_brush,self.brush_metadata)
+            entry.validate_destination(self.current.info,self.render_sheets,self.project.source)
+            save_library(path,(*entries,entry),expected=entries)
+            self.status.set(f"Saved brush: {entry.category} / {entry.name}")
+        except (OSError,ValueError,KeyError,IndexError) as exc:
+            self.error(exc)
+
+    def choose_saved_brush(self,entries,title):
+        choices={f"{e.category} / {e.name} [{e.brush.width}×{e.brush.height}] #{i+1}":e
+                 for i,e in enumerate(entries)}
+        if not choices:
+            self.status.set("Brush library is empty.")
+            return None
+        return choices.get(choose_label(self,title,choices))
+
+    def open_brush_library(self):
+        if not self.current:
+            self.status.set("Open a destination map first.")
+            return
+        try:
+            entries=load_library(library_path(self.workspace_path,self.project.source))
+            entry=self.choose_saved_brush(entries,"Choose saved brush — exact compatibility required")
+            if entry is None:
+                return
+            entry.validate_destination(self.current.info,self.render_sheets,self.project.source)
+            self.tile_brush=entry.brush
+            self.brush_metadata=entry.metadata
+            self.saved_brush=entry
+            self.brush_note.set(f"Saved: {entry.category} / {entry.name} ({entry.brush.width} × {entry.brush.height})")
+            self.activate_stamp()
+        except (OSError,ValueError,KeyError,IndexError) as exc:
+            self.error(exc)
+
+    def delete_saved_brush(self):
+        if not self.project:
+            return
+        try:
+            path=library_path(self.workspace_path,self.project.source)
+            entries=load_library(path)
+            entry=self.choose_saved_brush(entries,"Delete saved brush")
+            if entry is not None and messagebox.askyesno("Delete saved brush",
+                    f"Delete {entry.category} / {entry.name} from the local library?",parent=self):
+                save_library(path,tuple(e for e in entries if e!=entry),expected=entries)
+                self.status.set("Saved brush deleted. Active clipboard is unchanged.")
+        except (OSError,ValueError,KeyError,IndexError) as exc:
             self.error(exc)
 
     def activate_stamp(self):
@@ -2321,6 +2405,8 @@ class App(tk.Tk):
             fresh = self.project.map(key)
             if digest(fresh.raw) != digest(self.current.raw) or fresh.ref.index_hash != self.current.ref.index_hash:
                 raise ValueError("Source map changed; select it again")
+            if self.saved_brush is not None:
+                self.saved_brush.validate_destination(fresh.info,self.render_sheets,self.project.source)
             changes = self.tile_brush.changes(x, y, fresh.info, self.render_sheets,
                                                mirror_x=self.brush_mirror_x.get(),
                                                mirror_y=self.brush_mirror_y.get(),

@@ -1,0 +1,70 @@
+import tempfile
+import unittest
+from pathlib import Path
+from dataclasses import replace
+from PIL import Image
+from test_project import fixture
+from test_tile_animation import metadata
+from ffarchitect.tile_brush import TileBrush
+from ffarchitect.brush_library import (SavedBrush,metadata_identity,load_library,
+    save_library,encode,decode,library_path)
+
+
+class BrushLibraryTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root=Path(self.temp.name)
+        self.source=self.root/"assets"
+        self.source.mkdir()
+        for name,data in metadata().items():
+            (self.source/name).write_bytes(data)
+        self.info={"w":4,"h":4,"mc_id_slot0":0,"variant_slot0":0,"mc_id_slot1":0,"variant_slot1":0}
+        self.sheets={0:(Image.new("RGBA",(256,256),"red"),16),1:(Image.new("RGBA",(256,256),"blue"),16)}
+        b=TileBrush.capture(2,2,[1,257,0,3],self.info,self.sheets)
+        self.entry=SavedBrush("Bridge","Structures",b,metadata_identity(self.source,b,self.info))
+        self.path=library_path(self.root/"config"/"workspace.json",self.source)
+
+    def test_roundtrip_and_stale_document(self):
+        self.assertEqual(load_library(self.path),())
+        save_library(self.path,(self.entry,),expected=())
+        self.assertEqual(load_library(self.path),(self.entry,))
+        with self.assertRaises(ValueError):
+            save_library(self.path,(),expected=())
+        with self.assertRaises(ValueError):
+            save_library(self.path,(self.entry,replace(self.entry,name="bridge")),expected=(self.entry,))
+        save_library(self.path,(),expected=(self.entry,))
+        self.assertEqual(load_library(self.path),())
+
+    def test_exact_metadata_and_graphics_match(self):
+        self.entry.validate_destination(self.info,self.sheets,self.source)
+        with self.assertRaises(ValueError):
+            self.entry.validate_destination(dict(self.info,variant_slot0=1),self.sheets,self.source)
+        path=self.source/"field_constant.dat"
+        raw=path.read_bytes()
+        path.write_bytes(raw+b"x")
+        with self.assertRaises(ValueError):
+            self.entry.validate_destination(self.info,self.sheets,self.source)
+        path.write_bytes(raw[:2])
+        with self.assertRaises(ValueError):
+            self.entry.validate_destination(self.info,self.sheets,self.source)
+
+    def test_invalid_schema_and_corrupt_file_preserved(self):
+        for field,value in (("width",True),("words",[0,1,2,512]),("identities",[]),
+                            ("metadata",["fake","fake"]),("name","bad\nname")):
+            data=encode(self.entry)
+            data[field]=value
+            with self.assertRaises(ValueError):
+                decode(data)
+        self.path.parent.mkdir()
+        raw=b'{"format":"ffarchitect.brushes/1","format":"bad","brushes":[]}'
+        self.path.write_bytes(raw)
+        with self.assertRaises(ValueError):
+            save_library(self.path,(self.entry,),expected=())
+        self.assertEqual(self.path.read_bytes(),raw)
+
+    def test_library_path_protects_source(self):
+        with self.assertRaises(ValueError):
+            library_path(self.source/"workspace.json",self.source)
+        with self.assertRaises(ValueError):
+            library_path(self.root/"brushes.json",self.source)

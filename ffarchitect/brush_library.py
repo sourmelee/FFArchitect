@@ -1,0 +1,182 @@
+"""Local, bounded brush library. No native assets or project writes."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import tempfile
+
+from .tile_brush import TileBrush, MAX_BRUSH_CELLS
+from .chip_properties import chip_records, CONST_SPEED
+
+FORMAT = "ffarchitect.brushes/1"
+MAX_BYTES = 2 * 1024 * 1024
+MAX_ENTRIES = 128
+HASH = re.compile(r"[0-9a-f]{64}\Z")
+
+
+def bounded_bytes(path, limit):
+    with Path(path).open("rb") as stream:
+        raw = stream.read(limit+1)
+    if len(raw)>limit:
+        raise ValueError(f"{Path(path).name} exceeds size limit")
+    return raw
+
+
+def metadata_identity(source, brush, info):
+    """Conservative exact metadata match, including chip zero if present."""
+    source=Path(source)
+    capk=bounded_bytes(source/"capk.dat",16*1024*1024)
+    constants=bounded_bytes(source/"field_constant.dat",1024*1024)
+    if len(constants)<CONST_SPEED+8:
+        raise ValueError("Field constants are truncated")
+    for slot in sorted({word>>8 for word in brush.words}):
+        rows=chip_records(capk,info[f"mc_id_slot{slot}"],slot)
+        if any((word&255)>=len(rows) for word in brush.words if word>>8==slot):
+            raise ValueError(f"Brush contains chips without metadata in slot {slot}")
+    return tuple(hashlib.sha256(raw).hexdigest() for raw in (capk,constants))
+
+
+def text_field(value, limit, field):
+    if (not isinstance(value,str) or not value.strip() or len(value)>limit
+            or value!=value.strip() or any(ord(c)<32 or ord(c)==127 for c in value)):
+        raise ValueError(f"Invalid brush {field}")
+    return value
+
+
+def hash_field(value):
+    if not isinstance(value,str) or not HASH.fullmatch(value):
+        raise ValueError("Invalid brush fingerprint")
+    return value
+
+
+@dataclass(frozen=True)
+class SavedBrush:
+    name: str
+    category: str
+    brush: TileBrush
+    metadata: tuple[str,str]
+
+    def validate_destination(self, info, sheets, source):
+        # Validate atlas identity without requiring the brush to fit the
+        # current map. Placement still checks bounds and native write gates.
+        from .tile_brush import sheet_identity, check_word
+        for word in set(self.brush.words):
+            check_word(word,sheets)
+        for slot,identity in self.brush.identities:
+            if sheet_identity(info,sheets,slot)!=identity:
+                raise ValueError(f"Saved brush tileset slot {slot} does not match")
+        if metadata_identity(source,self.brush,info)!=self.metadata:
+            raise ValueError("Saved brush chip metadata or field constants do not match")
+
+
+def encode(entry):
+    b=entry.brush
+    return {"name":entry.name,"category":entry.category,"width":b.width,"height":b.height,
+            "words":list(b.words),"identities":[[slot,list(identity[:3])+[list(identity[3]),*identity[4:]]]
+                                              for slot,identity in b.identities],
+            "metadata":list(entry.metadata)}
+
+
+def decode(data):
+    if not isinstance(data,dict) or set(data)!={"name","category","width","height","words","identities","metadata"}:
+        raise ValueError("Invalid saved brush fields")
+    name=text_field(data["name"],100,"name")
+    category=text_field(data["category"],60,"category")
+    w,h=data["width"],data["height"]
+    if type(w) is not int or type(h) is not int or w<1 or h<1 or w*h>MAX_BRUSH_CELLS:
+        raise ValueError("Invalid brush dimensions")
+    words=data["words"]
+    if not isinstance(words,list) or len(words)!=w*h or any(type(v) is not int or not 0<=v<=511 for v in words):
+        raise ValueError("Invalid brush tile words")
+    identities=data["identities"]
+    if not isinstance(identities,list) or len(identities)>2:
+        raise ValueError("Invalid tileset identities")
+    result=[]
+    for pair in identities:
+        if not isinstance(pair,list) or len(pair)!=2:
+            raise ValueError("Invalid tileset identity")
+        slot,identity=pair
+        if type(slot) is not int or slot not in (0,1) or not isinstance(identity,list) or len(identity)!=6:
+            raise ValueError("Invalid tileset identity")
+        mc,variant,size,dims,mode,digest=identity
+        if (type(mc) is not int or not 0<=mc<=32767 or type(variant) is not int or not 0<=variant<=255
+                or type(size) is not int or size not in (16,32) or not isinstance(dims,list) or len(dims)!=2
+                or any(type(v) is not int or not size<=v<=16384 for v in dims)
+                or mode not in ("RGBA","RGB","P","LA","L","1","CMYK")):
+            raise ValueError("Invalid tileset identity fields")
+        result.append((slot,(mc,variant,size,tuple(dims),mode,hash_field(digest))))
+    if [slot for slot,_ in result]!=sorted({word>>8 for word in words if word}):
+        raise ValueError("Missing or duplicate used-slot identities")
+    metadata=data["metadata"]
+    if not isinstance(metadata,list) or len(metadata)!=2:
+        raise ValueError("Invalid chip metadata fingerprints")
+    return SavedBrush(name,category,TileBrush(w,h,tuple(words),tuple(result)),
+                      tuple(hash_field(v) for v in metadata))
+
+
+def no_duplicates(pairs):
+    result={}
+    for key,value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON field")
+        result[key]=value
+    return result
+
+
+def validated_entries(entries):
+    if len(entries)>MAX_ENTRIES:
+        raise ValueError("Brush library is full")
+    result=tuple(decode(encode(e)) for e in entries)
+    names=[(e.category.casefold(),e.name.casefold()) for e in result]
+    if len(set(names))!=len(names):
+        raise ValueError("Brush name already exists in this category")
+    return result
+
+
+def load_library(path):
+    try:
+        raw=bounded_bytes(path,MAX_BYTES)
+    except FileNotFoundError:
+        return ()
+    data=json.loads(raw.decode("utf-8"),object_pairs_hook=no_duplicates)
+    if not isinstance(data,dict) or set(data)!={"format","brushes"} or data["format"]!=FORMAT:
+        raise ValueError("Unsupported brush library format")
+    if not isinstance(data["brushes"],list) or len(data["brushes"])>MAX_ENTRIES:
+        raise ValueError("Invalid brush library size")
+    return validated_entries(tuple(decode(e) for e in data["brushes"]))
+
+
+def library_path(workspace, source):
+    workspace=Path(workspace).resolve()
+    path=workspace.with_name("brushes.json").resolve()
+    source=Path(source).resolve()
+    checkout=Path(__file__).resolve().parents[1]
+    if (path==workspace or path==source or source in path.parents
+            or path==checkout or checkout in path.parents):
+        raise ValueError("Brush library must be outside the source and editor checkout")
+    return path
+
+
+def save_library(path, entries, *, expected):
+    """Do not overwrite malformed or changed library contents."""
+    path=Path(path)
+    entries=validated_entries(tuple(entries))
+    if load_library(path)!=expected:
+        raise ValueError("Brush library changed; reopen it")
+    raw=(json.dumps({"format":FORMAT,"brushes":[encode(e) for e in entries]},
+                    ensure_ascii=False,indent=2)+"\n").encode("utf-8")
+    if len(raw)>MAX_BYTES:
+        raise ValueError("Brush library exceeds size limit")
+    path.parent.mkdir(parents=True,exist_ok=True)
+    fd,tmp=tempfile.mkstemp(prefix=".brushes-",suffix=".tmp",dir=path.parent)
+    try:
+        with os.fdopen(fd,"wb") as stream:
+            stream.write(raw)
+        os.replace(tmp,path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)

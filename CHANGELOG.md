@@ -4,6 +4,14 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.73] - 2026-12-05
+
+### Added
+
+- Persistent local named/categorized single-layer brush library with search, explicit deletion and bounded validated JSON.
+- Exact atlas and native chip metadata fingerprint checks for saved brushes at activation and placement; session-only clipboard remains usable without metadata.
+- Library roundtrip, invalid schema, stale file and compatibility tests.
+
 ## [0.1.72] - 2026-12-05
 
 ### Changed

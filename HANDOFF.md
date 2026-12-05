@@ -1,8 +1,19 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.72** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
+
+v0.1.73 adds a local persistent brush library beside workspace preferences.
+Saved brushes retain words and exact atlas identities plus whole capk and
+field_constant SHA-256 fingerprints captured from disk. Complete chip
+records are required, including word zero if present. Saved placement
+rechecks compatibility and existing native authorization; no effect-plane
+or event copying. Conservative exact metadata matches, no source assets
+in library, no native serialization changes. Bounded strict JSON and
+atomic replacement with stale-content check. v0.1.72 CI passed all 225
+tests on Windows and Linux. Next: command clipboard and library GUI
+integration coverage, then templates.
 
 v0.1.72 incrementally refreshes selected-layer overlay cells after pencil
 edits, including wrapped cardinal neighbors for passage. Mode, layer,

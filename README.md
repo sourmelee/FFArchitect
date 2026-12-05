@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.72**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.73**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Source safety gate:** Existing fixed-field edits and copied builds are enabled
 only when 103 core assets match the OBB documented by FFDeus for the reviewed
@@ -128,6 +128,24 @@ image sheet. Its fitted coordinate layout is not a live battle renderer.
 Formation ID operands use the same browser scoped to the candidate map
 bank and encoded operand range. Raw IDs remain available. No formation
 serialization or runtime compatibility claim is introduced.
+
+## Persistent brush library
+
+Capture a map selection or palette brush, then choose **Save brush** to
+assign a name and category. **Brush library** searches saved entries;
+**Delete** removes an entry after confirmation. The local brushes.json
+lives beside workspace preferences, outside the asset folder and editor
+checkout. It stores tile words, dimensions and fingerprints, not graphics
+or native map records. Up to 128 named brushes, 4096 cells each, with a
+2 MiB file limit. Saving requires valid chip metadata at capture; loading
+and stamping saved brushes require exact decoded atlas identity and
+whole capk.dat/field_constant.dat hashes. This deliberately conservative
+check can reject otherwise compatible sources. Cell effect/attribute
+planes, event records and collision state are not copied. The existing
+session clipboard remains available without chip metadata. A saved brush
+does not bypass native authorization or bounds checks; stamping remains
+one undo action. Invalid or changed library documents are not silently
+overwritten. Keep the library local; it contains your selected tile IDs.
 
 ## Rectangular selection and tile stamps
 

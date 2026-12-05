@@ -41,14 +41,14 @@ from ffarchitect.map_pack_ir import decode_map_pack
 
 
 def fixture(root: Path, width=2, height=2, tile_words=(1, 2, 3, 4), second_slot=False,
-            packets=None):
+            packets=None, extra_layers=()):
     root.mkdir()
     header = bytearray(22)
     header[4:6] = width.to_bytes(2, "big")
     header[6:8] = height.to_bytes(2, "big")
-    header[21] = 1
-    layer = bytes([1, 0, 0, 0, 0, 0, 0])
-    cells = b"".join(tile.to_bytes(2, "little") for tile in tile_words)
+    header[21] = 1 + len(extra_layers)
+    layer = bytes([1, 0, 0, 0, 0, 0, 0]) * header[21]
+    cells = b"".join(tile.to_bytes(2, "little") for plane in (tile_words, *extra_layers) for tile in plane)
     spawn = bytes(6)
     slots = bytes([1, 0, 2 if second_slot else 255, 0])
     tail = bytes(15)
@@ -90,6 +90,34 @@ class ProjectTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp.cleanup()
+
+    def test_multilayer_batch_all_or_nothing_and_history_guards(self):
+        from ffarchitect.project import digest
+        source = self.root / "multilayer"
+        original = fixture(source, extra_layers=((5, 6, 7, 8),))
+        project = Project(source)
+        m = project.map("0:0:7")
+        options = dict(expected_hash=digest(m.raw), expected_index_hash=m.ref.index_hash)
+        self.assertEqual(len(m.offsets), 2)
+        for changes in ([(0, 0, 0, 9), (2, 0, 0, 9)],
+                        [(0, 0, 0, 9), (1, 9, 0, 9)],
+                        [(0, 0, 0, 9), (0, 0, 0, 8)],
+                        [(0, 0, 0, 9), (1, 0, 0, 512)]):
+            with self.assertRaises(ValueError):
+                project.paint_layers(m.ref.key, changes, **options)
+            self.assertEqual(project.edits, {})
+        changes = [(0, 0, 0, 9), (1, 0, 0, 10)]
+        self.assertEqual(project.paint_layers(m.ref.key, changes, **options),
+                         [(0, 0, 0, 1, 9), (1, 0, 0, 5, 10)])
+        before = dict(project.edits[m.ref.key]["cells"])
+        with self.assertRaisesRegex(ValueError, "Tile changed"):
+            project.paint_layers(m.ref.key, [(0, 0, 0, 1), (1, 0, 0, 5)],
+                                 expected_current={(0, 0, 0): 9, (1, 0, 0): 99}, **options)
+        self.assertEqual(project.edits[m.ref.key]["cells"], before)
+        project.paint_layers(m.ref.key, [(0, 0, 0, 1), (1, 0, 0, 5)],
+                             expected_current={(0, 0, 0): 9, (1, 0, 0): 10}, **options)
+        self.assertEqual(project.edits, {})
+        self.assertEqual((source / m.ref.filename).read_bytes(), original)
 
     def test_map_pack_ir_preserves_index_chunks_and_trailing_bytes(self):
         index = bytes.fromhex("de ad be ef 01 01 02 02 02 07 00 03 08 00 02 01 09 00 01") + b"index-tail"

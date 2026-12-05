@@ -256,7 +256,8 @@ not a pack/index writer or permission to resize maps.
 - **Edit → Check all map events** scans applied changes and unedited indexed
   maps for the same selected hazards as the edited-map check. On the local
   1,679-map set it found six preexisting static FFSeraph appearance warnings
-  (one timer, one item and four character-0 cases). It does not check drafts,
+  (one timer, one item and four character-0 cases); a 0.1.41 rescan found no
+  button-wait destination warnings. It does not check drafts,
   database references or most event behavior; it fails explicitly on an
   uninspectable map. Permitted builds report the same all-map findings against
   the staged source snapshot and applied edits; changed indexes or an

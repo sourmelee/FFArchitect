@@ -131,8 +131,10 @@ behavior remain unverified.
 
 The all-map inspector completed on the same local dataset and reported six
 preexisting FFSeraph appearance discrepancy warnings (one timer, one item and
-four character-0 cases). These are static findings against the inspected
-FFSeraph revision, not executed tests or a complete compatibility assessment.
+four character-0 cases). A 0.1.41 rescan found no button-wait destination
+warnings in these 1,679 maps. These are static findings against the inspected
+FFSeraph revision and reference model, not executed tests or a complete
+compatibility assessment.
 
 The read-only map-pack representation also round-tripped the full index and
 pack bytes of all 70 packs in this same local dataset (1,679 indexed chunks;

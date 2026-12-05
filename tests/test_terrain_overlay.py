@@ -49,6 +49,7 @@ class TerrainOverlayTests(unittest.TestCase):
             probe=tk.Tk()
         except tk.TclError as exc:
             self.skipTest(str(exc))
+        probe.update_idletasks()
         probe.destroy()
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)
@@ -106,6 +107,7 @@ class TerrainOverlayTests(unittest.TestCase):
             probe=tk.Tk()
         except tk.TclError as exc:
             self.skipTest(str(exc))
+        probe.update_idletasks()
         probe.destroy()
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)

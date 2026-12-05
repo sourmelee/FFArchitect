@@ -12,6 +12,7 @@ This is a priority guide, not a release schedule or percentage-complete estimate
 | Tiles | Native loop/ping-pong preview, chip inspector, passage and terrain overlays | Read-only metadata; approximate clock |
 | Events | Existing positions, triggers, selected properties and operands; branch graph | No insertion, deletion or reordering |
 | Command clipboard | Fixed-layout copy and draft paste | Same map; branch/call context restricted |
+| Command templates | Named persistent timing/effect presets with editable draft | Wait, screen fade/flash, music fade only |
 | Database | Seven browsable categories and selected numeric edits | No general record or text authoring |
 | Dialogue | Existing English text; separate experimental new-record drafts | New records not integrated into ordinary builds |
 | Projects | Source-bound save, copied folder/OBB builds | Matched asset profile only |
@@ -19,7 +20,7 @@ This is a priority guide, not a release schedule or percentage-complete estimate
 
 ## Near-term
 
-1. Reusable editor-only command templates with explicit context and parameter substitution; retain fixed-layout validation.
+1. Extend editor-only command templates with explicit context-bound references and parameter substitution; retain fixed-layout validation.
 2. Brush library management: previews, rename, duplicate and safe import/export; consider versioned fingerprints and multilayer brushes.
 3. GUI polish: remaining Windows Tk theme warnings, keyboard workflows and workspace layout preferences.
 4. Performance: benchmark large retail maps, dense animated water, indoor candles and repeated brush stamping; use measurements before optimizing.

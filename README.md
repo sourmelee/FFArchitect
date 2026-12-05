@@ -103,6 +103,10 @@ python architect.py
    and item bag (0–2). Lineup changes clear all eight party slots first;
    lineup and join/leave commands can revive party members. Party values retain
    their numeric representation because their full meaning is not established.
+   Direct event calls offer map event choices or numeric common-event IDs and
+   a starting block; the destination is not validated against runtime state.
+   Recollect memory counters, message skipping and forced equipment changes
+   are also adjustable where their operands are direct.
    Use the mouse wheel or keyboard focus to navigate long edit forms.
    Indirect operands and other unsupported layouts remain read-only.
    Command count, order, packet lengths and unlisted bytes are preserved;

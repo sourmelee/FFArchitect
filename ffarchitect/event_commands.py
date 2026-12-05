@@ -56,7 +56,8 @@ LABELS = {
     0x55: "Move player", 0x12: "Change status conditions",
     0x14: "Set available party members", 0x17: "Set party lineup",
     0x18: "Add or remove party member", 0x71: "Change active party and bag",
-    0x3c: "Choose an option",
+    0x30: "Set message skipping", 0x66: "Call event",
+    0x7b: "Change Recollect memory", 0x3c: "Choose an option",
     0x3d: "Conditional branch", 0x50: "Start battle",
 }
 
@@ -120,7 +121,9 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
             fields.append(Field("Quantity change", 4, 2, -32768, 32767, signed=True))
         return tuple(fields)
     if op == 0x09 and len(packet) == 8:
-        fields = [Field("Equipment slot", 2, 1, 0, 4,
+        fields = [Field("Force if normal equip fails", 1, 1, 0, 1,
+                        ((0, "No"), (1, "Yes"))),
+                  Field("Equipment slot", 2, 1, 0, 4,
                         ((0, "Right hand"), (1, "Left hand"), (2, "Head"), (3, "Body"), (4, "Accessory")))]
         if not packet[3] & 1:
             fields.append(Field("Character ID", 4, 2, 0, 23, signed=True, reference="characters"))
@@ -197,6 +200,22 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
             fields.append(Field("Party side", 2, 1, 0, 2))
         if packet[1] & 2:
             fields.append(Field("Item bag", 3, 1, 0, 2))
+        return tuple(fields)
+    if op == 0x7b and len(packet) == 5:
+        fields = [Field("Amount mode", 1, 1, 0, 1, AMOUNT_MODE, bit_mask=2)]
+        if not packet[1] & 5:
+            fields.append(Field("Memory counter", 2, 1, 0, 4))
+        if not packet[1] & 8:
+            fields.append(Field("Memory value or change", 3, 2, -32768, 32767, signed=True))
+        return tuple(fields)
+    if op == 0x30 and len(packet) == 2:
+        return (Field("Message skipping", 1, 1, 0, 1, ((0, "Off"), (1, "On"))),)
+    if op == 0x66 and len(packet) == 7:
+        fields = []
+        if not packet[2] & 1:
+            fields.append(Field("Called event ID", 3, 2, 0, 32767, signed=True, reference="call_events"))
+        if not packet[2] & 2:
+            fields.append(Field("Starting block", 5, 2, 0, 32767, signed=True))
         return tuple(fields)
     if op == 0x3c and len(packet) >= 3 and len(packet) == 3 + packet[2] * 4:
         return tuple(Field(f"Choice {i + 1} value", 3 + 4 * i, 2, -32768, 32767, signed=True)
@@ -294,6 +313,12 @@ def description(packet: bytes) -> str:
     if packet[0] == 0x68 and len(packet) >= 5:
         detail += (f"\nActor operand: {packet[1]} ({'indirect' if packet[3] & 4 else 'direct'}); "
                    f"mode: {packet[2]}; step count: {packet[4]}. Other action bytes are preserved.")
+    if packet[0] == 0x66:
+        detail = ("Calls an event at a starting block. Map events are listed; common events can be "
+                  "entered by ID. The destination and block are not validated against runtime state.")
+    if packet[0] == 0x7b:
+        detail = ("Changes Recollect memory counters, clamped to 10–255 at runtime. "
+                  "The existing all-counters and indirect settings are preserved.")
     return detail
 
 

@@ -17,7 +17,7 @@ sys.path.insert(0, os.environ.get("FFORACLE_DIR", str(ROOT.parent / "Python")))
 
 from ffd.events.android import parse_android_event_pack
 from ffd.effects.archive import AnmRecord
-from ffd.field import handover, party_ops, progression_ops, scheduler_ops, vm_ops, vm_vars
+from ffd.field import dialog_ops, flow_ops, handover, party_data_ops, party_ops, progression_ops, scheduler_ops, vm_ops, vm_vars
 from ffd.services.assets import AssetSource
 from ffd.services.tables import Row
 from PIL import Image
@@ -614,6 +614,41 @@ class ProjectTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             update_fields(side, {"Item bag": 3})
 
+    def test_call_memory_and_message_skip_controls(self):
+        memory = vm_vars.FieldMem()
+        frame = [0] * 17
+        hooks = []
+        call = bytes.fromhex("66 9a 00 00 01 00 00")
+        edited = update_fields(call, {"Called event ID": 257, "Starting block": 11})
+        validate_change(call, edited)
+        flow_ops.run_flow_op(memory, edited, frame, hooks, event_index=lambda event: event + 1)
+        self.assertEqual(frame[7:11], [1, 258, 11, 0])
+        self.assertEqual(edited[1:3], call[1:3])
+        self.assertEqual({f.name for f in command_fields(bytes.fromhex("66 9a 03 00 01 00 00"))}, set())
+
+        gc = bytearray(party_data_ops.MEMORY + 20)
+        command = bytes.fromhex("7b 80 00 00 0a")
+        changed = update_fields(command, {"Memory counter": 3, "Amount mode": 1,
+                                          "Memory value or change": 42})
+        party_data_ops.run_pdata_op(gc, memory, changed, [])
+        self.assertEqual(struct.unpack_from("<i", gc, party_data_ops.MEMORY + 12)[0], 42)
+        self.assertEqual(changed[1] & 0xfd, command[1] & 0xfd)
+        self.assertEqual({f.name for f in command_fields(bytes.fromhex("7b 0d 00 00 0a"))},
+                         {"Amount mode"})
+        with self.assertRaises(ValueError):
+            update_fields(command, {"Memory counter": 5})
+
+        skip = update_fields(bytes.fromhex("30 00"), {"Message skipping": 1})
+        dialog_ops.run_dialog_op(memory, skip, frame, dialog_ops.Dialog())
+        self.assertEqual(memory.fc[dialog_ops.SKIP_MODE], 1)
+        equipment = bytes.fromhex("09 00 02 00 00 03 00 00")
+        forced = update_fields(equipment, {"Force if normal equip fails": 1})
+        equip_gc = bytearray(0x35000)
+        offset = progression_ops.MEMBER_BASE + 3 * progression_ops.MEMBER_SIZE + progression_ops.M_EQUIP + 4
+        struct.pack_into("<h", equip_gc, offset, 7)
+        progression_ops.run_prog_op(equip_gc, memory, forced, progression_ops.Prog())
+        self.assertEqual(struct.unpack_from("<h", equip_gc, offset)[0], 0)
+
     def test_command_block_identity_across_events_and_empty_packets(self):
         source = self.root / "multi-events"
         original = fixture(source, packets=[b"", b"\x32\x00\x02"])
@@ -1087,6 +1122,37 @@ class EditorTests(unittest.TestCase):
                 built = (output / "mpk0_0.dat").read_bytes()
                 self.assertEqual(parse_android_event_pack(built)["events"][0]["scripts"][0], expected)
                 self.assertEqual((source / "mpk0_0.dat").read_bytes(), original)
+            finally:
+                dialog.destroy()
+
+    def test_heal_whole_party_and_call_event_selectors(self):
+        source = self.root / "call-command"
+        fixture(source, packets=[bytes.fromhex("13 ff"), bytes.fromhex("66 00 00 00 09 00 00")])
+        Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
+        app = self.app
+        app.set_project(Project(source))
+        app.maps.selection_set(0)
+        app.select_map()
+        app.event_list.selection_set(0)
+        with patch("ffarchitect.gui.named_choices", return_value={"3: Hero": 3}):
+            dialog = CommandDialog(app, 0)
+            try:
+                dialog.blocks.selection_set(0)
+                dialog.show_block()
+                self.assertEqual(dialog.variables["Character ID (-1 = whole party)"][0].get(),
+                                 "-1: Whole party")
+                dialog.blocks.selection_clear(0, "end")
+                dialog.blocks.selection_set(1)
+                dialog.show_block()
+                variable, choices = dialog.variables["Called event ID"]
+                label = next(label for label, value in choices.items() if value == 9)
+                self.assertIn("map event", label)
+                variable.set("257")
+                dialog.variables["Starting block"][0].set("11")
+                dialog.apply()
+                self.assertEqual(app.events[0]["scripts"][1], bytes.fromhex("66 00 00 01 01 00 0b"))
+                app.undo()
+                self.assertEqual(app.events[0]["scripts"][1], bytes.fromhex("66 00 00 00 09 00 00"))
             finally:
                 dialog.destroy()
 

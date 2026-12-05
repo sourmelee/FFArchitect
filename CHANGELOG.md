@@ -4,6 +4,18 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.14] - 2026-12-05
+
+### Added
+
+- Add controls for direct event calls, Recollect memory, message skipping and
+  forced equipment changes.
+
+### Fixed
+
+- Label the full-heal command's character ID -1 as the whole party, not an
+  empty party slot.
+
 ## [0.1.13] - 2026-12-05
 
 ### Added

@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.13** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.14** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -88,6 +88,12 @@ operands; lineup values remain numeric and indirect operands remain protected
 (HIGH, FFOracle `ffd/field/party_ops.py` and `docs/formats/events.md`).
 Lineup replaces all eight slots and both lineup and join/leave can revive
 members. Form controls support mouse-wheel scrolling and reveal keyboard focus.
+Direct call-event IDs and starting blocks, Recollect memory counters, message
+skipping and forced equipment changes are adjustable (HIGH, FFOracle
+`ffd/field/flow_ops.py`, `party_data_ops.py`, `dialog_ops.py` and
+`progression_ops.py`). Call choices list map events but allow numeric common
+IDs; neither destination existence nor target block validity is verified.
+The full-heal selector distinguishes the whole party from an empty slot.
 FFSeraph `field_event_reference.h` establishes direction 0 up, 1 down for
 movement steps; the older overview in FFOracle events.md reverses those
 labels. Undo/redo is limited to the last 100
@@ -114,7 +120,7 @@ story behavior and are not rewritten in scripts.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -v`: 65 synthetic model/GUI tests
+- `python -m unittest discover -s tests -q`: 67 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - The retail extract's 21 character records all produced a front-facing field
   preview; job 2 produced selected-character battle idle frames for members

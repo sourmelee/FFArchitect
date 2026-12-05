@@ -140,6 +140,10 @@ class CommandDialog(tk.Toplevel):
             f"{event['event_id']}: event at {event['header'][2]}, {event['header'][3]}": event["event_id"]
             for event in app.events if event["type"] == 0 and 0 <= event["event_id"] <= 255
         }
+        self.call_event_choices = {
+            f"{event['event_id']}: map event at {event['header'][2]}, {event['header'][3]}": event["event_id"]
+            for event in app.events if 0 <= event["event_id"] <= 32767
+        }
         self.map_choices = {
             f"{ref.map_id}: {app.map_names.get(ref.key, 'Unnamed map')} (bank {ref.group}, pack {ref.pack})": ref.map_id
             for ref in sorted(app.project.maps.values(), key=lambda ref: (ref.map_id, ref.pack))
@@ -235,12 +239,15 @@ class CommandDialog(tk.Toplevel):
                 try:
                     if field.reference == "events":
                         options = self.actor_choices
+                    elif field.reference == "call_events":
+                        options = self.call_event_choices
                     elif field.reference == "maps":
                         options = self.map_choices
                     else:
                         options = named_choices(self.app, field.reference, field.minimum, field.maximum)
                     if field.reference == "characters" and field.minimum == -1:
-                        options = {"-1: Empty": -1, **options}
+                        special = "Whole party" if "whole party" in field.name else "Empty"
+                        options = {f"-1: {special}": -1, **options}
                     var.set(next((label for label, number in options.items() if number == value), str(value)))
                     control = ttk.Combobox(self.field_contents, textvariable=var, values=tuple(options), width=32)
                 except (OSError, ValueError, KeyError, IndexError) as exc:

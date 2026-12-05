@@ -42,6 +42,31 @@ class AnimatedChipTests(unittest.TestCase):
         self.assertTrue(issues)
 
 
+    def test_direct_destroy_cancels_pending_preview_callbacks(self):
+        import tkinter as tk
+        import tempfile
+        from pathlib import Path
+        from ffarchitect.gui import App
+        with tempfile.TemporaryDirectory() as temp:
+            try:
+                app=App(workspace_path=Path(temp)/"workspace.json")
+            except tk.TclError as exc:
+                self.skipTest(str(exc))
+            fired=[]
+            animation=app.tile_animation
+            overlay=app.terrain_overlay
+            try:
+                app.withdraw()
+                animation.pending=app.after(60000,lambda: fired.append("animation"))
+                overlay.pending=app.after_idle(lambda: fired.append("overlay"))
+                app.destroy()
+                self.assertIsNone(animation.pending)
+                self.assertIsNone(overlay.pending)
+                self.assertEqual(fired,[])
+                app.destroy()  # Repeated cleanup should be harmless.
+            finally:
+                app.destroy()
+
     def test_preview_changes_pixels_without_editing_base_words(self):
         import tkinter as tk
         import tempfile
@@ -53,6 +78,7 @@ class AnimatedChipTests(unittest.TestCase):
             probe=tk.Tk()
         except tk.TclError as exc:
             self.skipTest(str(exc))
+        probe.update_idletasks()
         probe.destroy()
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)
@@ -142,6 +168,7 @@ class AnimatedChipTests(unittest.TestCase):
                 upload.assert_not_called()
             self.assertEqual(static.getpixel((0,0)),(255,0,0,255))
         finally:
+            root.update_idletasks()
             root.destroy()
 
     def test_region_upload_replaces_transparent_pixels(self):
@@ -159,4 +186,5 @@ class AnimatedChipTests(unittest.TestCase):
             self.assertTrue(root.tk.getboolean(root.tk.call(str(photo),"transparency","get",2,2)))
             self.assertFalse(root.tk.getboolean(root.tk.call(str(photo),"transparency","get",1,1)))
         finally:
+            root.update_idletasks()
             root.destroy()

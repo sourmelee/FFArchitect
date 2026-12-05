@@ -11,7 +11,7 @@ class MaskDialog(tk.Toplevel):
         if not minimum <= value <= maximum:
             raise ValueError(f"Mask must be {minimum}–{maximum}")
         super().__init__(parent)
-        self.title("Choose effects")
+        self.title("Choose options")
         self.transient(parent)
         self.variable, self.bits, self.signed = variable, bits, signed
         self.initial_value = value
@@ -36,7 +36,7 @@ class MaskDialog(tk.Toplevel):
             if int(self.variable.get()) != self.initial_value:
                 raise ValueError("The mask changed since this window was opened")
         except ValueError as exc:
-            messagebox.showerror("Cannot choose effects", str(exc), parent=self)
+            messagebox.showerror("Cannot choose options", str(exc), parent=self)
             return
         value = self.original
         for bit, enabled in self.flags.items():
@@ -51,4 +51,4 @@ def open_mask(parent, variable, labels, bits, signed=False):
     try:
         MaskDialog(parent, variable, labels, bits, signed)
     except ValueError as exc:
-        messagebox.showerror("Cannot choose effects", str(exc), parent=parent)
+        messagebox.showerror("Cannot choose options", str(exc), parent=parent)

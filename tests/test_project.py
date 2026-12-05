@@ -534,6 +534,41 @@ class ProjectTests(unittest.TestCase):
         project.build(output)
         built = parse_android_event_pack((output / "mpk0_0.dat").read_bytes())
         self.assertEqual(built["events"][0]["scripts"], [changed])
+
+    def test_button_wait_fields_follow_scheduler_and_preserve_bank(self):
+        packet = bytes.fromhex("67 02 00 04 81")
+        changed = update_fields(packet, {"Destination variable": 7, "Accepted buttons": 0x84})
+        frame = [0] * 20
+        memory = vm_vars.FieldMem()
+        flow_ops.run_flow_op(memory, changed, frame, [])
+        self.assertEqual(frame[11:14], [1, 2, 0x02000784])
+        machine = scheduler.Scheduler(memory, [], 0, lambda *_: None)
+        machine.triggers.append((2, 0x85))
+        wait = [0, 2, frame[13]]
+        self.assertEqual(machine.move_wait(wait), 0)
+        self.assertEqual(vm_vars.get_variable(memory, 2, 7), 0x84)
+        self.assertEqual(changed[1], packet[1])
+        for value in (0, 256, True):
+            with self.assertRaises(ValueError):
+                update_fields(packet, {"Accepted buttons": value})
+        with self.assertRaises(ValueError):
+            update_fields(packet, {"Destination variable": 32})
+        with self.assertRaises(ValueError):
+            validate_change(packet, changed[:1] + b"\x03" + changed[2:])
+        self.assertNotIn("Destination variable", [f.name for f in command_fields(bytes.fromhex("67 ff 00 00 01"))])
+        self.assertFalse(command_fields(bytes.fromhex("67 02 00")))
+        source = self.root / "key-wait"
+        fixture(source, packets=[packet])
+        project = Project(source)
+        project.set_command("0:0:7", 0, 0, changed)
+        saved = self.root / "key-wait.ffarchitect"
+        project.save(saved)
+        project = Project.load(saved)
+        output = self.root / "key-wait-build"
+        project.build(output)
+        built = parse_android_event_pack((output / "mpk0_0.dat").read_bytes())
+        self.assertEqual(built["events"][0]["scripts"], [changed])
+
     def test_expanded_commands_follow_fforacle_models_and_preserve_operands(self):
         memory = vm_vars.FieldMem()
         frame = [0] * 20
@@ -1229,6 +1264,35 @@ class EditorTests(unittest.TestCase):
             self.assertEqual(app.events[0]["scripts"][0][-2:], b"\x40\xff")
             app.redo()
             self.assertEqual(app.events[0]["scripts"][0][-2:], b"\x89\xff")
+        finally:
+            dialog.destroy()
+
+    def test_button_wait_dialog_mask_and_history(self):
+        source = self.root / "key-dialog"
+        fixture(source, packets=[bytes.fromhex("67 02 00 04 81")])
+        Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
+        app = self.app
+        app.set_project(Project(source))
+        app.maps.selection_set(0)
+        app.select_map()
+        app.event_list.selection_set(0)
+        dialog = CommandDialog(app, 0)
+        try:
+            dialog.filter("Wait")
+            dialog.blocks.selection_set(0)
+            dialog.show_block()
+            variable, _ = dialog.variables["Accepted buttons"]
+            picker = MaskDialog(dialog, variable, ("Up", "Down", "Left", "Right"), 8)
+            picker.flags[0].set(False)
+            picker.flags[2].set(True)
+            picker.apply()
+            dialog.variables["Destination variable"][0].set("7")
+            dialog.apply()
+            self.assertEqual(app.events[0]["scripts"][0], bytes.fromhex("67 02 00 07 84"))
+            app.undo()
+            self.assertEqual(app.events[0]["scripts"][0], bytes.fromhex("67 02 00 04 81"))
+            app.redo()
+            self.assertEqual(app.events[0]["scripts"][0], bytes.fromhex("67 02 00 07 84"))
         finally:
             dialog.destroy()
 

@@ -17,7 +17,7 @@ class Field:
     signed: bool = False
     bit_mask: int = 0
     reference: str = ""
-    bit_labels: tuple[str, ...] = ()
+    bit_labels: tuple[str | None, ...] = ()
 
     def read(self, packet: bytes) -> int:
         value = int.from_bytes(packet[self.offset:self.offset + self.size], "big", signed=self.signed)
@@ -72,6 +72,7 @@ LABELS = {
     0x14: "Set available party members", 0x17: "Set party lineup",
     0x18: "Add or remove party member", 0x71: "Change active party and bag",
     0x30: "Set message skipping", 0x66: "Call event",
+    0x67: "Wait for button press",
     0x7b: "Change Recollect memory", 0x3c: "Choose an option",
     0x3d: "Conditional branch", 0x50: "Start battle",
 }
@@ -113,6 +114,13 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
         return tuple(fields)
     if op == 0x32 and len(packet) == 3:
         return (Field("Frames", 1, 2, 0, 32767, signed=True),)
+    if op == 0x67 and len(packet) == 5:
+        fields = [Field("Accepted buttons", 4, 1, 1, 255,
+                        bit_labels=("Up", "Down", "Left", "Right"))]
+        bank = packet[1]
+        if bank < len(VARIABLE_COUNTS):
+            fields.insert(0, Field("Destination variable", 2, 2, 0, VARIABLE_COUNTS[bank] - 1))
+        return tuple(fields)
     if op == 0x2a and len(packet) == 10:
         return (Field("Red", 3, 1, 0, 255), Field("Green", 4, 1, 0, 255),
                 Field("Blue", 5, 1, 0, 255), Field("Opacity", 6, 1, 0, 255),
@@ -336,6 +344,10 @@ def description(packet: bytes) -> str:
     if packet[0] == 0x7b:
         detail = ("Changes Recollect memory counters, clamped to 10–255 at runtime. "
                   "The existing all-counters and indirect settings are preserved.")
+    if packet[0] == 0x67 and len(packet) == 5:
+        detail = (f"Waits until an accepted button is held, then stores the matching button bits "
+                  f"in variable bank {packet[1]}. A zero button mask never completes. "
+                  "Unlisted button bits are preserved by the chooser.")
     return detail
 
 

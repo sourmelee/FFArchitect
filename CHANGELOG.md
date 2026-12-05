@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.22] - 2026-12-05
+
+### Added
+
+- Edit button-wait masks and destination variables with named directional
+  buttons, retaining unlisted mask bits and the original variable bank.
+
 ## [0.1.21] - 2026-12-05
 
 ### Added

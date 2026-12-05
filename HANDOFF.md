@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.21** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.22** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -82,6 +82,11 @@ mapping, FFSeraph `field_actor_commands.cpp` and `field_motor.cpp`).
 Jump markers and unknown steps remain protected; editing adjacent steps can
 change jump lookahead and execution. Runtime results depend on actor state and
 engine support.
+Button-wait opcode 0x67 exposes the destination variable index in its existing
+bank and a button mask with named direction bits; the mask chooser preserves
+other bits and newly setting a zero mask is rejected because the wait would
+not end (HIGH, FFOracle `ffd/field/scheduler.py` `move_wait` and FFSeraph
+`field_runtime.cpp` `fieldKeyPush`). Other buttons are not named here.
 Map picker labels describe source contexts in the current bank, not a proof of
 which map the runtime will load. Switch and variable index bounds are
 conservative subsets of FFSeraph `FieldBanks`, not a claim that every index
@@ -158,7 +163,7 @@ story behavior and are not rewritten in scripts.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -q`: 82 synthetic model/GUI tests
+- `python -m unittest discover -s tests -q`: 84 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - All 16 local story-message banks parsed and their English text matched
   FFOracle's bank reader without writing original assets. Synthetic edits were

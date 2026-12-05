@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.21**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.22**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 ## Prototype scope
 
@@ -107,6 +107,9 @@ python architect.py
    altitude changes, random turns, speed, frequency, opacity, poses or
    visibility actions. Unsupported steps, including jump markers, are preserved;
    changing surrounding steps can still alter jump behavior.
+   Button-wait commands let you choose directional buttons and the destination
+   variable within the existing bank; unlisted button bits are preserved by
+   the chooser. A zero mask would wait indefinitely and cannot be newly set.
    Additional controls cover equipment and job changes, learning or forgetting
    abilities, magic and jobs, level and JP, timer modes, actor visibility and
    collision, map-name IDs and fade colors. Where source names are available,

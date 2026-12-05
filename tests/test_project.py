@@ -1735,6 +1735,56 @@ class EditorTests(unittest.TestCase):
             if dialog.winfo_exists():
                 dialog.destroy()
 
+    def test_command_drafts_block_save_build_and_guard_app_transitions(self):
+        source = self.root / "app-command-draft"
+        fixture(source, packets=[bytes.fromhex("32 00 05")])
+        Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
+        app = self.app
+        app.set_project(Project(source))
+        app.maps.selection_set(0)
+        app.select_map()
+        app.event_list.selection_set(0)
+        first = CommandDialog(app, 0)
+        second = CommandDialog(app, 0)
+        try:
+            for dialog in (first, second):
+                dialog.blocks.selection_set(0)
+                dialog.show_block()
+            second.variables["Frames"][0].set("8")
+            with patch("ffarchitect.gui.messagebox.showinfo") as info, \
+                    patch("ffarchitect.gui.filedialog.asksaveasfilename") as save_path, \
+                    patch("ffarchitect.gui.filedialog.askdirectory") as directory:
+                app.save_project()
+                app.build()
+                self.assertEqual(info.call_count, 2)
+                save_path.assert_not_called()
+                directory.assert_not_called()
+            with patch("ffarchitect.gui.messagebox.askyesno", return_value=False), \
+                    patch("ffarchitect.gui.filedialog.askdirectory") as directory:
+                app.open_folder()
+                app.close()
+                directory.assert_not_called()
+            self.assertTrue(app.winfo_exists())
+            self.assertTrue(second.has_draft())
+            with patch("ffarchitect.gui.messagebox.askyesno", return_value=True), \
+                    patch("ffarchitect.gui.filedialog.askdirectory", return_value=""):
+                app.open_folder()
+            self.assertTrue(second.has_draft())
+            app.set_project(Project(self.source))
+            with patch("ffarchitect.gui.messagebox.showinfo") as info, \
+                    patch("ffarchitect.gui.filedialog.asksaveasfilename", return_value="") as save_path:
+                app.save_project()
+                info.assert_not_called()
+                save_path.assert_called_once()
+            self.assertTrue(second.has_draft())
+            first.destroy()
+            second.destroy()
+            self.assertTrue(app.can_discard())
+        finally:
+            for dialog in (first, second):
+                if dialog.winfo_exists():
+                    dialog.destroy()
+
     def test_command_dialog_named_item_picker_and_raw_id(self):
         source = self.root / "named-command"
         fixture(source, packets=[bytes.fromhex("08 00 00 01 00 02")])

@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.30] - 2026-12-05
+
+### Fixed
+
+- Detect unapplied command drafts across open command windows before saving,
+  building, switching projects or closing the application.
+
 ## [0.1.29] - 2026-12-05
 
 ### Fixed

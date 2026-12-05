@@ -552,10 +552,15 @@ class CommandDialog(tk.Toplevel):
         self.message_button.pack(anchor="e", padx=8)
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.filter("All")
+        app.command_windows = [window for window in app.command_windows if window.winfo_exists()]
+        app.command_windows.append(self)
+
+    def has_draft(self):
+        return any(var.get() != self.initial_values[field]
+                   for field, (var, _options) in self.variables.items())
 
     def confirm_discard_draft(self):
-        if not any(var.get() != self.initial_values[field]
-                   for field, (var, _options) in self.variables.items()):
+        if not self.has_draft():
             return True
         return messagebox.askyesno("Discard command draft?",
                                    "The current command has unapplied changes. Discard them?",
@@ -788,6 +793,7 @@ class App(tk.Tk):
         self.character_names = []
         self.database_window = None
         self.message_windows = []
+        self.command_windows = []
         self.show_event_sprites = tk.BooleanVar(value=True)
         self.event_photos = []
         self.event_sprite_note = tk.StringVar(value="")
@@ -978,8 +984,15 @@ class App(tk.Tk):
 
     def can_discard(self):
         self.message_windows = [window for window in self.message_windows if window.winfo_exists()]
+        self.command_windows = [window for window in self.command_windows if window.winfo_exists()]
         if any(window.has_draft() for window in self.message_windows):
             if not messagebox.askyesno("Unapplied message", "Discard unapplied message changes?", parent=self):
+                return False
+        if any(window.has_draft() for window in self.command_windows):
+            if not messagebox.askyesno(
+                    "Unapplied command",
+                    "Command drafts are not saved. Closing discards them; after switching projects "
+                    "open drafts cannot be applied. Continue?", parent=self):
                 return False
         return not self.dirty or messagebox.askyesno("Unsaved edits", "Discard unsaved project edits?", parent=self)
 
@@ -1067,6 +1080,10 @@ class App(tk.Tk):
             return
         if any(window.winfo_exists() and window.has_draft() for window in self.message_windows):
             messagebox.showinfo("Unapplied message", "Apply or discard message edits before saving.", parent=self)
+            return
+        if any(window.winfo_exists() and window.project is self.project and window.has_draft()
+               for window in self.command_windows):
+            messagebox.showinfo("Unapplied command", "Apply or discard command edits before saving.", parent=self)
             return
         path = None if save_as else self.path
         path = path or filedialog.asksaveasfilename(parent=self, defaultextension=".ffarchitect",
@@ -1763,6 +1780,10 @@ class App(tk.Tk):
             return
         if any(window.winfo_exists() and window.has_draft() for window in self.message_windows):
             messagebox.showinfo("Unapplied message", "Apply or discard message edits before building.", parent=self)
+            return
+        if any(window.winfo_exists() and window.project is self.project and window.has_draft()
+               for window in self.command_windows):
+            messagebox.showinfo("Unapplied command", "Apply or discard command edits before building.", parent=self)
             return
         try:
             introduced = [f for f in edited_map_findings(self.project) if f["origin"] == "introduced"]

@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.29** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.30** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -191,7 +191,10 @@ and target validity remain unverified.
 The command window navigates to recognized in-range local branch targets,
 including across its command filters, and asks before discarding a draft via
 that navigation, a block or filter change, or the window close control. Draft
-protection in other editors and application-level shutdown is not comprehensive.
+command windows are tracked across application close and project switching;
+saving or building is blocked while the active project has a command draft.
+Old command windows remain open after switching projects but cannot apply
+edits to the new project. Draft protection in other editors is not comprehensive.
 Out-of-range targets are not labeled invalid:
 the reference scheduler documents jumps beyond the end as ending a script
 (HIGH, FFOracle `docs/formats/events.md` MoveEventScript).
@@ -202,7 +205,7 @@ the reference scheduler documents jumps beyond the end as ending a script
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -q`: 104 synthetic model/GUI tests
+- `python -m unittest discover -s tests -q`: 105 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - All 16 local story-message banks parsed and their English text matched
   FFOracle's bank reader without writing original assets. Synthetic edits were

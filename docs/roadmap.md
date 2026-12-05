@@ -1,0 +1,38 @@
+# Roadmap
+
+[Documentation home](README.md) · [Architecture](architecture.md) · [GUI design](gui-design.md)
+
+This is a priority guide, not a release schedule or percentage-complete estimate. Scope is limited to Android assets and FFSeraph as the reconstructed runtime target.
+
+## Current baseline
+
+| Area | Available | Boundary |
+| --- | --- | --- |
+| Maps | Existing-cell pencil, rectangle, fill, stamps, navigation, layer views | No production map creation/resizing |
+| Tiles | Native loop/ping-pong preview, chip inspector, passage and terrain overlays | Read-only metadata; approximate clock |
+| Events | Existing positions, triggers, selected properties and operands; branch graph | No insertion, deletion or reordering |
+| Command clipboard | Fixed-layout copy and draft paste | Same map; branch/call context restricted |
+| Database | Seven browsable categories and selected numeric edits | No general record or text authoring |
+| Dialogue | Existing English text; separate experimental new-record drafts | New records not integrated into ordinary builds |
+| Projects | Source-bound save, copied folder/OBB builds | Matched asset profile only |
+| Verification | Bounded original-engine tile/event experiments and event-free map preview | Not full-story/device compatibility |
+
+## Near-term
+
+1. Reusable editor-only command templates with explicit context and parameter substitution; retain fixed-layout validation.
+2. Brush library management: previews, rename, duplicate and safe import/export; consider versioned fingerprints and multilayer brushes.
+3. GUI polish: remaining Windows Tk theme warnings, keyboard workflows and workspace layout preferences.
+4. Performance: benchmark large retail maps, dense animated water, indoor candles and repeated brush stamping; use measurements before optimizing.
+5. Verify representative retail gate placement and native animation behavior with user-owned assets.
+
+## Evidence-gated milestones
+
+- Native tileset/collision metadata editing and custom animation authoring.
+- Structural map and event creation, command insertion and deletion, branch relocation and source-preserving pack/index rebuilding.
+- Integrate experimental dialogue authoring after resource limits, token semantics and runtime bank selection are verified.
+- Broaden release/profile support only after operation-specific byte and runtime evidence.
+- Validate a small authored quest end-to-end in FFSeraph, then extend original-engine verification when meaningful.
+
+Optional docking, custom shortcuts, toolbar customization, audio browsing, dependency analysis and full playtesting are design targets, not shipped features. Standalone games, Android deployment and dual-runtime compatibility are not current supported workflows.
+
+Track concrete implementation changes in [CHANGELOG](../CHANGELOG.md); preserve evidence in [HANDOFF](../HANDOFF.md) and the compatibility/verification guides.

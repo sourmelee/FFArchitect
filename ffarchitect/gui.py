@@ -542,6 +542,7 @@ class CommandDialog(tk.Toplevel):
         bind_form_scroll(field_canvas, self.field_contents)
         self.variables = {}
         self.initial_values = {}
+        self.active_index = None
         self.choice_notes = tk.StringVar()
         ttk.Label(self, textvariable=self.choice_notes, wraplength=800).pack(anchor="w", padx=8)
         self.apply_button = ttk.Button(self, text="Apply command edit", command=self.apply)
@@ -549,9 +550,27 @@ class CommandDialog(tk.Toplevel):
         self.message_button = ttk.Button(self, text="Open referenced story message...", command=self.open_message,
                                          state="disabled")
         self.message_button.pack(anchor="e", padx=8)
+        self.protocol("WM_DELETE_WINDOW", self.close)
         self.filter("All")
 
+    def confirm_discard_draft(self):
+        if not any(var.get() != self.initial_values[field]
+                   for field, (var, _options) in self.variables.items()):
+            return True
+        return messagebox.askyesno("Discard command draft?",
+                                   "The current command has unapplied changes. Discard them?",
+                                   parent=self)
+
+    def close(self):
+        if self.confirm_discard_draft():
+            self.destroy()
+
     def filter(self, selected):
+        if not self.confirm_discard_draft():
+            return False
+        self.active_index = None
+        self.variables = {}
+        self.initial_values = {}
         self.indices = [i for i, packet in enumerate(self.packets)
                         if selected == "All" or category(packet) == selected]
         self.blocks.delete(0, "end")
@@ -560,8 +579,21 @@ class CommandDialog(tk.Toplevel):
             state = "editable" if command_fields(packet) else "read-only"
             self.blocks.insert("end", f"Block {i}: {name(packet)} [{state}]")
         self.show_block()
+        return True
 
-    def show_block(self, _event=None):
+    def show_block(self, _event=None, *, force=False):
+        selection = self.blocks.curselection()
+        selected_index = self.indices[selection[0]] if selection else None
+        if selected_index != self.active_index and not self.confirm_discard_draft():
+            self.blocks.selection_clear(0, "end")
+            if self.active_index in self.indices:
+                self.blocks.selection_set(self.indices.index(self.active_index))
+            return
+        if (selected_index == self.active_index and self.variables and not force
+                and (_event is not None or any(var.get() != self.initial_values[field]
+                                               for field, (var, _options) in self.variables.items()))):
+            return
+        self.active_index = selected_index
         for widget in self.field_contents.winfo_children():
             widget.destroy()
         self.variables = {}
@@ -670,13 +702,8 @@ class CommandDialog(tk.Toplevel):
             return
         if self.blocks.curselection() and self.indices[self.blocks.curselection()[0]] == destination:
             return
-        if any(var.get() != self.initial_values[field]
-               for field, (var, _options) in self.variables.items()):
-            if not messagebox.askyesno("Discard command draft?",
-                                       "The current command has unapplied changes. Discard them and navigate?",
-                                       parent=self):
-                return
-        self.filter("All")
+        if not self.filter("All"):
+            return
         self.blocks.selection_set(destination)
         self.blocks.see(destination)
         self.show_block()
@@ -718,7 +745,7 @@ class CommandDialog(tk.Toplevel):
             self.packets[index] = new
             if self.app.current and self.app.current.ref.key == self.key:
                 self.app.load_events(self.event_index)
-            self.show_block()
+            self.show_block(force=True)
             self.app.status.set(f"Edited event {self.event_index}, block {index} on {self.key}")
         except (OSError, ValueError, KeyError) as exc:
             self.app.error(exc)

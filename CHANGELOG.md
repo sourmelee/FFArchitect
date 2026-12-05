@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.29] - 2026-12-05
+
+### Fixed
+
+- Protect unapplied command drafts when changing command selection or filter,
+  navigating a branch, or closing the command window.
+
 ## [0.1.28] - 2026-12-05
 
 ### Added

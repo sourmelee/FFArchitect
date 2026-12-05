@@ -1694,6 +1694,47 @@ class EditorTests(unittest.TestCase):
         finally:
             dialog.destroy()
 
+    def test_command_draft_survives_selection_filter_and_close_cancellation(self):
+        source = self.root / "command-draft"
+        fixture(source, packets=[bytes.fromhex("32 00 05"), bytes.fromhex("57")])
+        Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
+        app = self.app
+        app.set_project(Project(source))
+        app.maps.selection_set(0)
+        app.select_map()
+        app.event_list.selection_set(0)
+        dialog = CommandDialog(app, 0)
+        try:
+            dialog.blocks.selection_set(0)
+            dialog.show_block()
+            dialog.variables["Frames"][0].set("unfinished")
+            with patch("ffarchitect.gui.messagebox.askyesno", return_value=False) as confirm:
+                dialog.blocks.selection_clear(0, "end")
+                dialog.blocks.selection_set(1)
+                dialog.show_block()
+                self.assertEqual(dialog.blocks.curselection(), (0,))
+                self.assertFalse(dialog.filter("Flow"))
+                dialog.close()
+                self.assertEqual(confirm.call_count, 3)
+            self.assertTrue(dialog.winfo_exists())
+            self.assertEqual(dialog.variables["Frames"][0].get(), "unfinished")
+            with patch("ffarchitect.gui.messagebox.askyesno", return_value=True):
+                dialog.blocks.selection_clear(0, "end")
+                dialog.blocks.selection_set(1)
+                dialog.show_block()
+            self.assertEqual(dialog.active_index, 1)
+            self.assertEqual(dialog.variables, {})
+            dialog.blocks.selection_clear(0, "end")
+            dialog.blocks.selection_set(0)
+            dialog.show_block()
+            dialog.variables["Frames"][0].set("8")
+            with patch("ffarchitect.gui.messagebox.askyesno", return_value=True):
+                dialog.close()
+            self.assertFalse(dialog.winfo_exists())
+        finally:
+            if dialog.winfo_exists():
+                dialog.destroy()
+
     def test_command_dialog_named_item_picker_and_raw_id(self):
         source = self.root / "named-command"
         fixture(source, packets=[bytes.fromhex("08 00 00 01 00 02")])

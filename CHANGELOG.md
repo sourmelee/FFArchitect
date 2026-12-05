@@ -4,6 +4,21 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-05
+
+### Added
+
+- Edit supported event start triggers using descriptive choices, preserving
+  unknown original trigger values and all unrelated event bytes.
+- Add map zoom, scroll-wheel navigation, tile selection by ID, selection
+  highlighting, cursor coordinates, menus, keyboard shortcuts and Save As.
+
+### Changed
+
+- Save projects in version 3 while retaining version 1 and 2 project loading.
+- Show unsaved changes in the window title and clear stale event details when
+  a different map is selected or cannot be opened.
+
 ## [0.1.1] - 2026-12-05
 
 ### Added

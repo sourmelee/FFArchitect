@@ -170,6 +170,78 @@ class ProjectTests(unittest.TestCase):
         restored = Project.load(saved)
         self.assertEqual(restored.effective_tile(restored.map(key), 0, 0, 0), 5)
 
+    def test_load_version_two_event_project(self):
+        key = "0:0:7"
+        self.project.move_event(key, 0, 1, 1)
+        saved = self.root / "legacy.ffarchitect"
+        self.project.save(saved)
+        data = json.loads(saved.read_text(encoding="utf-8"))
+        data["version"] = 2
+        for edit in data["edits"].values():
+            del edit["triggers"]
+        saved.write_text(json.dumps(data), encoding="utf-8")
+        restored = Project.load(saved)
+        result = parse_android_event_pack(restored.effective_events(restored.map(key)))
+        self.assertEqual(tuple(result["events"][0]["header"][2:4]), (1, 1))
+
+    def test_trigger_round_trip_combines_with_position_and_preserves_other_bytes(self):
+        key = "0:0:7"
+        self.project.move_event(key, 0, 1, 1)
+        self.project.set_trigger(key, 0, 4)
+        saved = self.root / "trigger.ffarchitect"
+        self.project.save(saved)
+        restored = Project.load(saved)
+        output = self.root / "built"
+        restored.build(output)
+        result = (output / "mpk0_0.dat").read_bytes()
+        pos = event_offsets(self.original)[0]
+        expected = bytearray(self.original)
+        expected[pos + 2:pos + 4] = b"\x01\x01"
+        expected[pos + 8] = 4
+        self.assertEqual(result, expected)
+        parsed = parse_android_event_pack(result)
+        self.assertEqual(parsed["events"][0]["boot"], 4)
+        self.assertEqual(parsed["events"][0]["scripts"], parse_android_event_pack(self.original)["events"][0]["scripts"])
+        restored.set_trigger(key, 0, 1)
+        self.assertFalse(restored.edits[key]["triggers"])
+        self.assertTrue(restored.edits[key]["events"])
+
+    def test_trigger_rejects_unknown_except_original(self):
+        key = "0:0:7"
+        with self.assertRaisesRegex(ValueError, "Unsupported"):
+            self.project.set_trigger(key, 0, 200)
+        with self.assertRaisesRegex(ValueError, "integers"):
+            self.project.set_trigger(key, 0, True)
+        raw = bytearray(self.original)
+        raw[event_offsets(raw)[0] + 8] = 200
+        (self.source / "mpk0_0.dat").write_bytes(raw)
+        self.project.set_trigger(key, 0, 4)
+        self.project.set_trigger(key, 0, 200)
+        self.assertEqual(self.project.edits, {})
+
+    def test_project_rejects_invalid_trigger_and_legacy_trigger_edits(self):
+        key = "0:0:7"
+        self.project.set_trigger(key, 0, 4)
+        saved = self.root / "invalid.ffarchitect"
+        self.project.save(saved)
+        data = json.loads(saved.read_text(encoding="utf-8"))
+        data["edits"][key]["triggers"]["0"] = 200
+        saved.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Unsupported event trigger"):
+            Project.load(saved)
+        data["version"] = 2
+        saved.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Invalid event trigger edits"):
+            Project.load(saved)
+
+    def test_hit_trigger_requires_character_event(self):
+        raw = bytearray(self.original)
+        raw[event_offsets(raw)[0] + 7] = 1
+        (self.source / "mpk0_0.dat").write_bytes(raw)
+        with self.assertRaisesRegex(ValueError, "character event"):
+            self.project.set_trigger("0:0:7", 0, 2)
+        self.project.set_trigger("0:0:7", 0, 4)
+
 
 class EditorTests(unittest.TestCase):
     def setUp(self):
@@ -190,6 +262,7 @@ class EditorTests(unittest.TestCase):
         self.app.select_map()
 
     def tearDown(self):
+        self.app.update_idletasks()
         self.app.destroy()
         self.temp.cleanup()
 
@@ -228,6 +301,53 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(app.event_list.curselection(), (0,))
         self.assertEqual(app.project.edits, {})
         self.assertTrue(app.canvas.find_withtag("event-highlight"))
+
+    def test_trigger_edit_undo_redo_and_zoom_selection(self):
+        app = self.app
+        app.tabs.select(app.event_tab)
+        app.update_idletasks()
+        app.canvas_click(SimpleNamespace(x=5, y=5))
+        app.trigger_choice.set("4: Automatic while conditions hold")
+        app.apply_trigger()
+        self.assertEqual(app.events[0]["boot"], 4)
+        self.assertTrue(app.title().startswith("*"))
+        app.undo()
+        self.assertEqual(app.events[0]["boot"], 1)
+        self.assertFalse(app.title().startswith("*"))
+        app.redo()
+        self.assertEqual(app.events[0]["boot"], 4)
+        app.zoom.set("32")
+        app.change_zoom()
+        self.assertEqual(app.map_photo.width(), 64)
+        self.assertTrue(app.canvas.find_withtag("event-highlight"))
+        app.event_list.selection_clear(0, "end")
+        app.canvas_click(SimpleNamespace(x=16, y=16))
+        self.assertEqual(app.event_list.curselection(), (0,))
+
+    def test_zoom_rejects_oversized_map_and_restores_selection(self):
+        app = self.app
+        app.current.info["w"], app.current.info["h"] = 5000, 5000
+        app.zoom.set("32")
+        with patch.object(app, "error") as error:
+            app.change_zoom()
+        self.assertEqual(app.tile_px, 16)
+        self.assertEqual(app.zoom.get(), "16")
+        error.assert_called_once()
+
+    def test_failed_map_selection_clears_previous_map_controls(self):
+        app = self.app
+        app.event_list.selection_set(0)
+        app.show_event()
+        app.cursor.set("Tile 0, 0")
+        with patch.object(app.project, "map", side_effect=ValueError("Invalid map")):
+            with patch.object(app, "error") as error:
+                app.select_map()
+        self.assertIsNone(app.current)
+        self.assertEqual(app.event_list.size(), 0)
+        self.assertEqual((app.event_x.get(), app.event_y.get(), app.trigger_choice.get()), ("", "", ""))
+        self.assertEqual((app.layer.get(), app.cursor.get()), ("", ""))
+        self.assertFalse(app.palette_canvas.find_all())
+        error.assert_called_once()
 
 
 if __name__ == "__main__":

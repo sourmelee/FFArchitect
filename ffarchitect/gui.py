@@ -19,6 +19,19 @@ from . import __version__
 from .project import Project, digest
 
 
+TRIGGER_LABELS = {
+    0: "Called by an event or the engine",
+    1: "Action button in front",
+    2: "Player hits active event actor",
+    3: "Moving event actor hits player",
+    4: "Automatic while conditions hold",
+    5: "Parallel while conditions hold",
+    6: "Player finishes a step inside rectangle",
+    7: "Player is in rectangle (every frame)",
+    8: "Action button inside rectangle",
+}
+
+
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
@@ -34,16 +47,40 @@ class App(tk.Tk):
         self.layer = tk.StringVar()
         self.slot = tk.StringVar(value="0")
         self.selected_tile = 1
+        self.tile_number = tk.StringVar(value="1")
         self.undo_stack = []
         self.redo_stack = []
         self.saved_edits = {}
         self.event_x = tk.StringVar()
         self.event_y = tk.StringVar()
+        self.trigger_choice = tk.StringVar()
+        self.trigger_values = {}
+        self.tile_px = 16
+        self.zoom = tk.StringVar(value="16")
+        self.cursor = tk.StringVar(value="")
         self.events = []
         self._ui()
         self.protocol("WM_DELETE_WINDOW", self.close)
 
     def _ui(self):
+        menu = tk.Menu(self)
+        file_menu = tk.Menu(menu, tearoff=False)
+        file_menu.add_command(label="Open extracted folder...", command=self.open_folder)
+        file_menu.add_command(label="Open project...", command=self.open_project, accelerator="Ctrl+O")
+        file_menu.add_command(label="Save project", command=self.save_project, accelerator="Ctrl+S")
+        file_menu.add_command(label="Save project as...", command=lambda: self.save_project(save_as=True))
+        file_menu.add_separator()
+        file_menu.add_command(label="Exit", command=self.close)
+        menu.add_cascade(label="File", menu=file_menu)
+        edit_menu = tk.Menu(menu, tearoff=False)
+        edit_menu.add_command(label="Undo", command=self.undo, accelerator="Ctrl+Z")
+        edit_menu.add_command(label="Redo", command=self.redo, accelerator="Ctrl+Y")
+        menu.add_cascade(label="Edit", menu=edit_menu)
+        self.config(menu=menu)
+        self.bind("<Control-o>", lambda _: self._shortcut(self.open_project))
+        self.bind("<Control-s>", lambda _: self._shortcut(self.save_project))
+        self.bind("<Control-z>", lambda _: self._history_shortcut(self.undo))
+        self.bind("<Control-y>", lambda _: self._history_shortcut(self.redo))
         bar = ttk.Frame(self, padding=4)
         bar.pack(fill="x")
         for label, fn in (("Open folder", self.open_folder), ("Open project", self.open_project),
@@ -51,7 +88,10 @@ class App(tk.Tk):
                           ("Build folder", self.build),
                           ("Preview in FFSeraph", self.preview)):
             ttk.Button(bar, text=label, command=fn).pack(side="left", padx=2)
-        ttk.Label(bar, textvariable=self.status).pack(side="left", padx=12)
+        footer = ttk.Frame(self, padding=4)
+        footer.pack(side="bottom", fill="x")
+        ttk.Label(footer, textvariable=self.status).pack(side="left")
+        ttk.Label(footer, textvariable=self.cursor).pack(side="right")
         panes = ttk.Panedwindow(self, orient="horizontal")
         panes.pack(fill="both", expand=True)
         left = ttk.Frame(panes, width=220)
@@ -65,8 +105,13 @@ class App(tk.Tk):
         entry = ttk.Entry(left, textvariable=self.filter)
         entry.pack(fill="x")
         self.filter.trace_add("write", lambda *_: self.fill_maps())
-        self.maps = tk.Listbox(left, exportselection=False)
-        self.maps.pack(fill="both", expand=True)
+        map_frame = ttk.Frame(left)
+        map_frame.pack(fill="both", expand=True)
+        self.maps = tk.Listbox(map_frame, exportselection=False)
+        map_scroll = ttk.Scrollbar(map_frame, orient="vertical", command=self.maps.yview)
+        self.maps.configure(yscrollcommand=map_scroll.set)
+        map_scroll.pack(side="right", fill="y")
+        self.maps.pack(side="left", fill="both", expand=True)
         self.maps.bind("<<ListboxSelect>>", self.select_map)
         controls = ttk.Frame(center)
         controls.pack(fill="x")
@@ -77,7 +122,11 @@ class App(tk.Tk):
         self.slots = ttk.Combobox(controls, textvariable=self.slot, values=("0", "1"), width=4, state="readonly")
         self.slots.pack(side="left", padx=4)
         self.slots.bind("<<ComboboxSelected>>", lambda _: self.show_palette())
-        ttk.Label(controls, text="Left-click or drag to paint; right-click to pick. Zero clears a tile.").pack(side="left", padx=8)
+        ttk.Label(controls, text="Tile size").pack(side="left", padx=(8, 0))
+        zoom = ttk.Combobox(controls, textvariable=self.zoom, values=("8", "16", "32"), width=4, state="readonly")
+        zoom.pack(side="left", padx=4)
+        zoom.bind("<<ComboboxSelected>>", self.change_zoom)
+        ttk.Label(controls, text="px").pack(side="left")
         frame = ttk.Frame(center)
         frame.pack(fill="both", expand=True)
         self.canvas = tk.Canvas(frame, background="#252525")
@@ -92,6 +141,12 @@ class App(tk.Tk):
         self.canvas.bind("<Button-1>", self.canvas_click)
         self.canvas.bind("<B1-Motion>", self.canvas_drag)
         self.canvas.bind("<Button-3>", self.canvas_pick)
+        self.canvas.bind("<Motion>", self.canvas_motion)
+        self.canvas.bind("<Leave>", lambda _: self.cursor.set(""))
+        self.canvas.bind("<MouseWheel>", self.scroll_map)
+        self.canvas.bind("<Shift-MouseWheel>", self.scroll_map_horizontal)
+        self.canvas.bind("<Button-4>", lambda _: self.canvas.yview_scroll(-3, "units"))
+        self.canvas.bind("<Button-5>", lambda _: self.canvas.yview_scroll(3, "units"))
         self.tabs = ttk.Notebook(right)
         self.tabs.pack(fill="both", expand=True)
         palette = ttk.Frame(self.tabs)
@@ -104,6 +159,11 @@ class App(tk.Tk):
         self.tabs.bind("<<NotebookTabChanged>>", lambda _: self.draw_event_markers())
         self.tile_label = ttk.Label(palette, text="Select a map.")
         self.tile_label.pack(anchor="w")
+        tile_controls = ttk.Frame(palette)
+        tile_controls.pack(fill="x")
+        ttk.Label(tile_controls, text="Tile ID").pack(side="left")
+        ttk.Spinbox(tile_controls, textvariable=self.tile_number, from_=0, to=255, width=5).pack(side="left", padx=4)
+        ttk.Button(tile_controls, text="Select tile", command=self.select_tile_number).pack(side="left")
         self.palette_canvas = tk.Canvas(palette, width=256, height=256, background="#111")
         self.palette_canvas.pack(anchor="nw")
         self.palette_canvas.bind("<Button-1>", self.choose_tile)
@@ -119,6 +179,13 @@ class App(tk.Tk):
         ttk.Button(event_controls, text="Move event", command=self.move_event).pack(side="left", padx=4)
         ttk.Label(events, text="Moving an event also moves its trigger rectangle and actor spawn; story logic may change.",
                   wraplength=320).pack(anchor="w")
+        trigger_controls = ttk.LabelFrame(events, text="When does this event start?")
+        trigger_controls.pack(fill="x", pady=4)
+        self.trigger_combo = ttk.Combobox(trigger_controls, textvariable=self.trigger_choice, state="readonly")
+        self.trigger_combo.pack(fill="x", padx=4, pady=4)
+        ttk.Button(trigger_controls, text="Apply trigger", command=self.apply_trigger).pack(anchor="w", padx=4)
+        ttk.Label(trigger_controls, text="Automatic and parallel events can repeat. Hit triggers require a character event. Changes may break story logic.",
+                  wraplength=310).pack(anchor="w", padx=4, pady=4)
         self.event_text = tk.Text(events, wrap="word", height=25)
         self.event_text.pack(fill="both", expand=True)
         self.event_text.config(state="disabled")
@@ -144,6 +211,20 @@ class App(tk.Tk):
     def error(self, exc):
         messagebox.showerror("FFArchitect", str(exc), parent=self)
 
+    def _shortcut(self, command):
+        command()
+        return "break"
+
+    def _history_shortcut(self, command):
+        focused = self.focus_get()
+        if focused and focused.winfo_class() in ("Entry", "TEntry", "TCombobox", "Spinbox", "TSpinbox"):
+            return None
+        return self._shortcut(command)
+
+    def update_title(self):
+        name = self.path.name if self.path else (self.project.source.name if self.project else "No project")
+        self.title(f"{'*' if self.dirty else ''}{name} - FFArchitect {__version__}")
+
     def can_discard(self):
         return not self.dirty or messagebox.askyesno("Unsaved edits", "Discard unsaved project edits?", parent=self)
 
@@ -163,7 +244,12 @@ class App(tk.Tk):
         self.events = []
         self.event_list.delete(0, "end")
         self.set_text(self.event_text, "")
+        self.event_x.set("")
+        self.event_y.set("")
+        self.trigger_choice.set("")
+        self.trigger_combo.configure(values=())
         self.palette_canvas.delete("all")
+        self.update_title()
         self.fill_maps()
         self.show_table()
         self.status.set(f"{len(project.maps)} map contexts; {len(project.edits)} edited maps")
@@ -188,16 +274,18 @@ class App(tk.Tk):
             except (OSError, ValueError, KeyError, TypeError) as exc:
                 self.error(exc)
 
-    def save_project(self):
+    def save_project(self, save_as=False):
         if not self.project:
             return
-        path = self.path or filedialog.asksaveasfilename(parent=self, defaultextension=".ffarchitect",
-                                                         filetypes=[("FFArchitect project", "*.ffarchitect")])
+        path = None if save_as else self.path
+        path = path or filedialog.asksaveasfilename(parent=self, defaultextension=".ffarchitect",
+                                                    filetypes=[("FFArchitect project", "*.ffarchitect")])
         if path:
             try:
                 self.project.save(Path(path))
                 self.path, self.dirty = Path(path), False
                 self.saved_edits = copy.deepcopy(self.project.edits)
+                self.update_title()
                 self.status.set(f"Saved project: {self.path.name}")
             except (OSError, ValueError) as exc:
                 self.error(exc)
@@ -216,8 +304,8 @@ class App(tk.Tk):
             return
         try:
             m = self.project.map(self.map_keys[selection[0]])
-            if m.info["w"] * m.info["h"] * 256 > 16_000_000:
-                raise ValueError("This map is too large for the prototype preview")
+            if m.info["w"] * m.info["h"] * self.tile_px ** 2 > 16_000_000:
+                raise ValueError("Map is too large at this zoom; choose a smaller tile size")
             edit = self.project.edits.get(m.ref.key)
             if edit and (digest(m.raw) != edit["chunk_hash"] or m.ref.index_hash != edit["index_hash"]):
                 raise ValueError("The source map changed since editing")
@@ -231,6 +319,22 @@ class App(tk.Tk):
             self.status.set(f"Map {m.ref.key} - {m.info['w']} x {m.info['h']} tiles")
         except (OSError, ValueError, KeyError, IndexError) as exc:
             self.current = None
+            self.events = []
+            self.canvas.delete("all")
+            self.canvas.configure(scrollregion=(0, 0, 0, 0))
+            self.palette_canvas.delete("all")
+            self.tile_label.config(text="Select a map.")
+            self.layers.configure(values=())
+            self.layer.set("")
+            self.event_list.delete(0, "end")
+            self.set_text(self.event_text, "")
+            self.event_x.set("")
+            self.event_y.set("")
+            self.trigger_choice.set("")
+            self.trigger_values = {}
+            self.trigger_combo.configure(values=())
+            self.cursor.set("")
+            self.status.set("Map could not be opened")
             self.error(exc)
 
     def sheet(self, slot):
@@ -265,19 +369,37 @@ class App(tk.Tk):
                     palette.alpha_composite(part, ((tile % 16) * 16, (tile // 16) * 16))
             self.palette_photo = ImageTk.PhotoImage(palette)
             self.palette_canvas.create_image(0, 0, image=self.palette_photo, anchor="nw")
-            self.tile_label.config(text=f"Slot {self.slot.get()}, tile {self.selected_tile}; tile 0 / slot 0 clears")
+            self.highlight_tile()
         except (OSError, ValueError) as exc:
             self.error(exc)
 
     def choose_tile(self, event):
         if 0 <= event.x < 256 and 0 <= event.y < 256:
             self.selected_tile = (event.y // 16) * 16 + event.x // 16
-            self.tile_label.config(text=f"Slot {self.slot.get()}, tile {self.selected_tile}; tile 0 / slot 0 clears")
+            self.tile_number.set(str(self.selected_tile))
+            self.highlight_tile()
+
+    def select_tile_number(self):
+        try:
+            tile = int(self.tile_number.get())
+            if not 0 <= tile <= 255:
+                raise ValueError("Tile ID must be between 0 and 255")
+            self.selected_tile = tile
+            self.highlight_tile()
+        except ValueError as exc:
+            self.error(exc)
+
+    def highlight_tile(self):
+        self.palette_canvas.delete("tile-highlight")
+        x, y = self.selected_tile % 16 * 16, self.selected_tile // 16 * 16
+        self.palette_canvas.create_rectangle(x, y, x + 15, y + 15, outline="yellow", width=2, tags="tile-highlight")
+        self.tile_label.config(text=f"Slot {self.slot.get()}, tile {self.selected_tile}; tile 0 / slot 0 clears")
 
     def render_map(self):
         m = self.current
         width, height = m.info["w"], m.info["h"]
-        out = Image.new("RGBA", (width * 16, height * 16), (0, 0, 0, 255))
+        px = self.tile_px
+        out = Image.new("RGBA", (width * px, height * px), (0, 0, 0, 255))
         sheets = {}
         for slot in (0, 1):
             sheets[slot] = self.sheet(slot)
@@ -301,19 +423,20 @@ class App(tk.Tk):
                     x, y = (tile % cols) * size, (tile // cols) * size
                     if y + size > image.height:
                         raise ValueError(f"Tile {tile} is outside sheet slot {slot}")
-                    cache[word] = image.crop((x, y, x + size, y + size)).resize((16, 16), Image.Resampling.NEAREST)
-                out.alpha_composite(cache[word], ((i % width) * 16, (i // width) * 16))
+                    cache[word] = image.crop((x, y, x + size, y + size)).resize((px, px), Image.Resampling.NEAREST)
+                out.alpha_composite(cache[word], ((i % width) * px, (i // width) * px))
         self.map_photo = ImageTk.PhotoImage(out)
         self.map_image = out
         self.tile_cache = cache
         self.render_sheets = sheets
         self.canvas.delete("all")
         self.canvas.create_image(0, 0, image=self.map_photo, anchor="nw")
-        self.canvas.configure(scrollregion=(0, 0, width * 16, height * 16))
+        self.canvas.configure(scrollregion=(0, 0, width * px, height * px))
 
     def redraw_cell(self, x, y):
         m = self.current
-        image = Image.new("RGBA", (16, 16), (0, 0, 0, 255))
+        px = self.tile_px
+        image = Image.new("RGBA", (px, px), (0, 0, 0, 255))
         for layer, offset in enumerate(m.offsets):
             if offset is None:
                 continue
@@ -330,13 +453,49 @@ class App(tk.Tk):
                 tx, ty = tile % cols * size, tile // cols * size
                 if ty + size > atlas.height:
                     raise ValueError(f"Tile {tile} is outside sheet slot {slot}")
-                self.tile_cache[word] = atlas.crop((tx, ty, tx + size, ty + size)).resize((16, 16), Image.Resampling.NEAREST)
+                self.tile_cache[word] = atlas.crop((tx, ty, tx + size, ty + size)).resize((px, px), Image.Resampling.NEAREST)
             image.alpha_composite(self.tile_cache[word])
-        self.map_image.paste(image, (x * 16, y * 16))
+        self.map_image.paste(image, (x * px, y * px))
         self.map_photo.paste(self.map_image)
 
     def coords(self, event):
-        return int(self.canvas.canvasx(event.x) // 16), int(self.canvas.canvasy(event.y) // 16)
+        return int(self.canvas.canvasx(event.x) // self.tile_px), int(self.canvas.canvasy(event.y) // self.tile_px)
+
+    def canvas_motion(self, event):
+        if not self.current:
+            return
+        x, y = self.coords(event)
+        if 0 <= x < self.current.info["w"] and 0 <= y < self.current.info["h"]:
+            self.cursor.set(f"Tile {x}, {y}")
+        else:
+            self.cursor.set("")
+
+    def scroll_map(self, event):
+        self.canvas.yview_scroll(-3 if event.delta > 0 else 3, "units")
+        return "break"
+
+    def scroll_map_horizontal(self, event):
+        self.canvas.xview_scroll(-3 if event.delta > 0 else 3, "units")
+        return "break"
+
+    def change_zoom(self, _event=None):
+        previous = self.tile_px
+        try:
+            target = int(self.zoom.get())
+            if target not in (8, 16, 32):
+                raise ValueError("Unsupported tile size")
+            if self.current and self.current.info["w"] * self.current.info["h"] * target ** 2 > 16_000_000:
+                raise ValueError("Map is too large at this zoom; choose a smaller tile size")
+            self.tile_px = target
+            if self.current:
+                selected = self.event_list.curselection()
+                self.render_map()
+                self.load_events(selected[0] if selected else None)
+            self.status.set(f"Tile size: {target} px")
+        except (OSError, ValueError, KeyError) as exc:
+            self.tile_px = previous
+            self.zoom.set(str(previous))
+            self.error(exc)
 
     def canvas_click(self, event):
         if self.tabs.select() == str(self.palette_tab):
@@ -368,8 +527,8 @@ class App(tk.Tk):
             return
         for event in self.events:
             h = event["header"]
-            x, y = h[2] * 16, h[3] * 16
-            self.canvas.create_rectangle(x, y, x + max(1, h[4]) * 16, y + max(1, h[5]) * 16,
+            x, y = h[2] * self.tile_px, h[3] * self.tile_px
+            self.canvas.create_rectangle(x, y, x + max(1, h[4]) * self.tile_px, y + max(1, h[5]) * self.tile_px,
                                          outline="#44ccff", tags="event-marker")
         if self.event_list.curselection():
             self.show_event()
@@ -381,6 +540,7 @@ class App(tk.Tk):
         self.redo_stack.clear()
         self.dirty = self.project.edits != self.saved_edits
         self.built = None
+        self.update_title()
 
     def apply_history(self, stack, other, reverse):
         if not self.project or not stack:
@@ -390,12 +550,15 @@ class App(tk.Tk):
         try:
             if kind == "tile":
                 self.project.paint(key, *location, value)
-            else:
+            elif kind == "event":
                 self.project.move_event(key, location[0], *value)
+            else:
+                self.project.set_trigger(key, location[0], value)
             stack.pop()
             other.append((kind, key, location, old, new))
             self.dirty = self.project.edits != self.saved_edits
             self.built = None
+            self.update_title()
             if self.current and self.current.ref.key == key:
                 selection = self.event_list.curselection()
                 selected = selection[0] if selection else None
@@ -449,6 +612,7 @@ class App(tk.Tk):
                 raise ValueError("This tile uses an unsupported slot")
             self.slot.set(str(word >> 8))
             self.selected_tile = word & 255
+            self.tile_number.set(str(self.selected_tile))
             self.show_palette()
         except ValueError as exc:
             self.error(exc)
@@ -456,12 +620,17 @@ class App(tk.Tk):
     def load_events(self, selected=None):
         self.event_list.delete(0, "end")
         self.canvas.delete("event-highlight")
+        self.event_x.set("")
+        self.event_y.set("")
+        self.trigger_choice.set("")
+        self.trigger_combo.configure(values=())
         result = parse_android_event_pack(self.project.effective_events(self.current))
         self.events = result["events"]
         self.set_text(self.event_text, f"Event parse error: {result['parse_error']}" if result["parse_error"] else "")
         for event in self.events:
             h = event["header"]
-            self.event_list.insert("end", f"ID {event['event_id']} at {h[2]},{h[3]} - trigger {event['boot']}")
+            name = TRIGGER_LABELS.get(event["boot"], "Unrecognized trigger")
+            self.event_list.insert("end", f"ID {event['event_id']} at {h[2]},{h[3]} - {name}")
         if selected is not None and selected < len(self.events):
             self.event_list.selection_set(selected)
         self.draw_event_markers()
@@ -475,16 +644,23 @@ class App(tk.Tk):
         h = event["header"]
         self.event_x.set(str(h[2]))
         self.event_y.set(str(h[3]))
+        self.trigger_values = {f"{number}: {label}": number for number, label in TRIGGER_LABELS.items()}
+        if event["boot"] not in TRIGGER_LABELS:
+            self.trigger_values[f"{event['boot']}: Unrecognized original (preserved)"] = event["boot"]
+        self.trigger_combo.configure(values=tuple(self.trigger_values))
+        self.trigger_choice.set(next(label for label, number in self.trigger_values.items() if number == event["boot"]))
         self.canvas.delete("event-highlight")
         if self.tabs.select() == str(self.event_tab):
-            x, y = h[2] * 16, h[3] * 16
-            self.canvas.create_rectangle(x, y, x + max(1, h[4]) * 16, y + max(1, h[5]) * 16,
+            x, y = h[2] * self.tile_px, h[3] * self.tile_px
+            self.canvas.create_rectangle(x, y, x + max(1, h[4]) * self.tile_px, y + max(1, h[5]) * self.tile_px,
                                          outline="#ffff00", width=2, tags="event-highlight")
-            ax, ay = (h[2] + h[0x39]) * 16 + 8, (h[3] + h[0x3a]) * 16 + 8
+            ax = (h[2] + h[0x39] + 0.5) * self.tile_px
+            ay = (h[3] + h[0x3a] + 0.5) * self.tile_px
             self.canvas.create_oval(ax - 3, ay - 3, ax + 3, ay + 3, fill="#ff5555", tags="event-highlight")
         text = (f"ID: {event['event_id']}\nPosition: {h[2]}, {h[3]}\n"
                 f"Rectangle: {h[4]} x {h[5]}\nType: {event['type']}\n"
-                f"Trigger: {event['boot']}\nSprite: {event['chara_img']}/{event['chara_var']}\n"
+                f"Trigger: {event['boot']} - {TRIGGER_LABELS.get(event['boot'], 'unrecognized')}\n"
+                f"Sprite: {event['chara_img']}/{event['chara_var']}\n"
                 f"Appearance bytes: {h[9:40].hex(' ')}\n\n")
         for i, script in enumerate(event["scripts"]):
             packet = disassemble_script_block(script, version="android") if script else "(empty)"
@@ -505,6 +681,24 @@ class App(tk.Tk):
             self.remember(("event", self.current.ref.key, (index,), old, new))
             self.load_events(index)
             self.status.set(f"Moved event {self.events[index]['event_id']} to {new[0]},{new[1]}")
+        except (OSError, ValueError, KeyError) as exc:
+            self.error(exc)
+
+    def apply_trigger(self):
+        if not self.current or not self.event_list.curselection():
+            return
+        index = self.event_list.curselection()[0]
+        old = self.events[index]["boot"]
+        try:
+            if self.trigger_choice.get() not in self.trigger_values:
+                raise ValueError("Choose a supported trigger")
+            new = self.trigger_values[self.trigger_choice.get()]
+            if new == old:
+                return
+            self.project.set_trigger(self.current.ref.key, index, new)
+            self.remember(("trigger", self.current.ref.key, (index,), old, new))
+            self.load_events(index)
+            self.status.set(f"Changed event {self.events[index]['event_id']} trigger to {new}")
         except (OSError, ValueError, KeyError) as exc:
             self.error(exc)
 

@@ -15,6 +15,9 @@ from ffd.maps.android import parse_android_map_engine
 from ffd.maps.mobile import parse_mpkh_index
 
 
+SUPPORTED_TRIGGERS = frozenset(range(9))
+
+
 def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -162,10 +165,11 @@ class Project:
         edit = self.edits.get(m.ref.key)
         if edit and (edit["chunk_hash"] != digest(m.raw) or edit["index_hash"] != m.ref.index_hash):
             raise ValueError(f"Source map {m.ref.key} changed since it was edited")
-        return edit or {"chunk_hash": digest(m.raw), "index_hash": m.ref.index_hash, "cells": {}, "events": {}}
+        return edit or {"chunk_hash": digest(m.raw), "index_hash": m.ref.index_hash,
+                        "cells": {}, "events": {}, "triggers": {}}
 
     def _store_edit(self, key: str, edit: dict) -> None:
-        if edit["cells"] or edit["events"]:
+        if edit["cells"] or edit["events"] or edit["triggers"]:
             self.edits[key] = edit
         else:
             self.edits.pop(key, None)
@@ -184,6 +188,26 @@ class Project:
             edit["cells"].pop(cell, None)
         else:
             edit["cells"][cell] = tile
+        self._store_edit(key, edit)
+
+    def set_trigger(self, key: str, event_index: int, trigger: int) -> None:
+        if type(event_index) is not int or type(trigger) is not int:
+            raise ValueError("Event index and trigger must be integers")
+        m = self.map(key)
+        offsets = event_offsets(m.raw)
+        if not 0 <= event_index < len(offsets):
+            raise ValueError("Event index is outside the map")
+        original = m.raw[offsets[event_index] + 8]
+        if trigger not in SUPPORTED_TRIGGERS and trigger != original:
+            raise ValueError("Unsupported event trigger")
+        if trigger in (2, 3) and trigger != original and m.raw[offsets[event_index] + 7] != 0:
+            raise ValueError("Hit triggers require a character event")
+        edit = self._checked_edit(m)
+        event = str(event_index)
+        if trigger == original:
+            edit["triggers"].pop(event, None)
+        else:
+            edit["triggers"][event] = trigger
         self._store_edit(key, edit)
 
     def move_event(self, key: str, event_index: int, x: int, y: int) -> None:
@@ -211,18 +235,20 @@ class Project:
         self._store_edit(key, edit)
 
     def effective_events(self, m: MapData) -> bytes:
-        """Return a map chunk with only staged event positions applied."""
+        """Return a map chunk with only staged event properties applied."""
         edit = self.edits.get(m.ref.key)
         if not edit:
             return m.raw
         self._checked_edit(m)
-        if not edit["events"]:
+        if not edit["events"] and not edit["triggers"]:
             return m.raw
         raw = bytearray(m.raw)
         offsets = event_offsets(m.raw)
         for event, coords in edit["events"].items():
             pos = offsets[int(event)]
             raw[pos + 2:pos + 4] = bytes(coords)
+        for event, trigger in edit["triggers"].items():
+            raw[offsets[int(event)] + 8] = trigger
         return bytes(raw)
 
     def effective_tile(self, m: MapData, layer: int, x: int, y: int) -> int:
@@ -235,7 +261,7 @@ class Project:
         path = Path(path).resolve()
         if path == self.source or self.source in path.parents:
             raise ValueError("Save the project outside the original asset folder")
-        data = {"format": "ffarchitect", "version": 2, "source": str(self.source), "edits": self.edits}
+        data = {"format": "ffarchitect", "version": 3, "source": str(self.source), "edits": self.edits}
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, name = tempfile.mkstemp(prefix=".ffarchitect-", suffix=".tmp", dir=path.parent)
         try:
@@ -250,7 +276,7 @@ class Project:
     @classmethod
     def load(cls, path: Path) -> "Project":
         data = json.loads(Path(path).read_text(encoding="utf-8"))
-        if not isinstance(data, dict) or data.get("format") != "ffarchitect" or data.get("version") not in (1, 2):
+        if not isinstance(data, dict) or data.get("format") != "ffarchitect" or data.get("version") not in (1, 2, 3):
             raise ValueError("Unsupported FFArchitect project format")
         if not isinstance(data.get("source"), str) or not isinstance(data.get("edits"), dict):
             raise ValueError("Invalid project source or edits")
@@ -275,6 +301,13 @@ class Project:
                 if not isinstance(coords, list) or len(coords) != 2:
                     raise ValueError(f"Invalid event position {event}")
                 project.move_event(key, int(event), *coords)
+            triggers = edit.get("triggers", {})
+            if not isinstance(triggers, dict) or (data["version"] < 3 and triggers):
+                raise ValueError(f"Invalid event trigger edits for {key}")
+            for event, trigger in triggers.items():
+                if not isinstance(event, str) or not re.fullmatch(r"\d+", event):
+                    raise ValueError(f"Invalid event index {event}")
+                project.set_trigger(key, int(event), trigger)
         return project
 
     def build(self, destination: Path) -> None:
@@ -310,13 +343,18 @@ class Project:
                         expected[pos:pos + 2] = tile.to_bytes(2, "little")
                         stream.seek(m.ref.offset + pos)
                         stream.write(tile.to_bytes(2, "little"))
-                    if edit["events"]:
+                    if edit["events"] or edit["triggers"]:
                         offsets = event_offsets(m.raw)
                         for event, coords in edit["events"].items():
                             pos = offsets[int(event)] + 2
                             expected[pos:pos + 2] = bytes(coords)
                             stream.seek(m.ref.offset + pos)
                             stream.write(bytes(coords))
+                        for event, trigger in edit["triggers"].items():
+                            pos = offsets[int(event)] + 8
+                            expected[pos] = trigger
+                            stream.seek(m.ref.offset + pos)
+                            stream.write(bytes([trigger]))
                     stream.flush()
                     stream.seek(m.ref.offset)
                     if stream.read(m.ref.size) != expected:

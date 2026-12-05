@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.1** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.2** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -12,21 +12,26 @@ Do not include commercial assets, local projects, save files, or generated
 asset copies in the repository.
 
 Current functionality and user instructions are in [README.md](README.md).
-Existing tile cells and event X/Y positions can be edited. The Events tab
-selects event rectangles without painting; the rectangle and stored actor
-offset move together. Scripts, conditions, event counts and databases remain
-read-only. Undo/redo is limited to the last 100 individual edits in a
-session. The FFSeraph map explorer is event-free. Projects pin edited map
-chunks and indexes by hash; builds copy the input, refuse existing
-destinations and read back changed chunks. These checks do not prove Android
-retail compatibility.
+Existing tile cells, event X/Y positions and start triggers can be edited.
+The Events tab selects event rectangles without painting; the rectangle and
+stored actor offset move together. Named triggers distinguish call-only 0,
+select 1, hit triggers 2/3, automatic 4, parallel 5 and rectangle triggers
+6–8; new hit triggers require a character event. FFOracle's
+`docs/formats/events.md` **Boot conditions** table supersedes
+its older summary near the top. Scripts, appearance conditions, event counts
+and databases remain read-only. Undo/redo is limited to the last 100
+individual edits in a session. The FFSeraph map explorer is event-free.
+Projects pin edited map chunks and indexes by hash; builds copy the input,
+refuse existing destinations and read back changed chunks. These checks do
+not prove Android retail compatibility.
 
-Project format v2 stores event edits by original record index and retains
-loading support for v1 tile-only projects. `event_offsets` strictly walks
-length-prefixed scripts before patching only header bytes 2 and 3. Source
-hashes protect record identity. Position bounds include the stored rectangle
-and actor offset; original coordinates can be restored. Coordinates can
-influence trigger, wander and story behavior and are not rewritten in scripts.
+Project format v3 adds trigger edits by original record index and retains
+loading support for v1 and v2 projects. `event_offsets` strictly walks
+length-prefixed scripts before patching only header bytes 2 and 3 (position)
+or 8 (trigger). Source hashes protect record identity. Position bounds include
+the stored rectangle and actor offset; original coordinates and unrecognized
+original triggers can be restored. Edits can influence trigger, wander and
+story behavior and are not rewritten in scripts.
 
 ## Evidence and validation
 
@@ -34,7 +39,7 @@ influence trigger, wander and story behavior and are not rewritten in scripts.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -v`: 11 synthetic model/GUI tests
+- `python -m unittest discover -s tests -v`: 19 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - A local Android extract supplied 1,679 map contexts. A map tile edit was
   saved, reopened, built to a copy and rendered in FFSeraph; before/after
@@ -44,6 +49,10 @@ influence trigger, wander and story behavior and are not rewritten in scripts.
   reopened and built; FFOracle reparsed the position and unchanged scripts.
   FFSeraph's dedicated `ffseraph_walk --npc on` fixture rendered visible
   before/after differences. That fixture does not execute retail story.
+- On map `0:0:501`, event 2's trigger was changed from select to automatic
+  through the GUI, saved, reopened and built. Only header byte 8 changed.
+  FFOracle's event and field parsers and FFSeraph's `--inspect-field-map 501`
+  read the new value. The event was not executed in this check.
 
 ## Milestones and versioning
 
@@ -56,8 +65,8 @@ Record validation and limitations separately from planned work.
 
 ## Next milestone
 
-Add a small, explicitly supported set of event property or command edits.
-First establish encoding, size/branch constraints and source-preserving
-round-trip vectors against FFOracle; reject unsupported edits rather than
-reconstructing unknown fields. Prove behavior in FFSeraph where possible,
-and keep Android-device compatibility unclaimed until actually tested.
+Extend the RPG Maker-like event workflow with a small, explicitly supported
+set of command edits. First establish encoding, size/branch constraints and
+source-preserving round-trip vectors against FFOracle; reject unsupported
+edits rather than reconstructing unknown fields. Prove behavior in FFSeraph
+where possible, and keep Android-device compatibility unclaimed until tested.

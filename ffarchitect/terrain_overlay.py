@@ -40,7 +40,9 @@ def passage(cells, w, h, x, y, direction, wrap_x=False, wrap_y=False):
     a,b=cells[y*w+x],cells[ty*w+tx]
     if tx==x and ty==y:
         return None if b is None or b.flags is None else (b.flags&3)!=1
-    return directional_pass(a,b,direction)
+    # Match fieldDirectionToward after wrapping, not the input direction.
+    resolved = (0 if ty < y else 1) if tx == x else (2 if tx < x else 3)
+    return directional_pass(a,b,resolved)
 
 
 def layer_cells(project, assets, m, layer):
@@ -109,7 +111,7 @@ def overlay_image(cells,w,h,px,mode,wrap_x=False,wrap_y=False):
                     color=((255,100,75,145) if flags&0x10 else
                            (75,160,245,145) if flags&0x500 else
                            (235,190,75,145) if flags&0x20 else
-                           (180,100,235,145) if flags&0x80e0 else
+                           (180,100,235,145) if flags&0x30c0 else
                            (130,130,130,110) if flags else (0,0,0,0))
                 draw.rectangle((left,top,left+px-1,top+px-1),fill=color)
     return image

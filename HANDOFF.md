@@ -4,6 +4,11 @@ Snapshot: 2026-12-05. Version: **0.1.69** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Overlay follow-up: match FFSeraph's fieldDirectionToward after wrap rather
+than using the original input direction. Correct the draw/visibility
+flag mask and add a synthetic GUI test for overlay isolation, hidden
+layers and mode switching.
+
 v0.1.69 adds selected-layer map-only directional passage, chip battle
 background category and effect overlays. The separate canvas image
 does not alter tile preview pixels, game data or export. FFSeraph

@@ -1,5 +1,7 @@
 # Verification design and FFDeus probe
 
+[Documentation home](README.md) · [Compatibility contract](compatibility.md) · [Projects and builds](projects-and-builds.md)
+
 Snapshot: 2026-12-05.
 
 Android remains the only original platform; FFSeraph remains the standalone

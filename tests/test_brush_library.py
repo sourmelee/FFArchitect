@@ -1,4 +1,6 @@
 import tempfile
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 from dataclasses import replace
@@ -7,7 +9,7 @@ from test_project import fixture
 from test_tile_animation import metadata
 from ffarchitect.tile_brush import TileBrush
 from ffarchitect.brush_library import (SavedBrush,metadata_identity,load_library,
-    save_library,encode,decode,library_path)
+    save_library,encode,decode,library_path,library_write_lock)
 
 
 class BrushLibraryTests(unittest.TestCase):
@@ -33,6 +35,44 @@ class BrushLibraryTests(unittest.TestCase):
             save_library(self.path,(),expected=())
         with self.assertRaises(ValueError):
             save_library(self.path,(self.entry,replace(self.entry,name="bridge")),expected=(self.entry,))
+        save_library(self.path,(),expected=(self.entry,))
+        self.assertEqual(load_library(self.path),())
+
+    def test_concurrent_writer_refused_and_lock_released(self):
+        save_library(self.path,(self.entry,),expected=())
+        raw=self.path.read_bytes()
+        # A separate interpreter tests the actual platform OS lock, not a mock.
+        child=(
+            "import sys; from pathlib import Path; "
+            "from ffarchitect.brush_library import library_write_lock\n"
+            "try:\n"
+            "    with library_write_lock(Path(sys.argv[1])): pass\n"
+            "except OSError:\n"
+            "    sys.exit(23)\n"
+        )
+        with library_write_lock(self.path):
+            result=subprocess.run([sys.executable,"-c",child,str(self.path)],
+                                  capture_output=True,timeout=15)
+            self.assertEqual(result.returncode,23,result.stderr.decode(errors="replace"))
+            with self.assertRaises(OSError):
+                save_library(self.path,(),expected=(self.entry,))
+            self.assertEqual(self.path.read_bytes(),raw)
+        # Releasing the handle must make the persistent sidecar reusable.
+        result=subprocess.run([sys.executable,"-c",child,str(self.path)],
+                              capture_output=True,timeout=15)
+        self.assertEqual(result.returncode,0,result.stderr.decode(errors="replace"))
+        save_library(self.path,(),expected=(self.entry,))
+        self.assertEqual(load_library(self.path),())
+
+    def test_failed_replace_releases_lock_and_preserves_library(self):
+        from unittest.mock import patch
+        save_library(self.path,(self.entry,),expected=())
+        raw=self.path.read_bytes()
+        with patch("ffarchitect.brush_library.os.replace",side_effect=OSError("test failure")):
+            with self.assertRaises(OSError):
+                save_library(self.path,(),expected=(self.entry,))
+        self.assertEqual(self.path.read_bytes(),raw)
+        self.assertEqual(list(self.path.parent.glob(".brushes-*.tmp")),[])
         save_library(self.path,(),expected=(self.entry,))
         self.assertEqual(load_library(self.path),())
 

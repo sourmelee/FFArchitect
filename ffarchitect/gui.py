@@ -16,6 +16,7 @@ from ffd.text.system_message import parse_system_message_msd
 
 from . import __version__
 from .database import DatabaseBrowser
+from .event_commands import CATEGORIES, category, command_fields, description, name, update_fields
 from .graphics import Graphics, fit_image
 from .project import Project, digest
 
@@ -31,6 +32,124 @@ TRIGGER_LABELS = {
     7: "Player is in rectangle (every frame)",
     8: "Action button inside rectangle",
 }
+
+
+class CommandDialog(tk.Toplevel):
+    """Browse existing blocks; fixed-size operands only, never insert or reorder."""
+    def __init__(self, app, event_index):
+        super().__init__(app)
+        self.app, self.project, self.key, self.event_index = app, app.project, app.current.ref.key, event_index
+        self.source_hash = digest(app.current.raw)
+        self.packets = list(app.events[event_index]["scripts"])
+        self.title(f"Event {app.events[event_index]['event_id']} commands")
+        self.geometry("850x650")
+        ttk.Label(self, text="Existing blocks only. Edits can change story behavior; text is referenced by ID.",
+                  wraplength=800).pack(anchor="w", padx=8, pady=4)
+        buttons = ttk.Frame(self)
+        buttons.pack(fill="x", padx=8)
+        for i, label in enumerate(("All", *CATEGORIES, "Other / unknown")):
+            ttk.Button(buttons, text=label, command=lambda label=label: self.filter(label)).grid(
+                row=i // 6, column=i % 6, sticky="ew", padx=2, pady=2)
+        block_frame = ttk.Frame(self)
+        block_frame.pack(fill="x", padx=8, pady=4)
+        self.blocks = tk.Listbox(block_frame, height=10, exportselection=False)
+        block_scroll = ttk.Scrollbar(block_frame, orient="vertical", command=self.blocks.yview)
+        self.blocks.configure(yscrollcommand=block_scroll.set)
+        block_scroll.pack(side="right", fill="y")
+        self.blocks.pack(side="left", fill="x", expand=True)
+        self.blocks.bind("<<ListboxSelect>>", self.show_block)
+        detail_frame = ttk.Frame(self)
+        detail_frame.pack(fill="both", expand=True, padx=8)
+        self.details = tk.Text(detail_frame, height=7, wrap="word")
+        detail_scroll = ttk.Scrollbar(detail_frame, orient="vertical", command=self.details.yview)
+        self.details.configure(yscrollcommand=detail_scroll.set)
+        detail_scroll.pack(side="right", fill="y")
+        self.details.pack(side="left", fill="both", expand=True)
+        self.details.configure(state="disabled")
+        self.fields_frame = ttk.LabelFrame(self, text="Adjustable operands")
+        self.fields_frame.pack(fill="x", padx=8, pady=4)
+        field_canvas = tk.Canvas(self.fields_frame, height=150, highlightthickness=0)
+        scrollbar = ttk.Scrollbar(self.fields_frame, orient="vertical", command=field_canvas.yview)
+        field_canvas.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        field_canvas.pack(side="left", fill="both", expand=True)
+        self.field_contents = ttk.Frame(field_canvas)
+        field_canvas.create_window((0, 0), window=self.field_contents, anchor="nw")
+        self.field_contents.bind("<Configure>", lambda _: field_canvas.configure(
+            scrollregion=field_canvas.bbox("all")))
+        self.variables = {}
+        self.apply_button = ttk.Button(self, text="Apply command edit", command=self.apply)
+        self.apply_button.pack(anchor="e", padx=8, pady=4)
+        self.filter("All")
+
+    def filter(self, selected):
+        self.indices = [i for i, packet in enumerate(self.packets)
+                        if selected == "All" or category(packet) == selected]
+        self.blocks.delete(0, "end")
+        for i in self.indices:
+            packet = self.packets[i]
+            state = "editable" if command_fields(packet) else "read-only"
+            self.blocks.insert("end", f"Block {i}: {name(packet)} [{state}]")
+        self.show_block()
+
+    def show_block(self, _event=None):
+        for widget in self.field_contents.winfo_children():
+            widget.destroy()
+        self.variables = {}
+        if not self.blocks.curselection():
+            self.app.set_text(self.details, "Select a block. Unsupported operations are read-only.")
+            self.apply_button.configure(state="disabled")
+            return
+        index = self.indices[self.blocks.curselection()[0]]
+        packet = self.packets[index]
+        fields = command_fields(packet)
+        details = (f"Block {index} | {name(packet)} | {category(packet)}\n"
+                   f"Raw ({len(packet)} bytes): {packet.hex(' ') or '(empty)'}\n"
+                   f"{description(packet)}\n"
+                   + ("Only listed operands can be changed; all other bytes are preserved."
+                      if fields else "Read-only: unsupported layout, opcode, or operands."))
+        self.app.set_text(self.details, details)
+        for row, field in enumerate(fields):
+            ttk.Label(self.field_contents, text=field.name).grid(row=row, column=0, sticky="w", padx=4)
+            value = field.read(packet)
+            var = tk.StringVar(value=str(value))
+            if field.choices:
+                options = {f"{v}: {label}": v for v, label in field.choices}
+                if value not in options.values():
+                    options[f"{value}: Original (preserved)"] = value
+                var.set(next(label for label, number in options.items() if number == value))
+                ttk.Combobox(self.field_contents, textvariable=var, values=tuple(options),
+                             state="readonly", width=32).grid(row=row, column=1, sticky="w")
+            else:
+                options = None
+                ttk.Spinbox(self.field_contents, textvariable=var, from_=field.minimum, to=field.maximum,
+                            width=12).grid(row=row, column=1, sticky="w")
+            self.variables[field.name] = (var, options)
+        self.apply_button.configure(state="normal" if fields else "disabled")
+
+    def apply(self):
+        if not self.blocks.curselection():
+            return
+        index = self.indices[self.blocks.curselection()[0]]
+        old = self.packets[index]
+        try:
+            if self.app.project is not self.project:
+                raise ValueError("Project changed since this dialog was opened")
+            values = {field: options[var.get()] if options is not None else int(var.get())
+                      for field, (var, options) in self.variables.items()}
+            new = update_fields(old, values)
+            if new == old:
+                return
+            self.app.project.set_command(self.key, self.event_index, index, new,
+                                         expected_hash=self.source_hash, expected_current=old)
+            self.app.remember(("command", self.key, (self.event_index, index, self.source_hash), old, new))
+            self.packets[index] = new
+            if self.app.current and self.app.current.ref.key == self.key:
+                self.app.load_events(self.event_index)
+            self.show_block()
+            self.app.status.set(f"Edited event {self.event_index}, block {index} on {self.key}")
+        except (OSError, ValueError, KeyError) as exc:
+            self.app.error(exc)
 
 
 class App(tk.Tk):
@@ -55,6 +174,7 @@ class App(tk.Tk):
         self.undo_stack = []
         self.redo_stack = []
         self.saved_edits = {}
+        self.saved_database_edits = {}
         self.event_x = tk.StringVar()
         self.event_y = tk.StringVar()
         self.trigger_choice = tk.StringVar()
@@ -218,6 +338,7 @@ class App(tk.Tk):
         ttk.Button(trigger_controls, text="Apply trigger", command=self.apply_trigger).pack(anchor="w", padx=4)
         ttk.Label(trigger_controls, text="Automatic and parallel events can repeat. Hit triggers require a character event. Changes may break story logic.",
                   wraplength=310).pack(anchor="w", padx=4, pady=4)
+        ttk.Button(events, text="Event commands...", command=self.open_commands).pack(anchor="w", pady=4)
         self.event_text = tk.Text(events, wrap="word", height=25)
         self.event_text.pack(fill="both", expand=True)
         self.event_text.config(state="disabled")
@@ -277,6 +398,7 @@ class App(tk.Tk):
         self.undo_stack.clear()
         self.redo_stack.clear()
         self.saved_edits = copy.deepcopy(project.edits)
+        self.saved_database_edits = copy.deepcopy(project.database_edits)
         self.assets, self.context = assets, context
         self.graphics = Graphics(assets)
         self.map_names, self.character_names = map_labels, character_names
@@ -330,6 +452,7 @@ class App(tk.Tk):
                 self.project.save(Path(path))
                 self.path, self.dirty = Path(path), False
                 self.saved_edits = copy.deepcopy(self.project.edits)
+                self.saved_database_edits = copy.deepcopy(self.project.database_edits)
                 self.update_title()
                 self.status.set(f"Saved project: {self.path.name}")
             except (OSError, ValueError) as exc:
@@ -706,7 +829,8 @@ class App(tk.Tk):
         if len(self.undo_stack) > 100:
             self.undo_stack.pop(0)
         self.redo_stack.clear()
-        self.dirty = self.project.edits != self.saved_edits
+        self.dirty = (self.project.edits != self.saved_edits
+                      or self.project.database_edits != self.saved_database_edits)
         self.built = None
         self.update_title()
 
@@ -723,11 +847,20 @@ class App(tk.Tk):
                                         ((x, y, before if reverse else after) for x, y, before, after in old))
             elif kind == "event":
                 self.project.move_event(key, location[0], *value)
-            else:
+            elif kind == "trigger":
                 self.project.set_trigger(key, location[0], value)
+            elif kind == "command":
+                self.project.set_command(key, location[0], location[1], value, expected_hash=location[2],
+                                         expected_current=new if reverse else old)
+            elif kind == "database":
+                self.project.set_database_values(key, location[0], value,
+                                                 expected_current=new if reverse else old, expected_hash=location[1])
+            else:
+                raise ValueError(f"Unknown history action: {kind}")
             stack.pop()
             other.append((kind, key, location, old, new))
-            self.dirty = self.project.edits != self.saved_edits
+            self.dirty = (self.project.edits != self.saved_edits
+                          or self.project.database_edits != self.saved_database_edits)
             self.built = None
             self.update_title()
             if self.current and self.current.ref.key == key:
@@ -735,6 +868,8 @@ class App(tk.Tk):
                 selected = selection[0] if selection else None
                 self.render_map()
                 self.load_events(selected)
+            if kind == "database" and self.database_window and self.database_window.winfo_exists():
+                self.database_window.show_row(key)
             self.status.set(f"{'Undid' if reverse else 'Redid'} {kind} edit on {key}")
         except (OSError, ValueError, KeyError) as exc:
             self.error(exc)
@@ -893,6 +1028,10 @@ class App(tk.Tk):
             self.status.set(f"Moved event {self.events[index]['event_id']} to {new[0]},{new[1]}")
         except (OSError, ValueError, KeyError) as exc:
             self.error(exc)
+
+    def open_commands(self):
+        if self.current and self.event_list.curselection():
+            CommandDialog(self, self.event_list.curselection()[0])
 
     def apply_trigger(self):
         if not self.current or not self.event_list.curselection():

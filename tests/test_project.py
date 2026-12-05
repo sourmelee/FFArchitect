@@ -20,12 +20,14 @@ from ffd.effects.archive import AnmRecord
 from ffd.services.assets import AssetSource
 from ffd.services.tables import Row
 from PIL import Image
-from ffarchitect.gui import App
+from ffarchitect.gui import App, CommandDialog
+from ffarchitect.event_commands import WALK, command_fields, update_fields, validate_change
 from ffarchitect.graphics import Graphics
 from ffarchitect.project import Project, event_offsets
 
 
-def fixture(root: Path, width=2, height=2, tile_words=(1, 2, 3, 4), second_slot=False):
+def fixture(root: Path, width=2, height=2, tile_words=(1, 2, 3, 4), second_slot=False,
+            packets=None):
     root.mkdir()
     header = bytearray(22)
     header[4:6] = width.to_bytes(2, "big")
@@ -40,7 +42,8 @@ def fixture(root: Path, width=2, height=2, tile_words=(1, 2, 3, 4), second_slot=
     event_header[1] = 9
     event_header[4:6] = b"\x01\x01"
     event_header[7:9] = b"\x00\x01"
-    scripts = b"\x00\x02\x02\x04\x00\x01\x57"
+    scripts = (b"\x00\x02\x02\x04\x00\x01\x57" if packets is None else
+               len(packets).to_bytes(2, "big") + b"".join(bytes([len(p)]) + p for p in packets))
     event_section = b"\x01" + event_header + scripts
     chunk = bytearray(bytes(4) + header + layer + cells + spawn + slots + tail + event_section)
     chunk[:4] = (len(chunk) - len(event_section) - 4).to_bytes(4, "big")
@@ -150,6 +153,155 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(raw[offset + 4:], self.original[offset + 4:])
         self.assertEqual(Project(output).map(key).tile(0, 0, 1), 9)
         self.assertEqual((self.source / "mpk0_0.dat").read_bytes(), self.original)
+
+    def test_command_edits_round_trip_and_preserve_every_other_byte(self):
+        packets = [bytes.fromhex(s) for s in (
+            "00 00 05 a1 ff fe c2 d3", "04 80 00 03 00 0c 00 01",
+            "32 00 14", "68 09 02 04 03 00 ff 03", "ee aa bb", "57")]
+        source = self.root / "commands"
+        original = fixture(source, packets=packets)
+        project = Project(source)
+        key = "0:0:7"
+        changes = [
+            {"Message ID (signed)": -12},
+            {"Switch action (bank and flag preserved)": 2},
+            {"Frames": 300},
+            {"Movement step 1": 3, "Movement step 3": 8},
+        ]
+        replacements = [update_fields(packet, values) for packet, values in zip(packets, changes)]
+        for i, replacement in enumerate(replacements):
+            project.set_command(key, 0, i, replacement)
+        project.move_event(key, 0, 1, 1)
+        project.paint(key, 0, 0, 0, 8)
+        saved = self.root / "commands.ffarchitect"
+        project.save(saved)
+        project = Project.load(saved)
+        effective = parse_android_event_pack(project.effective_events(project.map(key)))
+        self.assertEqual(effective["events"][0]["scripts"], replacements + packets[4:])
+        output = self.root / "command-build"
+        project.build(output)
+        built = (output / "mpk0_0.dat").read_bytes()
+        expected = bytearray(original)
+        pos = event_offsets(original)[0]
+        expected[pos + 2:pos + 4] = b"\x01\x01"
+        tilepos = project.map(key).cell_offset(0, 0, 0)
+        expected[tilepos:tilepos + 2] = b"\x08\x00"
+        offset = pos + 0x41
+        for packet in replacements:
+            length = expected[offset]
+            expected[offset + 1:offset + 1 + length] = packet
+            offset += 1 + length
+        self.assertEqual(built, expected)
+        self.assertEqual((source / "mpk0_0.dat").read_bytes(), original)
+        for i, packet in enumerate(packets[:4]):
+            project.set_command(key, 0, i, packet)
+        self.assertFalse(project.edits[key]["commands"])
+
+    def test_command_rejects_protected_fields_lengths_and_stale_inputs(self):
+        packets = [bytes.fromhex(s) for s in (
+            "00 00 01 77 00 02 33 44", "04 01 00 03 00 04 00 01",
+            "32 00 02", "68 01 02 03 02 00 fe", "ff 01",
+            "32 00", "68 01 02 03 02 00")]
+        source = self.root / "negative-commands"
+        fixture(source, packets=packets)
+        project = Project(source)
+        key = "0:0:7"
+        self.assertFalse(command_fields(packets[1]))
+        self.assertFalse(command_fields(packets[4]))
+        self.assertFalse(command_fields(packets[5]))
+        self.assertFalse(command_fields(packets[6]))
+        for index, replacement in ((0, packets[0][:-1]), (0, packets[0][:3] + b"\x00" + packets[0][4:]),
+                                   (1, packets[1][:-1] + b"\x02"), (4, b"\xff\x02"),
+                                   (3, packets[3][:-1] + b"\x00")):
+            with self.subTest(index=index), self.assertRaises(ValueError):
+                project.set_command(key, 0, index, replacement)
+        for value in (-1, 32768, True):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                update_fields(packets[2], {"Frames": value})
+        with self.assertRaises(ValueError):
+            update_fields(packets[3], {"Movement step 2": 1})
+        with self.assertRaises(ValueError):
+            update_fields(packets[3], {"Movement step 1": 4})
+        with self.assertRaises(ValueError):
+            project.set_command(key, 0, 20, packets[2])
+        changed = update_fields(packets[2], {"Frames": 10})
+        project.set_command(key, 0, 2, changed, expected_current=packets[2])
+        with self.assertRaisesRegex(ValueError, "changed"):
+            project.set_command(key, 0, 2, packets[2], expected_current=packets[2])
+        saved = self.root / "invalid-command.ffarchitect"
+        project.save(saved)
+        data = json.loads(saved.read_text(encoding="utf-8"))
+        data["edits"][key]["commands"]["0:2"] = "32000100"
+        saved.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            Project.load(saved)
+        data["edits"][key]["commands"]["0:2"] = changed.hex()
+        data["version"] = 3
+        saved.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Invalid command edits"):
+            Project.load(saved)
+        pack = source / "mpk0_0.dat"
+        raw = bytearray(pack.read_bytes())
+        raw[-1] ^= 1
+        pack.write_bytes(raw)
+        with self.assertRaisesRegex(ValueError, "changed"):
+            project.set_command(key, 0, 2, packets[2])
+        with self.assertRaisesRegex(ValueError, "changed"):
+            project.build(self.root / "stale-command-build")
+        self.assertFalse((self.root / "stale-command-build").exists())
+
+    def test_command_layout_boundaries_and_original_values(self):
+        self.assertEqual(dict(WALK)[0], "Walk up")
+        self.assertEqual(dict(WALK)[1], "Walk down")
+        wait = bytes.fromhex("32 ff ff")
+        changed = update_fields(wait, {"Frames": 3})
+        validate_change(wait, changed)
+        validate_change(wait, wait)
+        with self.assertRaises(ValueError):
+            validate_change(bytes.fromhex("32 00 01"), wait)
+        for raw, field, value in (
+            ("3b 00 01 00 00 03", "Message ID (signed)", 8),
+            ("2a 01 02 03 04 05 06 00 0a 01", "Fade duration (frames)", 24),
+            ("34 00 01 00 05", "Music fade duration (frames)", 8),
+            ("35 00 00 01", "Audio ID", 7),
+            ("36 00 00 01", "Audio ID", 7),
+            ("75 00 00 01", "Audio ID", 7),
+        ):
+            packet = bytes.fromhex(raw)
+            changed_packet = update_fields(packet, {field: value})
+            validate_change(packet, changed_packet)
+        self.assertFalse(command_fields(bytes.fromhex("35 01 00 01")))
+        with self.assertRaises(ValueError):
+            update_fields(bytes.fromhex("35 00 00 01"), {"Audio ID": 100})
+        for switch in ("04 00 00 06 00 00 00 01", "04 00 00 03 ff ff 00 01",
+                       "04 00 00 03 00 00 00 03"):
+            self.assertFalse(command_fields(bytes.fromhex(switch)))
+        self.assertEqual(len(command_fields(bytes([0x68, 0, 0, 0, 32]) + bytes(32))), 32)
+        self.assertFalse(command_fields(bytes([0x68, 0, 0, 0, 33]) + bytes(33)))
+        source = self.root / "negative-wait"
+        fixture(source, packets=[wait])
+        project = Project(source)
+        project.set_command("0:0:7", 0, 0, changed)
+        project.set_command("0:0:7", 0, 0, wait)
+        self.assertEqual(project.edits, {})
+
+    def test_command_block_identity_across_events_and_empty_packets(self):
+        source = self.root / "multi-events"
+        original = fixture(source, packets=[b"", b"\x32\x00\x02"])
+        raw = bytearray(original)
+        raw[int.from_bytes(raw[:4], "big") + 4] = 2
+        header = bytearray(63)
+        header[1] = 10
+        raw.extend(header + b"\x00\x02\x03\x32\x00\x03\x01\x57")
+        (source / "mpk0_0.dat").write_bytes(raw)
+        index = bytearray((source / "mpkh0.dat").read_bytes())
+        index[-2:] = len(raw).to_bytes(2, "big")
+        (source / "mpkh0.dat").write_bytes(index)
+        project = Project(source)
+        project.set_command("0:0:7", 1, 0, b"\x32\x00\x09")
+        result = parse_android_event_pack(project.effective_events(project.map("0:0:7")))
+        self.assertEqual(result["events"][0]["scripts"], [b"", b"\x32\x00\x02"])
+        self.assertEqual(result["events"][1]["scripts"], [b"\x32\x00\x09", b"\x57"])
 
     def test_move_bounds_restore_and_corrupt_scripts(self):
         key = "0:0:7"
@@ -434,6 +586,55 @@ class EditorTests(unittest.TestCase):
         app.event_list.selection_clear(0, "end")
         app.canvas_click(SimpleNamespace(x=16, y=16))
         self.assertEqual(app.event_list.curselection(), (0,))
+
+    def test_command_dialog_filter_edit_undo_redo_and_stale_dialog(self):
+        source = self.root / "dialog-commands"
+        fixture(source, packets=[b"\x32\x00\x02", b"\xee\x01"])
+        Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
+        app = self.app
+        app.set_project(Project(source))
+        app.maps.selection_set(0)
+        app.select_map()
+        app.event_list.selection_set(0)
+        app.show_event()
+        dialog = CommandDialog(app, 0)
+        stale = CommandDialog(app, 0)
+        try:
+            dialog.filter("Wait")
+            self.assertEqual(dialog.indices, [0])
+            dialog.blocks.selection_set(0)
+            dialog.show_block()
+            dialog.variables["Frames"][0].set("12")
+            dialog.apply()
+            self.assertEqual(app.events[0]["scripts"][0], b"\x32\x00\x0c")
+            self.assertTrue(app.dirty)
+            stale.blocks.selection_set(0)
+            stale.show_block()
+            stale.variables["Frames"][0].set("13")
+            with patch.object(app, "error") as error:
+                stale.apply()
+            self.assertIn("changed", str(error.call_args.args[0]))
+            app.undo()
+            self.assertEqual(app.events[0]["scripts"][0], b"\x32\x00\x02")
+            self.assertFalse(app.dirty)
+            app.redo()
+            self.assertEqual(app.events[0]["scripts"][0], b"\x32\x00\x0c")
+            dialog.filter("Other / unknown")
+            dialog.blocks.selection_set(0)
+            dialog.show_block()
+            self.assertEqual(str(dialog.apply_button["state"]), "disabled")
+            self.assertIn("ee 01", dialog.details.get("1.0", "end"))
+            dialog.filter("Wait")
+            dialog.blocks.selection_set(0)
+            dialog.show_block()
+            dialog.variables["Frames"][0].set("15")
+            app.set_project(Project(source))
+            with patch.object(app, "error") as error:
+                dialog.apply()
+            self.assertIn("Project changed", str(error.call_args.args[0]))
+        finally:
+            dialog.destroy()
+            stale.destroy()
 
     def test_zoom_rejects_oversized_map_and_restores_selection(self):
         app = self.app

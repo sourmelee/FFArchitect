@@ -4,6 +4,22 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-05
+
+### Added
+
+- Browse existing event commands by category and edit supported message IDs,
+  movement steps, direct switch actions, waits, fade durations and direct
+  audio IDs without changing packet lengths or unsupported bytes.
+- Edit selected verified numeric character, job, item, magic, ability, command
+  and monster fields in forms; save, undo and build source-bound changes.
+- Choose a character for the job battle-idle preview.
+
+### Fixed
+
+- Show the front-facing field idle frame for database characters and a
+  character-specific side idle frame for jobs instead of the full sheet.
+
 ## [0.1.6] - 2026-12-05
 
 ### Added

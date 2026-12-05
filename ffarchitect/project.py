@@ -14,6 +14,9 @@ from pathlib import Path
 from ffd.maps.android import parse_android_map_engine
 from ffd.maps.mobile import parse_mpkh_index
 
+from .database_edits import DatabaseEdits
+from .event_commands import validate_change
+
 
 SUPPORTED_TRIGGERS = frozenset(range(9))
 
@@ -102,7 +105,23 @@ def event_offsets(raw: bytes) -> list[int]:
     return offsets
 
 
-class Project:
+def command_offsets(raw: bytes, event_index: int) -> list[tuple[int, int]]:
+    offsets = event_offsets(raw)
+    if type(event_index) is not int or not 0 <= event_index < len(offsets):
+        raise ValueError("Event index is outside the map")
+    pos = offsets[event_index]
+    count = int.from_bytes(raw[pos + 0x3f:pos + 0x41], "big")
+    pos += 0x41
+    result = []
+    for _ in range(count):
+        length = raw[pos]
+        pos += 1
+        result.append((pos, length))
+        pos += length
+    return result
+
+
+class Project(DatabaseEdits):
     def __init__(self, source: Path):
         self.source = Path(source).resolve(strict=True)
         if not self.source.is_dir():
@@ -111,6 +130,7 @@ class Project:
         if not self.maps:
             raise ValueError("No map records found; select an extracted Android asset folder")
         self.edits: dict[str, dict] = {}
+        self.database_edits: dict[str, dict] = {}
 
     def _index(self) -> dict[str, MapRef]:
         result = {}
@@ -187,10 +207,10 @@ class Project:
         if edit and (edit["chunk_hash"] != digest(m.raw) or edit["index_hash"] != m.ref.index_hash):
             raise ValueError(f"Source map {m.ref.key} changed since it was edited")
         return edit or {"chunk_hash": digest(m.raw), "index_hash": m.ref.index_hash,
-                        "cells": {}, "events": {}, "triggers": {}}
+                        "cells": {}, "events": {}, "triggers": {}, "commands": {}}
 
     def _store_edit(self, key: str, edit: dict) -> None:
-        if edit["cells"] or edit["events"] or edit["triggers"]:
+        if edit["cells"] or edit["events"] or edit["triggers"] or edit["commands"]:
             self.edits[key] = edit
         else:
             self.edits.pop(key, None)
@@ -319,13 +339,35 @@ class Project:
             edit["events"][event] = [x, y]
         self._store_edit(key, edit)
 
+    def set_command(self, key: str, event_index: int, block_index: int, packet: bytes,
+                    expected_hash: str | None = None, expected_current: bytes | None = None) -> None:
+        m = self.map(key)
+        if expected_hash is not None and digest(m.raw) != expected_hash:
+            raise ValueError("Source map changed since it was opened; select it again")
+        offsets = command_offsets(m.raw, event_index)
+        if type(block_index) is not int or not 0 <= block_index < len(offsets):
+            raise ValueError("Command block index is outside the event")
+        pos, length = offsets[block_index]
+        original = m.raw[pos:pos + length]
+        validate_change(original, packet)
+        edit = self._checked_edit(m)
+        address = f"{event_index}:{block_index}"
+        current = bytes.fromhex(edit["commands"][address]) if address in edit["commands"] else original
+        if expected_current is not None and current != expected_current:
+            raise ValueError("Command changed since it was opened")
+        if packet == original:
+            edit["commands"].pop(address, None)
+        else:
+            edit["commands"][address] = packet.hex()
+        self._store_edit(key, edit)
+
     def effective_events(self, m: MapData) -> bytes:
         """Return a map chunk with only staged event properties applied."""
         edit = self.edits.get(m.ref.key)
         if not edit:
             return m.raw
         self._checked_edit(m)
-        if not edit["events"] and not edit["triggers"]:
+        if not edit["events"] and not edit["triggers"] and not edit["commands"]:
             return m.raw
         raw = bytearray(m.raw)
         offsets = event_offsets(m.raw)
@@ -334,6 +376,12 @@ class Project:
             raw[pos + 2:pos + 4] = bytes(coords)
         for event, trigger in edit["triggers"].items():
             raw[offsets[int(event)] + 8] = trigger
+        for address, encoded in edit["commands"].items():
+            event, block = map(int, address.split(":"))
+            pos, length = command_offsets(m.raw, event)[block]
+            packet = bytes.fromhex(encoded)
+            validate_change(m.raw[pos:pos + length], packet)
+            raw[pos:pos + length] = packet
         return bytes(raw)
 
     def effective_tile(self, m: MapData, layer: int, x: int, y: int) -> int:
@@ -346,7 +394,8 @@ class Project:
         path = Path(path).resolve()
         if path == self.source or self.source in path.parents:
             raise ValueError("Save the project outside the original asset folder")
-        data = {"format": "ffarchitect", "version": 3, "source": str(self.source), "edits": self.edits}
+        data = {"format": "ffarchitect", "version": 5, "source": str(self.source), "edits": self.edits,
+                "database_edits": self.database_edits}
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, name = tempfile.mkstemp(prefix=".ffarchitect-", suffix=".tmp", dir=path.parent)
         try:
@@ -361,7 +410,7 @@ class Project:
     @classmethod
     def load(cls, path: Path) -> "Project":
         data = json.loads(Path(path).read_text(encoding="utf-8"))
-        if not isinstance(data, dict) or data.get("format") != "ffarchitect" or data.get("version") not in (1, 2, 3):
+        if not isinstance(data, dict) or data.get("format") != "ffarchitect" or data.get("version") not in (1, 2, 3, 4, 5):
             raise ValueError("Unsupported FFArchitect project format")
         if not isinstance(data.get("source"), str) or not isinstance(data.get("edits"), dict):
             raise ValueError("Invalid project source or edits")
@@ -396,6 +445,17 @@ class Project:
                 if not isinstance(event, str) or not re.fullmatch(r"\d+", event):
                     raise ValueError(f"Invalid event index {event}")
                 project.set_trigger(key, int(event), trigger)
+            commands = edit.get("commands", {})
+            if not isinstance(commands, dict) or (data["version"] < 4 and commands):
+                raise ValueError(f"Invalid command edits for {key}")
+            for address, encoded in commands.items():
+                if not isinstance(address, str) or not re.fullmatch(r"\d+:\d+", address):
+                    raise ValueError(f"Invalid command address {address}")
+                if not isinstance(encoded, str) or not re.fullmatch(r"(?:[0-9a-fA-F]{2})*", encoded):
+                    raise ValueError(f"Invalid command bytes at {address}")
+                event, block = map(int, address.split(":"))
+                project.set_command(key, event, block, bytes.fromhex(encoded))
+        project.load_database_edits(data.get("database_edits", {}), data["version"])
         return project
 
     def build(self, destination: Path) -> None:
@@ -416,6 +476,7 @@ class Project:
             staged = Path(temp) / "assets"
             shutil.copytree(self.source, staged)
             copied = Project(staged)
+            copied.load_database_edits(self.database_edits, 5)
             for key, edit in self.edits.items():
                 if key not in copied.maps:
                     raise ValueError(f"Map {key} is missing from copied source")
@@ -443,8 +504,22 @@ class Project:
                             expected[pos] = trigger
                             stream.seek(m.ref.offset + pos)
                             stream.write(bytes([trigger]))
+                    for address, encoded in edit["commands"].items():
+                        event, block = map(int, address.split(":"))
+                        pos, length = command_offsets(m.raw, event)[block]
+                        packet = bytes.fromhex(encoded)
+                        validate_change(m.raw[pos:pos + length], packet)
+                        expected[pos:pos + length] = packet
+                        stream.seek(m.ref.offset + pos)
+                        stream.write(packet)
                     stream.flush()
                     stream.seek(m.ref.offset)
                     if stream.read(m.ref.size) != expected:
                         raise OSError(f"Verification failed while writing map {key}")
+            for filename in copied.database_edits:
+                data = copied.effective_database_file(filename)
+                path = staged / filename
+                path.write_bytes(data)
+                if path.read_bytes() != data:
+                    raise OSError(f"Verification failed while writing database {filename}")
             os.rename(staged, destination)

@@ -1,0 +1,138 @@
+"""Conservative, fixed-width edits to documented Android database fields."""
+from __future__ import annotations
+
+import struct
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Field:
+    label: str
+    offset: int
+    size: int = 1
+    minimum: int = 0
+    maximum: int = 255
+
+
+# Source: FFOracle ffd/{characters,items,jobs,abilities,monsters}/parser.py
+# and ffd/jobs/progression.py. Values are stored big-endian.
+FIELDS = {
+    "characters": (
+        Field("Starting level", 3, minimum=1, maximum=99),
+        Field("Strength", 4), Field("Speed", 5), Field("Vitality", 6),
+        Field("Intelligence", 7), Field("Mind", 8),
+    ),
+    "jobs": (
+        Field("HP growth (%)", 9), Field("MP growth (%)", 10),
+        Field("Strength growth (%)", 11), Field("Speed growth (%)", 12),
+        Field("Vitality growth (%)", 13), Field("Intelligence growth (%)", 14),
+        Field("Mind growth (%)", 15), Field("Base ability slots", 17),
+    ),
+    "items": (
+        Field("Price", 1, 4, maximum=2147483647),
+        Field("Power / defence", 32), Field("Accuracy / evasion", 33),
+        Field("Magic defence", 34), Field("Magic evasion", 35),
+    ),
+    "magic": (
+        Field("MP cost", 7), Field("Hit", 8), Field("Power", 19),
+        Field("Factor", 20),
+    ),
+    "abilities": (
+        Field("Ability slot cost", 0), Field("Flat stat bonus", 2),
+        Field("Stat bonus (%)", 3), Field("Priority", 5),
+    ),
+    "commands": (
+        Field("Target class ID", 10), Field("Default action ID", 19),
+        Field("Action script ID + 1", 20, 2, maximum=65535),
+        Field("Menu sort order", 23),
+    ),
+    "monsters": (
+        Field("Level / bestiary order", 0),
+        Field("Maximum HP", 2, 4, maximum=2147483647),
+        Field("EXP", 6, 4, maximum=2147483647),
+        Field("Gil", 10, 4, maximum=2147483647), Field("AP", 14),
+        Field("Drop rate (out of 255)", 46), Field("Common drop weight", 47),
+        Field("Rare drop weight", 50), Field("Steal rate", 53),
+    ),
+}
+
+# (TOC offset, body size, description string present)
+TABLES = {
+    "magic": (0x08, 54, True), "abilities": (0x0c, 24, True),
+    "commands": (0x10, 25, True), "items": (0x14, 54, True),
+    "jobs": (0x18, 126, True), "monsters": (0x24, 64, False),
+}
+
+
+def source_file(table):
+    if table == "characters":
+        return "chara_set.dat"
+    if table in TABLES:
+        return "boot_data.dat"
+    raise ValueError(f"Unsupported database section: {table}")
+
+
+def body_offset(data: bytes, table: str, ident: int) -> int:
+    if type(ident) is not int or ident < 0:
+        raise ValueError("Invalid database record ID")
+    try:
+        if table == "characters":
+            start, end = struct.unpack_from("<II", data, 4)
+            if not 16 <= start < end <= len(data):
+                raise ValueError("Invalid character record section")
+            size, described, sentinel = 41, False, False
+        else:
+            toc, size, described = TABLES[table]
+            start, end = struct.unpack_from("<II", data, toc)
+            if not 0 < start < end <= len(data):
+                raise ValueError("Invalid database section")
+            sentinel = True
+        if start + 2 > end:
+            raise ValueError("Truncated database section")
+        count = int.from_bytes(data[start:start + 2], "big")
+        if not 0 <= ident < count or count >= 4096:
+            raise ValueError("Database record ID is out of range")
+        pos = start + 2
+        for i in range(ident + 1):
+            if pos >= end:
+                raise ValueError("Truncated database record")
+            if sentinel and data[pos] == 255:
+                pos += 1
+                if i == ident:
+                    raise ValueError("Database record is a deleted slot")
+                continue
+            length = data[pos]
+            if sentinel and length > 80:
+                raise ValueError("Invalid database name length")
+            pos += 1 + length
+            if pos > end:
+                raise ValueError("Truncated database name")
+            if described:
+                if pos >= end or data[pos] > 80:
+                    raise ValueError("Invalid database description")
+                pos += 1 + data[pos]
+            if pos + size > end:
+                raise ValueError("Truncated database body")
+            if i == ident:
+                return pos
+            pos += size
+    except (struct.error, KeyError) as exc:
+        raise ValueError(f"Invalid database source: {exc}") from exc
+    raise ValueError("Database record not found")
+
+
+def field_value(data, table, ident, field_index):
+    if type(field_index) is not int or not 0 <= field_index < len(FIELDS.get(table, ())):
+        raise ValueError("Unsupported database field")
+    field = FIELDS[table][field_index]
+    offset = body_offset(data, table, ident) + field.offset
+    return int.from_bytes(data[offset:offset + field.size], "big")
+
+
+def patch_field(data, table, ident, field_index, value):
+    original = field_value(data, table, ident, field_index)
+    field = FIELDS[table][field_index]
+    if type(value) is not int or not (field.minimum <= value <= field.maximum or value == original):
+        raise ValueError(f"{field.label} must be {field.minimum}–{field.maximum}")
+    pos = body_offset(data, table, ident) + field.offset
+    return pos, value.to_bytes(field.size, "big")

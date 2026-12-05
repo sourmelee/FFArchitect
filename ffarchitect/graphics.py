@@ -4,6 +4,7 @@ from __future__ import annotations
 import struct
 
 from PIL import Image
+from ffd.effects.archive import AnmRecord
 from ffd.menus.draw import ICONTBL, NO_ICON_TYPE
 from ffd.ports.battle_ui import SysAnm
 
@@ -58,6 +59,60 @@ class Graphics:
             raise ValueError(f"Image {stem}.dat/.png is missing or invalid")
         return image, stem
 
+    def battle_record(self, index):
+        key = "btlanm_sp.dat", index
+        if key in self.records:
+            return self.records[key]
+        raw = self.assets.get("btlanm_sp.dat")
+        if not raw:
+            raise ValueError("btlanm_sp.dat is missing")
+        try:
+            banks = struct.unpack_from("<i", raw)[0]
+            if not 1 <= banks <= 1024 or len(raw) < 4 * (banks + 2):
+                raise ValueError("invalid bank table length")
+            offsets = struct.unpack_from(f"<{banks + 1}i", raw, 4)
+            if (offsets[0] < 4 * (banks + 2) or offsets[-1] > len(raw)
+                    or any(a > b for a, b in zip(offsets, offsets[1:]))):
+                raise ValueError("invalid bank offsets")
+            bank, end = offsets[:2]
+            if bank + 4 > end:
+                raise ValueError("truncated bank")
+            count = struct.unpack_from("<i", raw, bank)[0]
+            if not 0 <= count <= 4096 or bank + 4 * (count + 2) > end:
+                raise ValueError("invalid record table length")
+            entries = struct.unpack_from(f"<{count + 1}i", raw, bank + 4)
+            if (entries[-1] > end - bank or entries[-1] < 4 * (count + 2)
+                    or any(x < 4 * (count + 2) or x >= entries[-1] for x in entries[:-1])):
+                raise ValueError("invalid record offsets")
+            if not 0 <= index < count:
+                raise ValueError(f"animation {index} is unavailable")
+            start = entries[index]
+            stop = min((x for x in entries if x > start), default=entries[-1])
+            data = raw[bank + start:bank + stop]
+            sections = struct.unpack_from("<6i", data)
+            if (sections[0] < 24 or sections[-1] > len(data)
+                    or any(a > b for a, b in zip(sections, sections[1:]))):
+                raise ValueError("invalid animation sections")
+            record = AnmRecord.parse(data, 0, len(data))
+        except (struct.error, IndexError, ValueError, OverflowError) as exc:
+            raise ValueError(f"btlanm_sp.dat could not be decoded: {exc}") from exc
+        self.records[key] = record
+        return record
+
+    def front_sequence(self):
+        raw = self.assets.get("boot_data.dat")
+        if not raw:
+            raise ValueError("boot_data.dat is missing")
+        try:
+            start, end = struct.unpack_from("<II", raw, 0x38)
+            if start > end or end > len(raw) or end - start < 11:
+                raise ValueError("invalid field animation type table")
+            if int.from_bytes(raw[start:start + 2], "big") < 1:
+                raise ValueError("no field animation type 0")
+            return 1 + raw[start + 8]
+        except (struct.error, IndexError, ValueError) as exc:
+            raise ValueError(f"Front-facing animation unavailable: {exc}") from exc
+
     def item(self, row):
         kind = row.fields.get("item_type")
         if not isinstance(kind, int) or kind < 0 or kind >= len(ICONTBL) or kind == NO_ICON_TYPE:
@@ -80,48 +135,54 @@ class Graphics:
             raise ValueError("Graphic rectangle is outside its image")
         return image.crop((x, y, x + w, y + h))
 
-    def character(self, model, palette, animation, sequence):
+    def frame(self, sheet, record, sequences):
+        for n in sequences:
+            if not 0 <= n < len(record.anims):
+                continue
+            count, first, _, _ = record.anims[n]
+            if count <= 0 or not 0 <= first < len(record.keys):
+                continue
+            _, part_count, part_index = record.keys[first]
+            if part_count <= 0 or part_index < 0 or part_index + part_count > len(record.parts):
+                continue
+            pieces = []
+            for part in record.parts[part_index:part_index + part_count]:
+                sprite, dx, dy, _, _, orient, color, rotation = part
+                if not 0 <= sprite < len(record.sprites):
+                    raise ValueError("Animation references a missing sprite")
+                tex, x, y, w, h = record.sprites[sprite]
+                if tex != 0 or orient not in (0, 1, 2, 3) or rotation != 0 or color != b"\xff" * 4:
+                    raise ValueError("Animation uses unsupported textures or transforms")
+                image = self.crop(sheet, x, y, w, h).convert("RGBA")
+                if orient & 1:
+                    image = image.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+                if orient & 2:
+                    image = image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                pieces.append((dx, dy, image))
+            x0 = min(p[0] for p in pieces)
+            y0 = min(p[1] for p in pieces)
+            x1 = max(x + image.width for x, y, image in pieces)
+            y1 = max(y + image.height for x, y, image in pieces)
+            if x1 - x0 > 2048 or y1 - y0 > 2048:
+                raise ValueError("Animation frame is too large to preview")
+            out = Image.new("RGBA", (x1 - x0, y1 - y0))
+            for x, y, image in pieces:
+                out.alpha_composite(image, (x - x0, y - y0))
+            return out, n
+        raise ValueError("Animation has no drawable frames")
+
+    def character(self, model, palette, animation, sequence, fallback=True):
         if not (0 <= model < 32768 and 0 <= palette <= 255):
             raise ValueError("Character image ID is not supported")
         sheet, stem = self.character_sheet(model, palette)
         archive_name = "field_anm.dat"
         try:
             record = self.record(archive_name, animation)
-            order = [sequence] + [i for i in range(len(record.anims)) if i != sequence]
-            for n in order:
-                if not 0 <= n < len(record.anims):
-                    continue
-                count, first, _, _ = record.anims[n]
-                if count <= 0 or not 0 <= first < len(record.keys):
-                    continue
-                _, part_count, part_index = record.keys[first]
-                if part_count <= 0 or part_index < 0 or part_index + part_count > len(record.parts):
-                    continue
-                pieces = []
-                for part in record.parts[part_index:part_index + part_count]:
-                    sprite, dx, dy, _, _, orient, color, rotation = part
-                    if not 0 <= sprite < len(record.sprites):
-                        raise ValueError("Animation references a missing sprite")
-                    tex, x, y, w, h = record.sprites[sprite]
-                    if tex != 0 or orient not in (0, 1, 2, 3) or rotation != 0 or color != b"\xff" * 4:
-                        raise ValueError("Animation uses unsupported textures or transforms")
-                    image = self.crop(sheet, x, y, w, h)
-                    if orient & 1:
-                        image = image.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-                    if orient & 2:
-                        image = image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-                    pieces.append((dx, dy, image))
-                x0 = min(p[0] for p in pieces)
-                y0 = min(p[1] for p in pieces)
-                x1 = max(x + image.width for x, y, image in pieces)
-                y1 = max(y + image.height for x, y, image in pieces)
-                if x1 - x0 > 2048 or y1 - y0 > 2048:
-                    raise ValueError("Animation frame is too large to preview")
-                out = Image.new("RGBA", (x1 - x0, y1 - y0))
-                for x, y, image in pieces:
-                    out.alpha_composite(image, (x - x0, y - y0))
-                return out, f"Representative frame: {stem}, animation {animation}:{n}"
-            raise ValueError("Animation has no drawable frames")
+            order = [sequence]
+            if fallback:
+                order += [i for i in range(len(record.anims)) if i != sequence]
+            out, n = self.frame(sheet, record, order)
+            return out, f"Representative frame: {stem}, animation {animation}:{n}"
         except ValueError as exc:
             return sheet, f"Sprite sheet: {stem} ({exc})"
 
@@ -131,11 +192,11 @@ class Graphics:
         h = event["header"]
         return self.character(event["chara_img"], event["chara_var"], h[40], h[41])
 
-    def database(self, key, row):
+    def database(self, key, row, character=None):
         if key == "items":
             return self.item(row)
         if key == "characters":
-            return self.character(row["f186"], row["f187"], row["f188"], 1)
+            return self.character(row["f186"], row["f187"], row["f188"], self.front_sequence(), fallback=False)
         if key == "monsters":
             model, variant = row.fields["model_id"], row.fields["model_variant"]
             if model >= 512:
@@ -145,11 +206,18 @@ class Graphics:
                 image = self.image(stem)
             return image, f"Battle image sheet: {stem}"
         if key == "jobs":
-            model = row.fields.get("sprite_ow")
-            if not isinstance(model, int) or model <= 0:
-                raise ValueError("No job model is specified")
-            image, stem = self.character_sheet(model, 0)
-            return image, f"Job model sheet: {stem} (variant 0)"
+            if character is None:
+                raise ValueError("Choose a character for the job preview")
+            variant = character["f173"]
+            if variant not in (0, 1) or len(row.body) < 5:
+                raise ValueError("Character job-model variant or job graphics data is unsupported")
+            model, animation = row.body[1 + 2 * variant], row.body[2 + 2 * variant]
+            palette = character["f190"]
+            if not model:
+                model, palette, animation = character["f186"], character["f187"], character["f189"]
+            sheet, stem = self.character_sheet(model, palette)
+            image, _ = self.frame(sheet, self.battle_record(animation), [0])
+            return image, f"Side idle: {stem}, battle animation {animation}:0"
         raise ValueError("No graphic mapping is available for this category")
 
 

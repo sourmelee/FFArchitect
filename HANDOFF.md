@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.6** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.7** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -19,20 +19,27 @@ empty names are shown as unnamed, not guessed. Event op 0x02 can change the
 displayed name at runtime. Map identity remains bank:pack:map. The database
 window has seven independently searchable, lazy-loaded category tabs, human
 readable and JSON fields and available FFOracle record links. Character names
-come from `Character` localization by ID with source-name fallback. All
-database inspection remains read-only.
+come from `Character` localization by ID with source-name fallback. Database
+forms edit only the fixed-width fields enumerated in
+`ffarchitect/database_fields.py`; all other data remains unchanged.
 Graphics previews use the user's extracted assets via FFOracle `AssetSource`.
 Character events (type 0) use header image/variant and a representative
 `field_anm.dat` frame; map overlays use the stored spawn position with
 approximate bottom-centre anchoring, not runtime appearance, movement,
 visibility or effects. Missing/unsupported animation falls back to a sheet
 in details, not the map overlay. Non-character events are not assigned
-imaginary graphics. Character database records use f186/f187/f188; items use
-FFOracle `ICONTBL` and `sysanm` record 0; jobs show their variant-0 model
-sheet and monsters show their model/variant sheet (model >=512 selects
-`fldchr`). References: `ffd/field/map_load.py`, `ffd/characters/parser.py`,
+imaginary graphics. Character database records use f186/f187/f188 and field
+animation type 0's down-facing offset (`boot_data.dat` section 14,
+`field_walk.cpp`); retail down is direction 1, giving sequence 2. Items use
+FFOracle `ICONTBL` and `sysanm` record 0. Job previews use the chosen
+character's f173 model selector and f190 palette with the job body model and
+battle-animation record, or the own model when the job has none; they render
+animation 0 from `btlanm_sp.dat` bank 0. They do not model status or overrides.
+Monsters show their model/variant sheet (model >=512 selects `fldchr`).
+References: `ffd/field/map_load.py`, `ffd/characters/parser.py`,
 `ffd/menus/draw.py`, `ffd/ports/battle_ui.py`, `ffd/monsters/parser.py` and
-FFSeraph `field_actors.cpp`. Preview selection and anchoring are approximate
+`ffd/battle/player_model.py`; FFSeraph `field_actors.cpp` and `field_walk.cpp`.
+Preview selection and anchoring are approximate
 (MEDIUM); original asset identifiers and item icon mapping are HIGH.
 Existing tile cells, event X/Y positions and start triggers can be edited.
 The map tools offer a pencil, filled rectangle and four-neighbor fill of the
@@ -47,17 +54,28 @@ stored actor offset move together. Named triggers distinguish call-only 0,
 select 1, hit triggers 2/3, automatic 4, parallel 5 and rectangle triggers
 6–8; new hit triggers require a character event. FFOracle's
 `docs/formats/events.md` **Boot conditions** table supersedes
-its older summary near the top. Scripts, appearance conditions, event counts
-and databases remain read-only. Undo/redo is limited to the last 100
+its older summary near the top. The event command window groups existing
+packets and edits only message/yes-no IDs, wait and fade frames, direct audio
+IDs, direct switch actions and selected movement steps (`event_commands.py`);
+unsupported packets/operands
+are explicitly read-only. Command and event insertion/deletion/reordering,
+dialogue text, variables and appearance conditions remain unsupported.
+FFSeraph `field_event_reference.h` establishes direction 0 up, 1 down for
+movement steps; the older overview in FFOracle events.md reverses those
+labels. Undo/redo is limited to the last 100
 actions in a session. The FFSeraph map explorer is event-free.
 Projects pin edited map chunks and indexes by hash; builds copy the input,
 refuse existing destinations and read back changed chunks. These checks do
 not prove Android retail compatibility.
 
-Project format v3 adds trigger edits by original record index and retains
-loading support for v1 and v2 projects. `event_offsets` strictly walks
-length-prefixed scripts before patching only header bytes 2 and 3 (position)
-or 8 (trigger). Source hashes protect record identity. Position bounds include
+Project format v5 adds source-hashed `boot_data.dat` / `chara_set.dat` field
+overrides, addressed by table, record ID and body offset; v4 adds fixed-size
+command patches; v3 adds trigger edits. Versions 1–4 remain readable.
+`event_offsets` strictly walks length-prefixed scripts before patching header
+bytes 2 and 3 (position), 8 (trigger), or supported command operands in place.
+No packet lengths, block indexes or unlisted bytes are rewritten.
+Database builds patch verified field offsets in a copied source and read it
+back. Source hashes protect record identity. Position bounds include
 the stored rectangle and actor offset; original coordinates and unrecognized
 original triggers can be restored. Edits can influence trigger, wander and
 story behavior and are not rewritten in scripts.
@@ -68,8 +86,17 @@ story behavior and are not rewritten in scripts.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -v`: 35 synthetic model/GUI tests
+- `python -m unittest discover -s tests -v`: 49 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
+- The retail extract's 21 character records all produced a front-facing field
+  preview; job 2 produced selected-character battle idle frames for members
+  0–7. Individual source files were not written.
+- Retail database record offsets matched FFOracle's parsed bodies for all seven
+  sections; an in-memory edit for one field per section decoded to the
+  intended value. A retail wait packet and item data were used with a synthetic
+  map to exercise GUI command editing plus database save/reopen/copy-build;
+  FFOracle reparsed both changes and the sources remained unchanged. This is
+  not an Android-device or full-story execution test.
 - Retail extract map `0:0:501` showed event 1 (`fldchr92_0`) and event 2
   (`fldchr19_0`) as representative frames. Database previews showed character 0,
   job 2, item 1 and monster 1; magic reported no mapping. Non-character event 3
@@ -112,8 +139,9 @@ Record validation and limitations separately from planned work.
 
 ## Next milestone
 
-Choose the next priority from the possible directions in the README. For
-event command edits, first establish encoding, size/branch constraints and
-source-preserving round-trip vectors against FFOracle; reject unsupported
-edits rather than reconstructing unknown fields. Prove behavior in FFSeraph
-where possible, and keep Android-device compatibility unclaimed until tested.
+Expand the categorized event editor and database forms incrementally from
+FFOracle's verified layouts. Editing text, inserting commands or changing
+packet sizes requires source-preserving encoding, map-pack/index resizing and
+branch-target handling; do not infer them from advisory opcode `fmt` strings.
+Prove behavior in FFSeraph where possible, and keep Android-device
+compatibility unclaimed until tested.

@@ -3,28 +3,30 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.6**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.7**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 ## Prototype scope
 
 - Browse indexed Android map contexts by English name or `story bank:pack:map`, view both
   tileset slots, select a layer and paint, fill or draw rectangles on existing
   tile cells. An optional grid helps align edits.
-- Inspect and move existing field events and change their start triggers.
+- Inspect and move existing field events, change start triggers and edit
+  supported operands of existing commands in a categorized command window.
 - Open the **Database** window for separate, searchable character, job, item,
   magic, ability, command and monster tabs with record details and available
   related-record links. Character, job, item and monster records include
-  graphic previews where supported. The database is **read-only**.
-- Undo and redo up to 100 tile or event edits in the current session.
+  graphic previews and forms for selected numeric fields.
+- Undo and redo up to 100 tile, event or database edits in the current session.
 - Save a source-bound `.ffarchitect` project and build a separate copy of the
-  extracted folder with fixed-size tile, event-position and trigger edits.
+  extracted folder with fixed-size tile, event and database edits.
   Original files are not changed.
 - Open a built map in FFSeraph's **event-free** `ffseraph_walk` explorer.
 
-This is not yet a full RPG Maker-style editor. Event commands and appearance
-conditions, switches, variables, dialogue, database records, map size, collision
-attributes, Android OBB packing and standalone original games are not
-editable/exportable here. Events cannot yet be added or deleted. Rendering is
+This is not yet a full RPG Maker-style editor. Only the command operands and
+database fields described below are editable. Creating, deleting or reordering
+events or commands, editing dialogue text, appearance conditions, variables,
+other database fields, map size, collision attributes, Android OBB packing
+and standalone original games are not supported. Rendering is
 an approximate static preview; animations, event sprites, terrain, collision,
 camera and special effects are not simulated. Some maps may be unsupported.
 No Android retail compatibility is claimed.
@@ -72,14 +74,22 @@ python architect.py
    is displayed and preserved until changed. **Moving an event or changing its
    trigger can change or break story progression**; automatic and parallel events
    can repeat.
-   Undo/Redo operates per pencil tile, entire fill or rectangle, event move
-   or trigger change; history is session-only.
+   Choose **Event commands...** to browse the event's existing blocks by
+   category. Select a block to see its description, raw bytes and adjustable
+   operands. Currently supported edits are message and yes/no message IDs
+   (not text), selected movement steps, direct switch actions (not their bank
+   or flag ID), wait and fade durations, and direct music, sound and jingle
+   IDs. Other operations and unsupported layouts are read-only.
+   Command count, order, packet lengths and unlisted bytes are preserved;
+   even supported changes can alter or break story progression.
+   Undo/Redo operates per pencil tile, entire fill or rectangle, event move,
+   trigger, command or database form change; history is session-only.
 4. **Save project** outside the source folder. The project records the local
    source path and hashes, not the original game data. Keep it private if
    its path or your changes are sensitive. Use File > Save project as to
    create another project file. An asterisk in the title means unsaved edits.
 5. **Build folder** asks for a new, non-existing folder beside an existing
-   parent. It copies the source, checks edited map and index hashes, and
+   parent. It copies the source, checks edited map, index and database hashes, and
    patches and rereads the copy. Existing output folders are never overwritten.
 6. To inspect the result, select **Preview in FFSeraph** and locate a built
    `ffseraph_walk.exe`. This is a map explorer, not the running story or a
@@ -89,17 +99,28 @@ Select **Database...** in the toolbar to open its own window. Each category
 has a search box, record list, readable fields and a raw JSON option. Select
 an available related record and choose **Open selected related record** to
 navigate to it. Character details retain the original source name alongside
-the English name. Characters show a representative field frame; jobs and
-monsters show their image sheets; items show the icon for their item type.
+the English name. Characters show a front-facing field idle frame; jobs show
+the selected character's side-facing battle idle frame; monsters show their
+image sheets and items show the icon for their item type. Choose **Preview as
+character** on the Jobs tab to change the job preview.
 Magic, ability and command graphics are not mapped. Missing or unsupported
-graphics are reported in the preview. These are inspection controls, not
-database editing.
+graphics are reported in the preview.
+
+Choose **Edit supported fields...** to adjust the listed numeric fields.
+These include character starting level and stats, job growth and slots, item
+price and combat stats, magic cost and power, selected ability and command
+values, and monster level, rewards and drop rates. Other fields, text, record
+counts and unknown data are not edited. Changes are staged in the project
+and applied only to a new build folder; they can affect game balance or
+behavior and have not been tested on Android devices.
 
 Event graphics require the extracted `field_anm.dat` and matching `fldchr`
 images; item icons use `sysanm.dat` and `sysimg` images. Doors, save points
 and other objects may be tiles, effects or script-controlled rather than
 character events; such graphics are not inferred. An unsupported animation
 may show its entire source sheet in the event details instead of an overlay.
+Job previews also need `btlanm_sp.dat`; character front views use the field
+animation type table in `boot_data.dat`.
 
 English names come from the extracted `system_message.msd` (or `.dat`).
 Map labels use the name ID stored in the map header, not an inferred location:
@@ -111,8 +132,8 @@ other database names fall back to source names; map IDs remain searchable.
 Changing the source map or index after editing invalidates that edit. Start a
 new project against the intended source rather than applying a patch to a
 different version. Builds and original game files should remain outside Git;
-do not redistribute commercial assets. Version 1 and 2 projects can be
-opened; subsequent saves use project format version 3, which older FFArchitect
+do not redistribute commercial assets. Projects in formats 1–4 can be
+opened; subsequent saves use project format version 5, which older FFArchitect
 versions cannot open.
 
 The File and Edit menus expose Ctrl+O (open project), Ctrl+S (save),
@@ -126,10 +147,10 @@ the desired workflow, FFOracle's format evidence and FFSeraph support.
 
 - **Maps:** create or resize maps, edit collision and terrain, add map
   connections, copy selections and display event sprites and animation.
-- **Events:** create and delete events; edit appearance conditions, switches,
-  variables, dialogue and supported commands in a visual event editor.
-- **Database:** edit characters, jobs, abilities, items, monsters and related
-  records rather than only inspecting them.
+- **Events:** create and delete events and commands; edit appearance
+  conditions, variables, dialogue text and the remaining command operands.
+- **Database:** add more fields, named choices and cross-record validation,
+  and edit names, descriptions and related records.
 - **Assets:** preview, import and replace graphics, audio and text while
   preserving unsupported data and the user's originals.
 - **Playtesting and distribution:** run full FFSeraph gameplay from a chosen

@@ -1,0 +1,176 @@
+import struct
+import hashlib
+import tempfile
+import tkinter
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from test_project import fixture
+from ffd.services.tables import Row
+from ffarchitect.database import DatabaseFieldsDialog
+from ffarchitect.database_edits import DatabaseEdits
+from ffarchitect.database_fields import FIELDS, TABLES, body_offset, field_value, patch_field
+from ffarchitect.gui import App
+from ffarchitect.project import Project
+
+
+def boot_fixture():
+    sections = [b"\0" for _ in range(16)]
+    for table, (toc, size, described) in TABLES.items():
+        section = bytearray(b"\x00\x02\xff\x01X")
+        if described:
+            section += b"\x00"
+        section += bytes(size)
+        sections[toc // 4] = bytes(section)
+    offsets = []
+    cursor = 17 * 4
+    for section in sections:
+        offsets.append(cursor)
+        cursor += len(section)
+    offsets.append(cursor)
+    return struct.pack("<17I", *offsets) + b"".join(sections)
+
+
+def char_fixture():
+    body = bytearray(41)
+    body[3] = 12
+    records = b"\x00\x01\x01X" + body
+    return struct.pack("<IIII", 2, 16, 16 + len(records), 16 + len(records)) + records
+
+
+class DatabaseFieldTests(unittest.TestCase):
+    def test_offsets_and_fixed_width_patches(self):
+        boot = boot_fixture()
+        chara = char_fixture()
+        self.assertEqual(field_value(chara, "characters", 0, 0), 12)
+        for table in TABLES:
+            off = body_offset(boot, table, 1)
+            field = FIELDS[table][0]
+            pos, encoded = patch_field(boot, table, 1, 0, 17)
+            self.assertEqual(pos, off + field.offset)
+            self.assertEqual(len(encoded), field.size)
+            changed = bytearray(boot)
+            changed[pos:pos + len(encoded)] = encoded
+            self.assertEqual(field_value(changed, table, 1, 0), 17)
+            self.assertEqual(changed[:pos], boot[:pos])
+            self.assertEqual(changed[pos + len(encoded):], boot[pos + len(encoded):])
+            with self.assertRaisesRegex(ValueError, "deleted slot"):
+                body_offset(boot, table, 0)
+
+    def test_invalid_inputs_are_rejected(self):
+        raw = boot_fixture()
+        for args in (("items", 1, 0, -1), ("items", 1, 1, 256),
+                     ("items", 1, 99, 1), ("items", 5, 0, 1)):
+            with self.assertRaises(ValueError):
+                patch_field(raw, *args)
+        with self.assertRaises(ValueError):
+            body_offset(raw[:-20], "monsters", 1)
+
+    def test_batch_is_atomic_and_source_bound(self):
+        class Project(DatabaseEdits):
+            pass
+
+        with tempfile.TemporaryDirectory() as temp:
+            project = Project()
+            project.source = Path(temp)
+            original = boot_fixture()
+            (project.source / "boot_data.dat").write_bytes(original)
+            project.database_edits = {}
+            old = project.database_values("items", 1)
+            new = dict(old)
+            new[0] = 100
+            new[1] = 256
+            with self.assertRaises(ValueError):
+                project.set_database_values("items", 1, new)
+            self.assertFalse(project.database_edits)
+            new[1] = 10
+            project.set_database_values("items", 1, new, expected_current=old)
+            self.assertEqual(project.database_values("items", 1), new)
+            self.assertEqual((project.source / "boot_data.dat").read_bytes(), original)
+            with self.assertRaisesRegex(ValueError, "changed since"):
+                project.set_database_values("items", 1, old, expected_current=old)
+            project.set_database_values("items", 1, old, expected_current=new)
+            self.assertFalse(project.database_edits)
+            project.set_database_values("items", 1, new)
+            saved = project.database_edits["boot_data.dat"]
+            project.database_edits = {}
+            project.load_database_edits({"boot_data.dat": saved}, 5)
+            self.assertEqual(project.database_values("items", 1), new)
+            malformed = {"boot_data.dat": {"source_hash": hashlib.sha256(original).hexdigest(),
+                                          "values": {"items:1:99": 2}}}
+            with self.assertRaisesRegex(ValueError, "Unsupported database field"):
+                project.load_database_edits(malformed, 5)
+            (project.source / "boot_data.dat").write_bytes(original + b"x")
+            with self.assertRaisesRegex(ValueError, "Source database changed"):
+                project.effective_database_file("boot_data.dat")
+
+    def test_project_save_reopen_and_copy_build_preserve_other_bytes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "source"
+            fixture(source)
+            raw = boot_fixture()
+            (source / "boot_data.dat").write_bytes(raw)
+            project = Project(source)
+            old = project.database_values("items", 1)
+            values = dict(old)
+            values[0] = 123456
+            project.set_database_values("items", 1, values)
+            path = root / "project.ffarchitect"
+            project.save(path)
+            reopened = Project.load(path)
+            self.assertEqual(reopened.database_values("items", 1), values)
+            output = root / "build"
+            reopened.build(output)
+            result = (output / "boot_data.dat").read_bytes()
+            pos, encoded = patch_field(raw, "items", 1, 0, 123456)
+            self.assertEqual(result[:pos], raw[:pos])
+            self.assertEqual(result[pos:pos + len(encoded)], encoded)
+            self.assertEqual(result[pos + len(encoded):], raw[pos + len(encoded):])
+            self.assertEqual((source / "boot_data.dat").read_bytes(), raw)
+            (source / "boot_data.dat").write_bytes(raw + b"x")
+            with self.assertRaisesRegex(ValueError, "Source database changed"):
+                Project.load(path)
+            with self.assertRaisesRegex(ValueError, "Source database changed"):
+                reopened.build(root / "failed")
+            self.assertFalse((root / "failed").exists())
+
+    def test_database_form_apply_undo_and_redo(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "source"
+            fixture(source)
+            (source / "boot_data.dat").write_bytes(boot_fixture())
+            try:
+                app = App()
+            except tkinter.TclError as exc:
+                self.skipTest(f"Tk display unavailable: {exc}")
+            try:
+                app.withdraw()
+                app.set_project(Project(source))
+                row = Row(1, "Example", body=bytes(54))
+                with patch.object(app.context, "rows", return_value=[row]):
+                    app.open_database()
+                    browser = app.database_window
+                    browser.load("items")
+                    view = browser.views["items"]
+                    view["rows"].selection_set(0)
+                    browser.edit_fields("items")
+                    dialog = next(w for w in browser.winfo_children() if isinstance(w, DatabaseFieldsDialog))
+                    dialog.values[0].set("123")
+                    dialog.apply()
+                    self.assertTrue(app.dirty)
+                    self.assertEqual(app.project.database_values("items", 1)[0], 123)
+                    self.assertIn("Price: 123", view["text"].get("1.0", "end"))
+                    app.undo()
+                    self.assertFalse(app.dirty)
+                    self.assertEqual(app.project.database_values("items", 1)[0], 0)
+                    app.redo()
+                    self.assertEqual(app.project.database_values("items", 1)[0], 123)
+            finally:
+                app.update_idletasks()
+                app.destroy()
+
+
+if __name__ == "__main__":
+    unittest.main()

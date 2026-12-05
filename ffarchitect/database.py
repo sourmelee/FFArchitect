@@ -2,12 +2,16 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import tkinter as tk
-from tkinter import ttk
+from dataclasses import replace
+from tkinter import messagebox, ttk
 
 from PIL import ImageTk
 from ffd.characters.parser import parse_chara_set_android
+from ffd.services.tables import SPECS
 
+from .database_fields import FIELDS, TABLES as FIELD_TABLES, body_offset, source_file
 from .graphics import fit_image
 
 TABLES = (
@@ -39,7 +43,7 @@ class DatabaseBrowser(tk.Toplevel):
     def __init__(self, parent):
         super().__init__(parent)
         self.parent = parent
-        self.title("Database - read-only")
+        self.title("Database")
         self.geometry("900x650")
         self.views = {}
         self.notebook = ttk.Notebook(self)
@@ -55,7 +59,7 @@ class DatabaseBrowser(tk.Toplevel):
             ttk.Button(header, text="Clear", command=lambda v=search: v.set("")).pack(side="left")
             summary = tk.StringVar(value="Select this section to load records.")
             ttk.Label(frame, textvariable=summary).pack(anchor="w", pady=4)
-            ttk.Label(frame, text="Select a record to inspect its fields and available related records.").pack(anchor="w")
+            ttk.Label(frame, text="Select a record to inspect it or edit supported fields.").pack(anchor="w")
             panes = ttk.Panedwindow(frame, orient="horizontal")
             panes.pack(fill="both", expand=True)
             list_frame = ttk.Frame(panes)
@@ -70,12 +74,24 @@ class DatabaseBrowser(tk.Toplevel):
             raw = tk.BooleanVar(value=False)
             ttk.Checkbutton(detail_frame, text="Show raw fields (JSON)", variable=raw,
                             command=lambda k=key: self.show_row(k)).pack(anchor="w")
+            ttk.Button(detail_frame, text="Edit supported fields...",
+                       command=lambda k=key: self.edit_fields(k)).pack(anchor="w")
             preview_row = ttk.Frame(detail_frame)
             preview_row.pack(fill="x")
             preview = ttk.Label(preview_row)
             preview.pack(side="left", padx=4)
             preview_text = tk.StringVar(value="Select a record for its graphic.")
             ttk.Label(preview_row, textvariable=preview_text, wraplength=300).pack(side="left")
+            character_choice = None
+            character_combo = None
+            if key == "jobs":
+                character_row = ttk.Frame(detail_frame)
+                character_row.pack(fill="x", pady=4)
+                ttk.Label(character_row, text="Preview as character").pack(side="left")
+                character_choice = tk.StringVar()
+                character_combo = ttk.Combobox(character_row, textvariable=character_choice, state="readonly")
+                character_combo.pack(side="left", fill="x", expand=True, padx=4)
+                character_combo.bind("<<ComboboxSelected>>", lambda _event: self.show_row("jobs"))
             links = tk.Listbox(detail_frame, height=3, exportselection=False)
             ttk.Button(detail_frame, text="Open selected related record",
                        command=lambda k=key: self.open_link(k)).pack(side="bottom", anchor="w")
@@ -87,7 +103,8 @@ class DatabaseBrowser(tk.Toplevel):
             text.pack(fill="both", expand=True)
             self.views[key] = {"frame": frame, "search": search, "summary": summary, "rows": rows,
                                "text": text, "raw": raw, "data": None, "visible": [],
-                               "links": links, "targets": [], "preview": preview, "preview_text": preview_text}
+                               "links": links, "targets": [], "preview": preview, "preview_text": preview_text,
+                               "character_choice": character_choice, "character_combo": character_combo}
             search.trace_add("write", lambda *_args, k=key: self.filter_rows(k))
             rows.bind("<<ListboxSelect>>", lambda _event, k=key: self.show_row(k))
         self.notebook.bind("<<NotebookTabChanged>>", self.on_tab)
@@ -112,6 +129,13 @@ class DatabaseBrowser(tk.Toplevel):
                 data = parse_chara_set_android(raw)
                 if not data:
                     raise ValueError("No character records could be parsed from chara_set.dat")
+                jobs = self.views["jobs"]
+                jobs["characters"] = {
+                    f"{row['id']}: {display_name(row, self.parent.character_names)}": row for row in data
+                }
+                choices = tuple(jobs["characters"])
+                jobs["character_combo"].configure(values=choices)
+                jobs["character_choice"].set(choices[0] if choices else "")
             else:
                 data = self.parent.context.rows(key)
             view["data"] = data
@@ -140,7 +164,7 @@ class DatabaseBrowser(tk.Toplevel):
                 visible.append(row)
                 rows.insert("end", f"{ident}: {name}")
         view["visible"] = visible
-        view["summary"].set(f"{len(visible)} of {len(view['data'])} records - read-only")
+        view["summary"].set(f"{len(visible)} of {len(view['data'])} records")
 
     def show_row(self, key):
         view = self.views[key]
@@ -155,7 +179,19 @@ class DatabaseBrowser(tk.Toplevel):
             return
         row = view["visible"][selection[0]]
         try:
-            image, description = self.parent.graphics.database(key, row)
+            row = self.effective_row(key, row)
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.parent.set_text(view["text"], f"Could not load edited record: {exc}")
+            view["preview"].configure(image="")
+            view["preview"].image = None
+            view["preview_text"].set("No preview: source changed or record unavailable.")
+            return
+        try:
+            if key == "jobs":
+                character = view.get("characters", {}).get(view["character_choice"].get())
+                image, description = self.parent.graphics.database(key, row, character)
+            else:
+                image, description = self.parent.graphics.database(key, row)
             photo = ImageTk.PhotoImage(fit_image(image, 128, 128))
             view["preview"].configure(image=photo)
             view["preview"].image = photo
@@ -188,6 +224,37 @@ class DatabaseBrowser(tk.Toplevel):
                                for key, value in data.items())
         self.parent.set_text(view["text"], text)
 
+    def effective_row(self, key, row):
+        project = self.parent.project
+        if not project.database_edits:
+            return row
+        if key == "characters":
+            data = project.effective_database_file("chara_set.dat")
+            return parse_chara_set_android(data)[row["id"]]
+        data = project.effective_database_file("boot_data.dat")
+        start = body_offset(data, key, row.id)
+        body = data[start:start + FIELD_TABLES[key][1]]
+        return replace(row, body=body, fields=SPECS[key].decode(body))
+
+    def edit_fields(self, key):
+        view = self.views[key]
+        selection = view["rows"].curselection()
+        if not selection:
+            view["summary"].set("Select a record before editing its fields.")
+            return
+        row = view["visible"][selection[0]]
+        ident = row["id"] if isinstance(row, dict) else row.id
+        try:
+            path = self.parent.project.source / source_file(key)
+            source = path.read_bytes()
+            values = self.parent.project.database_values(key, ident)
+            if source != path.read_bytes():
+                raise ValueError("Source database changed while opening the editor")
+            DatabaseFieldsDialog(self, key, ident, display_name(row, self.parent.character_names),
+                                 values, hashlib.sha256(source).hexdigest())
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            messagebox.showerror("Cannot edit record", str(exc), parent=self)
+
     def open_link(self, key):
         view = self.views[key]
         selection = view["links"].curselection()
@@ -215,3 +282,45 @@ def format_value(value):
     if isinstance(value, (list, tuple, dict)):
         return json.dumps(value, ensure_ascii=False, default=str)
     return str(value) if value is not None else ""
+
+
+class DatabaseFieldsDialog(tk.Toplevel):
+    def __init__(self, browser, table, ident, name, values, source_hash):
+        super().__init__(browser)
+        self.browser, self.table, self.ident, self.original = browser, table, ident, values
+        self.source_hash = source_hash
+        self.title(f"Edit {table}: {name} (#{ident})")
+        self.transient(browser)
+        frame = ttk.Frame(self, padding=12)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text="Only listed fields are editable; other bytes are preserved.",
+                  wraplength=450).grid(row=0, column=0, columnspan=2, sticky="w")
+        self.values = {}
+        for i, field in enumerate(FIELDS[table]):
+            ttk.Label(frame, text=f"{field.label} ({field.minimum}–{field.maximum})").grid(
+                row=i + 1, column=0, sticky="w", padx=(0, 12), pady=2)
+            variable = tk.StringVar(value=str(values[i]))
+            self.values[i] = variable
+            ttk.Entry(frame, textvariable=variable, width=16).grid(row=i + 1, column=1, sticky="ew", pady=2)
+        buttons = ttk.Frame(frame)
+        buttons.grid(row=len(self.values) + 1, column=0, columnspan=2, sticky="e", pady=(10, 0))
+        ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="right", padx=4)
+        ttk.Button(buttons, text="Apply", command=self.apply).pack(side="right")
+        self.protocol("WM_DELETE_WINDOW", self.destroy)
+
+    def apply(self):
+        try:
+            try:
+                new = {i: int(value.get()) for i, value in self.values.items()}
+            except ValueError as exc:
+                raise ValueError("Enter a whole number in each field") from exc
+            if new != self.original:
+                self.browser.parent.project.set_database_values(
+                    self.table, self.ident, new, expected_current=self.original, expected_hash=self.source_hash)
+                self.browser.parent.remember(("database", self.table, (self.ident, self.source_hash),
+                                              self.original, new))
+                self.browser.show_row(self.table)
+                self.browser.parent.status.set(f"Updated {self.table} record #{self.ident}")
+            self.destroy()
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            messagebox.showerror("Cannot apply fields", str(exc), parent=self)

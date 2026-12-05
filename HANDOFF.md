@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.12** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.13** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -83,6 +83,11 @@ has a known gameplay meaning (HIGH for index storage, LOW for meaning).
 Conditional literals/comparisons, choice values, status masks and direct
 battle setup operands are editable, but branch destinations and indirect
 operands remain unchanged. Battle flags modify only their verified bits.
+Party 0x14 / 0x17 / 0x18 and side/bag 0x71 expose bounded, directly encoded
+operands; lineup values remain numeric and indirect operands remain protected
+(HIGH, FFOracle `ffd/field/party_ops.py` and `docs/formats/events.md`).
+Lineup replaces all eight slots and both lineup and join/leave can revive
+members. Form controls support mouse-wheel scrolling and reveal keyboard focus.
 FFSeraph `field_event_reference.h` establishes direction 0 up, 1 down for
 movement steps; the older overview in FFOracle events.md reverses those
 labels. Undo/redo is limited to the last 100
@@ -109,7 +114,7 @@ story behavior and are not rewritten in scripts.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -v`: 63 synthetic model/GUI tests
+- `python -m unittest discover -s tests -v`: 65 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - The retail extract's 21 character records all produced a front-facing field
   preview; job 2 produced selected-character battle idle frames for members

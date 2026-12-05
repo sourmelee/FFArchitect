@@ -4,6 +4,18 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.13] - 2026-12-05
+
+### Added
+
+- Add verified party availability, lineup, join/leave, active side and item
+  bag controls, with named character choices.
+
+### Changed
+
+- Enable mouse-wheel scrolling and automatic focus visibility in event and
+  database edit forms.
+
 ## [0.1.12] - 2026-12-05
 
 ### Added

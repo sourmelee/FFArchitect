@@ -53,6 +53,30 @@ def choice_value(value, choices):
     return int(value)
 
 
+def bind_form_scroll(canvas, widget, focus=False):
+    def scroll(event):
+        steps = -1 if event.num == 4 else 1 if event.num == 5 else -int(event.delta / 120)
+        if steps:
+            canvas.yview_scroll(steps * 3, "units")
+        return "break"
+
+    def reveal(_event):
+        bounds = canvas.bbox("all")
+        if not bounds or bounds[3] <= bounds[1]:
+            return
+        top, bottom = canvas.canvasy(0), canvas.canvasy(canvas.winfo_height())
+        y, end = widget.winfo_y(), widget.winfo_y() + widget.winfo_height()
+        if y < top or end > bottom:
+            target = y if y < top else end - canvas.winfo_height()
+            canvas.yview_moveto(max(0, (target - bounds[1]) / (bounds[3] - bounds[1])))
+
+    widget.bind("<MouseWheel>", scroll)
+    widget.bind("<Button-4>", scroll)
+    widget.bind("<Button-5>", scroll)
+    if focus:
+        widget.bind("<FocusIn>", reveal)
+
+
 def row_details(row, character_names=()):
     if isinstance(row, dict):
         data = dict(row)
@@ -331,13 +355,16 @@ class DatabaseFieldsDialog(tk.Toplevel):
         contents = ttk.Frame(canvas)
         canvas.create_window((0, 0), window=contents, anchor="nw")
         contents.bind("<Configure>", lambda _: canvas.configure(scrollregion=canvas.bbox("all")))
+        bind_form_scroll(canvas, canvas)
+        bind_form_scroll(canvas, contents)
         self.values = {}
         self.choices = {}
         references = {}
         unavailable = []
         for i, field in enumerate(FIELDS[table]):
-            ttk.Label(contents, text=f"{field.label} ({field.minimum}–{field.maximum})").grid(
-                row=i, column=0, sticky="w", padx=(0, 12), pady=2)
+            label = ttk.Label(contents, text=f"{field.label} ({field.minimum}–{field.maximum})")
+            label.grid(row=i, column=0, sticky="w", padx=(0, 12), pady=2)
+            bind_form_scroll(canvas, label)
             variable = tk.StringVar(value=str(values[i]))
             self.values[i] = variable
             choices = None
@@ -354,13 +381,13 @@ class DatabaseFieldsDialog(tk.Toplevel):
                 if choices:
                     variable.set(next((label for label, number in choices.items()
                                        if number == values[i]), str(values[i])))
-                    ttk.Combobox(contents, textvariable=variable, values=tuple(choices),
-                                 width=28).grid(row=i, column=1, sticky="ew", pady=2)
+                    control = ttk.Combobox(contents, textvariable=variable, values=tuple(choices), width=28)
                 else:
-                    ttk.Entry(contents, textvariable=variable, width=16).grid(
-                        row=i, column=1, sticky="ew", pady=2)
+                    control = ttk.Entry(contents, textvariable=variable, width=16)
             else:
-                ttk.Entry(contents, textvariable=variable, width=16).grid(row=i, column=1, sticky="ew", pady=2)
+                control = ttk.Entry(contents, textvariable=variable, width=16)
+            control.grid(row=i, column=1, sticky="ew", pady=2)
+            bind_form_scroll(canvas, control, focus=True)
             self.choices[i] = choices
         if unavailable:
             ttk.Label(frame, text=f"Names unavailable ({'; '.join(unavailable)}); enter an ID.",

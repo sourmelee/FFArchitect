@@ -578,6 +578,42 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(parsed["events"][0]["scripts"], [changed_choice, changed_battle])
         self.assertEqual((source / "mpk0_0.dat").read_bytes(), original)
 
+    def test_party_controls_follow_membership_model(self):
+        memory = vm_vars.FieldMem()
+        state = party_ops.PartyState([-1] * 8, {3: SimpleNamespace(status=0, value=5)})
+        packet = bytes.fromhex("18 02 00 01 01 00 00")
+        changed = update_fields(packet, {"Character ID": 3, "Party slot (0–7)": 2})
+        party_ops.run_party_op(memory, changed, state)
+        self.assertEqual(state.slots[2], 3)
+        self.assertEqual(state.members[3].value, 5)
+        changed = update_fields(changed, {"Action": 0})
+        party_ops.run_party_op(memory, changed, state)
+        self.assertEqual(state.slots[2], -1)
+        self.assertNotIn("Party slot (0–7)", {f.name for f in command_fields(
+            bytes.fromhex("18 02 08 01 01 00 00"))})
+        indirect = command_fields(bytes.fromhex("18 03 0f 01 01 00 00"))
+        self.assertEqual(indirect, ())
+        with self.assertRaises(ValueError):
+            update_fields(packet, {"Party slot (0–7)": 8})
+        lineup = bytes.fromhex("17 ff 00 ff 00 ff 00 ff 00 ff 00")
+        changed_lineup = update_fields(lineup, {"Party slot 0 (-1 = empty)": 3,
+                                                "Party slot 0 value": 8})
+        party_ops.run_party_op(memory, changed_lineup, state)
+        self.assertEqual(state.slots[0], 3)
+        self.assertEqual(state.members[3].value, 8)
+        available = bytes.fromhex("14 02 00 01")
+        changed_available = update_fields(available, {"Available member 2": 3})
+        party_ops.run_party_op(memory, changed_available, state)
+        self.assertEqual(state.entry[0] & 9, 9)
+        side = bytes.fromhex("71 03 00 01")
+        changed_side = update_fields(side, {"Party side": 2, "Item bag": 0})
+        sides = party_ops.SideState(0, [[-1] * 8 for _ in range(3)], 1)
+        party_ops.run_side_op(changed_side, sides)
+        self.assertEqual((sides.side, sides.bag), (2, 0))
+        self.assertNotIn("Item bag", {f.name for f in command_fields(bytes.fromhex("71 01 00 ff"))})
+        with self.assertRaises(ValueError):
+            update_fields(side, {"Item bag": 3})
+
     def test_command_block_identity_across_events_and_empty_packets(self):
         source = self.root / "multi-events"
         original = fixture(source, packets=[b"", b"\x32\x00\x02"])
@@ -1009,6 +1045,50 @@ class EditorTests(unittest.TestCase):
             self.assertEqual(app.events[0]["scripts"][0][2:4], b"\x00\x07")
         finally:
             dialog.destroy()
+
+    def test_party_lineup_dialog_scroll_edit_undo_and_build(self):
+        source = self.root / "party-command"
+        original = fixture(source, packets=[bytes.fromhex("17 ff 00 ff 00 ff 00 ff 00 ff 00")])
+        Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
+        app = self.app
+        app.set_project(Project(source))
+        app.maps.selection_set(0)
+        app.select_map()
+        app.event_list.selection_set(0)
+        with patch("ffarchitect.gui.named_choices", return_value={"3: Hero": 3}):
+            dialog = CommandDialog(app, 0)
+            try:
+                dialog.blocks.selection_set(0)
+                dialog.show_block()
+                app.update()
+                variable, choices = dialog.variables["Party slot 0 (-1 = empty)"]
+                self.assertEqual(variable.get(), "-1: Empty")
+                variable.set("3: Hero")
+                dialog.variables["Party slot 0 value"][0].set("8")
+                dialog.field_canvas.event_generate("<MouseWheel>", delta=-120)
+                app.update()
+                self.assertGreater(dialog.field_canvas.yview()[0], 0)
+                dialog.field_canvas.yview_moveto(0)
+                last_control = dialog.field_contents.grid_slaves(row=9, column=1)[0]
+                last_control.event_generate("<FocusIn>")
+                app.update()
+                self.assertGreater(dialog.field_canvas.yview()[0], 0)
+                dialog.apply()
+                expected = bytes.fromhex("17 03 08 ff 00 ff 00 ff 00 ff 00")
+                self.assertEqual(app.events[0]["scripts"][0], expected)
+                app.undo()
+                self.assertEqual(app.events[0]["scripts"][0], bytes.fromhex("17 ff 00 ff 00 ff 00 ff 00 ff 00"))
+                app.redo()
+                saved = self.root / "party.ffarchitect"
+                app.project.save(saved)
+                restored = Project.load(saved)
+                output = self.root / "party-built"
+                restored.build(output)
+                built = (output / "mpk0_0.dat").read_bytes()
+                self.assertEqual(parse_android_event_pack(built)["events"][0]["scripts"][0], expected)
+                self.assertEqual((source / "mpk0_0.dat").read_bytes(), original)
+            finally:
+                dialog.destroy()
 
     def test_zoom_rejects_oversized_map_and_restores_selection(self):
         app = self.app

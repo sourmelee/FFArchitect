@@ -98,6 +98,12 @@ python architect.py
    Conditional comparison operators and literal operands, message choice
    values, status masks and direct battle setup parameters are also adjustable;
    existing branch destinations are preserved.
+   Party commands can adjust existing available-member lists, five lineup
+   slots and their values, direct join/leave operands, and active party side
+   and item bag (0–2). Lineup changes clear all eight party slots first;
+   lineup and join/leave commands can revive party members. Party values retain
+   their numeric representation because their full meaning is not established.
+   Use the mouse wheel or keyboard focus to navigate long edit forms.
    Indirect operands and other unsupported layouts remain read-only.
    Command count, order, packet lengths and unlisted bytes are preserved;
    even supported changes can alter or break story progression.

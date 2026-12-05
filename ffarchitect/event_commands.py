@@ -53,7 +53,10 @@ LABELS = {
     0x36: "Play sound", 0x3b: "Ask yes or no", 0x68: "Move actor",
     0x6b: "Set variables", 0x6d: "Learn or forget job", 0x73: "Gain JP",
     0x75: "Play jingle", 0x7c: "Change level", 0x41: "Transfer to map",
-    0x55: "Move player", 0x12: "Change status conditions", 0x3c: "Choose an option",
+    0x55: "Move player", 0x12: "Change status conditions",
+    0x14: "Set available party members", 0x17: "Set party lineup",
+    0x18: "Add or remove party member", 0x71: "Change active party and bag",
+    0x3c: "Choose an option",
     0x3d: "Conditional branch", 0x50: "Start battle",
 }
 
@@ -168,6 +171,32 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
                   Field("Status mask (signed)", 3, 2, -32768, 32767, signed=True)]
         if not packet[1] & 3:
             fields.append(Field("Character ID", 2, 1, 0, 23, reference="characters"))
+        return tuple(fields)
+    if op == 0x14 and len(packet) >= 2 and len(packet) == 2 + packet[1]:
+        return tuple(Field(f"Available member {i + 1}", 2 + i, 1, 0, 23, reference="characters")
+                     for i in range(packet[1]))
+    if op == 0x17 and len(packet) == 11:
+        return tuple(field for i in range(5) for field in (
+            Field(f"Party slot {i} (-1 = empty)", 1 + 2 * i, 1, -1, 23,
+                  signed=True, reference="characters"),
+            Field(f"Party slot {i} value", 2 + 2 * i, 1, 0, 255)))
+    if op == 0x18 and len(packet) == 7:
+        fields = []
+        if not packet[2] & 1:
+            fields.append(Field("Character ID", 3, 1, 0, 23, reference="characters"))
+        if not packet[2] & 2:
+            fields.append(Field("Action", 4, 1, 0, 1, ((0, "Remove"), (1, "Add"))))
+        if packet[1] & 1 and not packet[2] & 4:
+            fields.append(Field("Party value", 5, 1, 0, 255))
+        if packet[1] & 2 and not packet[2] & 8:
+            fields.append(Field("Party slot (0–7)", 6, 1, 0, 7))
+        return tuple(fields)
+    if op == 0x71 and len(packet) == 4:
+        fields = []
+        if packet[1] & 1:
+            fields.append(Field("Party side", 2, 1, 0, 2))
+        if packet[1] & 2:
+            fields.append(Field("Item bag", 3, 1, 0, 2))
         return tuple(fields)
     if op == 0x3c and len(packet) >= 3 and len(packet) == 3 + packet[2] * 4:
         return tuple(Field(f"Choice {i + 1} value", 3 + 4 * i, 2, -32768, 32767, signed=True)

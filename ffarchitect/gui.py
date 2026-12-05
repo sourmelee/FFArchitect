@@ -16,7 +16,7 @@ from ffd.services.tables import DataContext
 from ffd.text.system_message import parse_system_message_msd
 
 from . import __version__
-from .database import DatabaseBrowser, choice_value, named_choices
+from .database import DatabaseBrowser, bind_form_scroll, choice_value, named_choices
 from .event_commands import CATEGORIES, category, command_fields, description, name, update_fields
 from .graphics import Graphics, fit_image
 from .project import Project, digest
@@ -172,7 +172,7 @@ class CommandDialog(tk.Toplevel):
         self.details.configure(state="disabled")
         self.fields_frame = ttk.LabelFrame(self, text="Adjustable operands")
         self.fields_frame.pack(fill="x", padx=8, pady=4)
-        field_canvas = tk.Canvas(self.fields_frame, height=150, highlightthickness=0)
+        self.field_canvas = field_canvas = tk.Canvas(self.fields_frame, height=150, highlightthickness=0)
         scrollbar = ttk.Scrollbar(self.fields_frame, orient="vertical", command=field_canvas.yview)
         field_canvas.configure(yscrollcommand=scrollbar.set)
         scrollbar.pack(side="right", fill="y")
@@ -181,6 +181,8 @@ class CommandDialog(tk.Toplevel):
         field_canvas.create_window((0, 0), window=self.field_contents, anchor="nw")
         self.field_contents.bind("<Configure>", lambda _: field_canvas.configure(
             scrollregion=field_canvas.bbox("all")))
+        bind_form_scroll(field_canvas, field_canvas)
+        bind_form_scroll(field_canvas, self.field_contents)
         self.variables = {}
         self.choice_notes = tk.StringVar()
         ttk.Label(self, textvariable=self.choice_notes, wraplength=800).pack(anchor="w", padx=8)
@@ -217,7 +219,9 @@ class CommandDialog(tk.Toplevel):
                       if fields else "Read-only: unsupported layout, opcode, or operands."))
         self.app.set_text(self.details, details)
         for row, field in enumerate(fields):
-            ttk.Label(self.field_contents, text=field.name).grid(row=row, column=0, sticky="w", padx=4)
+            label = ttk.Label(self.field_contents, text=field.name)
+            label.grid(row=row, column=0, sticky="w", padx=4)
+            bind_form_scroll(self.field_canvas, label)
             value = field.read(packet)
             var = tk.StringVar(value=str(value))
             if field.choices:
@@ -225,8 +229,8 @@ class CommandDialog(tk.Toplevel):
                 if value not in options.values():
                     options[f"{value}: Original (preserved)"] = value
                 var.set(next(label for label, number in options.items() if number == value))
-                ttk.Combobox(self.field_contents, textvariable=var, values=tuple(options),
-                             state="readonly", width=32).grid(row=row, column=1, sticky="w")
+                control = ttk.Combobox(self.field_contents, textvariable=var, values=tuple(options),
+                                       state="readonly", width=32)
             elif field.reference:
                 try:
                     if field.reference == "events":
@@ -235,18 +239,21 @@ class CommandDialog(tk.Toplevel):
                         options = self.map_choices
                     else:
                         options = named_choices(self.app, field.reference, field.minimum, field.maximum)
+                    if field.reference == "characters" and field.minimum == -1:
+                        options = {"-1: Empty": -1, **options}
                     var.set(next((label for label, number in options.items() if number == value), str(value)))
-                    ttk.Combobox(self.field_contents, textvariable=var, values=tuple(options),
-                                 width=32).grid(row=row, column=1, sticky="w")
+                    control = ttk.Combobox(self.field_contents, textvariable=var, values=tuple(options), width=32)
                 except (OSError, ValueError, KeyError, IndexError) as exc:
                     options = None
                     self.choice_notes.set(f"Names unavailable for {field.reference}: {exc}. Enter an ID.")
-                    ttk.Spinbox(self.field_contents, textvariable=var, from_=field.minimum, to=field.maximum,
-                                width=12).grid(row=row, column=1, sticky="w")
+                    control = ttk.Spinbox(self.field_contents, textvariable=var,
+                                          from_=field.minimum, to=field.maximum, width=12)
             else:
                 options = None
-                ttk.Spinbox(self.field_contents, textvariable=var, from_=field.minimum, to=field.maximum,
-                            width=12).grid(row=row, column=1, sticky="w")
+                control = ttk.Spinbox(self.field_contents, textvariable=var,
+                                      from_=field.minimum, to=field.maximum, width=12)
+            control.grid(row=row, column=1, sticky="w")
+            bind_form_scroll(self.field_canvas, control, focus=True)
             self.variables[field.name] = (var, options)
         self.apply_button.configure(state="normal" if fields else "disabled")
 

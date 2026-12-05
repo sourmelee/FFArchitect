@@ -48,6 +48,7 @@ class App(tk.Tk):
         self.slot = tk.StringVar(value="0")
         self.selected_tile = 1
         self.tile_number = tk.StringVar(value="1")
+        self.tile_tool = tk.StringVar(value="Pencil")
         self.undo_stack = []
         self.redo_stack = []
         self.saved_edits = {}
@@ -164,6 +165,11 @@ class App(tk.Tk):
         ttk.Label(tile_controls, text="Tile ID").pack(side="left")
         ttk.Spinbox(tile_controls, textvariable=self.tile_number, from_=0, to=255, width=5).pack(side="left", padx=4)
         ttk.Button(tile_controls, text="Select tile", command=self.select_tile_number).pack(side="left")
+        tools = ttk.LabelFrame(palette, text="Map tool")
+        tools.pack(fill="x", pady=4)
+        ttk.Radiobutton(tools, text="Pencil", variable=self.tile_tool, value="Pencil").pack(side="left", padx=4)
+        ttk.Radiobutton(tools, text="Fill connected area", variable=self.tile_tool, value="Fill").pack(side="left", padx=4)
+        ttk.Label(palette, text="Left-click to use the tool; right-click to pick a tile.", wraplength=320).pack(anchor="w")
         self.palette_canvas = tk.Canvas(palette, width=256, height=256, background="#111")
         self.palette_canvas.pack(anchor="nw")
         self.palette_canvas.bind("<Button-1>", self.choose_tile)
@@ -499,7 +505,10 @@ class App(tk.Tk):
 
     def canvas_click(self, event):
         if self.tabs.select() == str(self.palette_tab):
-            self.paint(event)
+            if self.tile_tool.get() == "Fill":
+                self.fill(event)
+            else:
+                self.paint(event)
         elif self.tabs.select() == str(self.event_tab) and self.current:
             x, y = self.coords(event)
             for index in reversed(range(len(self.events))):
@@ -513,7 +522,7 @@ class App(tk.Tk):
             self.status.set("No event rectangle at this tile; select an event from the list.")
 
     def canvas_drag(self, event):
-        if self.tabs.select() == str(self.palette_tab):
+        if self.tabs.select() == str(self.palette_tab) and self.tile_tool.get() == "Pencil":
             self.paint(event)
 
     def canvas_pick(self, event):
@@ -550,6 +559,9 @@ class App(tk.Tk):
         try:
             if kind == "tile":
                 self.project.paint(key, *location, value)
+            elif kind == "fill":
+                self.project.paint_many(key, location[0],
+                                        ((x, y, before if reverse else after) for x, y, before, after in old))
             elif kind == "event":
                 self.project.move_event(key, location[0], *value)
             else:
@@ -574,6 +586,19 @@ class App(tk.Tk):
     def redo(self):
         self.apply_history(self.redo_stack, self.undo_stack, False)
 
+    def selected_word(self):
+        slot = int(self.slot.get())
+        tile = (slot << 8) | self.selected_tile
+        if tile:
+            sheet = self.render_sheets.get(slot)
+            if sheet is None:
+                raise ValueError(f"Map has no tileset in slot {slot}")
+            atlas, size = sheet
+            cols = atlas.width // size
+            if (self.selected_tile // cols + 1) * size > atlas.height:
+                raise ValueError("Selected tile is outside the tileset image")
+        return tile
+
     def paint(self, event):
         if not self.current or not self.layer.get():
             return
@@ -581,16 +606,7 @@ class App(tk.Tk):
         if not (0 <= x < self.current.info["w"] and 0 <= y < self.current.info["h"]):
             return
         try:
-            slot = int(self.slot.get())
-            tile = (slot << 8) | self.selected_tile
-            if tile:
-                sheet = self.render_sheets.get(slot)
-                if sheet is None:
-                    raise ValueError(f"Map has no tileset in slot {slot}")
-                atlas, size = sheet
-                cols = atlas.width // size
-                if (self.selected_tile // cols + 1) * size > atlas.height:
-                    raise ValueError("Selected tile is outside the tileset image")
+            tile = self.selected_word()
             layer = int(self.layer.get())
             old = self.project.effective_tile(self.current, layer, x, y)
             if old == tile:
@@ -600,6 +616,25 @@ class App(tk.Tk):
             self.redraw_cell(x, y)
             self.status.set(f"Edited {self.current.ref.key} layer {self.layer.get()} at {x},{y}")
         except (OSError, ValueError) as exc:
+            self.error(exc)
+
+    def fill(self, event):
+        if not self.current or not self.layer.get():
+            return
+        x, y = self.coords(event)
+        if not (0 <= x < self.current.info["w"] and 0 <= y < self.current.info["h"]):
+            return
+        try:
+            layer = int(self.layer.get())
+            changes = self.project.fill(self.current.ref.key, layer, x, y, self.selected_word(),
+                                        expected_hash=digest(self.current.raw))
+            if not changes:
+                self.status.set("Fill made no changes.")
+                return
+            self.remember(("fill", self.current.ref.key, (layer,), changes, None))
+            self.render_map()
+            self.status.set(f"Filled {len(changes)} tiles on {self.current.ref.key}, layer {layer}")
+        except (OSError, ValueError, KeyError) as exc:
             self.error(exc)
 
     def pick(self, event):

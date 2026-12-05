@@ -4,6 +4,18 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-05
+
+### Added
+
+- Add a connected-area fill tool for the selected map layer, with one-step
+  undo and redo for the whole fill.
+
+### Changed
+
+- Validate and apply batches of tile edits atomically, and load saved tile
+  edits in batches for practical large-fill round trips.
+
 ## [0.1.2] - 2026-12-05
 
 ### Added

@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.2** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.3** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -13,6 +13,10 @@ asset copies in the repository.
 
 Current functionality and user instructions are in [README.md](README.md).
 Existing tile cells, event X/Y positions and start triggers can be edited.
+The map tool offers a pencil and a four-neighbor fill of the selected layer,
+matching the full tile word including sheet slot. Fill is one undoable action;
+batch tile validation happens before changes are stored. Project loading
+batches tile edits per layer, avoiding repeated map reads for large fills.
 The Events tab selects event rectangles without painting; the rectangle and
 stored actor offset move together. Named triggers distinguish call-only 0,
 select 1, hit triggers 2/3, automatic 4, parallel 5 and rectangle triggers
@@ -20,7 +24,7 @@ select 1, hit triggers 2/3, automatic 4, parallel 5 and rectangle triggers
 `docs/formats/events.md` **Boot conditions** table supersedes
 its older summary near the top. Scripts, appearance conditions, event counts
 and databases remain read-only. Undo/redo is limited to the last 100
-individual edits in a session. The FFSeraph map explorer is event-free.
+actions in a session. The FFSeraph map explorer is event-free.
 Projects pin edited map chunks and indexes by hash; builds copy the input,
 refuse existing destinations and read back changed chunks. These checks do
 not prove Android retail compatibility.
@@ -39,8 +43,13 @@ story behavior and are not rewritten in scripts.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -v`: 19 synthetic model/GUI tests
+- `python -m unittest discover -s tests -v`: 24 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
+- A synthetic 10,000-tile fill, save, reopen and copied build completed
+  successfully. On the local Android extract, map `0:0:501` was filled through
+  the GUI (three tiles), undone/redone, saved, reopened and built. The copied
+  map matched the expected tile-byte changes and the source remained unchanged.
+  Fill behavior was not tested on an Android device.
 - A local Android extract supplied 1,679 map contexts. A map tile edit was
   saved, reopened, built to a copy and rendered in FFSeraph; before/after
   snapshots differed at the edited tile. This is not a retail-device test.

@@ -175,13 +175,9 @@ class Project:
             self.edits.pop(key, None)
 
     def paint(self, key: str, layer: int, x: int, y: int, tile: int) -> None:
-        if type(tile) is not int or not (0 <= tile <= 0x1ff):
-            raise ValueError("Tile must use sheet slot 0 or 1 and a byte-sized tile ID")
         m = self.map(key)
-        slot = tile >> 8
-        if tile and m.info[f"mc_id_slot{slot}"] < 0:
-            raise ValueError(f"Map has no tileset in slot {slot}")
         original = m.tile(layer, x, y)
+        self._validate_tile(m, tile, original)
         edit = self._checked_edit(m)
         cell = f"{layer}:{x}:{y}"
         if tile == original:
@@ -189,6 +185,70 @@ class Project:
         else:
             edit["cells"][cell] = tile
         self._store_edit(key, edit)
+
+    @staticmethod
+    def _validate_tile(m: MapData, tile: int, original: int) -> None:
+        if type(tile) is not int or (not 0 <= tile <= 0x1ff and tile != original):
+            raise ValueError("Tile must use sheet slot 0 or 1 and a byte-sized tile ID")
+        if tile == original:
+            return
+        slot = tile >> 8
+        if tile and m.info[f"mc_id_slot{slot}"] < 0:
+            raise ValueError(f"Map has no tileset in slot {slot}")
+
+    def _paint_many(self, m: MapData, layer: int, changes) -> list[tuple[int, int, int, int]]:
+        edit = self._checked_edit(m)
+        cells = edit["cells"].copy()
+        applied = []
+        seen = set()
+        for x, y, tile in changes:
+            if (x, y) in seen:
+                raise ValueError("Duplicate tile coordinate in batch")
+            seen.add((x, y))
+            original = m.tile(layer, x, y)
+            self._validate_tile(m, tile, original)
+            cell = f"{layer}:{x}:{y}"
+            old = cells.get(cell, original)
+            if old == tile:
+                continue
+            if tile == original:
+                cells.pop(cell, None)
+            else:
+                cells[cell] = tile
+            applied.append((x, y, old, tile))
+        if applied:
+            self._store_edit(m.ref.key, {**edit, "cells": cells})
+        return applied
+
+    def paint_many(self, key: str, layer: int, changes) -> list[tuple[int, int, int, int]]:
+        return self._paint_many(self.map(key), layer, changes)
+
+    def fill(self, key: str, layer: int, x: int, y: int, tile: int,
+             expected_hash: str | None = None) -> list[tuple[int, int, int, int]]:
+        m = self.map(key)
+        if expected_hash is not None and digest(m.raw) != expected_hash:
+            raise ValueError("Source map changed since it was opened; select it again")
+        edit = self._checked_edit(m)
+        width, height = m.info["w"], m.info["h"]
+        target = edit["cells"].get(f"{layer}:{x}:{y}", m.tile(layer, x, y))
+        self._validate_tile(m, tile, m.tile(layer, x, y))
+        if target == tile:
+            return []
+        seen = bytearray(width * height)
+        pending = [(x, y)]
+        seen[y * width + x] = 1
+        changes = []
+        while pending:
+            cx, cy = pending.pop()
+            word = edit["cells"].get(f"{layer}:{cx}:{cy}", m.tile(layer, cx, cy))
+            if word != target:
+                continue
+            changes.append((cx, cy, tile))
+            for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
+                if 0 <= nx < width and 0 <= ny < height and not seen[ny * width + nx]:
+                    seen[ny * width + nx] = 1
+                    pending.append((nx, ny))
+        return self._paint_many(m, layer, changes)
 
     def set_trigger(self, key: str, event_index: int, trigger: int) -> None:
         if type(event_index) is not int or type(trigger) is not int:
@@ -287,11 +347,14 @@ class Project:
             m = project.map(key)
             if edit.get("chunk_hash") != digest(m.raw) or edit.get("index_hash") != m.ref.index_hash:
                 raise ValueError(f"Source map or index changed: {key}")
+            layers = {}
             for cell, tile in edit["cells"].items():
                 if not isinstance(cell, str) or not re.fullmatch(r"\d+:\d+:\d+", cell):
                     raise ValueError(f"Invalid cell {cell}")
                 layer, x, y = map(int, cell.split(":"))
-                project.paint(key, layer, x, y, tile)
+                layers.setdefault(layer, []).append((x, y, tile))
+            for layer, changes in layers.items():
+                project._paint_many(m, layer, changes)
             events = edit.get("events", {})
             if not isinstance(events, dict) or (data["version"] == 1 and events):
                 raise ValueError(f"Invalid event edits for {key}")

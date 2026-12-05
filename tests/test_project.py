@@ -20,16 +20,16 @@ from ffarchitect.gui import App
 from ffarchitect.project import Project, event_offsets
 
 
-def fixture(root: Path):
+def fixture(root: Path, width=2, height=2, tile_words=(1, 2, 3, 4), second_slot=False):
     root.mkdir()
     header = bytearray(22)
-    header[4:6] = (2).to_bytes(2, "big")
-    header[6:8] = (2).to_bytes(2, "big")
+    header[4:6] = width.to_bytes(2, "big")
+    header[6:8] = height.to_bytes(2, "big")
     header[21] = 1
     layer = bytes([1, 0, 0, 0, 0, 0, 0])
-    cells = bytes([1, 0, 2, 0, 3, 0, 4, 0])
+    cells = b"".join(tile.to_bytes(2, "little") for tile in tile_words)
     spawn = bytes(6)
-    slots = bytes([1, 0, 255, 0])
+    slots = bytes([1, 0, 2 if second_slot else 255, 0])
     tail = bytes(15)
     event_header = bytearray(63)
     event_header[1] = 9
@@ -242,6 +242,53 @@ class ProjectTests(unittest.TestCase):
             self.project.set_trigger("0:0:7", 0, 2)
         self.project.set_trigger("0:0:7", 0, 4)
 
+    def test_fill_connected_effective_tiles_save_and_build(self):
+        source = self.root / "larger"
+        original = fixture(source, 4, 3, (1, 1, 2, 1, 1, 2, 2, 1, 2, 2, 1, 1))
+        project = Project(source)
+        key = "0:0:7"
+        project.paint(key, 0, 1, 1, 1)
+        changes = project.fill(key, 0, 0, 0, 7)
+        self.assertEqual({(x, y) for x, y, _, _ in changes}, {(0, 0), (1, 0), (0, 1), (1, 1)})
+        self.assertTrue(all(old == 1 and new == 7 for _, _, old, new in changes))
+        self.assertEqual(project.fill(key, 0, 0, 0, 7), [])
+        saved = self.root / "fill.ffarchitect"
+        project.save(saved)
+        restored = Project.load(saved)
+        output = self.root / "filled"
+        restored.build(output)
+        m = project.map(key)
+        expected = bytearray(original)
+        for x, y, _, _ in changes:
+            pos = m.cell_offset(0, x, y)
+            expected[pos:pos + 2] = b"\x07\x00"
+        self.assertEqual((output / "mpk0_0.dat").read_bytes(), expected)
+        self.assertEqual((source / "mpk0_0.dat").read_bytes(), original)
+        self.assertEqual(restored.effective_tile(restored.map(key), 0, 3, 0), 1)
+
+    def test_batch_is_atomic_on_invalid_coordinate_and_tile(self):
+        key = "0:0:7"
+        self.project.paint(key, 0, 0, 0, 5)
+        before = json.dumps(self.project.edits, sort_keys=True)
+        for changes in ([(1, 0, 7), (2, 0, 7)], [(1, 0, 7), (0, 1, 0x101)],
+                        [(1, 0, 7), (1, 0, 8)]):
+            with self.assertRaises(ValueError):
+                self.project.paint_many(key, 0, changes)
+            self.assertEqual(json.dumps(self.project.edits, sort_keys=True), before)
+        with self.assertRaisesRegex(ValueError, "outside"):
+            self.project.fill(key, 0, 2, 0, 7)
+        self.assertEqual(json.dumps(self.project.edits, sort_keys=True), before)
+
+    def test_fill_matches_full_tile_word_and_not_diagonal_neighbors(self):
+        source = self.root / "two-slots"
+        fixture(source, tile_words=(1, 0x101, 0x101, 1), second_slot=True)
+        project = Project(source)
+        changes = project.fill("0:0:7", 0, 0, 0, 5)
+        self.assertEqual(changes, [(0, 0, 1, 5)])
+        m = project.map("0:0:7")
+        self.assertEqual(project.effective_tile(m, 0, 1, 0), 0x101)
+        self.assertEqual(project.effective_tile(m, 0, 1, 1), 1)
+
 
 class EditorTests(unittest.TestCase):
     def setUp(self):
@@ -348,6 +395,42 @@ class EditorTests(unittest.TestCase):
         self.assertEqual((app.layer.get(), app.cursor.get()), ("", ""))
         self.assertFalse(app.palette_canvas.find_all())
         error.assert_called_once()
+
+    def test_fill_is_one_undoable_action_and_does_not_drag(self):
+        app = self.app
+        app.project.paint("0:0:7", 0, 1, 0, 1)
+        app.project.paint("0:0:7", 0, 0, 1, 1)
+        app.render_map()
+        app.tile_tool.set("Fill")
+        app.selected_tile = 7
+        app.canvas_click(SimpleNamespace(x=1, y=1))
+        m = app.current
+        self.assertEqual([app.project.effective_tile(m, 0, x, y)
+                          for x, y in ((0, 0), (1, 0), (0, 1), (1, 1))], [7, 7, 7, 4])
+        self.assertEqual(len(app.undo_stack), 1)
+        app.canvas_drag(SimpleNamespace(x=20, y=20))
+        self.assertEqual(app.project.effective_tile(m, 0, 1, 1), 4)
+        app.undo()
+        self.assertEqual([app.project.effective_tile(m, 0, x, y)
+                          for x, y in ((0, 0), (1, 0), (0, 1), (1, 1))], [1, 1, 1, 4])
+        app.redo()
+        self.assertEqual(app.project.effective_tile(m, 0, 1, 0), 7)
+        self.assertEqual(app.project.effective_tile(m, 0, 1, 1), 4)
+        self.assertEqual(len(app.undo_stack), 1)
+
+    def test_fill_rejects_source_changed_since_map_was_opened(self):
+        app = self.app
+        pack = self.source / "mpk0_0.dat"
+        changed = bytearray(pack.read_bytes())
+        changed[app.current.cell_offset(0, 0, 0)] = 9
+        pack.write_bytes(changed)
+        app.tile_tool.set("Fill")
+        app.selected_tile = 7
+        with patch.object(app, "error") as error:
+            app.canvas_click(SimpleNamespace(x=1, y=1))
+        self.assertIn("changed since it was opened", str(error.call_args.args[0]))
+        self.assertEqual(app.project.edits, {})
+        self.assertEqual(app.undo_stack, [])
 
 
 if __name__ == "__main__":

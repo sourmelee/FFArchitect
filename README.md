@@ -3,12 +3,12 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.2**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.3**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 ## Prototype scope
 
 - Browse indexed Android map contexts by `story bank:pack:map`, view both
-  tileset slots, select a layer and paint existing tile cells.
+  tileset slots, select a layer and paint or fill existing tile cells.
 - Inspect and move existing field events and change their start triggers.
   Inspect character, job, item, magic, ability, command and monster records
   **read-only**.
@@ -41,7 +41,10 @@ python architect.py
    `mpkh*.dat`, `mpk*.dat` and decoded `mc*.png` or raw image `.dat` files.
 2. Select a map, a populated layer, a sheet slot and a tile. In the **Tiles**
    tab, click the palette or enter a tile ID and choose **Select tile**.
-   Left-click or drag on the map to paint; right-click to pick. Slot 0,
+   Choose **Pencil** and left-click or drag to paint, or choose **Fill connected
+   area** and click to replace the connected matching tiles on the selected
+   layer. Matching includes the sheet slot; diagonals alone do not connect.
+   One Undo reverses an entire fill. Right-click to pick a tile. Slot 0,
    tile 0 clears a cell. Use the tile-size selector to zoom (8, 16 or 32
    pixels), the mouse wheel to scroll vertically, and Shift+wheel to scroll
    horizontally. The status bar shows the tile under the pointer. Larger
@@ -58,8 +61,8 @@ python architect.py
    is displayed and preserved until changed. **Moving an event or changing its
    trigger can change or break story progression**; automatic and parallel events
    can repeat.
-   Undo/Redo operates per tile, event move or trigger change; history is
-   session-only.
+   Undo/Redo operates per pencil tile, entire fill, event move or trigger
+   change; history is session-only.
 4. **Save project** outside the source folder. The project records the local
    source path and hashes, not the original game data. Keep it private if
    its path or your changes are sensitive. Use File > Save project as to

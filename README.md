@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.52**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.53**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Source safety gate:** Existing fixed-field edits and copied builds are enabled
 only when 103 core assets match the OBB documented by FFDeus for the reviewed
@@ -15,6 +15,21 @@ Character database edits additionally require the independently matched
 Details: [compatibility evidence](docs/compatibility.md).
 The editing instructions below apply to this exact matched core profile;
 other sources are inspection-only.
+
+## Experimental dialogue authoring
+
+Open an extracted source and select **Authoring → Experimental dialogue
+authoring**. Select a story bank, create and duplicate new records, edit the
+six language text/speaker pairs, apply text, and undo/redo draft changes.
+Provisional IDs append after the original records. Removing the last new
+record preserves earlier IDs. Save or load private source-bound
+`.ffdialogue` drafts outside the source and repository.
+
+The experimental export writes a standalone new message bank and report
+to a new directory only for the authorized Android core. This is separate
+from ordinary project and OBB builds. Native message limits, runtime bank
+selection, token rendering and execution still require verification.
+Do not replace the original bank.
 
 ## Verification runner
 

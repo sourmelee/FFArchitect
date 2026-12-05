@@ -11,3 +11,6 @@ __pycache__/
 *.sp
 *.jar
 *.ffsave
+
+*.ffdialogue
+*.ffarchitect-verification.json

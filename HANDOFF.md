@@ -1,8 +1,18 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.52** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.53** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
+
+v0.1.53 repairs the v0.1.52 preflight import failure and adds an independent
+experimental dialogue authoring GUI. The source-bound draft model allocates
+append-only provisional IDs, validates all twelve slots, supports duplication
+and bounded undo/redo, and saves private draft documents. Export is deliberately
+restricted to a standalone structurally checked bank from the authorized
+source, outside normal project and OBB builds. No local original-engine
+execution is claimed. Next: verify a newly allocated message through FFDeus
+before authorizing structural project integration, and continue safe event
+authoring foundations.
 
 v0.1.52 adds setup checks and reusable private path profiles. These checks
 are prerequisites only; the correct prepared save state, usable runtime and

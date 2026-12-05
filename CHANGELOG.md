@@ -4,6 +4,18 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.53] - 2026-12-05
+
+### Fixed
+
+- Repair the verification preflight syntax regression in v0.1.52.
+
+### Added
+
+- Add a separate experimental dialogue authoring workspace with six language pairs, append-only provisional IDs, duplication, undo/redo, and private source-bound drafts.
+- Export a structurally checked standalone experimental message bank and scoped report without enabling production structural builds.
+- Add model and GUI regression tests.
+
 ## [0.1.52] - 2026-12-05
 
 ### Added

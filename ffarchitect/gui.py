@@ -870,6 +870,7 @@ class App(tk.Tk):
         self.command_windows = []
         self.property_windows = []
         self.verification_window = None
+        self.dialogue_window = None
         self.show_event_sprites = tk.BooleanVar(value=True)
         self.event_photos = []
         self.event_sprite_note = tk.StringVar(value="")
@@ -899,6 +900,9 @@ class App(tk.Tk):
         verification_menu = tk.Menu(menu, tearoff=False)
         verification_menu.add_command(label="Run FFDeus tile regression...", command=self.open_verification)
         menu.add_cascade(label="Verification", menu=verification_menu)
+        authoring_menu = tk.Menu(menu, tearoff=False)
+        authoring_menu.add_command(label="Experimental dialogue authoring...", command=self.open_dialogue_authoring)
+        menu.add_cascade(label="Authoring", menu=authoring_menu)
         self.config(menu=menu)
         self.bind("<Control-o>", lambda _: self._shortcut(self.open_project))
         self.bind("<Control-s>", lambda _: self._shortcut(self.save_project))
@@ -1093,6 +1097,24 @@ class App(tk.Tk):
             return False
         return not self.dirty or messagebox.askyesno("Unsaved edits", "Discard unsaved project edits?", parent=self)
 
+    def open_dialogue_authoring(self):
+        if self.dialogue_window is not None and self.dialogue_window.winfo_exists():
+            self.dialogue_window.lift()
+            return
+        if self.project is None:
+            self.error(ValueError("Open an extracted source or project first"))
+            return
+        from tkinter import simpledialog
+        from .dialogue_authoring import DialogueDraft
+        from .dialogue_gui import DialogueAuthoring
+        bank = simpledialog.askinteger("Story bank", "Author new dialogue in bank (0–15)",
+                                       minvalue=0, maxvalue=15, parent=self)
+        if bank is not None:
+            try:
+                self.dialogue_window = DialogueAuthoring(self, DialogueDraft(self.project.source, bank))
+            except (OSError, ValueError) as exc:
+                self.error(exc)
+
     def open_verification(self):
         from .verification_gui import VerificationDialog
         if self.verification_window is None or not self.verification_window.winfo_exists():
@@ -1104,6 +1126,9 @@ class App(tk.Tk):
         if (self.verification_window is not None and self.verification_window.winfo_exists()
                 and self.verification_window.busy):
             self.verification_window.close()
+            return
+        if (self.dialogue_window is not None and self.dialogue_window.winfo_exists()
+                and not self.dialogue_window.can_discard()):
             return
         if self.can_discard():
             self.destroy()

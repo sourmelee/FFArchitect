@@ -6,6 +6,7 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- Named local command templates for Wait, Fade screen, Flash screen and Fade music, with exact layout/schema matching, draft-only load, and bounded, locked atomic storage.
 - Fixed-layout event command operand clipboard with project/map scoping, draft-only paste, protected-byte validation and undo/redo integration.
 - Topic-based user and developer documentation, architecture overview, roadmap, and contributor guide.
 

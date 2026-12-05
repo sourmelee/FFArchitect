@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.57**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.58**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Source safety gate:** Existing fixed-field edits and copied builds are enabled
 only when 103 core assets match the OBB documented by FFDeus for the reviewed
@@ -15,6 +15,16 @@ Character database edits additionally require the independently matched
 Details: [compatibility evidence](docs/compatibility.md).
 The editing instructions below apply to this exact matched core profile;
 other sources are inspection-only.
+
+## Grouped map explorer
+
+Switch on **Group by bank / pack** in the map browser or select
+**View → Grouped map explorer**. Expand native source banks and packs,
+then double-click a map or press Enter to open it. Searches and favorites
+filter both list and tree; filtered groups expand automatically. The tree
+uses the same project-local names, full map identities and draft guards as
+the original list. This is native source organization, not a verified
+chapter progression hierarchy. The list remains available.
 
 ## Map overview and layer inspection
 

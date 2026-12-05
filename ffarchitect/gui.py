@@ -28,6 +28,7 @@ from .catalogs import map_label, event_label, formation_choices
 from .annotation_gui import edit_annotation, browse_annotations
 from .themes import apply_theme, THEMES
 from .map_overview import MapOverview
+from .map_tree import MapTree
 from .mask_dialog import open_mask
 from .project import Project, digest, event_offsets
 from .validation import all_map_findings, edited_map_findings, introduced_command_findings, map_findings
@@ -959,6 +960,7 @@ class App(tk.Tk):
         self.hidden_layers = set()
         self.solo_layer = tk.BooleanVar(value=False)
         self.show_overview = tk.BooleanVar(value=True)
+        self.grouped_maps = tk.BooleanVar(value=False)
         self.theme_choice = tk.StringVar(value="Light")
         self.event_x = tk.StringVar()
         self.event_y = tk.StringVar()
@@ -1018,6 +1020,7 @@ class App(tk.Tk):
         view_menu.add_cascade(label="Theme", menu=theme_menu)
         view_menu.add_checkbutton(label="Favorite maps only", variable=self.favorites_only, command=self.fill_maps)
         view_menu.add_checkbutton(label="Map overview", variable=self.show_overview, command=self.toggle_overview)
+        view_menu.add_checkbutton(label="Grouped map explorer", variable=self.grouped_maps, command=self.toggle_map_view)
         view_menu.add_command(label="Names and notes...", command=lambda: browse_annotations(self) if self.project else None)
         menu.add_cascade(label="View", menu=view_menu)
         self.config(menu=menu)
@@ -1066,7 +1069,12 @@ class App(tk.Tk):
         self.forward_button = ttk.Button(map_nav, text="Forward →", command=lambda: self.navigate_history(False))
         self.forward_button.pack(side="left", padx=2)
         self.update_map_history()
-        map_frame = ttk.Frame(left)
+        ttk.Checkbutton(left, text="Group by bank / pack", variable=self.grouped_maps,
+                        command=self.toggle_map_view).pack(anchor="w")
+        self.map_view_container = ttk.Frame(left)
+        self.map_view_container.pack(fill="both", expand=True)
+        map_frame = ttk.Frame(self.map_view_container)
+        self.map_list_frame = map_frame
         map_frame.pack(fill="both", expand=True)
         self.maps = tk.Listbox(map_frame, exportselection=False)
         map_scroll = ttk.Scrollbar(map_frame, orient="vertical", command=self.maps.yview)
@@ -1074,6 +1082,8 @@ class App(tk.Tk):
         map_scroll.pack(side="right", fill="y")
         self.maps.pack(side="left", fill="both", expand=True)
         self.maps.bind("<<ListboxSelect>>", self.select_map)
+        self.map_tree = MapTree(self.map_view_container, self)
+        self.tree_hint = ttk.Label(self.map_view_container, text="Double-click or Enter to open", wraplength=200)
         self.overview = MapOverview(left, self)
         self.overview.pack(side="bottom", fill="x", pady=4)
         controls = ttk.Frame(center)
@@ -1310,6 +1320,7 @@ class App(tk.Tk):
         self.hidden_layers.clear()
         self.solo_layer.set(False)
         self.overview.clear()
+        self.map_tree.reset()
         self.update_map_history()
         self.compatibility_status.set(
             ("Matched Android core — fixed-field editing"
@@ -1406,8 +1417,20 @@ class App(tk.Tk):
             except (OSError, ValueError) as exc:
                 self.error(exc)
 
+    def toggle_map_view(self):
+        if self.grouped_maps.get():
+            self.map_list_frame.pack_forget()
+            self.tree_hint.pack(side="bottom", anchor="w")
+            self.map_tree.pack(fill="both", expand=True)
+            self.map_tree.refresh()
+        else:
+            self.map_tree.pack_forget()
+            self.tree_hint.pack_forget()
+            self.map_list_frame.pack(fill="both", expand=True)
+
     def fill_maps(self):
         self.maps.delete(0, "end")
+        self.map_keys = []
         if self.project:
             term = self.filter.get().casefold().strip()
             self.map_keys = [key for key in self.project.maps
@@ -1422,6 +1445,8 @@ class App(tk.Tk):
                 index = self.map_keys.index(self.current.ref.key)
                 self.maps.selection_set(index)
                 self.maps.see(index)
+        if self.grouped_maps.get():
+            self.map_tree.refresh()
 
     def annotate_map(self):
         if self.current:
@@ -1519,6 +1544,8 @@ class App(tk.Tk):
                 self.map_back = self.map_back[-100:]
                 self.map_forward.clear()
             self.update_map_history()
+            if self.grouped_maps.get():
+                self.map_tree.sync_current()
         except (OSError, ValueError, KeyError, IndexError) as exc:
             self.current = None
             self.events = []
@@ -1542,6 +1569,8 @@ class App(tk.Tk):
             self.trigger_combo.configure(values=())
             self.cursor.set("")
             self.overview.clear()
+            if self.grouped_maps.get():
+                self.map_tree.sync_current()
             self.status.set("Map could not be opened")
             self.error(exc)
 

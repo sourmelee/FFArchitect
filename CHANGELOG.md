@@ -4,6 +4,18 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.58] - 2026-12-05
+
+### Added
+
+- Switchable hierarchical map explorer grouped by native bank and pack, with name-first labels, favorites, search and keyboard opening.
+- Synthetic hierarchy and navigation tests.
+
+### Fixed
+
+- Replace a stale names-first ability selector fixture and bound CI execution; unexpected unmocked dialogs and Tk callback exceptions now fail the hosted test suite.
+- Initialize the FFOracle import path before test discovery, including the annotation tests.
+
 ## [0.1.57] - 2026-12-05
 
 ### Added

@@ -31,3 +31,7 @@ v0.1.56 preserves native part origins in the cropped representative frame. See F
 ## Map view tools
 
 v0.1.57 adds session-only layer visibility, solo inspection, a clickable overview and hidden-layer paint guards. The overview follows the current static tile composite, not event simulation. Map changes reset visibility.
+
+## Grouped explorer
+
+v0.1.58 provides a switchable bank/pack tree based on source metadata, sharing names, search, favorites and map navigation with the original list. Do not equate bank or pack identifiers with chapter progression without evidence. Custom folders and persistent layout are pending.

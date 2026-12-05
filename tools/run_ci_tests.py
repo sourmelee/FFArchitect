@@ -1,5 +1,6 @@
 """Noninteractive GUI regression runner for hosted CI."""
 import faulthandler
+import os
 import sys
 import tkinter as tk
 from tkinter import filedialog, messagebox
@@ -10,6 +11,7 @@ from contextlib import ExitStack
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(os.environ.get('FFORACLE_DIR', ROOT.parent / 'Python')).resolve()))
 
 
 def unexpected(*args, **kwargs):

@@ -1,8 +1,19 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.57** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.58** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
+
+v0.1.58 adds a switchable grouped map explorer (bank → pack → map) sharing
+the existing list's search, favorite filtering and map opening guards.
+Source group names are deliberately not asserted to be chapter names.
+The list remains the default; the tree is optional. No native edits or
+project format changes. Persistent workspace preferences remain pending.
+
+The bounded CI runner completed on Windows and Linux with 179 tests passing
+and one annotation-test module import failure. This increment initializes
+the pinned FFOracle path before discovery and ensures the annotation test
+imports the fixture bootstrap before FFArchitect. Recheck CI for the new head.
 
 CI hardening: correct an obsolete ability selector label in a GUI test and
 run discovery through a noninteractive runner that rejects unexpected modal

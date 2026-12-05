@@ -5,13 +5,13 @@ from unittest.mock import patch
 from types import SimpleNamespace
 import json
 
+from test_project import fixture
 from ffarchitect.annotations import (EMPTY, validate_annotation, load_annotations, entry,
                                       bank_number_choices, command_number_choices)
 from ffarchitect.catalogs import formation_choices, map_label
 from ffarchitect.event_commands import command_fields
 from ffarchitect.project import Project
 from ffarchitect.android_versions import AndroidAssessment, CORE_OPERATIONS
-from test_project import fixture
 
 
 class AnnotationTests(unittest.TestCase):

@@ -1,3 +1,3 @@
 """FFArchitect prototype."""
 
-__version__ = "0.1.44"
+__version__ = "0.1.45"

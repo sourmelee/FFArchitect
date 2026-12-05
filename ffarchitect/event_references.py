@@ -1,5 +1,6 @@
 """Verified local branch operands, without assuming complete control flow."""
 from dataclasses import dataclass
+import hashlib
 
 
 @dataclass(frozen=True)
@@ -68,6 +69,8 @@ def incoming_local_branches(packets: list[bytes] | tuple[bytes, ...], destinatio
 
 def reference_census(project) -> dict:
     """Count selected encoded references without resolving control flow."""
+    from ffd import __version__ as oracle_version
+
     counts = {
         "maps": 0, "events": 0, "packets": 0, "empty_packets": 0,
         "explicit_local_branch_operands": 0,
@@ -75,11 +78,15 @@ def reference_census(project) -> dict:
         "call_direct_event": 0, "call_indirect_event": 0,
         "call_direct_block": 0, "call_indirect_block": 0, "call_unrecognized_layout": 0,
     }
+    fingerprint = hashlib.sha256()
     for key in sorted(project.maps):
         try:
             event_map = project.inspect_event_map(key)
         except (OSError, ValueError, KeyError, IndexError) as exc:
             raise ValueError(f"Cannot inspect map {key}: {exc}") from exc
+        fingerprint.update(key.encode("ascii") + b"\0")
+        fingerprint.update(bytes.fromhex(project.maps[key].index_hash))
+        fingerprint.update(bytes.fromhex(event_map.source_sha256))
         counts["maps"] += 1
         counts["events"] += len(event_map.events)
         for event in event_map.events:
@@ -102,10 +109,14 @@ def reference_census(project) -> dict:
     return {
         "format": "ffarchitect-event-reference-census/1",
         "android_release": project.android.release_id,
+        "fforacle_version": oracle_version,
+        "fforacle_revision": None,
+        "indexed_map_snapshot_sha256": fingerprint.hexdigest(),
         "counts": counts,
         "limitations": [
             "Counts encoded operands, not execution or resolved call targets.",
             "Implicit, unsupported and unknown control flow are not counted.",
+            "The snapshot hash covers indexed map keys, indexes and effective chunks, not the complete release.",
             "This is not a compatibility or relocation-safety assessment.",
         ],
     }

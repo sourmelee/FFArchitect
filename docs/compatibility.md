@@ -125,6 +125,14 @@ FFOracle `ffd/field/dialog_ops.py` `run_dialog_op`). Dynamic calls and implicit
 choice paths demonstrate why merely rewriting explicit branch operands does
 not establish safe structural relocation.
 
+Its `indexed_map_snapshot_sha256` for this collection is
+`8e9c48c9b60cb55148d16a3fe3cd0f6eccfd2a4e0c99d81dfda67c8aa7938504`.
+For each indexed map in lexicographic key order, the digest receives its ASCII
+`group:pack:map` key, a NUL, the 32-byte SHA-256 of its full index, and the
+32-byte SHA-256 of its effective map chunk. It excludes unindexed packs and
+other assets, and is not an Android release fingerprint. The report records
+the FFOracle version; its revision remains explicitly unknown.
+
 Synthetic tests exercise diagnostics, source-bound project restoration,
 unchanged bytes, isolated builds and GUI warning confirmation. Build byte
 readback is structural verification, not original Android or FFSeraph gameplay.

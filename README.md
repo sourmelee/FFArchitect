@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.44**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.45**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Inspection-only safety gate:** No Android release or extracted asset layout
 has yet been verified by the new version adapter. Opening folders and existing
@@ -92,8 +92,9 @@ For a read-only, aggregate event-reference report without starting the GUI:
 python architect.py --reference-census "path\to\extracted-assets"
 ```
 
-The JSON counts selected encoded branch and call operands, not execution,
-complete control flow, release compatibility or relocation safety.
+The JSON identifies the indexed map snapshot and FFOracle version and counts
+selected encoded branch and call operands, not execution, complete control
+flow, release compatibility or relocation safety.
 
 1. Select **Open folder** and choose an extracted Android folder containing
    `mpkh*.dat`, `mpk*.dat` and decoded `mc*.png` or raw image `.dat` files.

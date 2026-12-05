@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.45] - 2026-12-05
+
+### Added
+
+- Identify the indexed map snapshot and FFOracle version in event-reference
+  census reports.
+
 ## [0.1.44] - 2026-12-05
 
 ### Added

@@ -996,7 +996,15 @@ class ProjectTests(unittest.TestCase):
                           counts["call_unrecognized_layout"]), (1, 1, 1, 1, 1))
         result = subprocess.run([sys.executable, str(ROOT / "architect.py"), "--reference-census", str(source)],
                                 cwd=ROOT, capture_output=True, text=True, check=True)
-        self.assertEqual(json.loads(result.stdout)["counts"], counts)
+        cli_report = json.loads(result.stdout)
+        self.assertEqual(cli_report["counts"], counts)
+        self.assertEqual(cli_report["indexed_map_snapshot_sha256"], report["indexed_map_snapshot_sha256"])
+        self.assertEqual(len(cli_report["indexed_map_snapshot_sha256"]), 64)
+        data = bytearray((source / "mpk0_0.dat").read_bytes())
+        data[project.map("0:0:7").cell_offset(0, 0, 0)] = 9
+        (source / "mpk0_0.dat").write_bytes(data)
+        self.assertNotEqual(reference_census(project)["indexed_map_snapshot_sha256"],
+                            report["indexed_map_snapshot_sha256"])
         (source / "mpk0_0.dat").write_bytes(b"short")
         with self.assertRaisesRegex(ValueError, "Cannot inspect map 0:0:7"):
             reference_census(project)

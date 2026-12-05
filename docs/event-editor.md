@@ -160,6 +160,32 @@ the original event. IDs are not remapped. Existing source checks, warnings,
 write authorization and undo/redo remain active. Switching projects clears
 the clipboard.
 
+## Reusable command templates
+
+Use **Save template...** in an event command window to name and categorize
+the selected applied command. The first release supports Wait, Fade screen,
+Flash screen and Fade music. Select an existing compatible command and use
+**Load template...** to search the matching presets. Review or adjust the
+populated draft and choose **Apply command edit** to commit it through the
+normal write gate, diagnostics and undo history. Use **Delete template...**
+to remove a local preset without altering the current draft or native data.
+
+Templates are stored in the local `command-templates.json` beside workspace
+preferences, outside the asset folder and editor checkout. The bounded
+library stores a name/category, opcode, protected-layout/schema fingerprint
+and verified numeric operands, not raw packets, game assets or project
+paths. It supports up to 128 presets and 256 KiB. Writes use atomic
+replacement, a stale-content check and an OS-locked sidecar
+(`command-templates.json.lock`); reopen the library if another writer holds
+the lock. Do not delete the lock sidecar while an editor is running.
+
+Only context-independent timing/effect layouts are enabled. These presets
+may be reused across maps or projects when the exact protected layout and
+schema match. The existing command must already be present; templates
+cannot insert or relocate commands. Reference-bearing commands, legacy
+out-of-range values and unknown layouts are excluded. No IDs are remapped,
+and effect behavior is still subject to runtime state.
+
 ## Graphical transfer destination picker
 
 In an existing direct Transfer to map command, use **Choose transfer

@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.45** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.46** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -134,6 +134,9 @@ skipping and forced equipment changes are adjustable (HIGH, FFOracle
 `ffd/field/flow_ops.py`, `party_data_ops.py`, `dialog_ops.py` and
 `progression_ops.py`). Call choices list map events but allow numeric common
 IDs; neither destination existence nor target block validity is verified.
+Diagnostics warn on indirect call operands outside the nominal bank-2 variable
+range (HIGH, FFOracle `ffd/field/flow_ops.py` `_bank2`); they do not resolve
+the dynamic destination.
 The full-heal selector distinguishes the whole party from an empty slot.
 Appearance conditions expose both flag slots, variable, item, member and timer
 slots of the event header with conservative bounds (HIGH, FFOracle
@@ -225,7 +228,7 @@ not a pack/index writer or permission to resize maps.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -q`: 125 synthetic model/GUI tests
+- `python -m unittest discover -s tests -q`: 126 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - The synthetic GUI suite exercises each event-property dialog's draft guard,
   save/build blocking, cancelled close and stale-project rejection; this does
@@ -238,6 +241,9 @@ not a pack/index writer or permission to resize maps.
 - Synthetic diagnostics cover button-wait bank boundaries, non-writable
   special variables, combined warnings and unchanged build output. A bank-5
   case is checked against FFOracle's scheduler model, not a retail device.
+- Synthetic indirect-call tests cover signed bank-2 boundaries, direct versus
+  indirect operands, and preserved build output; an out-of-bank case is
+  checked against FFOracle's flow model.
 - A simulated failed project switch during message-name decoding leaves the
   original project, compatibility label and main event draft intact.
 - Synthetic reference tests cover duplicate branch operands, unsupported
@@ -270,8 +276,8 @@ not a pack/index writer or permission to resize maps.
 - **Edit → Check all map events** scans applied changes and unedited indexed
   maps for the same selected hazards as the edited-map check. On the local
   1,679-map set it found six preexisting static FFSeraph appearance warnings
-  (one timer, one item and four character-0 cases); a 0.1.41 rescan found no
-  button-wait destination warnings. It does not check drafts,
+  (one timer, one item and four character-0 cases); a 0.1.46 rescan found no
+  button-wait destination or indirect-call bank warnings. It does not check drafts,
   database references or most event behavior; it fails explicitly on an
   uninspectable map. Permitted builds report the same all-map findings against
   the staged source snapshot and applied edits; changed indexes or an

@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.46] - 2026-12-05
+
+### Added
+
+- Warn about indirect event-call operands outside the nominal bank-2 variable
+  range while preserving existing packets.
+
 ## [0.1.45] - 2026-12-05
 
 ### Added

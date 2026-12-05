@@ -54,7 +54,8 @@ selected hazards in edited maps or, through the all-map inspector, every
 indexed map. It distinguishes preexisting
 from introduced issues: nonpositive screen-fade and flash durations; an empty
 button-wait mask or an out-of-bank/non-writable button-wait destination;
-direct literal division or remainder by zero; changed routes containing jump
+indirect call operands outside the nominal bank-2 variable range; direct
+literal division or remainder by zero; changed routes containing jump
 starts; and three FFSeraph appearance discrepancies. The button-wait
 destination warning uses the nominal bank sizes and writable bank-5 indices in
 FFOracle `ffd/field/vm_vars.py` `set_variable` and the packed destination
@@ -62,6 +63,9 @@ decoding in `ffd/field/scheduler.py` `Scheduler.move_wait` (HIGH, ARM-verified
 models). The original does not bounds-check ordinary variable banks; an
 out-of-bank destination can affect other field state rather than being
 categorically rejected.
+The call warning uses the signed bank-2 index and unchecked reads modeled by
+FFOracle `ffd/field/flow_ops.py` `run_flow_op` / `_bank2` (HIGH, ARM-verified
+model). It does not resolve or validate the resulting event or block.
 Indirect values, database references and most event semantics are not
 validated. The all-map inspector includes applied project edits, not open
 drafts, and explicitly fails if an indexed map cannot be inspected. A warning
@@ -152,10 +156,10 @@ behavior remain unverified.
 
 The all-map inspector completed on the same local dataset and reported six
 preexisting FFSeraph appearance discrepancy warnings (one timer, one item and
-four character-0 cases). A 0.1.41 rescan found no button-wait destination
-warnings in these 1,679 maps. These are static findings against the inspected
-FFSeraph revision and reference model, not executed tests or a complete
-compatibility assessment.
+four character-0 cases). A 0.1.46 rescan found no button-wait destination or
+indirect-call bank warnings in these 1,679 maps. These are static findings
+against the inspected FFSeraph revision and reference model, not executed tests
+or a complete compatibility assessment.
 
 The read-only map-pack representation also round-tripped the full index and
 pack bytes of all 70 packs in this same local dataset (1,679 indexed chunks;

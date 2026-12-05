@@ -1037,6 +1037,36 @@ class ProjectTests(unittest.TestCase):
         for packet in (b"", b"\x66", b"\x66\x00\x00\x00\x00\x00", b"\x3f\x00\x00"):
             self.assertIsNone(event_call(packet))
 
+    def test_indirect_call_variable_diagnostics_respect_addressing_modes(self):
+        def packet(mask, event, block):
+            return bytes((0x66, 0, mask)) + struct.pack(">hh", event, block)
+
+        self.assertEqual(command_findings(packet(3, 0, 31)), ())
+        self.assertEqual(command_findings(packet(0, -1, 32)), ())
+        self.assertEqual(command_findings(b"\x66\x00"), ())
+        findings = command_findings(packet(3, -1, 32))
+        self.assertEqual([f.code for f in findings],
+                         ["event.call.event_variable_outside_bank", "event.call.block_variable_outside_bank"])
+        self.assertEqual([f.code for f in introduced_command_findings(packet(0, -1, 32), packet(3, -1, 32))],
+                         [f.code for f in findings])
+        memory = vm_vars.FieldMem()
+        memory.w32(vm_vars.VAR_BASE[2][0] - 4, 17)
+        memory.w32(vm_vars.VAR_BASE[2][0] + 32 * 4, 23)
+        frame = [0] * 20
+        hooks = []
+        flow_ops.run_flow_op(memory, packet(3, -1, 32), frame, hooks, event_index=lambda event: event)
+        self.assertEqual((hooks[0][1], frame[9]), (17, 23))
+        source = self.root / "indirect-call-warning"
+        original = fixture(source, packets=[packet(3, -1, 32)])
+        project = Project(source)
+        observed = all_map_findings(project)
+        self.assertEqual([f["origin"] for f in observed], ["preexisting", "preexisting"])
+        output = self.root / "indirect-call-build"
+        project.build(output)
+        report = json.loads((output / "ffarchitect-compatibility.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["findings"], observed)
+        self.assertEqual((output / "mpk0_0.dat").read_bytes(), original)
+
     def test_expanded_commands_follow_fforacle_models_and_preserve_operands(self):
         memory = vm_vars.FieldMem()
         frame = [0] * 20

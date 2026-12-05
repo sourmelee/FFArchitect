@@ -46,6 +46,22 @@ def command_findings(packet: bytes) -> tuple[Finding, ...]:
                                     "the button result is not stored.",
                                     evidence))
         return tuple(findings)
+    if op == 0x66:
+        from .event_references import event_call
+
+        call = event_call(packet)
+        if call is None:
+            return ()
+        evidence = "FFOracle ffd/field/flow_ops.py, run_flow_op and _bank2; ffd/field/vm_vars.py, VAR_BASE"
+        findings = []
+        for kind, operand in (("event", call.event), ("block", call.start_block)):
+            if operand.indirect and not 0 <= operand.value < 32:
+                findings.append(Finding(
+                    f"event.call.{kind}_variable_outside_bank", "warning",
+                    f"Indirect call {kind} operand uses bank-2 variable {operand.value}, outside its nominal "
+                    "0–31 range; the original does not bounds-check the read and may access unrelated field state.",
+                    evidence))
+        return tuple(findings)
     if (op == 0x03 and len(packet) == 17 and packet[1] in (9, 10)
             and not packet[2] & 0x24 and int.from_bytes(packet[7:9], "big", signed=True) in (4, 5)
             and int.from_bytes(packet[13:17], "big", signed=True) == 0):

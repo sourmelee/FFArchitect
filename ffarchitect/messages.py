@@ -9,7 +9,7 @@ def _digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def message_slots(data):
+def _message_slots_and_end(data):
     if len(data) < 2:
         raise ValueError("Truncated message count")
     count = int.from_bytes(data[:2], "big", signed=True)
@@ -30,7 +30,11 @@ def message_slots(data):
                 english.append((pos, end + 1))
             pos = end + 1
         records.append(tuple(english))
-    return records
+    return records, pos
+
+
+def message_slots(data):
+    return _message_slots_and_end(data)[0]
 
 
 def _text(data, bounds):
@@ -54,6 +58,22 @@ def _encoded(value):
     if len(payload) > 32767:
         raise ValueError("Message exceeds the 32767-byte limit")
     return len(payload).to_bytes(2, "big") + payload + b"\0"
+
+
+def append_story_record(data, slots):
+    """Append twelve language/text/speaker slots; structural evidence only."""
+    records, end = _message_slots_and_end(data)
+    if len(records) >= 32767:
+        raise ValueError("Message count exceeds the signed 16-bit limit")
+    if not isinstance(slots, (tuple, list)) or len(slots) != 12:
+        raise ValueError("A story message requires twelve language slots")
+    encoded = b"".join(_encoded(value) for value in slots)
+    result = (len(records) + 1).to_bytes(2, "big") + data[2:end] + encoded + data[end:]
+    parsed, new_end = _message_slots_and_end(result)
+    if (len(parsed) != len(records) + 1 or parsed[:-1] != records
+            or new_end != end + len(encoded) or result[new_end:] != data[end:]):
+        raise ValueError("Appended message failed structural re-parsing")
+    return len(records), result
 
 
 class MessageEdits:

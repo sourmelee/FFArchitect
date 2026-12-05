@@ -4,6 +4,18 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.50] - 2026-12-05
+
+### Added
+
+- Record isolated FFDeus run provenance, inputs, resource and capture hashes,
+  process outcome and unverified checkpoint expectations.
+- Verify a three-run FFDeus tile checkpoint against replay provenance, OBB
+  build reports and bounded pixel expectations.
+- Provide versioned expectations for the observed map 0:0:1 tile replay.
+- Add an experimental, standalone twelve-slot story-message append serializer;
+  project authoring and runtime compatibility are not yet enabled.
+
 ## [0.1.49] - 2026-12-05
 
 ### Added

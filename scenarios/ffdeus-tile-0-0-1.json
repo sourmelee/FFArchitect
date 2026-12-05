@@ -1,0 +1,33 @@
+{
+  "minimum_changed_pixels": 100,
+  "sample": {
+    "position": [
+      545,
+      270
+    ],
+    "edited_rgb": [
+      0,
+      0,
+      0
+    ]
+  },
+  "format": "ffarchitect.tile-checkpoint/1",
+  "image_size": [
+    960,
+    544
+  ],
+  "allowed_rectangles": [
+    [
+      512,
+      243,
+      584,
+      302
+    ],
+    [
+      840,
+      157,
+      846,
+      163
+    ]
+  ]
+}

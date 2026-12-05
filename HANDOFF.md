@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.49** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.50** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -54,15 +54,24 @@ deploy apps. `map_pack_writer.py` separately provides source-hash-bound,
 different-sized chunk replacement and atomic pair publication, with synthetic
 and local copied-pack checks; it is not connected to project authoring and
 does not prove relocated-event safety. `tile_scenario.py` compares bounded
-local captures but does not authenticate runtime provenance. The proposed
-unified scenario/result framework and automated replay provenance remain open.
+local captures; the separate three-run verifier checks run and build
+provenance before classifying a bounded FFDeus checkpoint. The proposed
+unified four-backend scenario/result framework remains open.
+`messages.append_story_record` is a standalone structural serializer for a
+complete twelve-slot UTF-8 record; it preserves existing IDs and trailing
+bytes. It is not enabled in projects, the GUI or builds, and native tokens,
+memory/resource limits, bank selection and runtime execution remain open.
 The integrated unchanged and edited OBBs each replayed for 1,800 FFDeus frames
 with all 14 scripted snapshots and one load and suspend-save entry. At frames
 1320 and 1550 the bounded comparator passed against the prior original-OBB
 run; source pack and save hashes remained unchanged. This verifies only the
 specified tile experiment, not device compatibility. The full reports and
 captures are private.
-Validation for this milestone: `python -m unittest discover -s tests -q`
+The provenance-bound three-run verifier independently passed both tile
+checkpoints. A separate FFDeus event-position experiment observed a transition
+in the edited run but not the original run; see `docs/compatibility.md` for
+the exact setup and scope. No equivalent FFSeraph or retail-device run exists.
+Validation for the preceding milestone: `python -m unittest discover -s tests -q`
 passed 151 tests on Windows; the existing Linux CI job was not run locally.
 
 Current functionality and user instructions are in [README.md](README.md).

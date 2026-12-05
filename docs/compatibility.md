@@ -184,6 +184,36 @@ does not validate provenance; the replay and hash observations above were
 checked separately. This is FFDeus original-engine evidence for this one
 experiment, not retail-device or complete compatibility evidence.
 
+On 2026-12-05, the provenance-bound three-run verifier repeated that checkpoint
+with the original OBB, unchanged rebuilt OBB and edited rebuilt OBB: frames
+1320 and 1550 passed, each with 4,047 changed pixels inside the permitted
+regions (HIGH for this captured checkpoint). The verifier requires matching
+input, save, bridge and resource hashes and a clean FFDeus revision; it does
+not independently derive the edited map cell from the image.
+
+An independent event-position experiment moved event 20 on map `0:0:1` from
+`(62,88)` to `(66,81)` in an isolated project and rebuilt the OBB. With the
+same copied saves and scripted right-step input, both original and modified
+replays presented 1,700 frames and applied all 16 snapshots; source inputs
+remained unchanged. Manual capture inspection showed the original remaining on
+the field while the modified replay had transitioned to a different scene by
+frame 1400 (HIGH for these observations; the trigger interpretation is MEDIUM).
+This is one FFDeus original-engine observation, not automated semantic
+checkpoint verification, unmodified retail-device evidence, or FFSeraph evidence.
+Full reports, captures and saves remain local.
+
+`messages.append_story_record` is a standalone structural experiment, not an
+authorized project operation. It appends twelve explicitly supplied language
+text/speaker slots, allocates the next ID, and retains existing record bytes
+and trailing data. A local bank-0 in-memory append allocated ID 1069 and
+FFOracle independently read its new English text and speaker (HIGH for that
+structural check). FFOracle `docs/formats/text.md` documents the six language
+pairs; Android `GameClass::ReadStoryMessageData` and `LoadMessageData_UTF8`
+allocate/read using the count. The serializer's signed-16-bit limits are
+encoding bounds, not established native memory limits. Native tokens, safe
+resource limits, bank selection and execution are not verified; no project,
+GUI or OBB authoring path enables new records yet.
+
 `ffarchitect/event_references.py` exposes explicitly encoded signed local block
 destinations for recognized layouts of opcodes 0x3d, 0x3f, 0x40, 0x3b and
 0x3c (HIGH for these operands: FFOracle `ffd/field/vm_vars.py` `script_if`,

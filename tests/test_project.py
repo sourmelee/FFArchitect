@@ -26,7 +26,7 @@ from ffd.services.assets import AssetSource
 from ffd.services.tables import Row
 from PIL import Image
 from ffarchitect.gui import App, AppearanceDialog, CommandDialog, MessageDialog, MovementDialog, SpriteDialog
-from ffarchitect.messages import message_slots
+from ffarchitect.messages import append_story_record, message_slots
 from ffarchitect.appearance import validate_appearance
 from ffarchitect.mask_dialog import MaskDialog
 from ffarchitect.event_commands import WALK, command_fields, update_fields, validate_change
@@ -241,6 +241,28 @@ class ProjectTests(unittest.TestCase):
         self.assertFalse((self.root / "failed-build").exists())
         with self.assertRaises(ValueError):
             message_slots(b"\x00\x01\x00\x02a")
+
+    def test_append_story_record_preserves_existing_records_and_trailing_data(self):
+        source = message_fixture()
+        slots = [f"language slot {i}" for i in range(12)]
+        slots[2:4] = ["A new message é", "A speaker"]
+        ident, result = append_story_record(source, slots)
+        self.assertEqual(ident, 2)
+        self.assertEqual(result[2:len(source) - len(b"trailing")],
+                         source[2:-len(b"trailing")])
+        self.assertTrue(result.endswith(b"trailing"))
+        for index, value in enumerate(slots):
+            self.assertEqual(_read_msg_bank({"msg0.msd": result}, 0, index)[ident], value)
+        self.assertEqual(len(message_slots(result)), 3)
+        for invalid in (slots[:-1], slots[:2] + ["bad\0text"] + slots[3:],
+                        slots[:2] + ["x" * 32768] + slots[3:]):
+            with self.assertRaises(ValueError):
+                append_story_record(source, invalid)
+        with self.assertRaises(ValueError):
+            append_story_record(b"\x00\x01", slots)
+        full = b"\x7f\xff" + b"\x00\x00\x00" * (32767 * 12)
+        with self.assertRaisesRegex(ValueError, "count"):
+            append_story_record(full, slots)
 
     def test_event_appearance_conditions_follow_model_and_preserve_other_bytes(self):
         project = self.project

@@ -33,8 +33,19 @@ error. `--graphics stop` is a diagnostic backend, not a headless OpenGL
 replacement; the reviewed original engine stopped on its first `glViewport`
 call when tested with it.
 
-The adapter records the library, OBB and copied initial-save SHA-256 values,
-checks the report's input hashes and frame budget, and retains the report,
+The adapter records `provenance.json` (`ffarchitect.ffdeus-run/1`) containing
+available repository revisions and dirty state, hashes of the executable,
+interpreter, adapter, probe, OBB, optional original OBB and build manifest,
+replay, bridges, resource files, initial copied saves, execution configuration,
+requested captures, process outcome and optional JSON checkpoint expectations.
+Use `--original-obb`, `--build-manifest`, `--expectations` and `--scenario-id`
+to supply those optional inputs. It rechecks input and original-save hashes
+after a successful run. It records local report, log and capture hashes.
+Revisions may be null when a Git checkout is unavailable; a dirty revision is
+not a complete identity for uncommitted code. A supplied manifest's hash is
+recorded, not independently authenticated by the probe itself.
+
+The adapter checks the report's input hashes and frame budget, and retains the report,
 probe log, saves and optional captures locally. A zero exit or nonzero frame
 count is **not** a verified checkpoint; even an early normal stop can return a
 process result. Review frame counts, report and observations. Keep the whole
@@ -68,8 +79,11 @@ packer and extractor work in memory. The builder does not install an app.
 `architect.py --compare-tile-checkpoint <expectations.json>
 --original-capture <image> --unchanged-capture <image> --edited-capture <image>`
 compares local captures and prints a versioned JSON result. For the documented
-1,800-frame local replay, the following expectations apply to frames 1320
-and 1550 on the observed 960-by-544 render:
+1,800-frame local replay, the expectations in
+`scenarios/ffdeus-tile-0-0-1.json` apply to frames 1320 and 1550 on the
+observed 960-by-544 render. Replay provenance binds the exact expectation-file
+bytes, so all runs must use the same file. Original assets and saves are not
+included:
 
 ```json
 {
@@ -90,6 +104,18 @@ and consequently does not automatically award any evidence classification.
 The caller must independently retain and verify those identities and FFDeus
 reports. Renderer or state differences can invalidate these specific pixel
 expectations even when a different setup is correct.
+
+For three runs recorded by the current probe, `--verify-tile-replays`
+additionally checks matching provenance, the documented executable and
+original OBB fingerprints, a clean identified FFDeus revision, completed
+scripted-clock runs, unchanged input hashes, artifact hashes and FFArchitect
+OBB build-report bindings before applying the pixel comparison. Run
+`python architect.py --help` for the required run, report and frame options.
+It emits `ffarchitect.tile-result/1`, with `pass`, `fail`, or `blocked`
+status; only a pass records `ffdeus_original_engine_verified`. This verifies
+the specified capture checkpoint, not an entire game or the precise semantic
+meaning of every changed pixel. Reports are local records, not signed proof
+against malicious alteration.
 
 ## Scenario and result contract (design only)
 
@@ -141,8 +167,8 @@ observed equivalent checkpoints from the named environments with a documented
 comparison; it does not imply retail-device verification. Labels apply only to
 the recorded test and asset identities, not the whole game.
 
-Only the bounded FFDeus probe and capture comparator are implemented; the
-common four-backend scenario/result contract remains a design. Retail Android and FFLmod need
+Only the bounded FFDeus probe and tile-specific replay verifier are implemented;
+the common four-backend scenario/result contract remains a design. Retail Android and FFLmod need
 authorized, manually controlled device/emulator execution and observation;
 FFSeraph has native gameplay replay and checkpoint facilities, but needs an
 FFArchitect-side adapter and equivalent cross-runtime inputs and initial

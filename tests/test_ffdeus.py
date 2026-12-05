@@ -16,6 +16,9 @@ from ffarchitect.ffdeus import FFDeusError, run_probe
 
 class FFDeusTests(unittest.TestCase):
     def setUp(self):
+        revision = patch("ffarchitect.ffdeus._revision", return_value={"revision": "synthetic", "dirty": False})
+        revision.start()
+        self.addCleanup(revision.stop)
         self.temp = tempfile.TemporaryDirectory(dir=ROOT)
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
@@ -83,6 +86,12 @@ class FFDeusTests(unittest.TestCase):
         self.assertFalse(result.checkpoints_verified)
         self.assertEqual(result.presented_frames, 10)
         self.assertEqual(self.obb.read_bytes(), self.obb.name.encode())
+        provenance = json.loads((result.run_dir / "provenance.json").read_text(encoding="utf-8"))
+        self.assertEqual(provenance["format"], "ffarchitect.ffdeus-run/1")
+        self.assertEqual(provenance["input_sha256"]["obb"], result.archive_sha256)
+        self.assertEqual(provenance["process_outcome"], {"exit_code": 0})
+        self.assertTrue(provenance["post_run_input_integrity"])
+        self.assertEqual(provenance["checkpoint_status"], "not_verified")
 
     def test_initial_save_is_copied_and_identified_without_modifying_source(self):
         source = self.root / "source-saves"
@@ -129,6 +138,34 @@ class FFDeusTests(unittest.TestCase):
         self.assertEqual(command[command.index("--live-status") + 1], str(result.run_dir / "status.json"))
         self.assertEqual(command[command.index("--stop-file") + 1], str(result.run_dir / "stop"))
         self.assertIn("--replay-clock", command)
+
+    def test_records_provenance_and_rejects_changed_inputs(self):
+        (self.resources / "resource.dat").write_bytes(b"resource")
+        source = self.root / "source-saves"
+        source.mkdir()
+        for name in ("ffl.bin", "save.bin"):
+            (source / name).write_bytes(name.encode())
+        expectations = self.root / "expected.json"
+        expectations.write_text('{"checkpoint": "expected"}', encoding="utf-8")
+        manifest = self.root / "manifest.json"
+        manifest.write_text("{}", encoding="utf-8")
+        def execute(command, **kwargs):
+            output = Path(command[command.index("--output") + 1])
+            output.write_text(json.dumps(self.report()), encoding="utf-8")
+            (self.resources / "resource.dat").write_bytes(b"changed")
+            return SimpleNamespace(returncode=0)
+        with patch("ffarchitect.ffdeus.subprocess.run", side_effect=execute):
+            with self.assertRaisesRegex(FFDeusError, "changed"):
+                run_probe(**self.kwargs, control_script=self.script, input_bridge=self.bridge,
+                          initial_save_dir=source, original_obb=self.obb, build_manifest=manifest,
+                          expectations=expectations)
+        provenance = json.loads((self.root / "run" / "provenance.json").read_text(encoding="utf-8"))
+        self.assertFalse(provenance["post_run_input_integrity"])
+        self.assertEqual(provenance["expected_checkpoints"], {"checkpoint": "expected"})
+        self.assertEqual(provenance["input_sha256"]["original_obb"], provenance["input_sha256"]["obb"])
+        self.assertEqual(provenance["initial_saves_sha256"]["save.bin"], hashlib.sha256(b"save.bin").hexdigest())
+        self.assertEqual(provenance["resources_sha256"]["resource.dat"], hashlib.sha256(b"resource").hexdigest())
+        self.assertEqual(provenance["input_sha256"]["input_bridge"], hashlib.sha256(self.bridge.read_bytes()).hexdigest())
 
     def test_invalid_options_are_rejected_before_creation(self):
         cases = [

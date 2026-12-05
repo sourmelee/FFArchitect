@@ -11,6 +11,7 @@ from ffd.services.tables import Row
 from ffd.items.parser import decode_item_body
 from ffd.abilities.parser import decode_magic_body
 from ffd.monsters.parser import decode_monster_body
+from ffd.jobs.parser import decode_job_body
 from ffarchitect.database import DatabaseFieldsDialog
 from ffarchitect.database_edits import DatabaseEdits
 from ffarchitect.database_fields import FIELDS, TABLES, body_offset, field_value, patch_field
@@ -77,6 +78,11 @@ class DatabaseFieldTests(unittest.TestCase):
             ("items", "Strength bonus", -12, decode_item_body, "str_bonus"),
             ("items", "Use magic ID", 42, decode_item_body, "use_magic"),
             ("magic", "Status mask", 0x1234, decode_magic_body, "status_mask"),
+            ("magic", "Timed status mask", 0x80010002, decode_magic_body, "timed_mask"),
+            ("items", "Use flags", 0x8123, decode_item_body, "use_flags"),
+            ("items", "Equipment flags", 0x9041, decode_item_body, "item_flags"),
+            ("items", "Absorbed elements", 0x81, decode_item_body, "elem_absorb"),
+            ("jobs", "Job flags", 0x83, decode_job_body, "job_flags"),
             ("monsters", "Rare drop item ID", 42, decode_monster_body, "drop_rare_item"),
         ):
             index = next(i for i, field in enumerate(FIELDS[table]) if field.label == label)
@@ -275,10 +281,50 @@ class DatabaseFieldTests(unittest.TestCase):
                     picker = MaskDialog(dialog, dialog.values[index], field.bit_labels, 16)
                     picker.flags[6].set(True)
                     picker.apply()
+                    timed = next(i for i, f in enumerate(FIELDS["magic"]) if f.label == "Timed status mask")
+                    dialog.values[timed].set(str(0x80004000))
+                    field = FIELDS["magic"][timed]
+                    picker = MaskDialog(dialog, dialog.values[timed], field.bit_labels, 32)
+                    self.assertNotIn(14, picker.flags)
+                    picker.flags[1].set(True)
+                    picker.apply()
                     dialog.apply()
                     self.assertEqual(app.project.database_values("magic", 1)[index], 0x8040)
+                    self.assertEqual(app.project.database_values("magic", 1)[timed], 0x80004002)
                     app.undo()
                     self.assertEqual(app.project.database_values("magic", 1)[index], 0x8000)
+            finally:
+                app.update_idletasks()
+                app.destroy()
+
+    def test_job_innate_ability_none_and_named_selection(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "source"
+            fixture(source)
+            (source / "boot_data.dat").write_bytes(boot_fixture())
+            try:
+                app = App()
+            except tkinter.TclError as exc:
+                self.skipTest(f"Tk display unavailable: {exc}")
+            try:
+                app.withdraw()
+                app.set_project(Project(source))
+                rows = {"jobs": [Row(1, "Job", body=bytes(126))],
+                        "abilities": [Row(0, "Unused"), Row(5, "Ability")]}
+                with patch.object(app.context, "rows", side_effect=lambda key: rows[key]):
+                    app.open_database()
+                    browser = app.database_window
+                    browser.load("jobs")
+                    browser.views["jobs"]["rows"].selection_set(0)
+                    browser.edit_fields("jobs")
+                    dialog = next(w for w in browser.winfo_children() if isinstance(w, DatabaseFieldsDialog))
+                    index = next(i for i, f in enumerate(FIELDS["jobs"]) if f.label.startswith("Innate ability 1"))
+                    self.assertEqual(dialog.values[index].get(), "0: None")
+                    dialog.values[index].set("5: Ability")
+                    dialog.apply()
+                    self.assertEqual(app.project.database_values("jobs", 1)[index], 5)
+                    app.undo()
+                    self.assertEqual(app.project.database_values("jobs", 1)[index], 0)
             finally:
                 app.update_idletasks()
                 app.destroy()

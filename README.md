@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.18**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.19**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 ## Prototype scope
 
@@ -156,6 +156,10 @@ command values; and monster rewards, drops and model IDs. Scroll the form to
 see all available fields. Related item, job, magic and command IDs offer named
 dropdowns where available; type a numeric ID when the desired record is absent.
 Magic element and status masks also have named **Choose...** controls.
+Item use and equipment flags, elemental properties and status masks, job
+side and progression flags, innate abilities, and magic timed statuses are
+also editable. Named bit pickers preserve unlisted bits; raw numeric fields
+remain available. Changing these values may alter equipment and battle rules.
 Other fields, text, record
 counts and unknown data are not edited. Changes are staged in the project
 and applied only to a new build folder; they can affect game balance or

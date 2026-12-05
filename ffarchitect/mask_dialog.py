@@ -21,6 +21,8 @@ class MaskDialog(tk.Toplevel):
         frame.pack(fill="both", expand=True)
         ttk.Label(frame, text="Unlisted bits are preserved.").grid(row=0, column=0, columnspan=4, sticky="w")
         for i, label in enumerate(labels):
+            if not label:
+                continue
             var = tk.BooleanVar(value=bool(self.original & (1 << i)))
             self.flags[i] = var
             ttk.Checkbutton(frame, text=label, variable=var).grid(row=1 + i // 4, column=i % 4, sticky="w", padx=4)

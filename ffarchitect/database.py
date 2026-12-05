@@ -381,6 +381,9 @@ class DatabaseFieldsDialog(tk.Toplevel):
                         unavailable.append(f"{field.reference}: {exc}")
                     references[cache_key] = None
                 if choices:
+                    if "0 = none" in field.label:
+                        choices = {"0: None": 0, **{label: number for label, number in choices.items()
+                                                   if number != 0}}
                     variable.set(next((label for label, number in choices.items()
                                        if number == values[i]), str(values[i])))
                     control = ttk.Combobox(contents, textvariable=variable, values=tuple(choices), width=28)

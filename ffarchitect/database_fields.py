@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import struct
 from dataclasses import dataclass
-from ffd.constants import ELEMENTS, STATUSES
+from ffd.constants import ELEMENTS, STATUSES, TIMED_STATUSES
 
 
 @dataclass(frozen=True)
@@ -15,7 +15,14 @@ class Field:
     maximum: int = 255
     signed: bool = False
     reference: str = ""
-    bit_labels: tuple[str, ...] = ()
+    bit_labels: tuple[str | None, ...] = ()
+
+
+TIMED_LABELS = tuple(label if i not in (14, 15) else None for i, label in enumerate(TIMED_STATUSES))
+ITEM_USE_FLAGS = ("Usable in field", "Restricted in special field state", "Usable in battle",
+                  "Requires save point", "Consumed on field use", "Field event only", "Throwable")
+ITEM_FLAGS = ("Two-handed", "Supports two-handed grip", "Supports dual wield",
+              "Cannot sell or discard", "Sells for 1 gil", "Ranged weapon", "No counter on use")
 
 
 # Source: FFOracle ffd/{characters,items,jobs,abilities,monsters}/parser.py
@@ -37,6 +44,12 @@ FIELDS = {
         Field("Strength growth (%)", 11), Field("Speed growth (%)", 12),
         Field("Vitality growth (%)", 13), Field("Intelligence growth (%)", 14),
         Field("Mind growth (%)", 15), Field("Base ability slots", 17),
+        Field("Available sides", 0, bit_labels=("Light", "Dark")),
+        Field("Equipment class", 16, maximum=17),
+        Field("Job menu order", 124),
+        Field("Job flags", 125, bit_labels=("Gains AP / job levels", "Listed in job menu")),
+        *(Field(f"Innate ability {i + 1} (0 = none)", 18 + i, maximum=127, reference="abilities")
+          for i in range(6)),
     ),
     "items": (
         Field("Price", 1, 4, maximum=2147483647),
@@ -49,6 +62,17 @@ FIELDS = {
         Field("Vitality bonus", 38, minimum=-128, maximum=127, signed=True),
         Field("Intelligence bonus", 39, minimum=-128, maximum=127, signed=True),
         Field("Mind bonus", 40, minimum=-128, maximum=127, signed=True),
+        Field("Granted ability ID (0 = none)", 6, maximum=127, reference="abilities"),
+        Field("Field event ID + 1", 7, 2, maximum=65535),
+        Field("Target class ID", 12),
+        Field("Use flags", 13, 2, maximum=65535, bit_labels=ITEM_USE_FLAGS),
+        Field("Equipment flags", 19, 2, maximum=65535, bit_labels=ITEM_FLAGS),
+        Field("Element (weapon / armour weakness)", 21, bit_labels=tuple(ELEMENTS)),
+        Field("Half damage elements", 22, bit_labels=tuple(ELEMENTS)),
+        Field("Null damage elements", 23, bit_labels=tuple(ELEMENTS)),
+        Field("Absorbed elements", 24, bit_labels=tuple(ELEMENTS)),
+        Field("On-hit / immunity status mask", 25, 2, maximum=65535, bit_labels=tuple(STATUSES[:15])),
+        Field("On-hit status chance", 27),
     ),
     "magic": (
         Field("MP cost", 7), Field("Hit", 8), Field("Power", 19),
@@ -57,6 +81,8 @@ FIELDS = {
         Field("Effect mode ID", 16), Field("Formula ID", 18),
         Field("Element mask", 31, bit_labels=tuple(ELEMENTS)),
         Field("Status mask", 33, 2, maximum=65535, bit_labels=tuple(STATUSES[:15])),
+        Field("Timed status mask", 22, 4, maximum=4294967295, bit_labels=TIMED_LABELS),
+        Field("Timed status duration", 26),
     ),
     "abilities": (
         Field("Ability slot cost", 0), Field("Flat stat bonus", 2),

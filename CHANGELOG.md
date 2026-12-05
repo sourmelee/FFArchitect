@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.19] - 2026-12-05
+
+### Added
+
+- Expand job, item and magic database forms with verified progression,
+  equipment, element, status and timed-effect fields and named bit controls.
+
 ## [0.1.18] - 2026-12-05
 
 ### Added

@@ -3,13 +3,15 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.48**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.49**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Source safety gate:** Existing fixed-field edits and copied builds are enabled
 only when 103 core assets match the OBB documented by FFDeus for the reviewed
 Android 1.1.9 environment. Other sources remain inspection-only; existing
 project changes can still be saved. Matching these assets does not verify the
 entire collection, executable, retail behavior or FFSeraph compatibility.
+Character database edits additionally require the independently matched
+`chara_set.dat`; other permitted edits do not depend on that file.
 Details: [compatibility evidence](docs/compatibility.md).
 The editing instructions below apply to this exact matched core profile;
 other sources are inspection-only.
@@ -45,18 +47,21 @@ other sources are inspection-only.
 - Open a built map in FFSeraph's **event-free** `ffseraph_walk` explorer.
 - Run isolated, user-supplied FFDeus probes with scripted input and local
   reports and captures. See [verification](docs/verification.md).
+- Repack the matched original OBB, unchanged or from a saved project, into a
+  new local output directory with independently checked payloads.
 
 This is not yet a full RPG Maker-style editor. Only the command operands and
 database fields described below are editable. Creating, deleting or reordering
 events or commands, editing system text or other languages, variable
-definitions, other database fields, map size, collision attributes, Android OBB packing
-and standalone original games are not supported. Rendering is
+definitions, other database fields, map size, collision attributes, Android
+installation/packaging and standalone original games are not supported. Rendering is
 an approximate static preview; animations, event sprites, terrain, collision,
 camera and special effects are not simulated. Some maps may be unsupported.
 No Android retail compatibility is claimed.
 The core also provides read-only, lossless event-map and map-pack
-representations for structural research. They cannot yet insert, delete,
-reorder or relocate content.
+representations for structural research. A separate experimental API can
+replace a complete map chunk and resize its pack; it is not integrated into
+project editing and does not establish safe event relocation.
 Reference inspection is partial: unsupported layouts and implicit or other
 control flow are not a complete reference graph or a safety check. Event calls
 are not resolved to a local or common event; indirect values require runtime
@@ -99,6 +104,17 @@ python architect.py --reference-census "path\to\extracted-assets"
 The JSON identifies the indexed map snapshot and FFOracle version and counts
 selected encoded branch and call operands, not execution, complete control
 flow, release compatibility or relocation safety.
+
+To repack the exact matched 1.1.9-associated original OBB into a **new**
+directory, optionally applying a saved source-bound project:
+
+```powershell
+python architect.py --build-obb "path\to\original.obb" --source "path\to\extracted-assets" --destination "path\to\new-output" --project "path\to\project.ffarchitect"
+```
+
+Omit `--project` for an unchanged repack. The output contains `main.obb` and
+local reports; it is not an Android installer. Keep them private. See
+[verification](docs/verification.md) for restrictions and checkpoint comparison.
 
 1. Select **Open folder** and choose an extracted Android folder containing
    `mpkh*.dat`, `mpk*.dat` and decoded `mc*.png` or raw image `.dat` files.

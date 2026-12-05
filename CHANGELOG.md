@@ -4,6 +4,26 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.49] - 2026-12-05
+
+### Added
+
+- Rebuild the matched original OBB from a saved project or unchanged payloads,
+  with isolated publication and independent verification of every entry.
+- Add an experimental source-bound variable-size map-chunk replacement API,
+  preserving unrelated chunks, index bytes and trailing data.
+- Compare three local tile replay captures against bounded pixel expectations.
+
+### Fixed
+
+- Require the separately verified `chara_set.dat` fingerprint for character
+  database edits, including edits loaded from existing projects.
+
+### Changed
+
+- Authorize fixed-field operations separately and report their scope without
+  conflating asset identity with runtime compatibility.
+
 ## [0.1.48] - 2026-12-05
 
 ### Added

@@ -33,7 +33,7 @@ from ffarchitect.event_commands import WALK, command_fields, update_fields, vali
 from ffarchitect.graphics import Graphics
 from ffarchitect.project import Project, command_offsets, event_offsets, publish_directory, validate_movement
 from ffarchitect.validation import all_map_findings, command_findings, edited_map_findings, introduced_command_findings
-from ffarchitect.android_versions import AndroidAssessment, assess_android, compare_android_sources
+from ffarchitect.android_versions import AndroidAssessment, assess_android, compare_android_sources, CORE_OPERATIONS, CHARACTER_OPERATION
 from ffarchitect.android_versions import _comparison_files, _core_fingerprint
 from ffarchitect.event_ir import decode_event_map
 from ffarchitect.event_references import event_call, incoming_local_branches, local_branch_references, reference_census
@@ -78,7 +78,8 @@ def message_fixture():
 class ProjectTests(unittest.TestCase):
     def setUp(self):
         verifier = patch("ffarchitect.project.assess_android",
-                         return_value=AndroidAssessment("synthetic-test", True, "Synthetic fixture"))
+                         return_value=AndroidAssessment("synthetic-test", True, "Synthetic fixture",
+                                                        CORE_OPERATIONS | {CHARACTER_OPERATION}))
         verifier.start()
         self.addCleanup(verifier.stop)
         self.temp = tempfile.TemporaryDirectory()
@@ -1654,7 +1655,8 @@ class GraphicsTests(unittest.TestCase):
 class EditorTests(unittest.TestCase):
     def setUp(self):
         verifier = patch("ffarchitect.project.assess_android",
-                         return_value=AndroidAssessment("synthetic-test", True, "Synthetic fixture"))
+                         return_value=AndroidAssessment("synthetic-test", True, "Synthetic fixture",
+                                                        CORE_OPERATIONS | {CHARACTER_OPERATION}))
         verifier.start()
         self.addCleanup(verifier.stop)
         self.temp = tempfile.TemporaryDirectory()

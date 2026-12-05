@@ -40,7 +40,56 @@ count is **not** a verified checkpoint; even an early normal stop can return a
 process result. Review frame counts, report and observations. Keep the whole
 run directory private. FFDeus executes original ARM64 instructions in a
 reconstructed environment; it is not an unmodified retail Android device.
-This wrapper does not rebuild OBBs or execute FFSeraph.
+The probe does not itself rebuild OBBs or execute FFSeraph.
+
+## OBB build
+
+`architect.py --build-obb` accepts only the documented original OBB
+fingerprint and a source folder whose selected core matches that OBB.
+An optional saved project is loaded and built into a private temporary copy;
+the builder validates its generated manifest, source and output hashes,
+checks the complete copied folder for undeclared changes, and substitutes
+only supported changed payloads. Story `.msd` names map to the original
+`.dat` entries without conversion. The original source and archive remain
+untouched.
+
+The FFOracle packer reconstructs the container, while an independent
+range-checked file-table reader verifies every raw output payload, including
+unchanged entries. Unsupported names, duplicate names, compressed entries,
+unknown changed files and mismatches fail closed. The new directory is
+published without replacement and contains `main.obb`, an OBB report and,
+for project builds, the exact source build manifest. The report identifies
+hashes and does **not** claim runtime or device verification. Container bytes
+need not match the original. Memory use is substantial because FFOracle's
+packer and extractor work in memory. The builder does not install an app.
+
+## Bounded tile checkpoint
+
+`architect.py --compare-tile-checkpoint <expectations.json>
+--original-capture <image> --unchanged-capture <image> --edited-capture <image>`
+compares local captures and prints a versioned JSON result. For the documented
+1,800-frame local replay, the following expectations apply to frames 1320
+and 1550 on the observed 960-by-544 render:
+
+```json
+{
+  "format": "ffarchitect.tile-checkpoint/1",
+  "image_size": [960, 544],
+  "allowed_rectangles": [[512, 243, 584, 302], [840, 157, 846, 163]],
+  "minimum_changed_pixels": 100,
+  "sample": {"position": [545, 270], "edited_rgb": [0, 0, 0]}
+}
+```
+
+The original and unchanged captures must match exactly; the edited capture
+must differ only inside the half-open rectangles, change at least the stated
+number of pixels and change the sample to the stated RGB. Exit 0 means these
+pixel checks passed; exit 1 means they failed or could not be evaluated. It
+does not validate the source, OBB, input replay, runtime or save identities,
+and consequently does not automatically award any evidence classification.
+The caller must independently retain and verify those identities and FFDeus
+reports. Renderer or state differences can invalidate these specific pixel
+expectations even when a different setup is correct.
 
 ## Scenario and result contract (design only)
 
@@ -92,7 +141,8 @@ observed equivalent checkpoints from the named environments with a documented
 comparison; it does not imply retail-device verification. Labels apply only to
 the recorded test and asset identities, not the whole game.
 
-Only the bounded FFDeus probe is implemented. Retail Android and FFLmod need
+Only the bounded FFDeus probe and capture comparator are implemented; the
+common four-backend scenario/result contract remains a design. Retail Android and FFLmod need
 authorized, manually controlled device/emulator execution and observation;
 FFSeraph has native gameplay replay and checkpoint facilities, but needs an
 FFArchitect-side adapter and equivalent cross-runtime inputs and initial
@@ -119,9 +169,6 @@ fragments or unverified localization assets. Its installation workflow
 replaces the retail application and needs explicit user action; FFArchitect
 does not perform it. Purchase verification remains the user's responsibility.
 
-FFOracle's `dict_to_obb` can rebuild a raw OBB locally; this is a research
-operation, not an FFArchitect deployment feature. A safe productized workflow
-still needs validated original and changed-file hashes, manifest binding,
-strict output isolation and preservation of all unrelated raw payloads.
 No upstream change is currently required merely to run the tested FFDeus
-probe. Any proposed upstream changes need separate authorization.
+probe or rebuild the matched OBB. Any proposed upstream changes need separate
+authorization.

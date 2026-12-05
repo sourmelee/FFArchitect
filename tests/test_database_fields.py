@@ -19,7 +19,8 @@ from ffarchitect.database_fields import FIELDS, TABLES, body_offset, field_value
 from ffarchitect.gui import App
 from ffarchitect.mask_dialog import MaskDialog
 from ffarchitect.project import Project, command_offsets, event_offsets
-from ffarchitect.android_versions import AndroidAssessment
+from ffarchitect.android_versions import (AndroidAssessment, CORE_OPERATIONS, CHARACTER_OPERATION,
+                                         assess_android, _comparison_files, _core_fingerprint)
 
 
 def boot_fixture():
@@ -49,9 +50,41 @@ def char_fixture():
 class DatabaseFieldTests(unittest.TestCase):
     def setUp(self):
         verifier = patch("ffarchitect.project.assess_android",
-                         return_value=AndroidAssessment("synthetic-test", True, "Synthetic fixture"))
+                         return_value=AndroidAssessment("synthetic-test", True, "Synthetic fixture",
+                                                        CORE_OPERATIONS | {CHARACTER_OPERATION}))
         verifier.start()
         self.addCleanup(verifier.stop)
+
+    def test_character_operation_requires_its_own_fingerprint_even_for_loaded_edits(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "source"
+            fixture(source)
+            chara = source / "chara_set.dat"
+            chara.write_bytes(char_fixture())
+            files = _comparison_files(source)
+            with patch("ffarchitect.android_versions.ANDROID_119_CORE_SHA256", _core_fingerprint(files)), \
+                 patch("ffarchitect.android_versions.ANDROID_119_CORE_COUNT", len(files)), \
+                 patch("ffarchitect.android_versions.ANDROID_119_CHARA_SHA256",
+                       hashlib.sha256(chara.read_bytes()).hexdigest()), \
+                 patch("ffarchitect.project.assess_android", side_effect=assess_android):
+                project = Project(source)
+                self.assertIn(CHARACTER_OPERATION, project.android.operations)
+                values = project.database_values("characters", 0)
+                values[0] = 15
+                project.set_database_values("characters", 0, values)
+                saved = root / "project.ffarchitect"
+                project.save(saved)
+                with patch("ffarchitect.android_versions.ANDROID_119_CHARA_SHA256", "0" * 64):
+                    reopened = Project.load(saved)
+                    self.assertTrue(reopened.android.writable)
+                    self.assertNotIn(CHARACTER_OPERATION, reopened.android.operations)
+                    reopened.paint("0:0:7", 0, 0, 0, 5)
+                    with self.assertRaisesRegex(ValueError, "fixed_character_fields"):
+                        reopened.set_database_values("characters", 0, values)
+                    with self.assertRaisesRegex(ValueError, "fixed_character_fields"):
+                        reopened.build(root / "output")
+                    self.assertFalse((root / "output").exists())
 
     def test_project_versions_one_to_ten_migrate_and_preserve_supported_edits(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -188,7 +221,7 @@ class DatabaseFieldTests(unittest.TestCase):
 
     def test_batch_is_atomic_and_source_bound(self):
         class Project(DatabaseEdits):
-            def _require_writable(self):
+            def _require_writable(self, operation="build"):
                 pass
 
         with tempfile.TemporaryDirectory() as temp:

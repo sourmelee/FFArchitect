@@ -6,6 +6,11 @@ import re
 
 ANDROID_119_CORE_SHA256 = "122784bcc186a616e39b2bb3f2164bae0ff5aa19df691466c2169f3cf418b9e5"
 ANDROID_119_CORE_COUNT = 103
+ANDROID_119_CHARA_SHA256 = "17a4e01b0fa32683952b504035574616ccc901014ca2c3aefc98e77db11dbba5"
+CORE_OPERATIONS = frozenset({"build", "fixed_map_tiles", "fixed_event_fields",
+                             "fixed_event_packets", "fixed_database_fields",
+                             "existing_english_messages"})
+CHARACTER_OPERATION = "fixed_character_fields"
 
 
 @dataclass(frozen=True)
@@ -39,8 +44,9 @@ OBSERVED_RELEASES = (
         audio_format="unknown",
         behavioral_differences="unknown",
         supported_editor_features=("fixed_map_tiles", "fixed_event_fields", "fixed_event_packets",
-                                   "fixed_database_fields", "existing_english_messages"),
-        evidence="103 core assets match FFDeus's documented tested OBB; runtime compatibility remains unverified.",
+                                   "fixed_database_fields", "existing_english_messages",
+                                   "fixed_character_fields"),
+        evidence="103 core assets and character data separately match FFDeus's documented OBB; runtime compatibility remains unverified.",
     ),
 )
 
@@ -50,6 +56,7 @@ class AndroidAssessment:
     release_id: str | None
     writable: bool
     reason: str
+    operations: frozenset[str] = frozenset()
 
 
 def assess_android(source: Path) -> AndroidAssessment:
@@ -59,10 +66,15 @@ def assess_android(source: Path) -> AndroidAssessment:
     except ValueError as exc:
         return AndroidAssessment(None, False, f"{exc}; inspection only.")
     if len(files) == ANDROID_119_CORE_COUNT and _core_fingerprint(files) == ANDROID_119_CORE_SHA256:
+        chara = Path(source) / "chara_set.dat"
+        character_verified = chara.is_file() and _file_sha256(chara) == ANDROID_119_CHARA_SHA256
         return AndroidAssessment(
             release_id="android-1.1.9-119-ffdeus-core",
             writable=True,
-            reason="Core assets match the FFDeus-documented 1.1.9-associated OBB; fixed-field editing only.",
+            reason=("Core assets match the FFDeus-documented 1.1.9-associated OBB; fixed-field editing only. "
+                    + ("Character data also matches." if character_verified
+                       else "Character data is not verified; character editing is disabled.")),
+            operations=CORE_OPERATIONS | ({CHARACTER_OPERATION} if character_verified else set()),
         )
     return AndroidAssessment(
         release_id=None,

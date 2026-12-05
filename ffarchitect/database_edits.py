@@ -27,6 +27,8 @@ class DatabaseEdits:
         for filename, edit in edits.items():
             if filename not in ("boot_data.dat", "chara_set.dat") or not isinstance(edit, dict):
                 raise ValueError("Invalid database edit file")
+            self._require_writable("fixed_character_fields" if filename == "chara_set.dat"
+                                   else "fixed_database_fields")
             source_hash = edit.get("source_hash")
             values = edit.get("values")
             if (not isinstance(source_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", source_hash)
@@ -72,8 +74,9 @@ class DatabaseEdits:
         return {i: field_value(data, table, ident, i) for i in range(len(FIELDS[table]))}
 
     def set_database_values(self, table, ident, values, expected_current=None, expected_hash=None):
-        self._require_writable()
         filename = source_file(table)
+        self._require_writable("fixed_character_fields" if filename == "chara_set.dat"
+                               else "fixed_database_fields")
         if not isinstance(values, dict) or set(values) != set(range(len(FIELDS[table]))):
             raise ValueError("Database edit must contain all supported fields")
         raw = (self.source / filename).read_bytes()

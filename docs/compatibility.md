@@ -34,6 +34,24 @@ modified folder is itself an original release. Rehashing the selected files
 on each edit may affect responsiveness. Other releases remain research
 targets, and old projects remain readable and saveable in inspection mode.
 
+`chara_set.dat` was absent from the original 103-file gate. On 2026-12-05
+the raw OBB entry and both local raw and proper extractions matched SHA-256
+`17a4e01b0fa32683952b504035574616ccc901014ca2c3aefc98e77db11dbba5`
+(HIGH for those bytes). Character-field editing now additionally requires
+this exact hash; a missing or different file does not disable independently
+authorized core operations. Build checks every operation used by loaded or new
+edits, including legacy projects. A match does not establish executable
+identity, original-engine behavior, device compatibility or FFSeraph
+compatibility. New asset categories require their own authorization.
+
+Ten sequential full assessments of the local collection took 1.696 seconds
+in one warm local run (about 170 ms each; environment-dependent). Metadata-only
+caching could miss changes that preserve or restore timestamps, so this
+milestone retains full byte hashing before edits and at the staged build
+boundary. A future immutable, owned snapshot could avoid repeated hashing,
+but needs source-change detection and publication semantics without weakening
+the current checks.
+
 ## Cross-collection fingerprint evidence
 
 The read-only fingerprint comparator (`compare_android_sources` in
@@ -130,8 +148,8 @@ from raw payloads locally. All 2,533 extracted payloads matched after
 repacking, and FFDeus presented 900 title frames from the rebuilt archive
 without a stop reason (HIGH for these checks). That demonstrates a
 limited repack/startup path, not general gameplay compatibility.
-The experimental adapter and evidence framework are described in
-[verification.md](verification.md); it does not yet create OBBs.
+The adapter, OBB builder and evidence framework are described in
+[verification.md](verification.md).
 
 On the same local setup, FFArchitect built a copy with one existing layer-0
 tile at map `0:0:1` position `(66,81)` changed from 32 to 0. Only its
@@ -152,6 +170,19 @@ explorer). FFDeus rendered the empty cell black and the FFSeraph explorer
 blue; they are not pixel-identical and no equivalent story replay or retail
 device test was performed. These observations concern this one tile and
 context, not general compatibility or other edit types.
+
+The FFArchitect OBB CLI repeated the unchanged and single-tile builds from
+the saved project on 2026-12-05; independent file-table readback verified all
+2,533 intended raw payloads (HIGH). FFDeus replayed each integrated output
+for 1,800 frames with the same scripted clock and 14/14 input snapshots; each
+recorded one load and one suspend-save entry with no stop reason. At frames
+1320 and 1550 the bounded capture comparator passed against the original
+run: the unchanged repack matched, and all 4,047 changed pixels lay in the
+specified tile/minimap rectangles with the expected sample color. The source
+pack and source saves retained their initial hashes. The comparator itself
+does not validate provenance; the replay and hash observations above were
+checked separately. This is FFDeus original-engine evidence for this one
+experiment, not retail-device or complete compatibility evidence.
 
 `ffarchitect/event_references.py` exposes explicitly encoded signed local block
 destinations for recognized layouts of opcodes 0x3d, 0x3f, 0x40, 0x3b and
@@ -219,6 +250,12 @@ pack bytes of all 70 packs in this same local dataset (1,679 indexed chunks;
 no unindexed trailing pack bytes observed). Index chunk sizes produce offsets
 as cumulative sums (HIGH: FFOracle `ffd/maps/mobile.py` `parse_mpkh_index`).
 The representation retains any unindexed pack tail and the entire index,
-including unknown bytes, but does not support rewriting either. This is
-structural evidence for this dataset, not release identification or proof
-that a resized pack will load or behave correctly.
+including unknown bytes, and its `encode_unchanged` still rejects edits.
+Separately, `ffarchitect/map_pack_writer.py` can replace a hash-bound map
+chunk with a different-sized, parseable chunk, update its index size and
+atomically publish the pair. Synthetic checks cover offsets, field overflow,
+other chunks and trailing bytes. A local isolated test appended one byte to
+map `0:0:1`, independently reparsed the resulting 19-chunk pack, and
+preserved the other chunks and source files (HIGH for those bytes). This is
+not proof that the resized map will load or behave correctly; the writer is
+not yet connected to project authoring or the OBB builder.

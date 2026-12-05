@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.48** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.49** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -17,6 +17,9 @@ authorization for upstream changes. Dual compatibility, retail-only, extended
 and standalone profiles are targets, not yet implemented. The exact core asset
 set matched to FFDeus's documented 1.1.9-associated OBB permits existing
 fixed-field edits and copied builds; other sources remain inspection-only.
+Character edits additionally require the separate matching `chara_set.dat`
+SHA-256. Authorization is checked per operation, including loaded edits at
+build time.
 This is structural authorization, not executable, retail-device or FFSeraph
 runtime verification. Old projects may be saved without losing edits.
 Details and upstream requirements:
@@ -34,8 +37,7 @@ The local FFOracle OBB repack and the first isolated FFDeus/FFSeraph
 single-tile observation, including differing empty-cell colors and its
 event-free limitation, are recorded in `docs/compatibility.md`. They do not
 verify device deployment or other edits.
-Validation: `python -m unittest discover -s tests -q` from FFArchitect passed
-139 tests; the FFDeus CLI also ran a 10-frame OpenGL smoke. A graphics-stop
+The FFDeus CLI also ran a 10-frame OpenGL smoke. A graphics-stop
 probe failed explicitly on the original engine's `glViewport` call; it is not
 a headless graphics substitute. Reproduce the FFDeus replay with its documented
 `tests/fixtures/load_first_slot_controls.json`, copied prepared first-slot
@@ -43,6 +45,25 @@ save, native bridges, replay clock, battle trace and captures at frames 1320
 and 1550. Reproduce the explorer view with `ffseraph_walk <assets> --map
 0:0:1 --spawn 65,81 --explore yes --snapshot <local-output>`. The prepared
 save, original OBB, screenshots and reports are private local inputs/artifacts.
+
+The OBB CLI now creates unchanged or saved-project builds, compares the
+generated folder to its source and manifest, independently checks every
+repacked raw entry, and atomically publishes a new directory. Its source is
+the exact matched original OBB. See `docs/verification.md`; it does not
+deploy apps. `map_pack_writer.py` separately provides source-hash-bound,
+different-sized chunk replacement and atomic pair publication, with synthetic
+and local copied-pack checks; it is not connected to project authoring and
+does not prove relocated-event safety. `tile_scenario.py` compares bounded
+local captures but does not authenticate runtime provenance. The proposed
+unified scenario/result framework and automated replay provenance remain open.
+The integrated unchanged and edited OBBs each replayed for 1,800 FFDeus frames
+with all 14 scripted snapshots and one load and suspend-save entry. At frames
+1320 and 1550 the bounded comparator passed against the prior original-OBB
+run; source pack and save hashes remained unchanged. This verifies only the
+specified tile experiment, not device compatibility. The full reports and
+captures are private.
+Validation for this milestone: `python -m unittest discover -s tests -q`
+passed 151 tests on Windows; the existing Linux CI job was not run locally.
 
 Current functionality and user instructions are in [README.md](README.md).
 Map labels use the signed big-endian header name ID at chunk +6 and English
@@ -369,12 +390,17 @@ Record validation and limitations separately from planned work.
 
 ## Next milestone
 
-Investigate safe, manifest-bound FFArchitect OBB building and validate other
-releases before enabling their adapters. Extend scoped
+Formalize reproducible FFDeus scenarios with complete replay, resource,
+revision and save provenance, then verify additional edit categories. The
+capture comparator alone cannot establish provenance. Validate
+other releases before enabling their adapters. Extend scoped
 semantic diagnostics and compatibility profiles without implying that partial
 checks establish compatibility. Investigate lossless structural event and map
 serialization and relocation, building on the read-only event IR. Inserting commands or changing their
 packet sizes requires source-preserving encoding, map-pack/index resizing and
 branch-target handling; do not infer them from advisory opcode `fmt` strings.
-Prove behavior in FFSeraph where possible, and keep Android-device
+Investigate operation-specific references before enabling any new event; the
+experimental pack writer is not evidence that insertion is safe. New message
+records, native token/resource limits and runtime-bank selection still need
+verification. Prove behavior in FFSeraph where possible, and keep Android-device
 compatibility unclaimed until tested.

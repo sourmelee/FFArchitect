@@ -161,7 +161,7 @@ class Project(DatabaseEdits, MessageEdits):
         self.database_edits: dict[str, dict] = {}
         self.message_edits: dict[str, dict] = {}
 
-    def _require_writable(self):
+    def _require_writable(self, operation="build"):
         if self._loading:
             return
         current = assess_android(self.source)
@@ -169,6 +169,8 @@ class Project(DatabaseEdits, MessageEdits):
             raise ValueError(current.reason)
         if current != self.android:
             raise ValueError("Android source assessment changed since this project was opened")
+        if operation not in current.operations:
+            raise ValueError(f"Android source does not authorize {operation}: {current.reason}")
 
     def _index(self) -> dict[str, MapRef]:
         result = {}
@@ -258,7 +260,7 @@ class Project(DatabaseEdits, MessageEdits):
             self.edits.pop(key, None)
 
     def paint(self, key: str, layer: int, x: int, y: int, tile: int) -> None:
-        self._require_writable()
+        self._require_writable("fixed_map_tiles")
         m = self.map(key)
         original = m.tile(layer, x, y)
         self._validate_tile(m, tile, original)
@@ -281,7 +283,7 @@ class Project(DatabaseEdits, MessageEdits):
             raise ValueError(f"Map has no tileset in slot {slot}")
 
     def _paint_many(self, m: MapData, layer: int, changes) -> list[tuple[int, int, int, int]]:
-        self._require_writable()
+        self._require_writable("fixed_map_tiles")
         edit = self._checked_edit(m)
         cells = edit["cells"].copy()
         applied = []
@@ -314,7 +316,7 @@ class Project(DatabaseEdits, MessageEdits):
 
     def fill(self, key: str, layer: int, x: int, y: int, tile: int,
              expected_hash: str | None = None) -> list[tuple[int, int, int, int]]:
-        self._require_writable()
+        self._require_writable("fixed_map_tiles")
         m = self.map(key)
         if expected_hash is not None and digest(m.raw) != expected_hash:
             raise ValueError("Source map changed since it was opened; select it again")
@@ -341,7 +343,7 @@ class Project(DatabaseEdits, MessageEdits):
         return self._paint_many(m, layer, changes)
 
     def set_trigger(self, key: str, event_index: int, trigger: int) -> None:
-        self._require_writable()
+        self._require_writable("fixed_event_fields")
         if type(event_index) is not int or type(trigger) is not int:
             raise ValueError("Event index and trigger must be integers")
         m = self.map(key)
@@ -362,7 +364,7 @@ class Project(DatabaseEdits, MessageEdits):
         self._store_edit(key, edit)
 
     def move_event(self, key: str, event_index: int, x: int, y: int) -> None:
-        self._require_writable()
+        self._require_writable("fixed_event_fields")
         if any(type(value) is not int for value in (event_index, x, y)):
             raise ValueError("Event index and coordinates must be integers")
         m = self.map(key)
@@ -388,7 +390,7 @@ class Project(DatabaseEdits, MessageEdits):
 
     def set_command(self, key: str, event_index: int, block_index: int, packet: bytes,
                     expected_hash: str | None = None, expected_current: bytes | None = None) -> None:
-        self._require_writable()
+        self._require_writable("fixed_event_packets")
         m = self.map(key)
         if expected_hash is not None and digest(m.raw) != expected_hash:
             raise ValueError("Source map changed since it was opened; select it again")
@@ -411,7 +413,7 @@ class Project(DatabaseEdits, MessageEdits):
 
     def set_event_sprite(self, key: str, event_index: int, model: int, variant: int,
                          expected_hash: str | None = None, expected_current=None) -> None:
-        self._require_writable()
+        self._require_writable("fixed_event_fields")
         if any(type(value) is not int for value in (event_index, model, variant)):
             raise ValueError("Event index, sprite ID and variant must be integers")
         m = self.map(key)
@@ -439,7 +441,7 @@ class Project(DatabaseEdits, MessageEdits):
 
     def set_appearance(self, key: str, event_index: int, data: bytes,
                        expected_hash: str | None = None, expected_current: bytes | None = None) -> None:
-        self._require_writable()
+        self._require_writable("fixed_event_fields")
         m = self.map(key)
         if expected_hash is not None and digest(m.raw) != expected_hash:
             raise ValueError("Source map changed since it was opened; select it again")
@@ -462,7 +464,7 @@ class Project(DatabaseEdits, MessageEdits):
 
     def set_movement(self, key: str, event_index: int, values,
                      expected_hash: str | None = None, expected_current=None) -> None:
-        self._require_writable()
+        self._require_writable("fixed_event_fields")
         m = self.map(key)
         if expected_hash is not None and digest(m.raw) != expected_hash:
             raise ValueError("Source map changed since it was opened; select it again")
@@ -635,6 +637,21 @@ class Project(DatabaseEdits, MessageEdits):
 
     def build(self, destination: Path) -> None:
         self._require_writable()
+        required = set()
+        for edit in self.edits.values():
+            if edit["cells"]:
+                required.add("fixed_map_tiles")
+            if any(edit[name] for name in ("events", "triggers", "sprites", "appearance", "movement")):
+                required.add("fixed_event_fields")
+            if edit["commands"]:
+                required.add("fixed_event_packets")
+        for filename in self.database_edits:
+            required.add("fixed_character_fields" if filename == "chara_set.dat"
+                         else "fixed_database_fields")
+        if self.message_edits:
+            required.add("existing_english_messages")
+        for operation in sorted(required):
+            self._require_writable(operation)
         destination = Path(destination).resolve()
         if destination.exists():
             raise ValueError("Build destination must not already exist")
@@ -748,6 +765,10 @@ class Project(DatabaseEdits, MessageEdits):
                 "fforacle_version": oracle_version,
                 "fforacle_revision": None,
                 "android_version": self.android.release_id,
+                "authorized_operations": sorted(self.android.operations),
+                "executable_identity": "unknown",
+                "retail_device_verification": "not performed",
+                "ffseraph_verification": "not performed",
                 "ffseraph_version": None,
                 "project_profile": None,
                 "compatibility": "unknown",

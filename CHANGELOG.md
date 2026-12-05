@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.36] - 2026-12-05
+
+### Added
+
+- Exercise synthetic project migrations from every format version 1–10,
+  including mixed edits and preservation of original appearance bytes.
+
 ## [0.1.35] - 2026-12-05
 
 ### Added

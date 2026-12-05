@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.35** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.36** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -210,8 +210,13 @@ not a pack/index writer or permission to resize maps.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -q`: 113 synthetic model/GUI tests
+- `python -m unittest discover -s tests -q`: 114 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
+- A synthetic matrix loads versions 1–10 with the edits supported in each
+  version, builds them and reloads their v10 saves. It checks full map,
+  database and message output bytes, including preservation of inactive
+  appearance-slot operands in the v8 migration. These generated examples do
+  not establish that every historical project variation was tested.
 - All 16 local story-message banks parsed and their English text matched
   FFOracle's bank reader without writing original assets. Synthetic edits were
   saved, reopened and built, with other slots and trailing bytes preserved.

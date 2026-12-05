@@ -1,12 +1,13 @@
 import struct
 import hashlib
+import json
 import tempfile
 import tkinter
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from test_project import fixture
+from test_project import fixture, message_fixture
 from ffd.services.tables import Row
 from ffd.items.parser import decode_item_body
 from ffd.abilities.parser import decode_magic_body
@@ -17,7 +18,7 @@ from ffarchitect.database_edits import DatabaseEdits
 from ffarchitect.database_fields import FIELDS, TABLES, body_offset, field_value, patch_field
 from ffarchitect.gui import App
 from ffarchitect.mask_dialog import MaskDialog
-from ffarchitect.project import Project
+from ffarchitect.project import Project, command_offsets, event_offsets
 from ffarchitect.android_versions import AndroidAssessment
 
 
@@ -51,6 +52,84 @@ class DatabaseFieldTests(unittest.TestCase):
                          return_value=AndroidAssessment("synthetic-test", True, "Synthetic fixture"))
         verifier.start()
         self.addCleanup(verifier.stop)
+
+    def test_project_versions_one_to_ten_migrate_and_preserve_supported_edits(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "source"
+            original = bytearray(fixture(source, packets=[bytes.fromhex("32 00 02")]))
+            event = event_offsets(original)[0]
+            original[event + 29:event + 31] = b"\xaa\xbb"
+            original[event + 32:event + 34] = b"\xcc\xdd"
+            original[event + 35:event + 40] = b"\xee\x11\x22\x33\x44"
+            (source / "mpk0_0.dat").write_bytes(original)
+            (source / "chara_set.dat").write_bytes(char_fixture())
+            (source / "msg0.msd").write_bytes(message_fixture())
+            project = Project(source)
+            key = "0:0:7"
+            project.paint(key, 0, 0, 0, 7)
+            project.move_event(key, 0, 1, 1)
+            project.set_trigger(key, 0, 4)
+            project.set_command(key, 0, 0, bytes.fromhex("32 00 09"))
+            project.set_event_sprite(key, 0, 25, 2)
+            conditions = bytes.fromhex("01 01 00 07 01") + bytes(14) + original[event + 28:event + 40]
+            project.set_appearance(key, 0, conditions)
+            project.set_movement(key, 0, (1, 1, 1, 1))
+            values = project.database_values("characters", 0)
+            values[0] = 15
+            project.set_database_values("characters", 0, values)
+            project.set_message(0, 0, ("Updated", "Hero"))
+            path = root / "project.ffarchitect"
+            project.save(path)
+            latest = json.loads(path.read_text(encoding="utf-8"))
+            for version in range(1, 11):
+                with self.subTest(version=version):
+                    data = json.loads(json.dumps(latest))
+                    data["version"] = version
+                    edit = data["edits"][key]
+                    for field, introduced in (("events", 2), ("triggers", 3), ("commands", 4),
+                                              ("sprites", 6), ("appearance", 8), ("movement", 10)):
+                        if version < introduced:
+                            edit.pop(field)
+                    if version == 8:
+                        edit["appearance"]["0"] = edit["appearance"]["0"][:38]
+                    if version < 5:
+                        data.pop("database_edits")
+                    if version < 7:
+                        data.pop("message_edits")
+                    path.write_text(json.dumps(data), encoding="utf-8")
+                    restored = Project.load(path)
+                    expected = bytearray(original)
+                    m = restored.map(key)
+                    expected[m.cell_offset(0, 0, 0):m.cell_offset(0, 0, 0) + 2] = b"\x07\x00"
+                    if version >= 2:
+                        expected[event + 2:event + 4] = b"\x01\x01"
+                    if version >= 3:
+                        expected[event + 8] = 4
+                    if version >= 4:
+                        offset, length = command_offsets(original, 0)[0]
+                        expected[offset:offset + length] = bytes.fromhex("32 00 09")
+                    if version >= 6:
+                        expected[event + 0x2b:event + 0x2e] = b"\x00\x19\x02"
+                    if version >= 8:
+                        expected[event + 9:event + 40] = conditions
+                    if version >= 10:
+                        for offset in (0x35, 0x36, 0x38, 0x3b):
+                            expected[event + offset] = 1
+                    output = root / f"build-{version}"
+                    restored.build(output)
+                    self.assertEqual((output / "mpk0_0.dat").read_bytes(), bytes(expected))
+                    self.assertEqual((output / "chara_set.dat").read_bytes(),
+                                     restored.effective_database_file("chara_set.dat"))
+                    self.assertEqual((output / "msg0.msd").read_bytes(), restored.effective_message_file(0))
+                    self.assertEqual(restored.database_values("characters", 0)[0], 15 if version >= 5 else 12)
+                    self.assertEqual(restored.message_record(0, 0),
+                                     ("Updated", "Hero") if version >= 7 else ("Hello", "Hero"))
+                    restored.save(path)
+                    migrated = Project.load(path)
+                    self.assertEqual(migrated.edits, restored.edits)
+                    self.assertEqual(migrated.database_edits, restored.database_edits)
+                    self.assertEqual(migrated.message_edits, restored.message_edits)
 
     def test_offsets_and_fixed_width_patches(self):
         boot = boot_fixture()

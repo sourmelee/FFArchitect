@@ -343,7 +343,7 @@ class AppearanceDialog(EventPropertyDraft, tk.Toplevel):
             if data != self.original:
                 self.app.remember(("appearance", self.key, (self.event_index, self.source_hash), self.original, data))
                 if self.app.current and self.app.current.ref.key == self.key:
-                    self.app.load_events(self.event_index)
+                    self.app.refresh_events()
                 self.app.status.set(f"Changed appearance conditions for event {self.event_index}")
             self.destroy()
         except (OSError, ValueError, KeyError) as exc:
@@ -398,7 +398,7 @@ class MovementDialog(EventPropertyDraft, tk.Toplevel):
             if values != self.original:
                 self.app.remember(("movement", self.key, (self.event_index, self.source_hash), self.original, values))
                 if self.app.current and self.app.current.ref.key == self.key:
-                    self.app.load_events(self.event_index)
+                    self.app.refresh_events()
                 self.app.status.set(f"Changed movement for event {self.event_index}")
             self.destroy()
         except (OSError, ValueError, KeyError) as exc:
@@ -493,7 +493,7 @@ class SpriteDialog(EventPropertyDraft, tk.Toplevel):
                 self.app.remember(("sprite", self.key, (self.event_index, self.source_hash),
                                    self.original, (model, variant)))
                 if self.app.current and self.app.current.ref.key == self.key:
-                    self.app.load_events(self.event_index)
+                    self.app.refresh_events()
                 self.app.status.set(f"Changed sprite for event {self.event_index}")
             self.destroy()
         except (OSError, ValueError, KeyError, IndexError) as exc:
@@ -777,7 +777,7 @@ class CommandDialog(tk.Toplevel):
             self.app.remember(("command", self.key, (self.event_index, index, self.source_hash), old, new))
             self.packets[index] = new
             if self.app.current and self.app.current.ref.key == self.key:
-                self.app.load_events(self.event_index)
+                self.app.refresh_events()
             self.show_block(force=True)
             self.app.status.set(f"Edited event {self.event_index}, block {index} on {self.key}")
         except (OSError, ValueError, KeyError) as exc:
@@ -817,6 +817,7 @@ class App(tk.Tk):
         self.zoom = tk.StringVar(value="16")
         self.cursor = tk.StringVar(value="")
         self.events = []
+        self.shown_event_index = None
         self.map_names = {}
         self.character_names = []
         self.database_window = None
@@ -1038,6 +1039,10 @@ class App(tk.Tk):
                     "Event property drafts are not saved. Closing discards them; after switching projects "
                     "open drafts cannot be applied. Continue?", parent=self):
                 return False
+        if (self.event_form_draft() or self.rectangle_start is not None) and not messagebox.askyesno(
+                "Unapplied map or event changes",
+                "Discard unapplied event properties or the in-progress rectangle?", parent=self):
+            return False
         return not self.dirty or messagebox.askyesno("Unsaved edits", "Discard unsaved project edits?", parent=self)
 
     def close(self):
@@ -1083,6 +1088,7 @@ class App(tk.Tk):
         self.canvas.delete("all")
         self.event_photos = []
         self.events = []
+        self.shown_event_index = None
         self.event_list.delete(0, "end")
         self.event_preview.configure(image="")
         self.event_preview.image = None
@@ -1121,6 +1127,10 @@ class App(tk.Tk):
 
     def save_project(self, save_as=False):
         if not self.project:
+            return
+        if self.event_form_draft():
+            messagebox.showinfo("Unapplied event properties", "Apply or discard event property edits before saving.",
+                                parent=self)
             return
         if any(window.winfo_exists() and window.has_draft() for window in self.message_windows):
             messagebox.showinfo("Unapplied message", "Apply or discard message edits before saving.", parent=self)
@@ -1164,10 +1174,18 @@ class App(tk.Tk):
                 name = self.map_names.get(key)
                 self.maps.insert("end", f"{name} [{key}]" if name else f"Unnamed map [{key}]")
 
-    def select_map(self, _event=None):
+    def select_map(self, _event=None, discard_confirmed=False):
         selection = self.maps.curselection()
         if not selection:
             return
+        if not discard_confirmed and (self.event_form_draft() or self.rectangle_start is not None):
+            if not messagebox.askyesno(
+                    "Unapplied map or event changes",
+                    "Discard unapplied event properties or the in-progress rectangle and open this map?", parent=self):
+                self.maps.selection_clear(0, "end")
+                if self.current and self.current.ref.key in self.map_keys:
+                    self.maps.selection_set(self.map_keys.index(self.current.ref.key))
+                return
         self.cancel_rectangle()
         try:
             m = self.project.map(self.map_keys[selection[0]])
@@ -1177,6 +1195,7 @@ class App(tk.Tk):
             if edit and (digest(m.raw) != edit["chunk_hash"] or m.ref.index_hash != edit["index_hash"]):
                 raise ValueError("The source map changed since editing")
             self.current = m
+            self.shown_event_index = None
             available = [str(i) for i, offset in enumerate(m.offsets) if offset is not None]
             self.layers.configure(values=available)
             self.layer.set(available[0] if available else "")
@@ -1188,6 +1207,7 @@ class App(tk.Tk):
         except (OSError, ValueError, KeyError, IndexError) as exc:
             self.current = None
             self.events = []
+            self.shown_event_index = None
             self.canvas.delete("all")
             self.canvas.configure(scrollregion=(0, 0, 0, 0))
             self.palette_canvas.delete("all")
@@ -1656,8 +1676,29 @@ class App(tk.Tk):
         except ValueError as exc:
             self.error(exc)
 
-    def load_events(self, selected=None):
+    def event_form_draft(self):
+        index = self.shown_event_index
+        if self.current is None or index is None or not 0 <= index < len(self.events):
+            return False
+        event = self.events[index]
+        return (self.event_x.get() != str(event["header"][2])
+                or self.event_y.get() != str(event["header"][3])
+                or self.trigger_values.get(self.trigger_choice.get()) != event["boot"])
+
+    def refresh_events(self):
+        self.load_events(self.shown_event_index)
+
+    def load_events(self, selected=None, preserve_position=True, preserve_trigger=True):
+        draft_position = draft_trigger = None
+        if selected is not None and selected == self.shown_event_index and selected < len(self.events):
+            event = self.events[selected]
+            position = (self.event_x.get(), self.event_y.get())
+            if preserve_position and position != (str(event["header"][2]), str(event["header"][3])):
+                draft_position = position
+            if preserve_trigger and self.trigger_values.get(self.trigger_choice.get()) != event["boot"]:
+                draft_trigger = self.trigger_choice.get()
         self.event_list.delete(0, "end")
+        self.shown_event_index = None
         self.canvas.delete("event-highlight")
         self.event_x.set("")
         self.event_y.set("")
@@ -1678,6 +1719,11 @@ class App(tk.Tk):
         self.draw_event_markers()
         if selected is not None and selected < len(self.events):
             self.show_event()
+            if draft_position is not None:
+                self.event_x.set(draft_position[0])
+                self.event_y.set(draft_position[1])
+            if draft_trigger is not None:
+                self.trigger_choice.set(draft_trigger)
 
     def show_event(self, _event=None):
         if not self.event_list.curselection():
@@ -1685,7 +1731,16 @@ class App(tk.Tk):
             self.event_preview.image = None
             self.event_preview_text.set("Select an event.")
             return
-        event = self.events[self.event_list.curselection()[0]]
+        index = self.event_list.curselection()[0]
+        if index != self.shown_event_index and self.event_form_draft():
+            if not messagebox.askyesno("Unapplied event properties",
+                                       "Discard unapplied event properties and select another event?", parent=self):
+                self.event_list.selection_clear(0, "end")
+                self.event_list.selection_set(self.shown_event_index)
+                return
+        same_event = index == self.shown_event_index
+        self.shown_event_index = index
+        event = self.events[index]
         try:
             image, description = self.graphics.event(event)
             photo = ImageTk.PhotoImage(fit_image(image, 96, 96))
@@ -1697,13 +1752,15 @@ class App(tk.Tk):
             self.event_preview.image = None
             self.event_preview_text.set(f"No preview: {exc}")
         h = event["header"]
-        self.event_x.set(str(h[2]))
-        self.event_y.set(str(h[3]))
+        if not same_event:
+            self.event_x.set(str(h[2]))
+            self.event_y.set(str(h[3]))
         self.trigger_values = {f"{number}: {label}": number for number, label in TRIGGER_LABELS.items()}
         if event["boot"] not in TRIGGER_LABELS:
             self.trigger_values[f"{event['boot']}: Unrecognized original (preserved)"] = event["boot"]
         self.trigger_combo.configure(values=tuple(self.trigger_values))
-        self.trigger_choice.set(next(label for label, number in self.trigger_values.items() if number == event["boot"]))
+        if not same_event:
+            self.trigger_choice.set(next(label for label, number in self.trigger_values.items() if number == event["boot"]))
         self.canvas.delete("event-highlight")
         if self.tabs.select() == str(self.event_tab):
             x, y = h[2] * self.tile_px, h[3] * self.tile_px
@@ -1734,7 +1791,7 @@ class App(tk.Tk):
                 return
             self.project.move_event(self.current.ref.key, index, *new)
             self.remember(("event", self.current.ref.key, (index,), old, new))
-            self.load_events(index)
+            self.load_events(index, preserve_position=False)
             self.status.set(f"Moved event {self.events[index]['event_id']} to {new[0]},{new[1]}")
         except (OSError, ValueError, KeyError) as exc:
             self.error(exc)
@@ -1765,7 +1822,7 @@ class App(tk.Tk):
                 return
             self.project.set_trigger(self.current.ref.key, index, new)
             self.remember(("trigger", self.current.ref.key, (index,), old, new))
-            self.load_events(index)
+            self.load_events(index, preserve_trigger=False)
             self.status.set(f"Changed event {self.events[index]['event_id']} trigger to {new}")
         except (OSError, ValueError, KeyError) as exc:
             self.error(exc)
@@ -1892,14 +1949,7 @@ class App(tk.Tk):
             if finding not in map_findings(self.project, finding["map"]):
                 raise ValueError("This finding is no longer current. Run the check again.")
             key, event_index, block = finding["map"], finding["event_index"], finding["block_index"]
-            selection = self.event_list.curselection()
-            current_event = selection[0] if self.current and selection else None
-            draft = self.rectangle_start is not None
-            if self.current and current_event is not None:
-                event = self.events[current_event]
-                draft = (draft or self.event_x.get() != str(event["header"][2])
-                         or self.event_y.get() != str(event["header"][3])
-                         or self.trigger_values.get(self.trigger_choice.get()) != event["boot"])
+            draft = self.rectangle_start is not None or self.event_form_draft()
             if draft and not messagebox.askyesno(
                     "Unapplied map or event changes",
                     "Discard unapplied event properties or the in-progress rectangle and navigate?", parent=self):
@@ -1910,7 +1960,7 @@ class App(tk.Tk):
             self.maps.selection_clear(0, "end")
             self.maps.selection_set(row)
             self.maps.see(row)
-            self.select_map()
+            self.select_map(discard_confirmed=True)
             if not self.current or self.current.ref.key != key:
                 return
             if not 0 <= event_index < len(self.events):
@@ -1932,6 +1982,10 @@ class App(tk.Tk):
 
     def build(self):
         if not self.project:
+            return
+        if self.event_form_draft():
+            messagebox.showinfo("Unapplied event properties", "Apply or discard event property edits before building.",
+                                parent=self)
             return
         if not self.project.android.writable:
             self.error(ValueError(self.project.android.reason))

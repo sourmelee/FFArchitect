@@ -1511,6 +1511,87 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(app.project.effective_tile(app.current, 0, 0, 0), 7)
         self.assertEqual(tuple(app.events[0]["header"][2:4]), (1, 1))
 
+    def test_event_form_drafts_survive_refresh_and_other_property_application(self):
+        app = self.app
+        app.event_list.selection_set(0)
+        app.show_event()
+        app.event_x.set("1")
+        app.trigger_choice.set("4: Automatic while conditions hold")
+        app.change_tab()
+        app.zoom.set("32")
+        app.change_zoom()
+        self.assertEqual((app.event_x.get(), app.trigger_choice.get()),
+                         ("1", "4: Automatic while conditions hold"))
+        app.move_event()
+        self.assertEqual(app.events[0]["header"][2], 1)
+        self.assertEqual(app.trigger_choice.get(), "4: Automatic while conditions hold")
+        app.event_y.set("1")
+        app.apply_trigger()
+        self.assertEqual(app.events[0]["boot"], 4)
+        self.assertEqual(app.event_y.get(), "1")
+        app.undo()
+        self.assertEqual(app.events[0]["boot"], 1)
+        self.assertEqual(app.event_y.get(), "1")
+
+    def test_event_form_draft_blocks_navigation_save_and_close(self):
+        source = self.root / "two-events"
+        chunk = bytearray(fixture(source))
+        event_offset = int.from_bytes(chunk[:4], "big") + 4
+        chunk[event_offset] = 2
+        second = bytearray(chunk[event_offset + 1:])
+        second[1] = 10
+        chunk.extend(second)
+        (source / "mpk0_0.dat").write_bytes(chunk)
+        index = bytearray((source / "mpkh0.dat").read_bytes())
+        index[-2:] = len(chunk).to_bytes(2, "big")
+        (source / "mpkh0.dat").write_bytes(index)
+        Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
+        app = self.app
+        app.set_project(Project(source))
+        app.maps.selection_set(0)
+        app.select_map()
+        app.event_list.selection_set(0)
+        app.show_event()
+        app.event_x.set("incomplete")
+        with patch("ffarchitect.gui.messagebox.showinfo") as info, \
+                patch("ffarchitect.gui.filedialog.asksaveasfilename") as save, \
+                patch("ffarchitect.gui.filedialog.askdirectory") as directory:
+            app.save_project()
+            app.build()
+            self.assertEqual(info.call_count, 2)
+            save.assert_not_called()
+            directory.assert_not_called()
+        with patch("ffarchitect.gui.messagebox.askyesno", return_value=False), \
+                patch("ffarchitect.gui.filedialog.askdirectory") as directory:
+            app.event_list.selection_clear(0, "end")
+            app.event_list.selection_set(1)
+            app.show_event()
+            self.assertEqual(app.event_list.curselection(), (0,))
+            app.select_map()
+            app.open_folder()
+            app.close()
+            directory.assert_not_called()
+        self.assertTrue(app.winfo_exists())
+        self.assertEqual(app.event_x.get(), "incomplete")
+        with patch("ffarchitect.gui.messagebox.askyesno", return_value=True):
+            app.event_list.selection_clear(0, "end")
+            app.event_list.selection_set(1)
+            app.show_event()
+        self.assertEqual(app.shown_event_index, 1)
+        self.assertFalse(app.event_form_draft())
+        app.event_x.set("unfinished")
+        dialog = MovementDialog(app, 0)
+        try:
+            variable, options = dialog.values[0]
+            variable.set(next(label for label, value in options.items() if value == 2))
+            dialog.apply()
+            self.assertEqual(app.shown_event_index, 1)
+            self.assertEqual(app.event_list.curselection(), (1,))
+            self.assertEqual(app.event_x.get(), "unfinished")
+        finally:
+            if dialog.winfo_exists():
+                dialog.destroy()
+
     def test_event_mode_click_selects_without_painting(self):
         app = self.app
         app.tabs.select(app.event_tab)

@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.38** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.39** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -199,7 +199,10 @@ confirmation before closing their editor, the database window or application,
 or switching projects. Appearance, movement and sprite property dialogs also
 track drafts, prevent save/build and prompt before dialog or application close
 and project switching. Old property dialogs cannot apply to the new project.
-Draft protection in other editors is not comprehensive.
+Main event position and trigger drafts block save/build and require confirmation
+before event/map navigation, project switching or application close. Unrelated
+event refreshes preserve them, including when a dialog for another event
+applies changes. Draft protection in other editors is not comprehensive.
 Out-of-range targets are not labeled invalid:
 the reference scheduler documents jumps beyond the end as ending a script
 (HIGH, FFOracle `docs/formats/events.md` MoveEventScript).
@@ -215,11 +218,13 @@ not a pack/index writer or permission to resize maps.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -q`: 116 synthetic model/GUI tests
+- `python -m unittest discover -s tests -q`: 118 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - The synthetic GUI suite exercises each event-property dialog's draft guard,
   save/build blocking, cancelled close and stale-project rejection; this does
   not establish runtime or Android compatibility.
+- Synthetic event-form tests cover selection and project-action guards, zoom,
+  undo and independent property edits; they are not retail runtime tests.
 - A synthetic matrix loads versions 1–10 with the edits supported in each
   version, builds them and reloads their v10 saves. It checks full map,
   database and message output bytes, including preservation of inactive

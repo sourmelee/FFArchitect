@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.38**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.39**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Inspection-only safety gate:** No Android release or extracted asset layout
 has yet been verified by the new version adapter. Opening folders and existing
@@ -68,7 +68,10 @@ Database field drafts similarly block saving and building and prompt before
 closing their editor, the database window, or the application, or switching
 projects. Event appearance, movement and sprite drafts also block saving and
 building and prompt before their dialog or the application closes, or projects
-are switched. Draft protection elsewhere is not yet comprehensive.
+are switched. Pending position and trigger values in the main event form block
+saving and building, prompt before navigation or closing, and survive
+unrelated form refreshes. To discard them, confirm navigation to another event
+or map. Draft protection elsewhere is not yet comprehensive.
 
 ## Run
 

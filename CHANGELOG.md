@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.39] - 2026-12-05
+
+### Fixed
+
+- Protect main event position and trigger drafts across navigation, project
+  actions and event refreshes; preserve unrelated drafts when applying edits.
+
 ## [0.1.38] - 2026-12-05
 
 ### Fixed

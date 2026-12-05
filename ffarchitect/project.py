@@ -16,6 +16,7 @@ from ffd.maps.mobile import parse_mpkh_index
 
 from .database_edits import DatabaseEdits
 from .event_commands import validate_change
+from .messages import MessageEdits
 
 
 SUPPORTED_TRIGGERS = frozenset(range(9))
@@ -121,7 +122,7 @@ def command_offsets(raw: bytes, event_index: int) -> list[tuple[int, int]]:
     return result
 
 
-class Project(DatabaseEdits):
+class Project(DatabaseEdits, MessageEdits):
     def __init__(self, source: Path):
         self.source = Path(source).resolve(strict=True)
         if not self.source.is_dir():
@@ -131,6 +132,7 @@ class Project(DatabaseEdits):
             raise ValueError("No map records found; select an extracted Android asset folder")
         self.edits: dict[str, dict] = {}
         self.database_edits: dict[str, dict] = {}
+        self.message_edits: dict[str, dict] = {}
 
     def _index(self) -> dict[str, MapRef]:
         result = {}
@@ -424,8 +426,8 @@ class Project(DatabaseEdits):
         path = Path(path).resolve()
         if path == self.source or self.source in path.parents:
             raise ValueError("Save the project outside the original asset folder")
-        data = {"format": "ffarchitect", "version": 6, "source": str(self.source), "edits": self.edits,
-                "database_edits": self.database_edits}
+        data = {"format": "ffarchitect", "version": 7, "source": str(self.source), "edits": self.edits,
+                "database_edits": self.database_edits, "message_edits": self.message_edits}
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, name = tempfile.mkstemp(prefix=".ffarchitect-", suffix=".tmp", dir=path.parent)
         try:
@@ -440,7 +442,7 @@ class Project(DatabaseEdits):
     @classmethod
     def load(cls, path: Path) -> "Project":
         data = json.loads(Path(path).read_text(encoding="utf-8"))
-        if not isinstance(data, dict) or data.get("format") != "ffarchitect" or data.get("version") not in (1, 2, 3, 4, 5, 6):
+        if not isinstance(data, dict) or data.get("format") != "ffarchitect" or data.get("version") not in (1, 2, 3, 4, 5, 6, 7):
             raise ValueError("Unsupported FFArchitect project format")
         if not isinstance(data.get("source"), str) or not isinstance(data.get("edits"), dict):
             raise ValueError("Invalid project source or edits")
@@ -495,6 +497,7 @@ class Project(DatabaseEdits):
                     raise ValueError(f"Invalid event sprite {event}")
                 project.set_event_sprite(key, int(event), *sprite)
         project.load_database_edits(data.get("database_edits", {}), data["version"])
+        project.load_message_edits(data.get("message_edits", {}), data["version"])
         return project
 
     def build(self, destination: Path) -> None:
@@ -516,6 +519,7 @@ class Project(DatabaseEdits):
             shutil.copytree(self.source, staged)
             copied = Project(staged)
             copied.load_database_edits(self.database_edits, 5)
+            copied.load_message_edits(self.message_edits, 7)
             for key, edit in self.edits.items():
                 if key not in copied.maps:
                     raise ValueError(f"Map {key} is missing from copied source")
@@ -567,4 +571,11 @@ class Project(DatabaseEdits):
                 path.write_bytes(data)
                 if path.read_bytes() != data:
                     raise OSError(f"Verification failed while writing database {filename}")
+            for filename in copied.message_edits:
+                bank = int(filename[3:-4])
+                data = copied.effective_message_file(bank)
+                path = staged / filename
+                path.write_bytes(data)
+                if path.read_bytes() != data:
+                    raise OSError(f"Verification failed while writing messages {filename}")
             os.rename(staged, destination)

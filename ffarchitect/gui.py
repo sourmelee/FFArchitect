@@ -19,6 +19,7 @@ from . import __version__
 from .database import DatabaseBrowser, bind_form_scroll, choice_value, named_choices
 from .event_commands import CATEGORIES, category, command_fields, description, name, update_fields
 from .graphics import Graphics, fit_image
+from .messages import message_slots
 from .project import Project, digest
 
 
@@ -33,6 +34,113 @@ TRIGGER_LABELS = {
     7: "Player is in rectangle (every frame)",
     8: "Action button inside rectangle",
 }
+
+
+class MessageDialog(tk.Toplevel):
+    def __init__(self, app, bank, ident=0):
+        super().__init__(app)
+        self.app, self.project = app, app.project
+        app.message_windows.append(self)
+        self.title("Story messages")
+        self.geometry("700x480")
+        self.loaded = None
+        frame = ttk.Frame(self, padding=10)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text="English story messages. The runtime bank can differ from the map bank; "
+                  "shared IDs affect every reference. Preserve control tags unless intentionally changing them.",
+                  wraplength=650).pack(anchor="w")
+        row = ttk.Frame(frame)
+        row.pack(fill="x", pady=6)
+        self.bank = tk.StringVar(value=str(bank))
+        self.ident = tk.StringVar(value=str(ident))
+        ttk.Label(row, text="Bank (0–15)").pack(side="left")
+        ttk.Spinbox(row, textvariable=self.bank, from_=0, to=15, width=5).pack(side="left", padx=4)
+        ttk.Label(row, text="Message ID").pack(side="left")
+        ttk.Spinbox(row, textvariable=self.ident, from_=0, to=32766, width=8).pack(side="left", padx=4)
+        ttk.Button(row, text="Load", command=self.load_record).pack(side="left", padx=6)
+        self.previous = ttk.Button(row, text="Previous", command=lambda: self.move_record(-1), state="disabled")
+        self.previous.pack(side="left", padx=2)
+        self.next = ttk.Button(row, text="Next", command=lambda: self.move_record(1), state="disabled")
+        self.next.pack(side="left", padx=2)
+        self.info = tk.StringVar(value="Load a message to edit it.")
+        ttk.Label(frame, textvariable=self.info).pack(anchor="w")
+        ttk.Label(frame, text="Speaker").pack(anchor="w")
+        self.speaker = ttk.Entry(frame)
+        self.speaker.pack(fill="x", pady=(0, 6))
+        ttk.Label(frame, text="Message").pack(anchor="w")
+        text_frame = ttk.Frame(frame)
+        text_frame.pack(fill="both", expand=True)
+        self.text = tk.Text(text_frame, wrap="word", undo=True)
+        scrollbar = ttk.Scrollbar(text_frame, command=self.text.yview)
+        self.text.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        self.text.pack(side="left", fill="both", expand=True)
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill="x", pady=(8, 0))
+        self.apply_button = ttk.Button(buttons, text="Apply message", command=self.apply, state="disabled")
+        self.apply_button.pack(side="right")
+        ttk.Button(buttons, text="Close", command=self.close).pack(side="right", padx=6)
+        self.protocol("WM_DELETE_WINDOW", self.close)
+        self.load_record()
+
+    def values(self):
+        return self.text.get("1.0", "end-1c"), self.speaker.get()
+
+    def can_discard(self):
+        return (not self.has_draft()
+                or messagebox.askyesno("Unapplied message", "Discard unapplied message changes?", parent=self))
+
+    def has_draft(self):
+        return bool(self.loaded and self.values() != self.loaded[3])
+
+    def close(self):
+        if self.can_discard():
+            self.destroy()
+
+    def load_record(self, confirm=True):
+        if confirm and not self.can_discard():
+            return
+        try:
+            if self.app.project is not self.project:
+                raise ValueError("Project changed since this window was opened")
+            bank, ident = int(self.bank.get()), int(self.ident.get())
+            _filename, raw = self.project.message_source(bank)
+            values = self.project.message_record(bank, ident)
+            self.loaded = (bank, ident, digest(raw), values)
+            self.speaker.delete(0, "end")
+            self.speaker.insert(0, values[1])
+            self.text.delete("1.0", "end")
+            self.text.insert("1.0", values[0])
+            self.text.edit_reset()
+            self.info.set(f"Editing bank {bank}, message {ident}; apply before loading another.")
+            self.apply_button.configure(state="normal")
+            self.previous.configure(state="normal" if ident > 0 else "disabled")
+            self.next.configure(state="normal" if ident + 1 < len(message_slots(raw)) else "disabled")
+        except (OSError, ValueError, KeyError) as exc:
+            self.app.error(exc)
+
+    def move_record(self, step):
+        if not self.loaded or not self.can_discard():
+            return
+        self.bank.set(str(self.loaded[0]))
+        self.ident.set(str(self.loaded[1] + step))
+        self.load_record(confirm=False)
+
+    def apply(self):
+        if not self.loaded:
+            return
+        bank, ident, source_hash, old = self.loaded
+        try:
+            if self.app.project is not self.project:
+                raise ValueError("Project changed since this window was opened")
+            values = self.values()
+            self.project.set_message(bank, ident, values, expected_current=old, expected_hash=source_hash)
+            if values != old:
+                self.app.remember(("message", bank, (ident, source_hash), old, values))
+                self.loaded = (bank, ident, source_hash, values)
+                self.app.status.set(f"Edited message {bank}:{ident}")
+        except (OSError, ValueError, KeyError) as exc:
+            self.app.error(exc)
 
 
 class SpriteDialog(tk.Toplevel):
@@ -192,6 +300,9 @@ class CommandDialog(tk.Toplevel):
         ttk.Label(self, textvariable=self.choice_notes, wraplength=800).pack(anchor="w", padx=8)
         self.apply_button = ttk.Button(self, text="Apply command edit", command=self.apply)
         self.apply_button.pack(anchor="e", padx=8, pady=4)
+        self.message_button = ttk.Button(self, text="Open referenced story message...", command=self.open_message,
+                                         state="disabled")
+        self.message_button.pack(anchor="e", padx=8)
         self.filter("All")
 
     def filter(self, selected):
@@ -212,6 +323,7 @@ class CommandDialog(tk.Toplevel):
         if not self.blocks.curselection():
             self.app.set_text(self.details, "Select a block. Unsupported operations are read-only.")
             self.apply_button.configure(state="disabled")
+            self.message_button.configure(state="disabled")
             return
         index = self.indices[self.blocks.curselection()[0]]
         packet = self.packets[index]
@@ -263,6 +375,21 @@ class CommandDialog(tk.Toplevel):
             bind_form_scroll(self.field_canvas, control, focus=True)
             self.variables[field.name] = (var, options)
         self.apply_button.configure(state="normal" if fields else "disabled")
+        story_message = ((len(packet) == 8 and packet[0] == 0x00 and packet[6] & 0x10)
+                         or (len(packet) == 6 and packet[0] == 0x3b and not packet[3] & 1))
+        self.message_button.configure(state="normal" if story_message else "disabled")
+
+    def open_message(self):
+        try:
+            variable, choices = self.variables["Message ID (signed)"]
+            ident = choice_value(variable.get(), choices)
+            if ident < 0:
+                raise ValueError("This negative message ID cannot be opened as a story record")
+            if self.app.project is not self.project:
+                raise ValueError("Project changed since this dialog was opened")
+            MessageDialog(self.app, self.project.maps[self.key].group, ident)
+        except (ValueError, KeyError) as exc:
+            self.app.error(exc)
 
     def apply(self):
         if not self.blocks.curselection():
@@ -312,6 +439,7 @@ class App(tk.Tk):
         self.redo_stack = []
         self.saved_edits = {}
         self.saved_database_edits = {}
+        self.saved_message_edits = {}
         self.event_x = tk.StringVar()
         self.event_y = tk.StringVar()
         self.trigger_choice = tk.StringVar()
@@ -323,6 +451,7 @@ class App(tk.Tk):
         self.map_names = {}
         self.character_names = []
         self.database_window = None
+        self.message_windows = []
         self.show_event_sprites = tk.BooleanVar(value=True)
         self.event_photos = []
         self.event_sprite_note = tk.StringVar(value="")
@@ -356,6 +485,7 @@ class App(tk.Tk):
         for label, fn in (("Open folder", self.open_folder), ("Open project", self.open_project),
                           ("Save project", self.save_project), ("Undo", self.undo), ("Redo", self.redo),
                           ("Database...", self.open_database),
+                          ("Messages...", self.open_messages),
                           ("Build folder", self.build),
                           ("Preview in FFSeraph", self.preview)):
             ttk.Button(bar, text=label, command=fn).pack(side="left", padx=2)
@@ -497,7 +627,7 @@ class App(tk.Tk):
 
     def _history_shortcut(self, command):
         focused = self.focus_get()
-        if focused and focused.winfo_class() in ("Entry", "TEntry", "TCombobox", "Spinbox", "TSpinbox"):
+        if focused and focused.winfo_class() in ("Entry", "TEntry", "TCombobox", "Spinbox", "TSpinbox", "Text"):
             return None
         return self._shortcut(command)
 
@@ -506,6 +636,10 @@ class App(tk.Tk):
         self.title(f"{'*' if self.dirty else ''}{name} - FFArchitect {__version__}")
 
     def can_discard(self):
+        self.message_windows = [window for window in self.message_windows if window.winfo_exists()]
+        if any(window.has_draft() for window in self.message_windows):
+            if not messagebox.askyesno("Unapplied message", "Discard unapplied message changes?", parent=self):
+                return False
         return not self.dirty or messagebox.askyesno("Unsaved edits", "Discard unsaved project edits?", parent=self)
 
     def close(self):
@@ -531,12 +665,17 @@ class App(tk.Tk):
         if self.database_window is not None and self.database_window.winfo_exists():
             self.database_window.destroy()
         self.database_window = None
+        for window in self.message_windows:
+            if window.winfo_exists():
+                window.destroy()
+        self.message_windows.clear()
         self.project, self.path, self.current = project, path, None
         self.dirty, self.built = False, None
         self.undo_stack.clear()
         self.redo_stack.clear()
         self.saved_edits = copy.deepcopy(project.edits)
         self.saved_database_edits = copy.deepcopy(project.database_edits)
+        self.saved_message_edits = copy.deepcopy(project.message_edits)
         self.assets, self.context = assets, context
         self.graphics = Graphics(assets)
         self.map_names, self.character_names = map_labels, character_names
@@ -582,6 +721,9 @@ class App(tk.Tk):
     def save_project(self, save_as=False):
         if not self.project:
             return
+        if any(window.winfo_exists() and window.has_draft() for window in self.message_windows):
+            messagebox.showinfo("Unapplied message", "Apply or discard message edits before saving.", parent=self)
+            return
         path = None if save_as else self.path
         path = path or filedialog.asksaveasfilename(parent=self, defaultextension=".ffarchitect",
                                                     filetypes=[("FFArchitect project", "*.ffarchitect")])
@@ -591,6 +733,7 @@ class App(tk.Tk):
                 self.path, self.dirty = Path(path), False
                 self.saved_edits = copy.deepcopy(self.project.edits)
                 self.saved_database_edits = copy.deepcopy(self.project.database_edits)
+                self.saved_message_edits = copy.deepcopy(self.project.message_edits)
                 self.update_title()
                 self.status.set(f"Saved project: {self.path.name}")
             except (OSError, ValueError) as exc:
@@ -968,7 +1111,8 @@ class App(tk.Tk):
             self.undo_stack.pop(0)
         self.redo_stack.clear()
         self.dirty = (self.project.edits != self.saved_edits
-                      or self.project.database_edits != self.saved_database_edits)
+                      or self.project.database_edits != self.saved_database_edits
+                      or self.project.message_edits != self.saved_message_edits)
         self.built = None
         self.update_title()
 
@@ -996,12 +1140,16 @@ class App(tk.Tk):
             elif kind == "database":
                 self.project.set_database_values(key, location[0], value,
                                                  expected_current=new if reverse else old, expected_hash=location[1])
+            elif kind == "message":
+                self.project.set_message(key, location[0], value, expected_hash=location[1],
+                                         expected_current=new if reverse else old)
             else:
                 raise ValueError(f"Unknown history action: {kind}")
             stack.pop()
             other.append((kind, key, location, old, new))
             self.dirty = (self.project.edits != self.saved_edits
-                          or self.project.database_edits != self.saved_database_edits)
+                          or self.project.database_edits != self.saved_database_edits
+                          or self.project.message_edits != self.saved_message_edits)
             self.built = None
             self.update_title()
             if self.current and self.current.ref.key == key:
@@ -1211,8 +1359,17 @@ class App(tk.Tk):
             self.database_window.lift()
             self.database_window.focus_force()
 
+    def open_messages(self):
+        if not self.project:
+            messagebox.showinfo("FFArchitect", "Open an extracted folder or project first.", parent=self)
+            return
+        MessageDialog(self, self.current.ref.group if self.current else 0)
+
     def build(self):
         if not self.project:
+            return
+        if any(window.winfo_exists() and window.has_draft() for window in self.message_windows):
+            messagebox.showinfo("Unapplied message", "Apply or discard message edits before building.", parent=self)
             return
         path = filedialog.asksaveasfilename(parent=self, title="Name a NEW output folder")
         if path:

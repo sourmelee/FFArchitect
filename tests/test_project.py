@@ -16,12 +16,14 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, os.environ.get("FFORACLE_DIR", str(ROOT.parent / "Python")))
 
 from ffd.events.android import parse_android_event_pack
+from ffd.android_export.ffsmith_bake import _read_msg_bank
 from ffd.effects.archive import AnmRecord
 from ffd.field import dialog_ops, flow_ops, handover, party_data_ops, party_ops, progression_ops, scheduler_ops, vm_ops, vm_vars
 from ffd.services.assets import AssetSource
 from ffd.services.tables import Row
 from PIL import Image
-from ffarchitect.gui import App, CommandDialog, SpriteDialog
+from ffarchitect.gui import App, CommandDialog, MessageDialog, SpriteDialog
+from ffarchitect.messages import message_slots
 from ffarchitect.event_commands import WALK, command_fields, update_fields, validate_change
 from ffarchitect.graphics import Graphics
 from ffarchitect.project import Project, event_offsets
@@ -55,6 +57,13 @@ def fixture(root: Path, width=2, height=2, tile_words=(1, 2, 3, 4), second_slot=
     return bytes(chunk)
 
 
+def message_fixture():
+    fields = [f"slot{i}".encode() for i in range(24)]
+    fields[2], fields[3] = b"Hello", b"Hero"
+    return b"\x00\x02" + b"".join(len(text).to_bytes(2, "big") + text + b"\0"
+                                      for text in fields) + b"trailing"
+
+
 class ProjectTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -65,6 +74,58 @@ class ProjectTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp.cleanup()
+
+    def test_story_message_edit_preserves_other_slots_and_trailing_bytes(self):
+        source = self.source / "msg0.msd"
+        original = message_fixture()
+        source.write_bytes(original)
+        project = self.project
+        self.assertEqual(project.message_record(0, 0), ("Hello", "Hero"))
+        project.set_message(0, 0, ("New text\né", "Friend"))
+        changed = project.effective_message_file(0)
+        before, after = message_slots(original), message_slots(changed)
+        self.assertEqual(changed[:before[0][0][0]], original[:before[0][0][0]])
+        self.assertEqual(changed[after[0][1][1]:], original[before[0][1][1]:])
+        project.set_message(0, 1, ("Second", "Speaker"))
+        saved = self.root / "messages.ffarchitect"
+        project.save(saved)
+        restored = Project.load(saved)
+        self.assertEqual(restored.message_record(0, 0), ("New text\né", "Friend"))
+        output = self.root / "message-build"
+        restored.build(output)
+        built = (output / "msg0.msd").read_bytes()
+        self.assertEqual(built, restored.effective_message_file(0))
+        self.assertEqual(_read_msg_bank({"msg0.msd": built}, 0)[0], "New text\né")
+        self.assertEqual(_read_msg_bank({"msg0.msd": built}, 0, 3)[1], "Speaker")
+        self.assertTrue(built.endswith(b"trailing"))
+        self.assertEqual(source.read_bytes(), original)
+        project.set_message(0, 0, ("Hello", "Hero"))
+        project.set_message(0, 1, ("slot14", "slot15"))
+        self.assertEqual(project.message_edits, {})
+        self.assertEqual(project.effective_message_file(0), original)
+
+    def test_story_message_validation_and_source_conflicts(self):
+        source = self.source / "msg0.msd"
+        source.write_bytes(message_fixture())
+        with self.assertRaises(ValueError):
+            self.project.set_message(0, 0, ("x\0y", ""))
+        with self.assertRaises(ValueError):
+            self.project.set_message(0, 0, ("a" * 32768, ""))
+        with self.assertRaises(ValueError):
+            self.project.set_message(0, 2, ("x", ""))
+        self.project.set_message(0, 0, ("Change", "Hero"))
+        with self.assertRaisesRegex(ValueError, "changed"):
+            self.project.set_message(0, 0, ("other", ""), expected_current=("Hello", "Hero"))
+        saved = self.root / "messages.ffarchitect"
+        self.project.save(saved)
+        source.write_bytes(message_fixture() + b"x")
+        with self.assertRaisesRegex(ValueError, "changed"):
+            Project.load(saved)
+        with self.assertRaisesRegex(ValueError, "changed"):
+            self.project.build(self.root / "failed-build")
+        self.assertFalse((self.root / "failed-build").exists())
+        with self.assertRaises(ValueError):
+            message_slots(b"\x00\x01\x00\x02a")
 
     def test_paint_save_reopen_build_preserves_other_bytes(self):
         m = self.project.map("0:0:7")
@@ -1155,6 +1216,71 @@ class EditorTests(unittest.TestCase):
                 self.assertEqual(app.events[0]["scripts"][1], bytes.fromhex("66 00 00 00 09 00 00"))
             finally:
                 dialog.destroy()
+
+    def test_message_dialog_apply_history_and_unapplied_drafts(self):
+        (self.source / "msg0.msd").write_bytes(message_fixture())
+        app = self.app
+        dialog = MessageDialog(app, 0)
+        try:
+            self.assertEqual(dialog.values(), ("Hello", "Hero"))
+            dialog.text.delete("1.0", "end")
+            dialog.text.insert("1.0", "Updated")
+            with patch("ffarchitect.gui.messagebox.showinfo") as info:
+                app.save_project()
+                info.assert_called_once()
+            with patch("ffarchitect.gui.messagebox.askyesno", return_value=False):
+                self.assertFalse(app.can_discard())
+                dialog.ident.set("1")
+                dialog.load_record()
+                self.assertEqual(dialog.loaded[1], 0)
+                dialog.move_record(1)
+                self.assertEqual(dialog.loaded[1], 0)
+            dialog.apply()
+            self.assertTrue(app.dirty)
+            self.assertEqual(app.project.message_record(0, 0), ("Updated", "Hero"))
+            app.undo()
+            self.assertFalse(app.dirty)
+            self.assertEqual(app.project.message_record(0, 0), ("Hello", "Hero"))
+            app.redo()
+            self.assertEqual(app.project.message_record(0, 0), ("Updated", "Hero"))
+            dialog.text.delete("1.0", "end")
+            dialog.text.insert("1.0", "Stale edit")
+            app.undo()
+            with patch.object(app, "error") as error:
+                dialog.apply()
+            self.assertIn("changed", str(error.call_args.args[0]))
+            with patch("ffarchitect.gui.messagebox.askyesno", return_value=True):
+                dialog.move_record(1)
+            self.assertEqual(dialog.loaded[1], 1)
+            self.assertEqual(dialog.values(), ("slot14", "slot15"))
+        finally:
+            dialog.destroy()
+
+    def test_command_story_message_link_excludes_system_messages(self):
+        source = self.root / "message-command"
+        fixture(source, packets=[bytes.fromhex("00 00 00 00 00 00 10 00"),
+                                 bytes.fromhex("00 00 00 00 00 00 00 00"),
+                                 bytes.fromhex("3b 00 01 00 00 00"),
+                                 bytes.fromhex("3b 00 01 01 00 00")])
+        Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
+        app = self.app
+        app.set_project(Project(source))
+        app.maps.selection_set(0)
+        app.select_map()
+        app.event_list.selection_set(0)
+        dialog = CommandDialog(app, 0)
+        try:
+            for index, state in enumerate(("normal", "disabled", "normal", "disabled")):
+                dialog.blocks.selection_clear(0, "end")
+                dialog.blocks.selection_set(index)
+                dialog.show_block()
+                self.assertEqual(str(dialog.message_button["state"]), state)
+                if state == "normal":
+                    with patch("ffarchitect.gui.MessageDialog") as opened:
+                        dialog.open_message()
+                    self.assertEqual(opened.call_args.args[1:], (0, 0 if index == 0 else 1))
+        finally:
+            dialog.destroy()
 
     def test_zoom_rejects_oversized_map_and_restores_selection(self):
         app = self.app

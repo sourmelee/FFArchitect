@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.12**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.15**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 ## Prototype scope
 
@@ -16,15 +16,16 @@ Version **0.1.12**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
   magic, ability, command and monster tabs with record details and available
   related-record links. Character, job, item and monster records include
   graphic previews and forms for selected numeric fields.
-- Undo and redo up to 100 tile, event or database edits in the current session.
+- Edit existing English story messages and speaker names in `msg0.msd`–`msg15.msd`.
+- Undo and redo up to 100 tile, event, database or message edits in the current session.
 - Save a source-bound `.ffarchitect` project and build a separate copy of the
-  extracted folder with fixed-size tile, event and database edits.
+  extracted folder with tile, event, database and story-message edits.
   Original files are not changed.
 - Open a built map in FFSeraph's **event-free** `ffseraph_walk` explorer.
 
 This is not yet a full RPG Maker-style editor. Only the command operands and
 database fields described below are editable. Creating, deleting or reordering
-events or commands, editing dialogue text, appearance conditions, variable
+events or commands, editing system text or other languages, appearance conditions, variable
 definitions, other database fields, map size, collision attributes, Android OBB packing
 and standalone original games are not supported. Rendering is
 an approximate static preview; animations, event sprites, terrain, collision,
@@ -80,8 +81,8 @@ python architect.py
    can repeat.
    Choose **Event commands...** to browse the event's existing blocks by
    category. Select a block to see its description, raw bytes and adjustable
-   operands. Currently supported edits are message and yes/no message IDs
-   (not text), selected movement steps, direct switch numbers and actions
+   operands. Currently supported edits are message and yes/no message IDs,
+   selected movement steps, direct switch numbers and actions
    (not their bank), wait and fade durations, direct music, sound and jingle IDs,
    direct money, inventory and HP/MP operands, selected constant and bulk
    variable values, and actor movement speeds and pixel offsets. Supported
@@ -112,7 +113,7 @@ python architect.py
    Command count, order, packet lengths and unlisted bytes are preserved;
    even supported changes can alter or break story progression.
    Undo/Redo operates per pencil tile, entire fill or rectangle, event move,
-   trigger, command or database form change; history is session-only.
+   trigger, command, database form or message change; history is session-only.
 4. **Save project** outside the source folder. The project records the local
    source path and hashes, not the original game data. Keep it private if
    its path or your changes are sensitive. Use File > Save project as to
@@ -146,6 +147,16 @@ counts and unknown data are not edited. Changes are staged in the project
 and applied only to a new build folder; they can affect game balance or
 behavior and have not been tested on Android devices.
 
+Select **Messages...** to load an English story message and speaker by bank
+and ID; use Previous/Next to browse and **Apply message** to stage changes.
+Supported story-message commands also link to this window. Its initial bank
+is the selected map's bank, not a guarantee of the runtime bank. A message
+ID may be shared by multiple references. Preserve control tags unless
+intentionally changing them: formatting, substitutions and rendering are
+not previewed. Unapplied drafts must be applied or discarded before saving
+or building. Other languages, system messages, record counts and trailing
+bytes are preserved; changing a message bank on disk invalidates its edits.
+
 Event graphics require the extracted `field_anm.dat` and matching `fldchr`
 images; item icons use `sysanm.dat` and `sysimg` images. Doors, save points
 and other objects may be tiles, effects or script-controlled rather than
@@ -164,8 +175,8 @@ other database names fall back to source names; map IDs remain searchable.
 Changing the source map or index after editing invalidates that edit. Start a
 new project against the intended source rather than applying a patch to a
 different version. Builds and original game files should remain outside Git;
-do not redistribute commercial assets. Projects in formats 1–5 can be
-opened; subsequent saves use project format version 6, which older FFArchitect
+do not redistribute commercial assets. Projects in formats 1–6 can be
+opened; subsequent saves use project format version 7, which older FFArchitect
 versions cannot open.
 
 The File and Edit menus expose Ctrl+O (open project), Ctrl+S (save),
@@ -180,7 +191,7 @@ the desired workflow, FFOracle's format evidence and FFSeraph support.
 - **Maps:** create or resize maps, edit collision and terrain, add map
   connections, copy selections and display event sprites and animation.
 - **Events:** create and delete events and commands; edit appearance
-  conditions, variables, dialogue text and the remaining command operands.
+  conditions, variables, other message types and the remaining command operands.
 - **Database:** add more fields, named choices and cross-record validation,
   and edit names, descriptions and related records.
 - **Assets:** preview, import and replace graphics, audio and text while

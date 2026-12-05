@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.14** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.15** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -66,7 +66,7 @@ actor movement and route operands, progression, timers, visibility, collision
 and fade colors, direct map transfers, bounded switch numbers and variable
 destinations/operations (`event_commands.py`); unsupported
 packets/operands are explicitly read-only. Command and event
-insertion/deletion/reordering, dialogue text, variable definitions and
+insertion/deletion/reordering, system text, variable definitions and
 appearance conditions remain unsupported. Operand layouts follow FFOracle
 `ffd/field/vm_ops.py`, `vm_vars.py`, `party_ops.py`, `progression_ops.py`,
 `scheduler_ops.py`, `handover.py`
@@ -94,6 +94,14 @@ skipping and forced equipment changes are adjustable (HIGH, FFOracle
 `progression_ops.py`). Call choices list map events but allow numeric common
 IDs; neither destination existence nor target block validity is verified.
 The full-heal selector distinguishes the whole party from an empty slot.
+The Messages window edits existing English story text and speaker slots by
+bank and ID with source hashes, project history and copied builds. The command
+link is offered only for story-bank message operands; the initial map bank may
+not equal the runtime bank, and IDs can be shared. Other languages, unknown
+trailing bytes and record counts are preserved. Formatting tags are not
+interpreted. HIGH for serialization (FFOracle `docs/formats/text.md`,
+`ffd/android_export/ffsmith_bake.py` and FFSeraph `field_sentence.cpp`);
+runtime rendering and compatibility are not proven by this editor.
 FFSeraph `field_event_reference.h` establishes direction 0 up, 1 down for
 movement steps; the older overview in FFOracle events.md reverses those
 labels. Undo/redo is limited to the last 100
@@ -102,9 +110,9 @@ Projects pin edited map chunks and indexes by hash; builds copy the input,
 refuse existing destinations and read back changed chunks. These checks do
 not prove Android retail compatibility.
 
-Project format v6 adds character-event sprite overrides; v5 adds source-hashed `boot_data.dat` / `chara_set.dat` field
+Project format v7 adds source-hashed English story-message overrides; v6 adds character-event sprite overrides; v5 adds source-hashed `boot_data.dat` / `chara_set.dat` field
 overrides, addressed by table, record ID and body offset; v4 adds fixed-size
-command patches; v3 adds trigger edits. Versions 1–5 remain readable.
+command patches; v3 adds trigger edits. Versions 1–6 remain readable.
 `event_offsets` strictly walks length-prefixed scripts before patching header
 bytes 2 and 3 (position), 8 (trigger), 0x2b..0x2d (sprite), or supported command operands in place.
 No packet lengths, block indexes or unlisted bytes are rewritten.
@@ -120,8 +128,13 @@ story behavior and are not rewritten in scripts.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -q`: 67 synthetic model/GUI tests
+- `python -m unittest discover -s tests -q`: 71 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
+- All 16 local story-message banks parsed and their English text matched
+  FFOracle's bank reader without writing original assets. Synthetic edits were
+  saved, reopened and built, with other slots and trailing bytes preserved.
+  An in-memory edit of bank 0 record 0 also reparsed through FFOracle and
+  preserved surrounding retail bytes; no gameplay or device test was run.
 - The retail extract's 21 character records all produced a front-facing field
   preview; job 2 produced selected-character battle idle frames for members
   0–7. Individual source files were not written.
@@ -174,7 +187,7 @@ Record validation and limitations separately from planned work.
 ## Next milestone
 
 Expand the categorized event editor and database forms incrementally from
-FFOracle's verified layouts. Editing text, inserting commands or changing
+FFOracle's verified layouts. Inserting commands or changing their
 packet sizes requires source-preserving encoding, map-pack/index resizing and
 branch-target handling; do not infer them from advisory opcode `fmt` strings.
 Prove behavior in FFSeraph where possible, and keep Android-device

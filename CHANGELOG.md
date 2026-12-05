@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.15] - 2026-12-05
+
+### Added
+
+- Edit existing English story-message text and speaker names by bank and ID,
+  including links from story-message event commands, undo and copied builds.
+
 ## [0.1.14] - 2026-12-05
 
 ### Added

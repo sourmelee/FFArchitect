@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.26** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.27** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -183,8 +183,11 @@ inspection-only mode. HIGH for the observed no-op format. Selected explicit
 local branch destinations are displayed read-only in command details
 (HIGH for operands, FFOracle `ffd/field/vm_vars.py`, `vm_ops.py` and
 `dialog_ops.py`). This is not a complete control-flow graph: implicit branches,
-calls, unknown layouts, relocation, cross-references and new content remain
-unimplemented.
+unknown layouts, relocation, cross-references and new content remain
+unimplemented. Opcode 0x66 call inspection identifies direct operands and
+bank-2 indirect indices without resolving event IDs or runtime values (HIGH:
+FFOracle `ffd/field/flow_ops.py` `run_flow_op`). Map and common-event lookup
+and target validity remain unverified.
 
 ## Evidence and validation
 
@@ -192,7 +195,7 @@ unimplemented.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -q`: 99 synthetic model/GUI tests
+- `python -m unittest discover -s tests -q`: 101 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - All 16 local story-message banks parsed and their English text matched
   FFOracle's bank reader without writing original assets. Synthetic edits were

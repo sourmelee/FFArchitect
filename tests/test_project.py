@@ -33,7 +33,7 @@ from ffarchitect.project import Project, event_offsets, publish_directory, valid
 from ffarchitect.validation import command_findings, edited_map_findings, introduced_command_findings
 from ffarchitect.android_versions import AndroidAssessment, assess_android
 from ffarchitect.event_ir import decode_event_map
-from ffarchitect.event_references import local_branch_references
+from ffarchitect.event_references import event_call, local_branch_references
 
 
 def fixture(root: Path, width=2, height=2, tile_words=(1, 2, 3, 4), second_slot=False,
@@ -790,6 +790,29 @@ class ProjectTests(unittest.TestCase):
         for packet in (b"", b"\xee\x00\x02", b"\x3f\x00", b"\x40\x00",
                        b"\x40\x02\x00\x01", b"\x3c\x00\x01"):
             self.assertEqual(local_branch_references(packet), ())
+
+    def test_event_call_operands_match_fforacle_for_direct_and_indirect_values(self):
+        for mask in (0, 1, 2, 3, 0x83):
+            with self.subTest(mask=mask):
+                packet = bytes((0x66, 0x75, mask, 0, 2, 0, 3))
+                call = event_call(packet)
+                self.assertEqual((call.event.operand_offset, call.start_block.operand_offset), (3, 5))
+                self.assertEqual((call.event.value, call.start_block.value), (2, 3))
+                self.assertEqual((call.event.indirect, call.start_block.indirect),
+                                 (bool(mask & 1), bool(mask & 2)))
+                memory = vm_vars.FieldMem()
+                vm_vars.set_variable(memory, 2, 2, 31)
+                vm_vars.set_variable(memory, 2, 3, 42)
+                frame, hooks = [0] * 20, []
+                flow_ops.run_flow_op(memory, packet, frame, hooks, event_index=lambda event: event + 100)
+                expected_event = 31 if call.event.indirect else call.event.value
+                expected_block = 42 if call.start_block.indirect else call.start_block.value
+                self.assertEqual(hooks, [("FieldClass::EventIDToIndex", expected_event)])
+                self.assertEqual((frame[8], frame[9]), (expected_event + 100, expected_block))
+        call = event_call(bytes.fromhex("66 00 00 ff ff 80 00"))
+        self.assertEqual((call.event.value, call.start_block.value), (-1, -32768))
+        for packet in (b"", b"\x66", b"\x66\x00\x00\x00\x00\x00", b"\x3f\x00\x00"):
+            self.assertIsNone(event_call(packet))
 
     def test_expanded_commands_follow_fforacle_models_and_preserve_operands(self):
         memory = vm_vars.FieldMem()
@@ -1598,6 +1621,23 @@ class EditorTests(unittest.TestCase):
             dialog.show_block()
             self.assertIn("jump → block 2", dialog.details.get("1.0", "end"))
             self.assertEqual(str(dialog.apply_button["state"]), "disabled")
+        finally:
+            dialog.destroy()
+
+    def test_command_dialog_distinguishes_indirect_call_operands(self):
+        source = self.root / "call-dialog"
+        fixture(source, packets=[bytes.fromhex("66 00 01 00 02 00 03")])
+        Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
+        app = self.app
+        app.set_project(Project(source))
+        app.maps.selection_set(0)
+        app.select_map()
+        app.event_list.selection_set(0)
+        dialog = CommandDialog(app, 0)
+        try:
+            dialog.blocks.selection_set(0)
+            dialog.show_block()
+            self.assertIn("event ID bank-2 variable 2; starting block 3", dialog.details.get("1.0", "end"))
         finally:
             dialog.destroy()
 

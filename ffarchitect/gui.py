@@ -18,7 +18,7 @@ from ffd.text.system_message import parse_system_message_msd
 from . import __version__
 from .database import DatabaseBrowser, bind_form_scroll, choice_value, named_choices
 from .event_commands import CATEGORIES, COMPARISONS, category, command_fields, description, name, update_fields
-from .event_references import local_branch_references
+from .event_references import event_call, local_branch_references
 from .graphics import Graphics, fit_image
 from .messages import message_slots
 from .mask_dialog import open_mask
@@ -573,6 +573,14 @@ class CommandDialog(tk.Toplevel):
             details += "\nKnown local destinations: " + ", ".join(
                 f"{ref.kind} → block {ref.destination_block}" for ref in refs)
             details += ". Other control flow may exist."
+        call = event_call(packet)
+        if call:
+            def describe_operand(operand):
+                return f"bank-2 variable {operand.value}" if operand.indirect else str(operand.value)
+
+            details += (f"\nCall operands: event ID {describe_operand(call.event)}; "
+                        f"starting block {describe_operand(call.start_block)}. "
+                        "Indirect values and event lookup are resolved at runtime.")
         self.app.set_text(self.details, details)
         for row, field in enumerate(fields):
             label = ttk.Label(self.field_contents, text=field.name)

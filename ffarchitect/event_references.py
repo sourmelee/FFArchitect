@@ -9,6 +9,29 @@ class BranchReference:
     destination_block: int
 
 
+@dataclass(frozen=True)
+class CallOperand:
+    operand_offset: int
+    value: int
+    indirect: bool
+
+
+@dataclass(frozen=True)
+class EventCall:
+    event: CallOperand
+    start_block: CallOperand
+
+
+def event_call(packet: bytes) -> EventCall | None:
+    """Decode call operands without resolving dynamic values or event IDs."""
+    if len(packet) != 7 or packet[0] != 0x66:
+        return None
+    mask = packet[2]
+    return EventCall(*(CallOperand(offset, int.from_bytes(packet[offset:offset + 2], "big", signed=True),
+                                    bool(mask & (1 << bit)))
+                       for bit, offset in enumerate((3, 5))))
+
+
 def local_branch_references(packet: bytes) -> tuple[BranchReference, ...]:
     if not packet:
         return ()

@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.27] - 2026-12-05
+
+### Added
+
+- Inspect direct and indirect event-call operands without resolving dynamic
+  variables or assuming that the called event is local.
+
 ## [0.1.26] - 2026-12-05
 
 ### Added

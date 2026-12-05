@@ -1886,6 +1886,56 @@ class EditorTests(unittest.TestCase):
                 if dialog.winfo_exists():
                     dialog.destroy()
 
+    def test_event_property_drafts_guard_dialogs_and_application_actions(self):
+        app = self.app
+        app.event_list.selection_set(0)
+        appearance = AppearanceDialog(app, 0)
+        movement = MovementDialog(app, 0)
+        sprite = SpriteDialog(app, 0)
+        try:
+            cases = (
+                (appearance, appearance.timer_enabled, True),
+                (movement, movement.values[0][0],
+                 next(label for label, value in movement.values[0][1].items() if value == 2)),
+                (sprite, sprite.model, "unfinished"),
+            )
+            for dialog, variable, changed in cases:
+                original = variable.get()
+                variable.set(changed)
+                self.assertTrue(dialog.has_draft())
+                with patch("ffarchitect.gui.messagebox.askyesno", return_value=False) as confirm:
+                    dialog.close()
+                confirm.assert_called_once()
+                self.assertTrue(dialog.winfo_exists())
+                with patch("ffarchitect.gui.messagebox.showinfo") as info, \
+                        patch("ffarchitect.gui.filedialog.asksaveasfilename") as save, \
+                        patch("ffarchitect.gui.filedialog.askdirectory") as build:
+                    app.save_project()
+                    app.build()
+                    self.assertEqual(info.call_count, 2)
+                    save.assert_not_called()
+                    build.assert_not_called()
+                variable.set(original)
+                self.assertFalse(dialog.has_draft())
+            for _dialog, variable, changed in cases:
+                variable.set(changed)
+            with patch("ffarchitect.gui.messagebox.askyesno", return_value=False):
+                self.assertFalse(app.can_discard())
+                app.close()
+            self.assertTrue(app.winfo_exists())
+            with patch("ffarchitect.gui.messagebox.askyesno", return_value=True), \
+                    patch("ffarchitect.gui.filedialog.askdirectory", return_value=str(self.source)):
+                app.open_folder()
+            self.assertTrue(all(dialog.winfo_exists() and dialog.has_draft()
+                                for dialog in (appearance, movement, sprite)))
+            with patch.object(app, "error") as error:
+                movement.apply()
+            self.assertIn("Project changed", str(error.call_args.args[0]))
+        finally:
+            for dialog in (appearance, movement, sprite):
+                if dialog.winfo_exists():
+                    dialog.destroy()
+
     def test_all_map_diagnostics_window_reports_preexisting_findings(self):
         source = self.root / "all-diagnostics"
         fixture(source, packets=[bytes.fromhex("2b 00 00 00 00")])

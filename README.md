@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.37**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.38**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Inspection-only safety gate:** No Android release or extracted asset layout
 has yet been verified by the new version adapter. Opening folders and existing
@@ -63,10 +63,12 @@ changing blocks or filters, navigating a branch, or closing the window.
 Saving or building is blocked while the active project has a command draft;
 closing or switching projects asks for confirmation. After switching, old
 command windows remain open for reference but cannot apply edits to the new
-project. Draft protection in other editors is not yet comprehensive.
+project.
 Database field drafts similarly block saving and building and prompt before
 closing their editor, the database window, or the application, or switching
-projects.
+projects. Event appearance, movement and sprite drafts also block saving and
+building and prompt before their dialog or the application closes, or projects
+are switched. Draft protection elsewhere is not yet comprehensive.
 
 ## Run
 

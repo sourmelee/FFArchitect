@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.38] - 2026-12-05
+
+### Fixed
+
+- Protect event appearance, movement and sprite drafts when closing their
+  editors, switching projects, saving, building or closing the application.
+
 ## [0.1.37] - 2026-12-05
 
 ### Fixed

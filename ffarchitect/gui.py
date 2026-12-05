@@ -147,7 +147,25 @@ class MessageDialog(tk.Toplevel):
             self.app.error(exc)
 
 
-class AppearanceDialog(tk.Toplevel):
+class EventPropertyDraft:
+    def watch_draft(self, variables):
+        self.draft_variables = tuple(variables)
+        self.initial_draft_values = tuple(variable.get() for variable in self.draft_variables)
+        self.protocol("WM_DELETE_WINDOW", self.close)
+        self.app.property_windows = [window for window in self.app.property_windows if window.winfo_exists()]
+        self.app.property_windows.append(self)
+
+    def has_draft(self):
+        return tuple(variable.get() for variable in self.draft_variables) != self.initial_draft_values
+
+    def close(self):
+        if (not self.has_draft()
+                or messagebox.askyesno("Unapplied event properties",
+                                       "Discard unapplied event property changes?", parent=self)):
+            self.destroy()
+
+
+class AppearanceDialog(EventPropertyDraft, tk.Toplevel):
     def __init__(self, app, event_index):
         super().__init__(app)
         self.app, self.project, self.key, self.event_index = app, app.project, app.current.ref.key, event_index
@@ -262,8 +280,15 @@ class AppearanceDialog(tk.Toplevel):
                   wraplength=500).grid(row=3, column=0, columnspan=4, sticky="w", padx=4)
         row = ttk.Frame(frame)
         row.pack(fill="x", pady=8)
-        ttk.Button(row, text="Cancel", command=self.destroy).pack(side="right", padx=4)
+        ttk.Button(row, text="Cancel", command=self.close).pack(side="right", padx=4)
         ttk.Button(row, text="Apply conditions", command=self.apply).pack(side="right")
+        variables = []
+        for _offset, enabled, fields, choice, _options in self.groups:
+            variables.extend((enabled, *fields, choice))
+        for _offset, enabled, value, _options in self.other_groups:
+            variables.extend((enabled, value))
+        variables.extend((self.timer_enabled, self.timer_ticks, self.timer_mode))
+        self.watch_draft(variables)
 
     def apply(self):
         try:
@@ -325,7 +350,7 @@ class AppearanceDialog(tk.Toplevel):
             self.app.error(exc)
 
 
-class MovementDialog(tk.Toplevel):
+class MovementDialog(EventPropertyDraft, tk.Toplevel):
     def __init__(self, app, event_index):
         super().__init__(app)
         self.app, self.project, self.key, self.event_index = app, app.project, app.current.ref.key, event_index
@@ -359,8 +384,9 @@ class MovementDialog(tk.Toplevel):
             self.values.append((variable, options))
         buttons = ttk.Frame(frame)
         buttons.grid(row=5, column=0, columnspan=2, sticky="e", pady=(8, 0))
-        ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="right", padx=4)
+        ttk.Button(buttons, text="Cancel", command=self.close).pack(side="right", padx=4)
         ttk.Button(buttons, text="Apply", command=self.apply).pack(side="right")
+        self.watch_draft(variable for variable, _options in self.values)
 
     def apply(self):
         try:
@@ -379,7 +405,7 @@ class MovementDialog(tk.Toplevel):
             self.app.error(exc)
 
 
-class SpriteDialog(tk.Toplevel):
+class SpriteDialog(EventPropertyDraft, tk.Toplevel):
     def __init__(self, app, event_index):
         super().__init__(app)
         self.app, self.project, self.key, self.event_index = app, app.project, app.current.ref.key, event_index
@@ -421,9 +447,10 @@ class SpriteDialog(tk.Toplevel):
         ttk.Label(preview, textvariable=self.note, wraplength=300).pack(side="left", padx=8)
         buttons = ttk.Frame(frame)
         buttons.pack(anchor="e", pady=(8, 0))
-        ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="right", padx=4)
+        ttk.Button(buttons, text="Cancel", command=self.close).pack(side="right", padx=4)
         ttk.Button(buttons, text="Apply", command=self.apply).pack(side="right")
         self.show_preview()
+        self.watch_draft((self.model, self.variant))
 
     def select_sprite(self, _event=None):
         model, variant = self.choices[self.choice.get()]
@@ -796,6 +823,7 @@ class App(tk.Tk):
         self.database_edit_windows = []
         self.message_windows = []
         self.command_windows = []
+        self.property_windows = []
         self.show_event_sprites = tk.BooleanVar(value=True)
         self.event_photos = []
         self.event_sprite_note = tk.StringVar(value="")
@@ -989,6 +1017,7 @@ class App(tk.Tk):
     def can_discard(self):
         self.message_windows = [window for window in self.message_windows if window.winfo_exists()]
         self.command_windows = [window for window in self.command_windows if window.winfo_exists()]
+        self.property_windows = [window for window in self.property_windows if window.winfo_exists()]
         self.database_edit_windows = [window for window in self.database_edit_windows if window.winfo_exists()]
         if any(window.has_draft() for window in self.database_edit_windows):
             if not messagebox.askyesno("Unapplied database fields",
@@ -1001,6 +1030,12 @@ class App(tk.Tk):
             if not messagebox.askyesno(
                     "Unapplied command",
                     "Command drafts are not saved. Closing discards them; after switching projects "
+                    "open drafts cannot be applied. Continue?", parent=self):
+                return False
+        if any(window.has_draft() for window in self.property_windows):
+            if not messagebox.askyesno(
+                    "Unapplied event properties",
+                    "Event property drafts are not saved. Closing discards them; after switching projects "
                     "open drafts cannot be applied. Continue?", parent=self):
                 return False
         return not self.dirty or messagebox.askyesno("Unsaved edits", "Discard unsaved project edits?", parent=self)
@@ -1097,6 +1132,11 @@ class App(tk.Tk):
         if any(window.winfo_exists() and window.project is self.project and window.has_draft()
                for window in self.database_edit_windows):
             messagebox.showinfo("Unapplied database fields", "Apply or discard database edits before saving.",
+                                parent=self)
+            return
+        if any(window.winfo_exists() and window.project is self.project and window.has_draft()
+               for window in self.property_windows):
+            messagebox.showinfo("Unapplied event properties", "Apply or discard event property edits before saving.",
                                 parent=self)
             return
         path = None if save_as else self.path
@@ -1906,6 +1946,11 @@ class App(tk.Tk):
         if any(window.winfo_exists() and window.project is self.project and window.has_draft()
                for window in self.database_edit_windows):
             messagebox.showinfo("Unapplied database fields", "Apply or discard database edits before building.",
+                                parent=self)
+            return
+        if any(window.winfo_exists() and window.project is self.project and window.has_draft()
+               for window in self.property_windows):
+            messagebox.showinfo("Unapplied event properties", "Apply or discard event property edits before building.",
                                 parent=self)
             return
         try:

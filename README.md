@@ -147,7 +147,10 @@ planes, event records and collision state are not copied. The existing
 session clipboard remains available without chip metadata. A saved brush
 does not bypass native authorization or bounds checks; stamping remains
 one undo action. Invalid or changed library documents are not silently
-overwritten. Keep the library local; it contains your selected tile IDs.
+overwritten. Concurrent editor instances use an OS-locked `brushes.json.lock`
+sidecar to serialize writes; if another writer holds it, reopen the library
+and retry. The sidecar may remain after exit and should not be deleted while
+an editor is running. Keep the library local; it contains your selected tile IDs.
 
 ## Rectangular selection and tile stamps
 

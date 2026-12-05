@@ -1,8 +1,17 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.71** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.72** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
+
+v0.1.72 incrementally refreshes selected-layer overlay cells after pencil
+edits, including wrapped cardinal neighbors for passage. Mode, layer,
+map and zoom changes or larger batches still rebuild. The idle queue
+coalesces edits and validates one current snapshot before processing;
+the cache is read-only and separate from map rendering. v0.1.70 CI
+passed 221 tests on Windows and Linux. Latest CI and retail performance
+remain to be checked. Next: review regression results, then persistent
+brush library and command clipboard.
 
 v0.1.71 uploads only affected animated 16×16 tile chunks and uses a
 partial Tk photo copy for pencil changes. The editor samples its

@@ -4,6 +4,14 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.72] - 2026-12-05
+
+### Changed
+
+- Incremental selected-layer overlay updates after pencil edits, with coalesced dirty cells and wrapped cardinal-neighbor invalidation for Passage.
+- Reuse decoded chip records and effective cell cache until view invalidation; partial photo replacement preserves transparent marks.
+- Tests compare incremental overlays against full reconstruction and check exact affected-cell sets.
+
 ## [0.1.71] - 2026-12-05
 
 ### Changed

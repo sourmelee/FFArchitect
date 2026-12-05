@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.71**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.72**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Source safety gate:** Existing fixed-field edits and copied builds are enabled
 only when 103 core assets match the OBB documented by FFDeus for the reviewed
@@ -40,7 +40,10 @@ colors encode chip battle-background ID/variant, not named terrain types.
 Effects highlights selected flag categories (damage, water/wading,
 counter, draw/visibility, other). All modes are read-only and use
 effective tile edits. The overlay is a separate image above the map,
-not a mutation of the animated tile preview or exported map.
+not a mutation of the animated tile preview or exported map. Pencil
+changes coalesce at idle and refresh only the edited cell and affected
+cardinal neighbors (including wrapped neighbors for Passage); full
+refreshes are reserved for changed view state or larger operations.
 
 The inspector and overlay use the actual effect plane (flag_b), after
 the optional attribute plane (flag_a), as verified by FFSeraph's

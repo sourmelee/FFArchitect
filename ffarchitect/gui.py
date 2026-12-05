@@ -2108,7 +2108,7 @@ class App(tk.Tk):
         self.tile_animation.update_note()
         self.tile_animation.schedule()
         self.overview.schedule()
-        self.terrain_overlay.schedule()
+        self.terrain_overlay.queue_cell(x,y)
 
     def coords(self, event):
         return int(self.canvas.canvasx(event.x) // self.tile_px), int(self.canvas.canvasy(event.y) // self.tile_px)

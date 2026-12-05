@@ -4,6 +4,25 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+### Added
+
+- Fixed-layout event command operand clipboard with project/map scoping, draft-only paste, protected-byte validation and undo/redo integration.
+- Topic-based user and developer documentation, architecture overview, roadmap, and contributor guide.
+
+### Changed
+
+- Restructured the README into a concise feature and documentation hub.
+- Centralized Tk root teardown and canceled pending tile animation and terrain overlay callbacks; added a teardown regression.
+
+### Fixed
+
+- Serialized brush library writes using a cross-platform OS-locked sidecar, preventing lost updates between cooperating writers.
+- Bound saved brush fingerprints to used native slot mappings, including word zero, and validated freshly read atlas graphics at placement.
+
+### Known limitations
+
+- Windows Tk theme warnings remain in CI despite passing tests. Retail animation and gate placement need visual verification.
+
 ## [0.1.73] - 2026-12-05
 
 ### Added

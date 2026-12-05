@@ -1,8 +1,15 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.56** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.57** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
+
+v0.1.57 adds a static tile minimap with click/drag viewport navigation and
+layer visibility/solo controls. View changes are session-only and leave
+game data and authorization unchanged. All tile-paint entry points reject
+a hidden selected layer; changing visibility cancels an active rectangle.
+Local assets and visual testing remain unavailable. Recent CI results
+must be checked before declaring these increments verified.
 
 v0.1.56 addresses the reported sideways placement of large gate sprites:
 the representative frame compositor now retains its signed native top-left

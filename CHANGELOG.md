@@ -4,6 +4,14 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.57] - 2026-12-05
+
+### Added
+
+- Clickable map overview with viewport indicator and visibility toggle.
+- Per-map layer visibility and solo-layer inspection, with hidden-layer paint protection.
+- Synthetic overview geometry and GUI layer inspection regression tests.
+
 ## [0.1.56] - 2026-12-05
 
 ### Fixed

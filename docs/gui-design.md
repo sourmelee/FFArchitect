@@ -27,3 +27,7 @@ Current annotations are stored in the project only, with event keys using the ma
 ## Event overlay placement
 
 v0.1.56 preserves native part origins in the cropped representative frame. See FFOracle `ffd/field/chara_draw.py` and FFSeraph `src/field_story_render.cpp` / `src/field_actors.cpp`: actor spawn center plus 16 native pixels on Y, then each part's own signed offset. Do not recenter large sprites on the trigger rectangle; its dimensions are independent. Exact reported retail gate appearance requires local inspection.
+
+## Map view tools
+
+v0.1.57 adds session-only layer visibility, solo inspection, a clickable overview and hidden-layer paint guards. The overview follows the current static tile composite, not event simulation. Map changes reset visibility.

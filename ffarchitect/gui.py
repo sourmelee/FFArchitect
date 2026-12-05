@@ -27,6 +27,7 @@ from .annotations import entry as annotation_entry, display as annotation_name, 
 from .catalogs import map_label, event_label, formation_choices
 from .annotation_gui import edit_annotation, browse_annotations
 from .themes import apply_theme, THEMES
+from .map_overview import MapOverview
 from .mask_dialog import open_mask
 from .project import Project, digest, event_offsets
 from .validation import all_map_findings, edited_map_findings, introduced_command_findings, map_findings
@@ -955,6 +956,9 @@ class App(tk.Tk):
         self.favorites_only = tk.BooleanVar(value=False)
         self.map_back = []
         self.map_forward = []
+        self.hidden_layers = set()
+        self.solo_layer = tk.BooleanVar(value=False)
+        self.show_overview = tk.BooleanVar(value=True)
         self.theme_choice = tk.StringVar(value="Light")
         self.event_x = tk.StringVar()
         self.event_y = tk.StringVar()
@@ -1013,6 +1017,7 @@ class App(tk.Tk):
                                       command=lambda: apply_theme(self, self.theme_choice.get()))
         view_menu.add_cascade(label="Theme", menu=theme_menu)
         view_menu.add_checkbutton(label="Favorite maps only", variable=self.favorites_only, command=self.fill_maps)
+        view_menu.add_checkbutton(label="Map overview", variable=self.show_overview, command=self.toggle_overview)
         view_menu.add_command(label="Names and notes...", command=lambda: browse_annotations(self) if self.project else None)
         menu.add_cascade(label="View", menu=view_menu)
         self.config(menu=menu)
@@ -1069,11 +1074,17 @@ class App(tk.Tk):
         map_scroll.pack(side="right", fill="y")
         self.maps.pack(side="left", fill="both", expand=True)
         self.maps.bind("<<ListboxSelect>>", self.select_map)
+        self.overview = MapOverview(left, self)
+        self.overview.pack(side="bottom", fill="x", pady=4)
         controls = ttk.Frame(center)
         controls.pack(fill="x")
         ttk.Label(controls, text="Layer").pack(side="left")
         self.layers = ttk.Combobox(controls, textvariable=self.layer, width=5, state="readonly")
         self.layers.pack(side="left", padx=4)
+        self.layers.bind("<<ComboboxSelected>>", self.layer_selected)
+        ttk.Button(controls, text="Layers...", command=self.open_layer_visibility).pack(side="left", padx=2)
+        ttk.Checkbutton(controls, text="Solo", variable=self.solo_layer,
+                        command=self.refresh_layer_view).pack(side="left")
         ttk.Label(controls, text="Sheet slot").pack(side="left")
         self.slots = ttk.Combobox(controls, textvariable=self.slot, values=("0", "1"), width=4, state="readonly")
         self.slots.pack(side="left", padx=4)
@@ -1088,7 +1099,11 @@ class App(tk.Tk):
         self.canvas = tk.Canvas(frame, background="#252525")
         ys = ttk.Scrollbar(frame, orient="vertical", command=self.canvas.yview)
         xs = ttk.Scrollbar(frame, orient="horizontal", command=self.canvas.xview)
-        self.canvas.configure(yscrollcommand=ys.set, xscrollcommand=xs.set)
+        def scroll_changed(scrollbar, first, last):
+            scrollbar.set(first, last)
+            self.overview.viewport()
+        self.canvas.configure(yscrollcommand=lambda a, b: scroll_changed(ys, a, b),
+                              xscrollcommand=lambda a, b: scroll_changed(xs, a, b))
         self.canvas.grid(row=0, column=0, sticky="nsew")
         ys.grid(row=0, column=1, sticky="ns")
         xs.grid(row=1, column=0, sticky="ew")
@@ -1292,6 +1307,9 @@ class App(tk.Tk):
         self.project, self.path, self.current = project, path, None
         self.map_back.clear()
         self.map_forward.clear()
+        self.hidden_layers.clear()
+        self.solo_layer.set(False)
+        self.overview.clear()
         self.update_map_history()
         self.compatibility_status.set(
             ("Matched Android core — fixed-field editing"
@@ -1485,6 +1503,8 @@ class App(tk.Tk):
             if edit and (digest(m.raw) != edit["chunk_hash"] or m.ref.index_hash != edit["index_hash"]):
                 raise ValueError("The source map changed since editing")
             self.current = m
+            self.hidden_layers.clear()
+            self.solo_layer.set(False)
             self.shown_event_index = None
             available = [str(i) for i, offset in enumerate(m.offsets) if offset is not None]
             self.layers.configure(values=available)
@@ -1521,6 +1541,7 @@ class App(tk.Tk):
             self.trigger_values = {}
             self.trigger_combo.configure(values=())
             self.cursor.set("")
+            self.overview.clear()
             self.status.set("Map could not be opened")
             self.error(exc)
 
@@ -1584,6 +1605,67 @@ class App(tk.Tk):
         self.palette_canvas.create_rectangle(x, y, x + 15, y + 15, outline="yellow", width=2, tags="tile-highlight")
         self.tile_label.config(text=f"Slot {self.slot.get()}, tile {self.selected_tile}; tile 0 / slot 0 clears")
 
+    def toggle_overview(self):
+        if self.show_overview.get():
+            self.overview.pack(side="bottom", fill="x", pady=4)
+            self.overview.schedule()
+        else:
+            self.overview.pack_forget()
+
+    def layer_visible(self, index):
+        if self.solo_layer.get():
+            return str(index) == self.layer.get()
+        return index not in self.hidden_layers
+
+    def layer_selected(self, _event=None):
+        if self.solo_layer.get():
+            self.refresh_layer_view()
+
+    def refresh_layer_view(self):
+        if not self.current:
+            return
+        self.cancel_rectangle()
+        try:
+            self.render_map()
+            self.draw_event_markers()
+        except (OSError, ValueError, KeyError) as exc:
+            self.error(exc)
+
+    def open_layer_visibility(self):
+        if not self.current:
+            return
+        window = tk.Toplevel(self)
+        window.title("Layer visibility")
+        window.transient(self)
+        frame = ttk.Frame(window, padding=10)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text="Preview only — hidden layers cannot be painted.").pack(anchor="w")
+        flags = {}
+        for index, offset in enumerate(self.current.offsets):
+            if offset is not None:
+                flag = tk.BooleanVar(value=index not in self.hidden_layers)
+                flags[index] = flag
+                ttk.Checkbutton(frame, text=f"Layer {index}", variable=flag).pack(anchor="w")
+        def apply():
+            self.hidden_layers = {index for index, flag in flags.items() if not flag.get()}
+            self.solo_layer.set(False)
+            self.refresh_layer_view()
+            window.destroy()
+        ttk.Button(frame, text="Show all", command=lambda: [flag.set(True) for flag in flags.values()]).pack(side="left")
+        ttk.Button(frame, text="Apply", command=apply).pack(side="left", padx=6)
+        ttk.Button(frame, text="Cancel", command=window.destroy).pack(side="right")
+        window.wait_visibility()
+        window.grab_set()
+        self.wait_window(window)
+
+    def can_paint_layer(self):
+        if not self.current or not self.layer.get():
+            return False
+        if not self.layer_visible(int(self.layer.get())):
+            self.status.set("Selected layer is hidden. Show it before painting.")
+            return False
+        return True
+
     def render_map(self):
         m = self.current
         width, height = m.info["w"], m.info["h"]
@@ -1595,7 +1677,7 @@ class App(tk.Tk):
         cache = {}
         edits = self.project.edits.get(m.ref.key, {}).get("cells", {})
         for layer, offset in enumerate(m.offsets):
-            if offset is None:
+            if offset is None or not self.layer_visible(layer):
                 continue
             for i in range(width * height):
                 word = edits.get(f"{layer}:{i % width}:{i // width}")
@@ -1622,6 +1704,7 @@ class App(tk.Tk):
         self.canvas.create_image(0, 0, image=self.map_photo, anchor="nw", tags="map-image")
         self.canvas.configure(scrollregion=(0, 0, width * px, height * px))
         self.draw_grid()
+        self.overview.schedule()
 
     def draw_grid(self):
         self.canvas.delete("tile-grid")
@@ -1642,7 +1725,7 @@ class App(tk.Tk):
         px = self.tile_px
         image = Image.new("RGBA", (px, px), (0, 0, 0, 255))
         for layer, offset in enumerate(m.offsets):
-            if offset is None:
+            if offset is None or not self.layer_visible(layer):
                 continue
             word = self.project.effective_tile(m, layer, x, y)
             if not word:
@@ -1661,6 +1744,7 @@ class App(tk.Tk):
             image.alpha_composite(self.tile_cache[word])
         self.map_image.paste(image, (x * px, y * px))
         self.map_photo.paste(self.map_image)
+        self.overview.schedule()
 
     def coords(self, event):
         return int(self.canvas.canvasx(event.x) // self.tile_px), int(self.canvas.canvasy(event.y) // self.tile_px)
@@ -1752,7 +1836,7 @@ class App(tk.Tk):
 
     def start_rectangle(self, event):
         self.cancel_rectangle()
-        if not self.current or not self.layer.get():
+        if not self.can_paint_layer():
             return
         x, y = self.coords(event)
         if not (0 <= x < self.current.info["w"] and 0 <= y < self.current.info["h"]):
@@ -1953,7 +2037,7 @@ class App(tk.Tk):
         return tile
 
     def paint(self, event):
-        if not self.current or not self.layer.get():
+        if not self.can_paint_layer():
             return
         x, y = self.coords(event)
         if not (0 <= x < self.current.info["w"] and 0 <= y < self.current.info["h"]):
@@ -1972,7 +2056,7 @@ class App(tk.Tk):
             self.error(exc)
 
     def fill(self, event):
-        if not self.current or not self.layer.get():
+        if not self.can_paint_layer():
             return
         x, y = self.coords(event)
         if not (0 <= x < self.current.info["w"] and 0 <= y < self.current.info["h"]):

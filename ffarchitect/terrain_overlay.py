@@ -57,11 +57,12 @@ def layer_cells(project, assets, m, layer):
             records[slot]=chip_records(raw,mc,slot)
         except ValueError as exc:
             warnings.append(f"Slot {slot}: {exc}")
-    w,h=m.info["w"],m.info["h"]
+    snapshot=project.tile_snapshot(m)
+    w,h=snapshot.width,snapshot.height
     result=[]
     for y in range(h):
         for x in range(w):
-            word=project.effective_tile(m,layer,x,y)
+            word=snapshot.tile(layer,x,y)
             rows=records.get(word>>8,())
             if (word&255)>=len(rows):
                 result.append(None)

@@ -2026,14 +2026,12 @@ class App(tk.Tk):
         for slot in (0, 1):
             sheets[slot] = self.sheet(slot)
         cache = {}
-        edits = self.project.edits.get(m.ref.key, {}).get("cells", {})
+        snapshot = self.project.tile_snapshot(m)
         for layer, offset in enumerate(m.offsets):
             if offset is None or not self.layer_visible(layer):
                 continue
             for i in range(width * height):
-                word = edits.get(f"{layer}:{i % width}:{i // width}")
-                if word is None:
-                    word = int.from_bytes(m.raw[offset + i * 2:offset + i * 2 + 2], "little")
+                word = snapshot.tile(layer, i % width, i // width)
                 if word == 0:
                     continue
                 slot, tile = word >> 8, word & 255
@@ -2057,8 +2055,10 @@ class App(tk.Tk):
         self.draw_grid()
         self.draw_tile_selection()
         self.overview.schedule()
-        self.tile_animation.prepare()
+        self.tile_animation.prepare(snapshot)
         self.mark_animated_palette()
+        if self.render_sheets.get(int(self.slot.get())) is not None:
+            self.highlight_tile()
         self.terrain_overlay.schedule()
 
     def draw_grid(self):
@@ -2079,10 +2079,11 @@ class App(tk.Tk):
         m = self.current
         px = self.tile_px
         image = Image.new("RGBA", (px, px), (0, 0, 0, 255))
+        snapshot = self.project.tile_snapshot(m)
         for layer, offset in enumerate(m.offsets):
             if offset is None or not self.layer_visible(layer):
                 continue
-            word = self.project.effective_tile(m, layer, x, y)
+            word = snapshot.tile(layer, x, y)
             if not word:
                 continue
             if word not in self.tile_cache:
@@ -2099,7 +2100,7 @@ class App(tk.Tk):
             image.alpha_composite(self.tile_cache[word])
         self.map_image.paste(image, (x * px, y * px))
         self.map_photo.paste(self.map_image)
-        self.tile_animation.update_cell(x,y)
+        self.tile_animation.update_cell(x,y,snapshot)
         self.tile_animation.previous = {}
         self.tile_animation.update_note()
         self.tile_animation.schedule()
@@ -2285,7 +2286,8 @@ class App(tk.Tk):
             width, height = x2-x1+1, y2-y1+1
             if width * height > MAX_BRUSH_CELLS:
                 raise ValueError("Choose a selection of at most 4096 tiles")
-            words = (self.project.effective_tile(current, layer, x, y)
+            snapshot = self.project.tile_snapshot(current)
+            words = (snapshot.tile(layer, x, y)
                      for y in range(y1, y2+1) for x in range(x1, x2+1))
             self.tile_brush = TileBrush.capture(width, height, words, current.info, self.render_sheets)
             self.brush_note.set(f"Clipboard: {width} × {height} tiles (one layer)")

@@ -1,8 +1,18 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.69** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.70** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
+
+v0.1.70 addresses the audit's repeated per-cell hashing bottleneck.
+TileSnapshot is immutable and operation-local, validates source/edit
+provenance once, and freezes sparse tile edits. Bulk read consumers
+reuse it; all native mutation/build checks remain unchanged. The
+scaling regression counts digest invocations across 65,536 cells
+rather than relying on machine-dependent timings. v0.1.69 CI run
+47571883839 passed all 218 tests on Windows and Linux.
+Next: incremental animation/overlay uploads and large-map interaction
+regressions. Local retail performance remains unmeasured.
 
 Overlay follow-up: match FFSeraph's fieldDirectionToward after wrap rather
 than using the original input direction. Correct the draw/visibility

@@ -13,6 +13,8 @@ import tempfile
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
+from typing import Mapping
 
 from ffd.maps.android import parse_android_map_engine
 
@@ -89,6 +91,29 @@ class MapData:
         if not (0 <= x < self.info["w"] and 0 <= y < self.info["h"]):
             raise ValueError("Tile coordinate is outside the map")
         return self.offsets[layer] + 2 * (y * self.info["w"] + x)
+
+
+@dataclass(frozen=True)
+class TileSnapshot:
+    """Immutable, operation-local view of effective tile words.
+
+    The caller supplies an already opened map. This does not re-read disk or
+    authorize writes; write methods still perform their own fresh checks.
+    """
+    raw: bytes
+    width: int
+    height: int
+    offsets: tuple[int | None, ...]
+    cells: Mapping[str, int]
+
+    def tile(self, layer: int, x: int, y: int) -> int:
+        if not (0 <= layer < len(self.offsets)) or self.offsets[layer] is None:
+            raise ValueError("Selected layer has no tile plane")
+        if not (0 <= x < self.width and 0 <= y < self.height):
+            raise ValueError("Tile coordinate is outside the map")
+        offset = self.offsets[layer] + 2 * (y * self.width + x)
+        word = self.cells.get(f"{layer}:{x}:{y}")
+        return self.raw[offset] | (self.raw[offset+1] << 8) if word is None else word
 
 
 def event_offsets(raw: bytes) -> list[int]:
@@ -543,6 +568,14 @@ class Project(DatabaseEdits, MessageEdits):
         """Inspect the effective event section without enabling structural edits."""
         m = self.map(key)
         return decode_event_map(self.effective_events(m))
+
+    def tile_snapshot(self, m: MapData) -> TileSnapshot:
+        """Check edit provenance once, then freeze a copy of the sparse edits."""
+        edit = self.edits.get(m.ref.key)
+        if edit and (edit["chunk_hash"] != digest(m.raw) or edit["index_hash"] != m.ref.index_hash):
+            raise ValueError(f"Source map {m.ref.key} changed since it was edited")
+        return TileSnapshot(m.raw, m.info["w"], m.info["h"], tuple(m.offsets),
+                            MappingProxyType(dict(edit["cells"]) if edit else {}))
 
     def effective_tile(self, m: MapData, layer: int, x: int, y: int) -> int:
         edit = self.edits.get(m.ref.key)

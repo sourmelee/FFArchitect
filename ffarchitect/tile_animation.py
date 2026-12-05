@@ -94,7 +94,7 @@ class TileAnimationPreview:
         self.cells.clear()
         self.previous = {}
 
-    def prepare(self):
+    def prepare(self, snapshot=None):
         self.stop()
         a = self.app
         try:
@@ -106,10 +106,11 @@ class TileAnimationPreview:
         if not a.animate_tiles.get() or not self.animations:
             self.update_note()
             return
-        w,h = a.current.info["w"],a.current.info["h"]
+        snapshot = snapshot if snapshot is not None else a.project.tile_snapshot(a.current)
+        w,h = snapshot.width,snapshot.height
         for y in range(h):
             for x in range(w):
-                self.update_cell(x,y)
+                self.update_cell(x,y,snapshot)
                 if self.blocked:
                     break
             if self.blocked:
@@ -129,11 +130,12 @@ class TileAnimationPreview:
             note += f" · {len(self.cells)} visible-layer animated cells"
         self.app.animation_note.set(note)
 
-    def update_cell(self,x,y):
+    def update_cell(self,x,y,snapshot=None):
         if self.blocked or not self.app.animate_tiles.get() or not self.animations:
             return
         a = self.app
-        words = tuple(a.project.effective_tile(a.current,layer,x,y)
+        snapshot = snapshot if snapshot is not None else a.project.tile_snapshot(a.current)
+        words = tuple(snapshot.tile(layer,x,y)
                       for layer,off in enumerate(a.current.offsets)
                       if off is not None and a.layer_visible(layer))
         if any(word in self.animations for word in words):

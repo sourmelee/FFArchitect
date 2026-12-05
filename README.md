@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.69**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.70**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Source safety gate:** Existing fixed-field edits and copied builds are enabled
 only when 103 core assets match the OBB documented by FFDeus for the reviewed
@@ -15,6 +15,15 @@ Character database edits additionally require the independently matched
 Details: [compatibility evidence](docs/compatibility.md).
 The editing instructions below apply to this exact matched core profile;
 other sources are inspection-only.
+
+## Map rendering performance
+
+Read-only map scans now use an operation-local immutable tile snapshot:
+the source/edit fingerprint is checked once and the sparse effective
+edits are copied. Rendering, animation indexing, overlays, destination
+previews and selection copying use that snapshot instead of repeatedly
+hashing the map chunk per tile. Native write authorization, fresh source
+checks, build validation and undo history are unchanged.
 
 ## Map passage and terrain overlays
 

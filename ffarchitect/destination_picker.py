@@ -44,19 +44,14 @@ def preview_map(project, assets, m):
     px = max(1, min(16, 2048 // max(w, h)))
     out = Image.new("RGBA", (w*px, h*px), (0, 0, 0, 255))
     sheets = {slot: tileset_sheet(assets, m.info, slot) for slot in (0, 1)}
-    edit = project.edits.get(m.ref.key)
-    if edit and (edit["chunk_hash"] != digest(m.raw) or edit["index_hash"] != m.ref.index_hash):
-        raise ValueError("Destination map changed since it was edited")
-    cells = edit["cells"] if edit else {}
+    snapshot = project.tile_snapshot(m)
     cache = {}
     for layer, offset in enumerate(m.offsets):
         if offset is None:
             continue
         for i in range(w*h):
             x, y = i % w, i // w
-            word = cells.get(f"{layer}:{x}:{y}")
-            if word is None:
-                word = int.from_bytes(m.raw[offset+i*2:offset+i*2+2], "little")
+            word = snapshot.tile(layer, x, y)
             if not word:
                 continue
             if word not in cache:

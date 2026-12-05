@@ -4,6 +4,15 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.70] - 2026-12-05
+
+### Changed
+
+- Validate source/edit provenance once per bulk tile-read operation using immutable effective tile snapshots.
+- Reuse the snapshot across map rendering and animation indexing, and across the single-cell render and animation update.
+- Refresh selected tile animation metadata after a new map render.
+- Add a 65,536-cell scaling regression based on hash-call count, plus immutable snapshot and stale-provenance tests.
+
 ## [0.1.69] - 2026-12-05
 
 ### Added

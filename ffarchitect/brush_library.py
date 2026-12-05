@@ -146,17 +146,79 @@ def validated_entries(entries):
     return result
 
 
-def load_library(path):
-    try:
-        raw=bounded_bytes(path,MAX_BYTES)
-    except FileNotFoundError:
-        return ()
+def read_brush_document(path):
+    """Read an explicit existing document; a missing import is an error."""
+    raw=bounded_bytes(path,MAX_BYTES)
     data=json.loads(raw.decode("utf-8"),object_pairs_hook=no_duplicates)
     if not isinstance(data,dict) or set(data)!={"format","brushes"} or data["format"]!=FORMAT:
         raise ValueError("Unsupported brush library format")
     if not isinstance(data["brushes"],list) or len(data["brushes"])>MAX_ENTRIES:
         raise ValueError("Invalid brush library size")
     return validated_entries(tuple(decode(e) for e in data["brushes"]))
+
+
+def load_library(path):
+    try:
+        return read_brush_document(path)
+    except FileNotFoundError:
+        return ()
+
+
+def brush_document(entries):
+    entries = validated_entries(tuple(entries))
+    raw = (json.dumps({"format": FORMAT, "brushes": [encode(e) for e in entries]},
+                      ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    if len(raw) > MAX_BYTES:
+        raise ValueError("Brush library exceeds size limit")
+    return raw
+
+
+def merge_brushes(existing, incoming):
+    """Skip identical entries; reject differing entries with the same label."""
+    existing = validated_entries(tuple(existing))
+    incoming = validated_entries(tuple(incoming))
+    known = {(e.category.casefold(), e.name.casefold()): e for e in existing}
+    added = []
+    skipped = 0
+    for entry in incoming:
+        key = entry.category.casefold(), entry.name.casefold()
+        if key in known:
+            if known[key] != entry:
+                raise ValueError(f"Conflicting brush name: {entry.category} / {entry.name}")
+            skipped += 1
+        else:
+            added.append(entry)
+            known[key] = entry
+    merged = validated_entries((*existing, *added))
+    brush_document(merged)
+    return merged, len(added), skipped
+
+
+def export_brushes(path, entries, *, source, workspace):
+    """Publish a complete new exchange file without replacing anything."""
+    path = Path(path)
+    resolved = path.resolve()
+    source = Path(source).resolve()
+    checkout = Path(__file__).resolve().parents[1]
+    library = library_path(workspace, source)
+    if (path.is_symlink() or resolved.suffix.lower() != ".ffbrush"
+            or resolved in (Path(workspace).resolve(), library)
+            or resolved == source or source in resolved.parents
+            or resolved == checkout or checkout in resolved.parents):
+        raise ValueError("Export a new .ffbrush file outside the source and editor checkout")
+    if not entries:
+        raise ValueError("Choose at least one brush to export")
+    raw = brush_document(entries)
+    # A same-directory temporary file and no-clobber hard link publish a
+    # complete document atomically. Unsupported filesystems fail explicitly.
+    fd, temporary = tempfile.mkstemp(prefix=".brush-export-", suffix=".tmp", dir=resolved.parent)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(raw)
+        os.link(temporary, resolved)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
 
 
 def library_path(workspace, source):
@@ -214,11 +276,7 @@ def library_write_lock(path, *, kind="Brush"):
 def save_library(path, entries, *, expected):
     """Validate and replace while holding the same lock as other writers."""
     path = Path(path)
-    entries = validated_entries(tuple(entries))
-    raw = (json.dumps({"format": FORMAT, "brushes": [encode(e) for e in entries]},
-                      ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-    if len(raw) > MAX_BYTES:
-        raise ValueError("Brush library exceeds size limit")
+    raw = brush_document(entries)
     with library_write_lock(path):
         if load_library(path) != expected:
             raise ValueError("Brush library changed; reopen it")

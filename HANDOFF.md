@@ -4,6 +4,16 @@ Snapshot: 2026-12-05. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Main follow-up: brush writes now use a persistent OS-locked sidecar across
+stale-content validation and atomic replacement. Merge f61f9ad passed all
+233 tests on Windows and Linux (CI 47580549703). Editor root destruction
+now cancels animation and overlay callbacks and drains idle notifications
+before destroying Tk widgets; display probe cleanup and a direct teardown
+regression were added. Latest teardown CI and warning verification remain
+pending. Next: fixed-layout command clipboard and editor-only templates;
+retain native source and packet validation. Retail water/candle and gate
+visual verification remain pending.
+
 Brush follow-up: bind chip metadata to all used native slots including
 zero-only slots, validate fresh atlas reads as well as displayed sheets,
 and add an end-to-end GUI save/reload/stamp/undo/delete regression with

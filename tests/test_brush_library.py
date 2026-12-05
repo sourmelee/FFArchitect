@@ -129,6 +129,7 @@ class BrushLibraryTests(unittest.TestCase):
             probe=tk.Tk()
         except tk.TclError as exc:
             self.skipTest(str(exc))
+        probe.update_idletasks()
         probe.destroy()
         source=self.root/"gui-assets"
         fixture(source)

@@ -402,7 +402,7 @@ class Project(DatabaseEdits, MessageEdits):
         if type(event_index) is not int or not 0 <= event_index < len(offsets):
             raise ValueError("Event index is outside the map")
         pos = offsets[event_index] + 9
-        original = m.raw[pos:pos + 19]
+        original = m.raw[pos:pos + 31]
         validate_appearance(original, data)
         edit = self._checked_edit(m)
         address = str(event_index)
@@ -436,8 +436,8 @@ class Project(DatabaseEdits, MessageEdits):
         for event, encoded in edit["appearance"].items():
             pos = offsets[int(event)] + 9
             data = bytes.fromhex(encoded)
-            validate_appearance(m.raw[pos:pos + 19], data)
-            raw[pos:pos + 19] = data
+            validate_appearance(m.raw[pos:pos + 31], data)
+            raw[pos:pos + 31] = data
         for address, encoded in edit["commands"].items():
             event, block = map(int, address.split(":"))
             pos, length = command_offsets(m.raw, event)[block]
@@ -456,7 +456,7 @@ class Project(DatabaseEdits, MessageEdits):
         path = Path(path).resolve()
         if path == self.source or self.source in path.parents:
             raise ValueError("Save the project outside the original asset folder")
-        data = {"format": "ffarchitect", "version": 8, "source": str(self.source), "edits": self.edits,
+        data = {"format": "ffarchitect", "version": 9, "source": str(self.source), "edits": self.edits,
                 "database_edits": self.database_edits, "message_edits": self.message_edits}
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, name = tempfile.mkstemp(prefix=".ffarchitect-", suffix=".tmp", dir=path.parent)
@@ -472,7 +472,7 @@ class Project(DatabaseEdits, MessageEdits):
     @classmethod
     def load(cls, path: Path) -> "Project":
         data = json.loads(Path(path).read_text(encoding="utf-8"))
-        if not isinstance(data, dict) or data.get("format") != "ffarchitect" or data.get("version") not in (1, 2, 3, 4, 5, 6, 7, 8):
+        if not isinstance(data, dict) or data.get("format") != "ffarchitect" or data.get("version") not in (1, 2, 3, 4, 5, 6, 7, 8, 9):
             raise ValueError("Unsupported FFArchitect project format")
         if not isinstance(data.get("source"), str) or not isinstance(data.get("edits"), dict):
             raise ValueError("Invalid project source or edits")
@@ -530,10 +530,18 @@ class Project(DatabaseEdits, MessageEdits):
             if not isinstance(appearance, dict) or (data["version"] < 8 and appearance):
                 raise ValueError(f"Invalid event appearance edits for {key}")
             for event, encoded in appearance.items():
+                length = 38 if data["version"] == 8 else 62
                 if (not isinstance(event, str) or not re.fullmatch(r"\d+", event)
-                        or not isinstance(encoded, str) or not re.fullmatch(r"[0-9a-fA-F]{38}", encoded)):
+                        or not isinstance(encoded, str) or not re.fullmatch(rf"[0-9a-fA-F]{{{length}}}", encoded)):
                     raise ValueError(f"Invalid event appearance data {event}")
-                project.set_appearance(key, int(event), bytes.fromhex(encoded))
+                value = bytes.fromhex(encoded)
+                if data["version"] == 8:
+                    offsets = event_offsets(m.raw)
+                    if not 0 <= int(event) < len(offsets):
+                        raise ValueError(f"Invalid event index {event}")
+                    pos = offsets[int(event)] + 28
+                    value += m.raw[pos:pos + 12]
+                project.set_appearance(key, int(event), value)
         project.load_database_edits(data.get("database_edits", {}), data["version"])
         project.load_message_edits(data.get("message_edits", {}), data["version"])
         return project
@@ -594,8 +602,8 @@ class Project(DatabaseEdits, MessageEdits):
                         for event, encoded in edit["appearance"].items():
                             pos = offsets[int(event)] + 9
                             data = bytes.fromhex(encoded)
-                            validate_appearance(m.raw[pos:pos + 19], data)
-                            expected[pos:pos + 19] = data
+                            validate_appearance(m.raw[pos:pos + 31], data)
+                            expected[pos:pos + 31] = data
                             stream.seek(m.ref.offset + pos)
                             stream.write(data)
                     for address, encoded in edit["commands"].items():

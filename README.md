@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.16**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.17**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 ## Prototype scope
 
@@ -26,7 +26,7 @@ Version **0.1.16**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 This is not yet a full RPG Maker-style editor. Only the command operands and
 database fields described below are editable. Creating, deleting or reordering
-events or commands, editing system text or other languages, other appearance conditions, variable
+events or commands, editing system text or other languages, variable
 definitions, other database fields, map size, collision attributes, Android OBB packing
 and standalone original games are not supported. Rendering is
 an approximate static preview; animations, event sprites, terrain, collision,
@@ -80,11 +80,15 @@ python architect.py
    is displayed and preserved until changed. **Moving an event or changing its
    trigger can change or break story progression**; automatic and parallel events
    can repeat.
-   **Appearance conditions...** edits up to two switch conditions and one
-   variable comparison. All enabled conditions must match; existing item,
-   party and timer conditions are preserved and may also prevent appearance.
-   Switch and variable numbers use their raw bank and index, not project-wide
-   names. Original unsupported conditions stay unchanged unless replaced.
+   **Appearance conditions...** edits up to two switch conditions, one
+   variable comparison, item, party-member and script-timer conditions.
+   All enabled conditions must match. Switch and variable numbers use their
+   raw bank and index, not project-wide names. Party matching includes the
+   original's unusual member-count and character-0 behavior. Timer thresholds
+   use ticks, with original comparisons including a 15-tick window. **FFSeraph
+   currently does not support item or timer appearance conditions**, and its
+   party condition does not implement every original quirk. Original unsupported
+   values remain unchanged unless replaced.
    Choose **Event commands...** to browse the event's existing blocks by
    category. Select a block to see its description, raw bytes and adjustable
    operands. Currently supported edits are message and yes/no message IDs,
@@ -181,8 +185,8 @@ other database names fall back to source names; map IDs remain searchable.
 Changing the source map or index after editing invalidates that edit. Start a
 new project against the intended source rather than applying a patch to a
 different version. Builds and original game files should remain outside Git;
-do not redistribute commercial assets. Projects in formats 1–7 can be
-opened; subsequent saves use project format version 8, which older FFArchitect
+do not redistribute commercial assets. Projects in formats 1–8 can be
+opened; subsequent saves use project format version 9, which older FFArchitect
 versions cannot open.
 
 The File and Edit menus expose Ctrl+O (open project), Ctrl+S (save),
@@ -196,8 +200,8 @@ the desired workflow, FFOracle's format evidence and FFSeraph support.
 
 - **Maps:** create or resize maps, edit collision and terrain, add map
   connections, copy selections and display event sprites and animation.
-- **Events:** create and delete events and commands; edit appearance
-  item/party/timer conditions, variables, other message types and the remaining command operands.
+- **Events:** create and delete events and commands; edit variables, other
+  message types and the remaining command operands.
 - **Database:** add more fields, named choices and cross-record validation,
   and edit names, descriptions and related records.
 - **Assets:** preview, import and replace graphics, audio and text while

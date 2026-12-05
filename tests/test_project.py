@@ -132,8 +132,8 @@ class ProjectTests(unittest.TestCase):
         project = self.project
         key = "0:0:7"
         pos = event_offsets(self.original)[0]
-        original = self.original[pos + 9:pos + 28]
-        conditions = bytes.fromhex("01 01 00 07 01 00 00 00 00 00 01 02 00 03 00 00 00 05 04")
+        original = self.original[pos + 9:pos + 40]
+        conditions = bytes.fromhex("01 01 00 07 01 00 00 00 00 00 01 02 00 03 00 00 00 05 04") + bytes(12)
         project.set_appearance(key, 0, conditions, expected_current=original)
         m = project.map(key)
         effective = project.effective_events(m)
@@ -160,8 +160,50 @@ class ProjectTests(unittest.TestCase):
         restored.build(output)
         built = (output / "mpk0_0.dat").read_bytes()
         self.assertEqual(built[:pos + 9], self.original[:pos + 9])
-        self.assertEqual(built[pos + 9:pos + 28], conditions)
-        self.assertEqual(built[pos + 28:], self.original[pos + 28:])
+        self.assertEqual(built[pos + 9:pos + 40], conditions)
+        self.assertEqual(built[pos + 40:], self.original[pos + 40:])
+        self.assertEqual((self.source / "mpk0_0.dat").read_bytes(), self.original)
+        legacy = json.loads(saved.read_text(encoding="utf-8"))
+        legacy["version"] = 8
+        legacy["edits"][key]["appearance"]["0"] = conditions[:19].hex()
+        saved.write_text(json.dumps(legacy), encoding="utf-8")
+        self.assertEqual(Project.load(saved).effective_events(m)[pos + 9:pos + 40], conditions)
+
+    def test_item_member_and_timer_appearance_conditions(self):
+        project, key = self.project, "0:0:7"
+        pos = event_offsets(self.original)[0]
+        data = bytes(19) + bytes.fromhex("01 00 05 01 00 03 01 00 00 00 1e 00")
+        project.set_appearance(key, 0, data)
+        header = project.effective_events(project.map(key))[pos:pos + 63]
+        world = scheduler.World(items={5: (0, 1)}, party_ids=[3, -1, -1, -1, -1])
+        machine = scheduler.Scheduler(vm_vars.FieldMem(), [], 0, lambda *_: None, world)
+        machine.m.w32(scheduler.TIMER, 30)
+        self.assertTrue(machine.check_appear(header))
+        machine.m.w32(scheduler.TIMER, 45)
+        self.assertFalse(machine.check_appear(header))
+        machine.m.w32(scheduler.TIMER, 30)
+        world.items[5] = (0, 0)
+        self.assertFalse(machine.check_appear(header))
+        world.items[5] = (0, 1)
+        world.party_ids[0] = 4
+        self.assertFalse(machine.check_appear(header))
+        party_zero = bytearray(header)
+        party_zero[32:34] = b"\x00\x00"
+        self.assertTrue(machine.check_appear(party_zero))
+        for offset, value in ((20, b"\x02\x80"), (23, b"\x00\x18"), (30, b"\x06")):
+            invalid = bytearray(data)
+            invalid[offset:offset + len(value)] = value
+            with self.assertRaises(ValueError):
+                project.set_appearance(key, 0, bytes(invalid))
+        saved = self.root / "other-appearance.ffarchitect"
+        project.save(saved)
+        restored = Project.load(saved)
+        output = self.root / "other-appearance-build"
+        restored.build(output)
+        built = (output / "mpk0_0.dat").read_bytes()
+        self.assertEqual(built[pos + 9:pos + 40], data)
+        self.assertEqual(built[:pos + 9], self.original[:pos + 9])
+        self.assertEqual(built[pos + 40:], self.original[pos + 40:])
         self.assertEqual((self.source / "mpk0_0.dat").read_bytes(), self.original)
 
     def test_paint_save_reopen_build_preserves_other_bytes(self):
@@ -1315,6 +1357,31 @@ class EditorTests(unittest.TestCase):
             self.assertEqual(app.events[0]["header"][9:14], bytes(5))
             app.undo()
             self.assertEqual(app.events[0]["header"][9:14], bytes.fromhex("01 01 00 07 01"))
+        finally:
+            if dialog.winfo_exists():
+                dialog.destroy()
+
+    def test_other_appearance_controls_and_undo(self):
+        app = self.app
+        app.event_list.selection_set(0)
+        with patch("ffarchitect.gui.named_choices", side_effect=[{"5: Potion": 5}, {"3: Hero": 3}]):
+            dialog = AppearanceDialog(app, 0)
+        try:
+            dialog.other_groups[0][1].set(True)
+            dialog.other_groups[0][2].set("5: Potion")
+            dialog.other_groups[1][1].set(True)
+            dialog.other_groups[1][2].set("3: Hero")
+            dialog.timer_enabled.set(True)
+            dialog.timer_ticks.set("30")
+            dialog.timer_mode.set("3: Below threshold")
+            dialog.apply()
+            self.assertEqual(app.events[0]["header"][28:40],
+                             bytes.fromhex("01 00 05 01 00 03 01 00 00 00 1e 03"))
+            app.undo()
+            self.assertEqual(app.events[0]["header"][28:40], bytes(12))
+            app.redo()
+            self.assertEqual(app.events[0]["header"][28:40],
+                             bytes.fromhex("01 00 05 01 00 03 01 00 00 00 1e 03"))
         finally:
             if dialog.winfo_exists():
                 dialog.destroy()

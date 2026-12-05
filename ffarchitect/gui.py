@@ -149,18 +149,23 @@ class AppearanceDialog(tk.Toplevel):
         self.app, self.project, self.key, self.event_index = app, app.project, app.current.ref.key, event_index
         self.source_hash = digest(app.current.raw)
         pos = event_offsets(app.current.raw)[event_index] + 9
-        self.source = app.current.raw[pos:pos + 19]
-        self.original = app.events[event_index]["header"][9:28]
+        self.source = app.current.raw[pos:pos + 31]
+        self.original = app.events[event_index]["header"][9:40]
         self.title(f"Event {app.events[event_index]['event_id']} appearance")
         frame = ttk.Frame(self, padding=10)
         frame.pack(fill="both", expand=True)
-        ttk.Label(frame, text="All enabled conditions must match. Item, party and timer conditions "
-                  "are preserved and may also affect appearance. Changes can break story logic.",
+        ttk.Label(frame, text="All enabled conditions must match. Changes can break story logic. "
+                  "FFSeraph does not yet support item or timer conditions.",
                   wraplength=560).pack(anchor="w", pady=(0, 8))
+        tabs = ttk.Notebook(frame)
+        tabs.pack(fill="both", expand=True)
+        switch_tab, other_tab = ttk.Frame(tabs, padding=4), ttk.Frame(tabs, padding=4)
+        tabs.add(switch_tab, text="Switches and variable")
+        tabs.add(other_tab, text="Item, party and timer")
         self.groups = []
         for i, offset in enumerate((0, 5, 10)):
             variable = i == 2
-            group = ttk.LabelFrame(frame, text="Variable condition" if variable else f"Switch condition {i + 1}")
+            group = ttk.LabelFrame(switch_tab, text="Variable condition" if variable else f"Switch condition {i + 1}")
             group.pack(fill="x", pady=4)
             enabled = tk.BooleanVar(value=bool(self.original[offset]))
             ttk.Checkbutton(group, text="Require this condition", variable=enabled).grid(
@@ -198,6 +203,59 @@ class AppearanceDialog(tk.Toplevel):
             enabled.trace_add("write", toggle)
             toggle()
             self.groups.append((offset, enabled, variables, choice, options))
+        self.other_groups = []
+        for offset, title, table, maximum in ((19, "Item in bag", "items", 639),
+                                               (22, "Party member", "characters", 23)):
+            group = ttk.LabelFrame(other_tab, text=title)
+            group.pack(fill="x", pady=4)
+            enabled = tk.BooleanVar(value=bool(self.original[offset]))
+            ttk.Checkbutton(group, text="Require this condition", variable=enabled).pack(anchor="w")
+            value = int.from_bytes(self.original[offset + 1:offset + 3], "big", signed=True)
+            var = tk.StringVar(value=str(value))
+            try:
+                options = named_choices(app, table, 0, maximum)
+                var.set(next((label for label, ident in options.items() if ident == value), str(value)))
+                control = ttk.Combobox(group, textvariable=var, values=tuple(options), width=35)
+            except (OSError, ValueError, KeyError, IndexError) as exc:
+                options = None
+                control = ttk.Spinbox(group, textvariable=var, from_=0, to=maximum, width=12)
+                ttk.Label(group, text=f"Names unavailable: {exc}. Enter an ID.", wraplength=500).pack(anchor="w")
+            control.pack(anchor="w", padx=4, pady=4)
+            enabled.trace_add("write", lambda *_args, flag=enabled, widget=control:
+                              widget.configure(state="normal" if flag.get() else "disabled"))
+            control.configure(state="normal" if enabled.get() else "disabled")
+            self.other_groups.append((offset, enabled, var, options))
+        ttk.Label(other_tab, text="Party matching follows the original's unusual member-count and "
+                  "character-0 behavior, not just the visible party.", wraplength=520).pack(anchor="w")
+        group = ttk.LabelFrame(other_tab, text="Script timer")
+        group.pack(fill="x", pady=4)
+        self.timer_enabled = tk.BooleanVar(value=bool(self.original[25]))
+        ttk.Checkbutton(group, text="Require this condition", variable=self.timer_enabled).grid(
+            row=0, column=0, columnspan=4, sticky="w")
+        self.timer_ticks = tk.StringVar(value=str(int.from_bytes(self.original[26:30], "big", signed=True)))
+        ttk.Label(group, text="Threshold (ticks)").grid(row=1, column=0, padx=4)
+        timer_entry = ttk.Spinbox(group, textvariable=self.timer_ticks, from_=0, to=2147483632, width=14)
+        timer_entry.grid(row=1, column=1, padx=4, pady=4)
+        timer_modes = ((0, "Within [threshold, threshold + 15)"),
+                       (1, "Outside [threshold, threshold + 15)"),
+                       (2, "At least threshold + 15"), (3, "Below threshold"),
+                       (4, "At least threshold"), (5, "At most threshold + 15"))
+        self.timer_choices = {f"{value}: {label}": value for value, label in timer_modes}
+        timer_mode = self.original[30]
+        if timer_mode not in self.timer_choices.values():
+            self.timer_choices[f"{timer_mode}: Original"] = timer_mode
+        self.timer_mode = tk.StringVar(value=next(label for label, value in self.timer_choices.items()
+                                                   if value == timer_mode))
+        timer_combo = ttk.Combobox(group, textvariable=self.timer_mode, values=tuple(self.timer_choices),
+                                   state="readonly", width=39)
+        timer_combo.grid(row=2, column=0, columnspan=3, sticky="w", padx=4, pady=4)
+        def toggle_timer(*_args):
+            timer_entry.configure(state="normal" if self.timer_enabled.get() else "disabled")
+            timer_combo.configure(state="readonly" if self.timer_enabled.get() else "disabled")
+        self.timer_enabled.trace_add("write", toggle_timer)
+        toggle_timer()
+        ttk.Label(group, text="Original timer uses 15 ticks per second; device timing can differ.",
+                  wraplength=500).grid(row=3, column=0, columnspan=4, sticky="w", padx=4)
         row = ttk.Frame(frame)
         row.pack(fill="x", pady=8)
         ttk.Button(row, text="Cancel", command=self.destroy).pack(side="right", padx=4)
@@ -230,6 +288,26 @@ class AppearanceDialog(tk.Toplevel):
                         raise ValueError("Variable value must fit in a signed 32-bit integer")
                     result[offset + 4:offset + 8] = number.to_bytes(4, "big", signed=True)
                     result[offset + 8] = value
+            for offset, enabled, var, options in self.other_groups:
+                if not enabled.get():
+                    result[offset:offset + 3] = self.source[offset:offset + 3]
+                    result[offset] = 0
+                    continue
+                ident = choice_value(var.get(), options)
+                if not -32768 <= ident <= 32767:
+                    raise ValueError("Condition ID must fit in a signed 16-bit integer")
+                result[offset] = self.original[offset] or 1
+                result[offset + 1:offset + 3] = ident.to_bytes(2, "big", signed=True)
+            if self.timer_enabled.get():
+                ticks = int(self.timer_ticks.get())
+                if not -2147483648 <= ticks <= 2147483647:
+                    raise ValueError("Timer threshold must fit in a signed 32-bit integer")
+                result[25] = self.original[25] or 1
+                result[26:30] = ticks.to_bytes(4, "big", signed=True)
+                result[30] = choice_value(self.timer_mode.get(), self.timer_choices)
+            else:
+                result[25:31] = self.source[25:31]
+                result[25] = 0
             data = bytes(result)
             self.project.set_appearance(self.key, self.event_index, data, expected_hash=self.source_hash,
                                         expected_current=self.original)

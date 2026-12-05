@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.16** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.17** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -66,8 +66,8 @@ actor movement and route operands, progression, timers, visibility, collision
 and fade colors, direct map transfers, bounded switch numbers and variable
 destinations/operations (`event_commands.py`); unsupported
 packets/operands are explicitly read-only. Command and event
-insertion/deletion/reordering, system text, variable definitions and
-item/party/timer appearance editing remain unsupported. Operand layouts follow FFOracle
+insertion/deletion/reordering, system text and variable definitions remain
+unsupported. Operand layouts follow FFOracle
 `ffd/field/vm_ops.py`, `vm_vars.py`, `party_ops.py`, `progression_ops.py`,
 `scheduler_ops.py`, `handover.py`
 and FFSeraph `field_runtime.cpp`
@@ -94,11 +94,13 @@ skipping and forced equipment changes are adjustable (HIGH, FFOracle
 `progression_ops.py`). Call choices list map events but allow numeric common
 IDs; neither destination existence nor target block validity is verified.
 The full-heal selector distinguishes the whole party from an empty slot.
-Appearance conditions expose the first two flag slots and the variable slot
-of the event header with conservative bank bounds; item, member and timer
-slots are preserved (HIGH, FFOracle `ffd/field/scheduler.py` `check_appear`
-and FFSeraph `field_runtime.cpp` `fieldEventAppears`). Enabled conditions
-are conjunctive, can alter story execution and are not runtime-previewed.
+Appearance conditions expose both flag slots, variable, item, member and timer
+slots of the event header with conservative bounds (HIGH, FFOracle
+`ffd/field/scheduler.py` `check_appear`). Enabled conditions are conjunctive,
+can alter story execution and are not runtime-previewed. The original member
+check also matches the member count and character 0. FFSeraph
+`field_runtime.cpp` `fieldEventAppears` does not support item or timer slots
+and omits the original character-0 quirk.
 The Messages window edits existing English story text and speaker slots by
 bank and ID with source hashes, project history and copied builds. The command
 link is offered only for story-bank message operands; the initial map bank may
@@ -115,9 +117,9 @@ Projects pin edited map chunks and indexes by hash; builds copy the input,
 refuse existing destinations and read back changed chunks. These checks do
 not prove Android retail compatibility.
 
-Project format v8 adds switch/variable appearance overrides; v7 adds source-hashed English story-message overrides; v6 adds character-event sprite overrides; v5 adds source-hashed `boot_data.dat` / `chara_set.dat` field
+Project format v9 extends appearance overrides to all six condition slots; v8 adds switch/variable appearance overrides; v7 adds source-hashed English story-message overrides; v6 adds character-event sprite overrides; v5 adds source-hashed `boot_data.dat` / `chara_set.dat` field
 overrides, addressed by table, record ID and body offset; v4 adds fixed-size
-command patches; v3 adds trigger edits. Versions 1–7 remain readable.
+command patches; v3 adds trigger edits. Versions 1–8 remain readable.
 `event_offsets` strictly walks length-prefixed scripts before patching header
 bytes 2 and 3 (position), 8 (trigger), 0x2b..0x2d (sprite), or supported command operands in place.
 No packet lengths, block indexes or unlisted bytes are rewritten.
@@ -133,7 +135,7 @@ story behavior and are not rewritten in scripts.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -q`: 73 synthetic model/GUI tests
+- `python -m unittest discover -s tests -q`: 75 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - All 16 local story-message banks parsed and their English text matched
   FFOracle's bank reader without writing original assets. Synthetic edits were

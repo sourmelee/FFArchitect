@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.17] - 2026-12-05
+
+### Added
+
+- Add item, party-member and script-timer appearance conditions, with named
+  item and character choices where available.
+
 ## [0.1.16] - 2026-12-05
 
 ### Added

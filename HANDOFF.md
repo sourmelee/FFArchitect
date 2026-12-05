@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.9** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.10** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -42,6 +42,11 @@ References: `ffd/field/map_load.py`, `ffd/characters/parser.py`,
 Preview selection and anchoring are approximate
 (MEDIUM); original asset identifiers and item icon mapping are HIGH.
 Existing tile cells, event X/Y positions and start triggers can be edited.
+Character events also support selecting and previewing an extracted `fldchr`
+image/variant. Only header +0x2b..+0x2d changes; animation, conditions and
+scripts remain intact (HIGH, FFOracle `ffd/events/android.py` and FFSeraph
+`FieldActors::initialize`). The representative preview may not match runtime
+appearance (MEDIUM). The GUI requires a decodable chosen image.
 The map tools offer a pencil, filled rectangle and four-neighbor fill of the
 selected layer, matching the full tile word including sheet slot. Rectangles
 preview before release, clip to the map and cancel on Escape or context
@@ -76,11 +81,11 @@ Projects pin edited map chunks and indexes by hash; builds copy the input,
 refuse existing destinations and read back changed chunks. These checks do
 not prove Android retail compatibility.
 
-Project format v5 adds source-hashed `boot_data.dat` / `chara_set.dat` field
+Project format v6 adds character-event sprite overrides; v5 adds source-hashed `boot_data.dat` / `chara_set.dat` field
 overrides, addressed by table, record ID and body offset; v4 adds fixed-size
-command patches; v3 adds trigger edits. Versions 1–4 remain readable.
+command patches; v3 adds trigger edits. Versions 1–5 remain readable.
 `event_offsets` strictly walks length-prefixed scripts before patching header
-bytes 2 and 3 (position), 8 (trigger), or supported command operands in place.
+bytes 2 and 3 (position), 8 (trigger), 0x2b..0x2d (sprite), or supported command operands in place.
 No packet lengths, block indexes or unlisted bytes are rewritten.
 Database builds patch verified field offsets in a copied source and read it
 back. Source hashes protect record identity. Position bounds include
@@ -94,7 +99,7 @@ story behavior and are not rewritten in scripts.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -v`: 56 synthetic model/GUI tests
+- `python -m unittest discover -s tests -v`: 58 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - The retail extract's 21 character records all produced a front-facing field
   preview; job 2 produced selected-character battle idle frames for members

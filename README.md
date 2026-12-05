@@ -3,14 +3,14 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.9**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.10**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 ## Prototype scope
 
 - Browse indexed Android map contexts by English name or `story bank:pack:map`, view both
   tileset slots, select a layer and paint, fill or draw rectangles on existing
   tile cells. An optional grid helps align edits.
-- Inspect and move existing field events, change start triggers and edit
+- Inspect and move existing field events, change character-event sprites and start triggers, and edit
   supported operands of existing commands in a categorized command window.
 - Open the **Database** window for separate, searchable character, job, item,
   magic, ability, command and monster tabs with record details and available
@@ -64,6 +64,10 @@ python architect.py
    is limited to positions where the rectangle and stored spawn fit the map.
    Character events show representative sprite frames on the map and in
    their details; use **Show actor graphics on map** to toggle the overlay.
+   Choose **Change character sprite...** to preview and select an extracted
+   `fldchr` image and variant for an existing character event. The image must
+   be present in the source folder. The event's animation, scripts and
+   conditions are unchanged and can override its appearance at runtime.
    The count shows how many character events have a usable frame. Conditions,
    facing, animation timing, offsets, script effects and visibility are not
    simulated, so this is not necessarily the in-game appearance. Events can
@@ -143,8 +147,8 @@ other database names fall back to source names; map IDs remain searchable.
 Changing the source map or index after editing invalidates that edit. Start a
 new project against the intended source rather than applying a patch to a
 different version. Builds and original game files should remain outside Git;
-do not redistribute commercial assets. Projects in formats 1–4 can be
-opened; subsequent saves use project format version 5, which older FFArchitect
+do not redistribute commercial assets. Projects in formats 1–5 can be
+opened; subsequent saves use project format version 6, which older FFArchitect
 versions cannot open.
 
 The File and Edit menus expose Ctrl+O (open project), Ctrl+S (save),

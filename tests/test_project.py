@@ -21,7 +21,7 @@ from ffd.field import party_ops, progression_ops, vm_ops, vm_vars
 from ffd.services.assets import AssetSource
 from ffd.services.tables import Row
 from PIL import Image
-from ffarchitect.gui import App, CommandDialog
+from ffarchitect.gui import App, CommandDialog, SpriteDialog
 from ffarchitect.event_commands import WALK, command_fields, update_fields, validate_change
 from ffarchitect.graphics import Graphics
 from ffarchitect.project import Project, event_offsets
@@ -154,6 +154,47 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(raw[offset + 4:], self.original[offset + 4:])
         self.assertEqual(Project(output).map(key).tile(0, 0, 1), 9)
         self.assertEqual((self.source / "mpk0_0.dat").read_bytes(), self.original)
+
+    def test_event_sprite_save_reopen_build_and_validation(self):
+        project, key = self.project, "0:0:7"
+        project.set_event_sprite(key, 0, 25, 2, expected_current=(0, 0))
+        with self.assertRaisesRegex(ValueError, "changed"):
+            project.set_event_sprite(key, 0, 30, 0, expected_current=(0, 0))
+        for model, variant in ((-1, 0), (32768, 0), (1, 256), (True, 0)):
+            with self.assertRaises(ValueError):
+                project.set_event_sprite(key, 0, model, variant)
+        project.move_event(key, 0, 1, 1)
+        path = self.root / "sprite.ffarchitect"
+        project.save(path)
+        restored = Project.load(path)
+        effective = parse_android_event_pack(restored.effective_events(restored.map(key)))["events"][0]
+        self.assertEqual((effective["chara_img"], effective["chara_var"]), (25, 2))
+        output = self.root / "sprite-build"
+        restored.build(output)
+        built = (output / "mpk0_0.dat").read_bytes()
+        pos = event_offsets(self.original)[0]
+        expected = bytearray(self.original)
+        expected[pos + 2:pos + 4] = b"\x01\x01"
+        expected[pos + 0x2b:pos + 0x2e] = b"\x00\x19\x02"
+        self.assertEqual(built, expected)
+        self.assertEqual((self.source / "mpk0_0.dat").read_bytes(), self.original)
+        restored.set_event_sprite(key, 0, 0, 0)
+        self.assertFalse(restored.edits[key]["sprites"])
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["version"] = 5
+        path.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "sprite edits"):
+            Project.load(path)
+        data["version"] = 6
+        data["edits"][key]["sprites"]["0"] = [True, 2]
+        path.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            Project.load(path)
+        raw = bytearray(self.original)
+        raw[pos + 7] = 1
+        (self.source / "mpk0_0.dat").write_bytes(raw)
+        with self.assertRaisesRegex(ValueError, "character events"):
+            Project(self.source).set_event_sprite(key, 0, 25, 2)
 
     def test_command_edits_round_trip_and_preserve_every_other_byte(self):
         packets = [bytes.fromhex(s) for s in (
@@ -794,6 +835,39 @@ class EditorTests(unittest.TestCase):
                 app.undo()
                 self.assertEqual(app.events[0]["scripts"][0], bytes.fromhex("08 00 00 01 00 02"))
             finally:
+                dialog.destroy()
+
+    def test_sprite_dialog_selection_undo_and_missing_image(self):
+        Image.new("RGBA", (16, 16), "blue").save(self.source / "fldchr25_2.png")
+        app = self.app
+        app.event_list.selection_set(0)
+        app.show_event()
+        dialog = SpriteDialog(app, 0)
+        try:
+            dialog.choice.set("25: variant 2")
+            dialog.select_sprite()
+            self.assertEqual((dialog.model.get(), dialog.variant.get()), ("25", "2"))
+            dialog.apply()
+            self.assertEqual((app.events[0]["chara_img"], app.events[0]["chara_var"]), (25, 2))
+            app.undo()
+            self.assertEqual((app.events[0]["chara_img"], app.events[0]["chara_var"]), (0, 0))
+            app.redo()
+            self.assertEqual((app.events[0]["chara_img"], app.events[0]["chara_var"]), (25, 2))
+            dialog = SpriteDialog(app, 0)
+            dialog.model.set("999")
+            dialog.variant.set("3")
+            with patch("ffarchitect.gui.messagebox.showerror") as error:
+                dialog.apply()
+            self.assertIn("missing", error.call_args.args[1])
+            self.assertEqual((app.events[0]["chara_img"], app.events[0]["chara_var"]), (25, 2))
+            dialog.model.set("0")
+            dialog.variant.set("0")
+            app.set_project(Project(self.source))
+            with patch("ffarchitect.gui.messagebox.showerror") as error:
+                dialog.apply()
+            self.assertIn("Project changed", error.call_args.args[1])
+        finally:
+            if dialog.winfo_exists():
                 dialog.destroy()
 
     def test_zoom_rejects_oversized_map_and_restores_selection(self):

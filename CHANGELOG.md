@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.10] - 2026-12-05
+
+### Added
+
+- Choose and preview extracted character sprites for existing character
+  events, with source-bound save, undo and copied-build support.
+
 ## [0.1.9] - 2026-12-05
 
 ### Added

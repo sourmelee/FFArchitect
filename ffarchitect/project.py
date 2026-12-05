@@ -207,10 +207,10 @@ class Project(DatabaseEdits):
         if edit and (edit["chunk_hash"] != digest(m.raw) or edit["index_hash"] != m.ref.index_hash):
             raise ValueError(f"Source map {m.ref.key} changed since it was edited")
         return edit or {"chunk_hash": digest(m.raw), "index_hash": m.ref.index_hash,
-                        "cells": {}, "events": {}, "triggers": {}, "commands": {}}
+                        "cells": {}, "events": {}, "triggers": {}, "commands": {}, "sprites": {}}
 
     def _store_edit(self, key: str, edit: dict) -> None:
-        if edit["cells"] or edit["events"] or edit["triggers"] or edit["commands"]:
+        if edit["cells"] or edit["events"] or edit["triggers"] or edit["commands"] or edit["sprites"]:
             self.edits[key] = edit
         else:
             self.edits.pop(key, None)
@@ -361,13 +361,40 @@ class Project(DatabaseEdits):
             edit["commands"][address] = packet.hex()
         self._store_edit(key, edit)
 
+    def set_event_sprite(self, key: str, event_index: int, model: int, variant: int,
+                         expected_hash: str | None = None, expected_current=None) -> None:
+        if any(type(value) is not int for value in (event_index, model, variant)):
+            raise ValueError("Event index, sprite ID and variant must be integers")
+        m = self.map(key)
+        if expected_hash is not None and digest(m.raw) != expected_hash:
+            raise ValueError("Source map changed since it was opened; select it again")
+        offsets = event_offsets(m.raw)
+        if not 0 <= event_index < len(offsets):
+            raise ValueError("Event index is outside the map")
+        pos = offsets[event_index]
+        if m.raw[pos + 7] != 0:
+            raise ValueError("Only character events have a sprite")
+        original = (int.from_bytes(m.raw[pos + 0x2b:pos + 0x2d], "big"), m.raw[pos + 0x2d])
+        if (model, variant) != original and not (0 <= model < 32768 and 0 <= variant <= 255):
+            raise ValueError("Sprite ID must be 0–32767 and variant 0–255")
+        edit = self._checked_edit(m)
+        event = str(event_index)
+        current = tuple(edit["sprites"].get(event, original))
+        if expected_current is not None and current != expected_current:
+            raise ValueError("Event sprite changed since the editor opened")
+        if (model, variant) == original:
+            edit["sprites"].pop(event, None)
+        else:
+            edit["sprites"][event] = [model, variant]
+        self._store_edit(key, edit)
+
     def effective_events(self, m: MapData) -> bytes:
         """Return a map chunk with only staged event properties applied."""
         edit = self.edits.get(m.ref.key)
         if not edit:
             return m.raw
         self._checked_edit(m)
-        if not edit["events"] and not edit["triggers"] and not edit["commands"]:
+        if not edit["events"] and not edit["triggers"] and not edit["commands"] and not edit["sprites"]:
             return m.raw
         raw = bytearray(m.raw)
         offsets = event_offsets(m.raw)
@@ -376,6 +403,9 @@ class Project(DatabaseEdits):
             raw[pos + 2:pos + 4] = bytes(coords)
         for event, trigger in edit["triggers"].items():
             raw[offsets[int(event)] + 8] = trigger
+        for event, (model, variant) in edit["sprites"].items():
+            pos = offsets[int(event)] + 0x2b
+            raw[pos:pos + 3] = model.to_bytes(2, "big") + bytes([variant])
         for address, encoded in edit["commands"].items():
             event, block = map(int, address.split(":"))
             pos, length = command_offsets(m.raw, event)[block]
@@ -394,7 +424,7 @@ class Project(DatabaseEdits):
         path = Path(path).resolve()
         if path == self.source or self.source in path.parents:
             raise ValueError("Save the project outside the original asset folder")
-        data = {"format": "ffarchitect", "version": 5, "source": str(self.source), "edits": self.edits,
+        data = {"format": "ffarchitect", "version": 6, "source": str(self.source), "edits": self.edits,
                 "database_edits": self.database_edits}
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, name = tempfile.mkstemp(prefix=".ffarchitect-", suffix=".tmp", dir=path.parent)
@@ -410,7 +440,7 @@ class Project(DatabaseEdits):
     @classmethod
     def load(cls, path: Path) -> "Project":
         data = json.loads(Path(path).read_text(encoding="utf-8"))
-        if not isinstance(data, dict) or data.get("format") != "ffarchitect" or data.get("version") not in (1, 2, 3, 4, 5):
+        if not isinstance(data, dict) or data.get("format") != "ffarchitect" or data.get("version") not in (1, 2, 3, 4, 5, 6):
             raise ValueError("Unsupported FFArchitect project format")
         if not isinstance(data.get("source"), str) or not isinstance(data.get("edits"), dict):
             raise ValueError("Invalid project source or edits")
@@ -455,6 +485,15 @@ class Project(DatabaseEdits):
                     raise ValueError(f"Invalid command bytes at {address}")
                 event, block = map(int, address.split(":"))
                 project.set_command(key, event, block, bytes.fromhex(encoded))
+            sprites = edit.get("sprites", {})
+            if not isinstance(sprites, dict) or (data["version"] < 6 and sprites):
+                raise ValueError(f"Invalid event sprite edits for {key}")
+            for event, sprite in sprites.items():
+                if not isinstance(event, str) or not re.fullmatch(r"\d+", event):
+                    raise ValueError(f"Invalid event index {event}")
+                if not isinstance(sprite, list) or len(sprite) != 2:
+                    raise ValueError(f"Invalid event sprite {event}")
+                project.set_event_sprite(key, int(event), *sprite)
         project.load_database_edits(data.get("database_edits", {}), data["version"])
         return project
 
@@ -492,7 +531,7 @@ class Project(DatabaseEdits):
                         expected[pos:pos + 2] = tile.to_bytes(2, "little")
                         stream.seek(m.ref.offset + pos)
                         stream.write(tile.to_bytes(2, "little"))
-                    if edit["events"] or edit["triggers"]:
+                    if edit["events"] or edit["triggers"] or edit["sprites"]:
                         offsets = event_offsets(m.raw)
                         for event, coords in edit["events"].items():
                             pos = offsets[int(event)] + 2
@@ -504,6 +543,12 @@ class Project(DatabaseEdits):
                             expected[pos] = trigger
                             stream.seek(m.ref.offset + pos)
                             stream.write(bytes([trigger]))
+                        for event, (model, variant) in edit["sprites"].items():
+                            pos = offsets[int(event)] + 0x2b
+                            sprite = model.to_bytes(2, "big") + bytes([variant])
+                            expected[pos:pos + 3] = sprite
+                            stream.seek(m.ref.offset + pos)
+                            stream.write(sprite)
                     for address, encoded in edit["commands"].items():
                         event, block = map(int, address.split(":"))
                         pos, length = command_offsets(m.raw, event)[block]

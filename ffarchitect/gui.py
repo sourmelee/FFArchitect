@@ -1,6 +1,7 @@
-"""Tk-based map editor and read-only retail-data inspector."""
+"""Tk-based map editor and retail-data inspector."""
 from __future__ import annotations
 
+import copy
 import json
 import subprocess
 import tkinter as tk
@@ -33,6 +34,12 @@ class App(tk.Tk):
         self.layer = tk.StringVar()
         self.slot = tk.StringVar(value="0")
         self.selected_tile = 1
+        self.undo_stack = []
+        self.redo_stack = []
+        self.saved_edits = {}
+        self.event_x = tk.StringVar()
+        self.event_y = tk.StringVar()
+        self.events = []
         self._ui()
         self.protocol("WM_DELETE_WINDOW", self.close)
 
@@ -40,7 +47,8 @@ class App(tk.Tk):
         bar = ttk.Frame(self, padding=4)
         bar.pack(fill="x")
         for label, fn in (("Open folder", self.open_folder), ("Open project", self.open_project),
-                          ("Save project", self.save_project), ("Build folder", self.build),
+                          ("Save project", self.save_project), ("Undo", self.undo), ("Redo", self.redo),
+                          ("Build folder", self.build),
                           ("Preview in FFSeraph", self.preview)):
             ttk.Button(bar, text=label, command=fn).pack(side="left", padx=2)
         ttk.Label(bar, textvariable=self.status).pack(side="left", padx=12)
@@ -81,17 +89,19 @@ class App(tk.Tk):
         xs.grid(row=1, column=0, sticky="ew")
         frame.rowconfigure(0, weight=1)
         frame.columnconfigure(0, weight=1)
-        self.canvas.bind("<Button-1>", self.paint)
-        self.canvas.bind("<B1-Motion>", self.paint)
-        self.canvas.bind("<Button-3>", self.pick)
-        tabs = ttk.Notebook(right)
-        tabs.pack(fill="both", expand=True)
-        palette = ttk.Frame(tabs)
-        events = ttk.Frame(tabs)
-        database = ttk.Frame(tabs)
-        tabs.add(palette, text="Tiles")
-        tabs.add(events, text="Events (read-only)")
-        tabs.add(database, text="Database (read-only)")
+        self.canvas.bind("<Button-1>", self.canvas_click)
+        self.canvas.bind("<B1-Motion>", self.canvas_drag)
+        self.canvas.bind("<Button-3>", self.canvas_pick)
+        self.tabs = ttk.Notebook(right)
+        self.tabs.pack(fill="both", expand=True)
+        palette = ttk.Frame(self.tabs)
+        events = ttk.Frame(self.tabs)
+        database = ttk.Frame(self.tabs)
+        self.palette_tab, self.event_tab = palette, events
+        self.tabs.add(palette, text="Tiles")
+        self.tabs.add(events, text="Events")
+        self.tabs.add(database, text="Database (read-only)")
+        self.tabs.bind("<<NotebookTabChanged>>", lambda _: self.draw_event_markers())
         self.tile_label = ttk.Label(palette, text="Select a map.")
         self.tile_label.pack(anchor="w")
         self.palette_canvas = tk.Canvas(palette, width=256, height=256, background="#111")
@@ -100,6 +110,15 @@ class App(tk.Tk):
         self.event_list = tk.Listbox(events, height=12, exportselection=False)
         self.event_list.pack(fill="x")
         self.event_list.bind("<<ListboxSelect>>", self.show_event)
+        event_controls = ttk.Frame(events)
+        event_controls.pack(fill="x", pady=4)
+        ttk.Label(event_controls, text="Position X").pack(side="left")
+        ttk.Entry(event_controls, textvariable=self.event_x, width=5).pack(side="left", padx=3)
+        ttk.Label(event_controls, text="Y").pack(side="left")
+        ttk.Entry(event_controls, textvariable=self.event_y, width=5).pack(side="left", padx=3)
+        ttk.Button(event_controls, text="Move event", command=self.move_event).pack(side="left", padx=4)
+        ttk.Label(events, text="Moving an event also moves its trigger rectangle and actor spawn; story logic may change.",
+                  wraplength=320).pack(anchor="w")
         self.event_text = tk.Text(events, wrap="word", height=25)
         self.event_text.pack(fill="both", expand=True)
         self.event_text.config(state="disabled")
@@ -135,9 +154,13 @@ class App(tk.Tk):
     def set_project(self, project, path=None):
         self.project, self.path, self.current = project, path, None
         self.dirty, self.built = False, None
+        self.undo_stack.clear()
+        self.redo_stack.clear()
+        self.saved_edits = copy.deepcopy(project.edits)
         self.assets = AssetSource(raw_dir=str(project.source))
         self.context = DataContext(self.assets)
         self.canvas.delete("all")
+        self.events = []
         self.event_list.delete(0, "end")
         self.set_text(self.event_text, "")
         self.palette_canvas.delete("all")
@@ -174,6 +197,7 @@ class App(tk.Tk):
             try:
                 self.project.save(Path(path))
                 self.path, self.dirty = Path(path), False
+                self.saved_edits = copy.deepcopy(self.project.edits)
                 self.status.set(f"Saved project: {self.path.name}")
             except (OSError, ValueError) as exc:
                 self.error(exc)
@@ -314,6 +338,79 @@ class App(tk.Tk):
     def coords(self, event):
         return int(self.canvas.canvasx(event.x) // 16), int(self.canvas.canvasy(event.y) // 16)
 
+    def canvas_click(self, event):
+        if self.tabs.select() == str(self.palette_tab):
+            self.paint(event)
+        elif self.tabs.select() == str(self.event_tab) and self.current:
+            x, y = self.coords(event)
+            for index in reversed(range(len(self.events))):
+                header = self.events[index]["header"]
+                if header[2] <= x < header[2] + max(1, header[4]) and header[3] <= y < header[3] + max(1, header[5]):
+                    self.event_list.selection_clear(0, "end")
+                    self.event_list.selection_set(index)
+                    self.event_list.see(index)
+                    self.show_event()
+                    return
+            self.status.set("No event rectangle at this tile; select an event from the list.")
+
+    def canvas_drag(self, event):
+        if self.tabs.select() == str(self.palette_tab):
+            self.paint(event)
+
+    def canvas_pick(self, event):
+        if self.tabs.select() == str(self.palette_tab):
+            self.pick(event)
+
+    def draw_event_markers(self):
+        self.canvas.delete("event-marker")
+        self.canvas.delete("event-highlight")
+        if not self.current or self.tabs.select() != str(self.event_tab):
+            return
+        for event in self.events:
+            h = event["header"]
+            x, y = h[2] * 16, h[3] * 16
+            self.canvas.create_rectangle(x, y, x + max(1, h[4]) * 16, y + max(1, h[5]) * 16,
+                                         outline="#44ccff", tags="event-marker")
+        if self.event_list.curselection():
+            self.show_event()
+
+    def remember(self, action):
+        self.undo_stack.append(action)
+        if len(self.undo_stack) > 100:
+            self.undo_stack.pop(0)
+        self.redo_stack.clear()
+        self.dirty = self.project.edits != self.saved_edits
+        self.built = None
+
+    def apply_history(self, stack, other, reverse):
+        if not self.project or not stack:
+            return
+        kind, key, location, old, new = stack[-1]
+        value = old if reverse else new
+        try:
+            if kind == "tile":
+                self.project.paint(key, *location, value)
+            else:
+                self.project.move_event(key, location[0], *value)
+            stack.pop()
+            other.append((kind, key, location, old, new))
+            self.dirty = self.project.edits != self.saved_edits
+            self.built = None
+            if self.current and self.current.ref.key == key:
+                selection = self.event_list.curselection()
+                selected = selection[0] if selection else None
+                self.render_map()
+                self.load_events(selected)
+            self.status.set(f"{'Undid' if reverse else 'Redid'} {kind} edit on {key}")
+        except (OSError, ValueError, KeyError) as exc:
+            self.error(exc)
+
+    def undo(self):
+        self.apply_history(self.undo_stack, self.redo_stack, True)
+
+    def redo(self):
+        self.apply_history(self.redo_stack, self.undo_stack, False)
+
     def paint(self, event):
         if not self.current or not self.layer.get():
             return
@@ -331,10 +428,12 @@ class App(tk.Tk):
                 cols = atlas.width // size
                 if (self.selected_tile // cols + 1) * size > atlas.height:
                     raise ValueError("Selected tile is outside the tileset image")
-            if self.project.effective_tile(self.current, int(self.layer.get()), x, y) == tile:
+            layer = int(self.layer.get())
+            old = self.project.effective_tile(self.current, layer, x, y)
+            if old == tile:
                 return
-            self.project.paint(self.current.ref.key, int(self.layer.get()), x, y, tile)
-            self.dirty, self.built = True, None
+            self.project.paint(self.current.ref.key, layer, x, y, tile)
+            self.remember(("tile", self.current.ref.key, (layer, x, y), old, tile))
             self.redraw_cell(x, y)
             self.status.set(f"Edited {self.current.ref.key} layer {self.layer.get()} at {x},{y}")
         except (OSError, ValueError) as exc:
@@ -354,20 +453,35 @@ class App(tk.Tk):
         except ValueError as exc:
             self.error(exc)
 
-    def load_events(self):
+    def load_events(self, selected=None):
         self.event_list.delete(0, "end")
-        result = parse_android_event_pack(self.current.raw)
+        self.canvas.delete("event-highlight")
+        result = parse_android_event_pack(self.project.effective_events(self.current))
         self.events = result["events"]
         self.set_text(self.event_text, f"Event parse error: {result['parse_error']}" if result["parse_error"] else "")
         for event in self.events:
             h = event["header"]
             self.event_list.insert("end", f"ID {event['event_id']} at {h[2]},{h[3]} - trigger {event['boot']}")
+        if selected is not None and selected < len(self.events):
+            self.event_list.selection_set(selected)
+        self.draw_event_markers()
+        if selected is not None and selected < len(self.events):
+            self.show_event()
 
     def show_event(self, _event=None):
         if not self.event_list.curselection():
             return
         event = self.events[self.event_list.curselection()[0]]
         h = event["header"]
+        self.event_x.set(str(h[2]))
+        self.event_y.set(str(h[3]))
+        self.canvas.delete("event-highlight")
+        if self.tabs.select() == str(self.event_tab):
+            x, y = h[2] * 16, h[3] * 16
+            self.canvas.create_rectangle(x, y, x + max(1, h[4]) * 16, y + max(1, h[5]) * 16,
+                                         outline="#ffff00", width=2, tags="event-highlight")
+            ax, ay = (h[2] + h[0x39]) * 16 + 8, (h[3] + h[0x3a]) * 16 + 8
+            self.canvas.create_oval(ax - 3, ay - 3, ax + 3, ay + 3, fill="#ff5555", tags="event-highlight")
         text = (f"ID: {event['event_id']}\nPosition: {h[2]}, {h[3]}\n"
                 f"Rectangle: {h[4]} x {h[5]}\nType: {event['type']}\n"
                 f"Trigger: {event['boot']}\nSprite: {event['chara_img']}/{event['chara_var']}\n"
@@ -376,6 +490,23 @@ class App(tk.Tk):
             packet = disassemble_script_block(script, version="android") if script else "(empty)"
             text += f"{i}: {packet}\n"
         self.set_text(self.event_text, text)
+
+    def move_event(self):
+        if not self.current or not self.event_list.curselection():
+            return
+        index = self.event_list.curselection()[0]
+        header = self.events[index]["header"]
+        old = (header[2], header[3])
+        try:
+            new = (int(self.event_x.get()), int(self.event_y.get()))
+            if new == old:
+                return
+            self.project.move_event(self.current.ref.key, index, *new)
+            self.remember(("event", self.current.ref.key, (index,), old, new))
+            self.load_events(index)
+            self.status.set(f"Moved event {self.events[index]['event_id']} to {new[0]},{new[1]}")
+        except (OSError, ValueError, KeyError) as exc:
+            self.error(exc)
 
     def show_table(self):
         self.rows.delete(0, "end")

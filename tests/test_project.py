@@ -1,16 +1,23 @@
 from __future__ import annotations
 
+import json
 import os
 import sys
 import tempfile
+import tkinter
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, os.environ.get("FFORACLE_DIR", str(ROOT.parent / "Python")))
 
-from ffarchitect.project import Project
+from ffd.events.android import parse_android_event_pack
+from PIL import Image
+from ffarchitect.gui import App
+from ffarchitect.project import Project, event_offsets
 
 
 def fixture(root: Path):
@@ -24,8 +31,14 @@ def fixture(root: Path):
     spawn = bytes(6)
     slots = bytes([1, 0, 255, 0])
     tail = bytes(15)
-    chunk = bytearray(bytes(4) + header + layer + cells + spawn + slots + tail + bytes(1))
-    chunk[:4] = (len(chunk) - 5).to_bytes(4, "big")
+    event_header = bytearray(63)
+    event_header[1] = 9
+    event_header[4:6] = b"\x01\x01"
+    event_header[7:9] = b"\x00\x01"
+    scripts = b"\x00\x02\x02\x04\x00\x01\x57"
+    event_section = b"\x01" + event_header + scripts
+    chunk = bytearray(bytes(4) + header + layer + cells + spawn + slots + tail + event_section)
+    chunk[:4] = (len(chunk) - len(event_section) - 4).to_bytes(4, "big")
     index = bytes(4) + bytes([1, 1, 2, 1, 1, 7]) + len(chunk).to_bytes(2, "big")
     (root / "mpkh0.dat").write_bytes(index)
     (root / "mpk0_0.dat").write_bytes(chunk)
@@ -104,6 +117,117 @@ class ProjectTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "changed"):
             self.project.build(self.root / "built")
         self.assertFalse((self.root / "built").exists())
+
+    def test_move_event_round_trip_preserves_scripts_and_tile_edits(self):
+        key = "0:0:7"
+        original = parse_android_event_pack(self.original)
+        self.assertIsNone(original["parse_error"])
+        self.project.paint(key, 0, 0, 1, 9)
+        self.project.move_event(key, 0, 1, 1)
+        project_file = self.root / "events.ffarchitect"
+        self.project.save(project_file)
+        restored = Project.load(project_file)
+        output = self.root / "built"
+        restored.build(output)
+        raw = (output / "mpk0_0.dat").read_bytes()
+        parsed = parse_android_event_pack(raw)
+        self.assertIsNone(parsed["parse_error"])
+        self.assertEqual(tuple(parsed["events"][0]["header"][2:4]), (1, 1))
+        self.assertEqual(parsed["events"][0]["scripts"], original["events"][0]["scripts"])
+        offset = event_offsets(self.original)[0]
+        self.assertEqual(raw[offset:offset + 2], self.original[offset:offset + 2])
+        self.assertEqual(raw[offset + 4:], self.original[offset + 4:])
+        self.assertEqual(Project(output).map(key).tile(0, 0, 1), 9)
+        self.assertEqual((self.source / "mpk0_0.dat").read_bytes(), self.original)
+
+    def test_move_bounds_restore_and_corrupt_scripts(self):
+        key = "0:0:7"
+        with self.assertRaisesRegex(ValueError, "outside"):
+            self.project.move_event(key, 1, 0, 0)
+        with self.assertRaisesRegex(ValueError, "must fit"):
+            self.project.move_event(key, 0, 2, 0)
+        with self.assertRaisesRegex(ValueError, "integers"):
+            self.project.move_event(key, 0, True, 0)
+        self.project.move_event(key, 0, 1, 1)
+        self.project.move_event(key, 0, 0, 0)
+        self.assertEqual(self.project.edits, {})
+        raw = bytearray(self.original)
+        raw[-2] = 10
+        (self.source / "mpk0_0.dat").write_bytes(raw)
+        with self.assertRaisesRegex(ValueError, "Truncated event script"):
+            self.project.move_event(key, 0, 1, 1)
+
+    def test_load_version_one_tile_project(self):
+        key = "0:0:7"
+        self.project.paint(key, 0, 0, 0, 5)
+        saved = self.root / "legacy.ffarchitect"
+        self.project.save(saved)
+        data = json.loads(saved.read_text(encoding="utf-8"))
+        data["version"] = 1
+        for edit in data["edits"].values():
+            del edit["events"]
+        saved.write_text(json.dumps(data), encoding="utf-8")
+        restored = Project.load(saved)
+        self.assertEqual(restored.effective_tile(restored.map(key), 0, 0, 0), 5)
+
+
+class EditorTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.source = self.root / "source"
+        fixture(self.source)
+        Image.new("RGBA", (256, 256), "red").save(self.source / "mc1_0.png")
+        try:
+            self.app = App()
+        except tkinter.TclError as exc:
+            self.temp.cleanup()
+            self.skipTest(f"Tk display unavailable: {exc}")
+        self.app.withdraw()
+        with patch.object(self.app, "show_table"):
+            self.app.set_project(Project(self.source))
+        self.app.maps.selection_set(0)
+        self.app.select_map()
+
+    def tearDown(self):
+        self.app.destroy()
+        self.temp.cleanup()
+
+    def test_move_and_tile_undo_redo_and_saved_state(self):
+        app = self.app
+        app.event_list.selection_set(0)
+        app.show_event()
+        app.event_x.set("1")
+        app.event_y.set("1")
+        app.move_event()
+        self.assertEqual(tuple(app.events[0]["header"][2:4]), (1, 1))
+        self.assertTrue(app.dirty)
+        app.undo()
+        self.assertEqual(tuple(app.events[0]["header"][2:4]), (0, 0))
+        self.assertFalse(app.dirty)
+        app.redo()
+        self.assertEqual(tuple(app.events[0]["header"][2:4]), (1, 1))
+        app.selected_tile = 7
+        app.paint(SimpleNamespace(x=1, y=1))
+        self.assertEqual(app.project.effective_tile(app.current, 0, 0, 0), 7)
+        app.undo()
+        self.assertEqual(app.project.effective_tile(app.current, 0, 0, 0), 1)
+        app.undo()
+        self.assertFalse(app.dirty)
+        app.redo()
+        app.redo()
+        self.assertEqual(app.project.effective_tile(app.current, 0, 0, 0), 7)
+        self.assertEqual(tuple(app.events[0]["header"][2:4]), (1, 1))
+
+    def test_event_mode_click_selects_without_painting(self):
+        app = self.app
+        app.tabs.select(app.event_tab)
+        app.update_idletasks()
+        app.canvas_click(SimpleNamespace(x=5, y=5))
+        app.canvas_drag(SimpleNamespace(x=5, y=5))
+        self.assertEqual(app.event_list.curselection(), (0,))
+        self.assertEqual(app.project.edits, {})
+        self.assertTrue(app.canvas.find_withtag("event-highlight"))
 
 
 if __name__ == "__main__":

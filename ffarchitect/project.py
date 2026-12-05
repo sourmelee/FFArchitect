@@ -1,4 +1,4 @@
-"""Source-bound, fixed-size tile edits over Android map packs."""
+"""Source-bound, fixed-size map edits over Android map packs."""
 from __future__ import annotations
 
 import hashlib
@@ -73,6 +73,32 @@ class MapData:
         return self.offsets[layer] + 2 * (y * self.info["w"] + x)
 
 
+def event_offsets(raw: bytes) -> list[int]:
+    """Return fixed-header offsets, rejecting truncated event packets."""
+    if len(raw) < 5:
+        raise ValueError("Truncated event pack")
+    start = int.from_bytes(raw[:4], "big") + 4
+    if start >= len(raw):
+        raise ValueError("Event count is outside the map")
+    count = raw[start]
+    pos = start + 1
+    offsets = []
+    for _ in range(count):
+        if pos + 0x41 > len(raw):
+            raise ValueError("Truncated event header")
+        offsets.append(pos)
+        scripts = int.from_bytes(raw[pos + 0x3f:pos + 0x41], "big")
+        pos += 0x41
+        for _ in range(scripts):
+            if pos >= len(raw):
+                raise ValueError("Truncated event script length")
+            length = raw[pos]
+            pos += 1 + length
+            if pos > len(raw):
+                raise ValueError("Truncated event script")
+    return offsets
+
+
 class Project:
     def __init__(self, source: Path):
         self.source = Path(source).resolve(strict=True)
@@ -132,6 +158,18 @@ class Project:
             raise ValueError(f"Map {key} tile planes overlap the event section")
         return MapData(ref, raw, info, offsets)
 
+    def _checked_edit(self, m: MapData) -> dict:
+        edit = self.edits.get(m.ref.key)
+        if edit and (edit["chunk_hash"] != digest(m.raw) or edit["index_hash"] != m.ref.index_hash):
+            raise ValueError(f"Source map {m.ref.key} changed since it was edited")
+        return edit or {"chunk_hash": digest(m.raw), "index_hash": m.ref.index_hash, "cells": {}, "events": {}}
+
+    def _store_edit(self, key: str, edit: dict) -> None:
+        if edit["cells"] or edit["events"]:
+            self.edits[key] = edit
+        else:
+            self.edits.pop(key, None)
+
     def paint(self, key: str, layer: int, x: int, y: int, tile: int) -> None:
         if type(tile) is not int or not (0 <= tile <= 0x1ff):
             raise ValueError("Tile must use sheet slot 0 or 1 and a byte-sized tile ID")
@@ -140,20 +178,52 @@ class Project:
         if tile and m.info[f"mc_id_slot{slot}"] < 0:
             raise ValueError(f"Map has no tileset in slot {slot}")
         original = m.tile(layer, x, y)
-        edit = self.edits.get(key)
-        if edit and (edit["chunk_hash"] != digest(m.raw) or edit["index_hash"] != m.ref.index_hash):
-            raise ValueError(f"Source map {key} changed since it was edited")
-        if not edit:
-            edit = {"chunk_hash": digest(m.raw), "index_hash": m.ref.index_hash, "cells": {}}
+        edit = self._checked_edit(m)
         cell = f"{layer}:{x}:{y}"
         if tile == original:
             edit["cells"].pop(cell, None)
         else:
             edit["cells"][cell] = tile
-        if edit["cells"]:
-            self.edits[key] = edit
+        self._store_edit(key, edit)
+
+    def move_event(self, key: str, event_index: int, x: int, y: int) -> None:
+        if any(type(value) is not int for value in (event_index, x, y)):
+            raise ValueError("Event index and coordinates must be integers")
+        m = self.map(key)
+        offsets = event_offsets(m.raw)
+        if not 0 <= event_index < len(offsets):
+            raise ValueError("Event index is outside the map")
+        pos = offsets[event_index]
+        original = (m.raw[pos + 2], m.raw[pos + 3])
+        if (x, y) != original:
+            width, height = max(1, m.raw[pos + 4]), max(1, m.raw[pos + 5])
+            off_x, off_y = m.raw[pos + 0x39], m.raw[pos + 0x3a]
+            if not (0 <= x <= 255 and 0 <= y <= 255
+                    and x + width <= m.info["w"] and y + height <= m.info["h"]
+                    and x + off_x < m.info["w"] and y + off_y < m.info["h"]):
+                raise ValueError("Event rectangle and actor spawn must fit within the map")
+        edit = self._checked_edit(m)
+        event = str(event_index)
+        if (x, y) == original:
+            edit["events"].pop(event, None)
         else:
-            self.edits.pop(key, None)
+            edit["events"][event] = [x, y]
+        self._store_edit(key, edit)
+
+    def effective_events(self, m: MapData) -> bytes:
+        """Return a map chunk with only staged event positions applied."""
+        edit = self.edits.get(m.ref.key)
+        if not edit:
+            return m.raw
+        self._checked_edit(m)
+        if not edit["events"]:
+            return m.raw
+        raw = bytearray(m.raw)
+        offsets = event_offsets(m.raw)
+        for event, coords in edit["events"].items():
+            pos = offsets[int(event)]
+            raw[pos + 2:pos + 4] = bytes(coords)
+        return bytes(raw)
 
     def effective_tile(self, m: MapData, layer: int, x: int, y: int) -> int:
         edit = self.edits.get(m.ref.key)
@@ -165,7 +235,7 @@ class Project:
         path = Path(path).resolve()
         if path == self.source or self.source in path.parents:
             raise ValueError("Save the project outside the original asset folder")
-        data = {"format": "ffarchitect", "version": 1, "source": str(self.source), "edits": self.edits}
+        data = {"format": "ffarchitect", "version": 2, "source": str(self.source), "edits": self.edits}
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, name = tempfile.mkstemp(prefix=".ffarchitect-", suffix=".tmp", dir=path.parent)
         try:
@@ -180,7 +250,7 @@ class Project:
     @classmethod
     def load(cls, path: Path) -> "Project":
         data = json.loads(Path(path).read_text(encoding="utf-8"))
-        if not isinstance(data, dict) or data.get("format") != "ffarchitect" or data.get("version") != 1:
+        if not isinstance(data, dict) or data.get("format") != "ffarchitect" or data.get("version") not in (1, 2):
             raise ValueError("Unsupported FFArchitect project format")
         if not isinstance(data.get("source"), str) or not isinstance(data.get("edits"), dict):
             raise ValueError("Invalid project source or edits")
@@ -192,10 +262,19 @@ class Project:
             if edit.get("chunk_hash") != digest(m.raw) or edit.get("index_hash") != m.ref.index_hash:
                 raise ValueError(f"Source map or index changed: {key}")
             for cell, tile in edit["cells"].items():
-                if not re.fullmatch(r"\d+:\d+:\d+", cell):
+                if not isinstance(cell, str) or not re.fullmatch(r"\d+:\d+:\d+", cell):
                     raise ValueError(f"Invalid cell {cell}")
                 layer, x, y = map(int, cell.split(":"))
                 project.paint(key, layer, x, y, tile)
+            events = edit.get("events", {})
+            if not isinstance(events, dict) or (data["version"] == 1 and events):
+                raise ValueError(f"Invalid event edits for {key}")
+            for event, coords in events.items():
+                if not isinstance(event, str) or not re.fullmatch(r"\d+", event):
+                    raise ValueError(f"Invalid event index {event}")
+                if not isinstance(coords, list) or len(coords) != 2:
+                    raise ValueError(f"Invalid event position {event}")
+                project.move_event(key, int(event), *coords)
         return project
 
     def build(self, destination: Path) -> None:
@@ -223,10 +302,23 @@ class Project:
                 if digest(m.raw) != edit["chunk_hash"] or m.ref.index_hash != edit["index_hash"]:
                     raise ValueError(f"Source map or index changed: {key}")
                 path = staged / m.ref.filename
+                expected = bytearray(m.raw)
                 with path.open("r+b") as stream:
                     for cell, tile in edit["cells"].items():
                         layer, x, y = map(int, cell.split(":"))
                         pos = m.cell_offset(layer, x, y)
+                        expected[pos:pos + 2] = tile.to_bytes(2, "little")
                         stream.seek(m.ref.offset + pos)
                         stream.write(tile.to_bytes(2, "little"))
+                    if edit["events"]:
+                        offsets = event_offsets(m.raw)
+                        for event, coords in edit["events"].items():
+                            pos = offsets[int(event)] + 2
+                            expected[pos:pos + 2] = bytes(coords)
+                            stream.seek(m.ref.offset + pos)
+                            stream.write(bytes(coords))
+                    stream.flush()
+                    stream.seek(m.ref.offset)
+                    if stream.read(m.ref.size) != expected:
+                        raise OSError(f"Verification failed while writing map {key}")
             os.rename(staged, destination)

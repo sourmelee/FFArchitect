@@ -40,7 +40,8 @@ from .map_overview import MapOverview
 from .map_tree import MapTree
 from .tile_brush import TileBrush, LayerBrush, MAX_BRUSH_CELLS, palette_rectangle, palette_brush
 from .brush_library import SavedBrush, metadata_identity, library_path, load_library, save_library, relabel_brush, read_brush_document, merge_brushes, export_brushes
-from .brush_preview import brush_thumbnail
+from .brush_preview import brush_thumbnail, structure_thumbnail
+from .structure_library import SavedStructure, structure_path, load_structures, save_structures
 from .preferences import Workspace, default_path, load_workspace, save_workspace, window_size
 from .mask_dialog import open_mask
 from .project import Project, digest, event_offsets
@@ -1217,6 +1218,7 @@ class App(tk.Tk):
         self.tile_selection = None
         self.tile_brush = None
         self.layer_brush_source = None
+        self.saved_structure = None
         self.brush_metadata = None
         self.saved_brush = None
         self.palette_drag = None
@@ -1462,7 +1464,11 @@ class App(tk.Tk):
         ttk.Radiobutton(brush_row, text="Stamp", variable=self.tile_tool, value="Stamp").pack(side="left", padx=4)
         ttk.Button(brush_row, text="Copy", command=self.copy_tile_selection).pack(side="left", padx=2)
         ttk.Button(brush_row, text="Clear", command=self.clear_tile_selection).pack(side="left", padx=2)
-        ttk.Button(tools, text="Copy visible layers", command=self.copy_visible_layers).pack(anchor="w", padx=4)
+        structures = ttk.Frame(tools)
+        structures.pack(fill="x")
+        ttk.Button(structures, text="Copy visible layers", command=self.copy_visible_layers).pack(side="left", padx=2)
+        ttk.Button(structures, text="Structures...", command=self.open_structure_library).pack(side="left", padx=2)
+        ttk.Button(structures, text="Delete structure...", command=self.delete_saved_structure).pack(side="left", padx=2)
         library = ttk.Frame(tools)
         library.pack(fill="x")
         ttk.Button(library, text="Save brush...", command=self.save_current_brush).pack(side="left", padx=2)
@@ -1702,6 +1708,7 @@ class App(tk.Tk):
         self.cancel_palette_drag()
         self.tile_brush = None
         self.layer_brush_source = None
+        self.saved_structure = None
         self.brush_metadata = None
         self.saved_brush = None
         self.brush_note.set("No tile clipboard")
@@ -2512,14 +2519,22 @@ class App(tk.Tk):
             # layer roles may differ even when another map uses the same atlas.
             self.tile_brush = brush
             self.layer_brush_source = (key, source_hash, current.ref.index_hash)
+            self.saved_structure = None
+            try:
+                self.saved_structure = SavedStructure.capture("Unsaved", "General", brush,
+                    self.layer_brush_source, self.project.source, current.info)
+            except (OSError, ValueError, KeyError, IndexError):
+                pass  # The session clipboard does not require chip metadata.
             self.saved_brush = None
             self.brush_metadata = None
-            self.brush_note.set(f"Structure: {width} × {height}, {len(layers)} layers (session only)")
+            availability = "save available" if self.saved_structure is not None else "session only"
+            self.brush_note.set(f"Structure: {width} × {height}, {len(layers)} layers ({availability})")
             self.activate_stamp()
         except (OSError, ValueError, KeyError) as exc:
             self.error(exc)
 
     def capture_brush_metadata(self):
+        self.saved_structure = None
         self.saved_brush = None
         self.brush_metadata = None
         try:
@@ -2542,9 +2557,10 @@ class App(tk.Tk):
         if not self.current or self.tile_brush is None:
             self.status.set("Copy a brush before saving it.")
             return
+        if isinstance(self.tile_brush, LayerBrush):
+            self.save_current_structure()
+            return
         try:
-            if isinstance(self.tile_brush, LayerBrush):
-                raise ValueError("Multilayer brushes are session-only; save a single-layer brush instead")
             if self.brush_metadata is None:
                 raise ValueError("Brush has no verified chip metadata; capture it again from complete assets")
             path = library_path(self.workspace_path,self.project.source)
@@ -2560,6 +2576,95 @@ class App(tk.Tk):
             save_library(path,(*entries,entry),expected=entries)
             self.status.set(f"Saved brush: {entry.category} / {entry.name}")
         except (OSError,ValueError,KeyError,IndexError) as exc:
+            self.error(exc)
+
+    def structure_context(self, m):
+        return m.ref.key, digest(m.raw), m.ref.index_hash
+
+    def validate_saved_structure(self, entry, m, *, fresh=True):
+        context = self.structure_context(m)
+        entry.validate_destination(context, m.info, self.render_sheets,
+                                   self.project.source, m.offsets)
+        if fresh:
+            assets = AssetSource(raw_dir=str(self.project.source))
+            slots = {slot for _, plane in entry.brush.planes for slot, _ in plane.identities}
+            sheets = {slot: tileset_sheet(assets, m.info, slot) for slot in slots}
+            entry.validate_destination(context, m.info, sheets, self.project.source, m.offsets)
+
+    def save_current_structure(self):
+        try:
+            if self.saved_structure is None:
+                raise ValueError("Structure has no verified chip metadata; capture it again from complete assets")
+            m = self.project.map(self.current.ref.key)
+            self.validate_saved_structure(self.saved_structure, m)
+            path = structure_path(self.workspace_path, self.project.source)
+            entries = load_structures(path)
+            title = simpledialog.askstring("Save structure", "Structure name:", parent=self)
+            if title is None:
+                return
+            category = simpledialog.askstring("Save structure", "Category:", initialvalue="General", parent=self)
+            if category is None:
+                return
+            entry = SavedStructure(title.strip(), category.strip(), self.saved_structure.brush,
+                                   self.saved_structure.context, self.saved_structure.metadata)
+            save_structures(path, (*entries, entry), expected=entries)
+            self.saved_structure = entry
+            self.brush_note.set(f"Structure: {entry.category} / {entry.name}")
+            self.status.set(f"Saved structure: {entry.category} / {entry.name}")
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.error(exc)
+
+    def choose_structure(self, entries, title):
+        choices = {f"{e.category} / {e.name} [{e.brush.width}×{e.brush.height}, {len(e.brush.planes)} layers] #{i+1}": e
+                   for i, e in enumerate(entries)}
+        if not choices:
+            self.status.set("Structure library is empty.")
+            return None
+        cache = {}
+        def preview(entry):
+            if entry not in cache:
+                if not self.current:
+                    raise ValueError("Open the original map to preview structures")
+                self.validate_saved_structure(entry, self.current, fresh=False)
+                cache[entry] = ImageTk.PhotoImage(
+                    structure_thumbnail(entry.brush, self.current.info, self.render_sheets), master=self)
+            return cache[entry]
+        return choices.get(choose_label(self, title, choices, preview=preview))
+
+    def open_structure_library(self):
+        if not self.current:
+            self.status.set("Open the original map first.")
+            return
+        try:
+            entries = load_structures(structure_path(self.workspace_path, self.project.source))
+            entry = self.choose_structure(entries, "Choose saved structure — original map required")
+            if entry is None:
+                return
+            m = self.project.map(self.current.ref.key)
+            self.validate_saved_structure(entry, m)
+            self.tile_brush = entry.brush
+            self.layer_brush_source = entry.context
+            self.saved_structure = entry
+            self.saved_brush = None
+            self.brush_metadata = None
+            self.brush_note.set(f"Structure: {entry.category} / {entry.name}")
+            self.activate_stamp()
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.error(exc)
+
+    def delete_saved_structure(self):
+        if not self.project:
+            return
+        try:
+            path = structure_path(self.workspace_path, self.project.source)
+            entries = load_structures(path)
+            entry = self.choose_structure(entries, "Delete saved structure")
+            if entry is not None and messagebox.askyesno(
+                    "Delete saved structure", f"Delete {entry.category} / {entry.name} from the local library?",
+                    parent=self):
+                save_structures(path, tuple(e for e in entries if e != entry), expected=entries)
+                self.status.set("Saved structure deleted. Active clipboard is unchanged.")
+        except (OSError, ValueError, KeyError, IndexError) as exc:
             self.error(exc)
 
     def choose_saved_brush(self,entries,title):
@@ -2684,6 +2789,7 @@ class App(tk.Tk):
             self.validate_saved_brush(entry,self.current.info)
             self.tile_brush=entry.brush
             self.layer_brush_source = None
+            self.saved_structure = None
             self.brush_metadata=entry.metadata
             self.saved_brush=entry
             self.brush_note.set(f"Saved: {entry.category} / {entry.name} ({entry.brush.width} × {entry.brush.height})")
@@ -2731,6 +2837,8 @@ class App(tk.Tk):
             if isinstance(self.tile_brush, LayerBrush):
                 if self.layer_brush_source != (key, digest(fresh.raw), fresh.ref.index_hash):
                     raise ValueError("Multilayer clipboard is restricted to its original map snapshot")
+                if self.saved_structure is not None:
+                    self.validate_saved_structure(self.saved_structure, fresh)
                 fresh_assets = AssetSource(raw_dir=str(self.project.source))
                 slots = {slot for _, plane in self.tile_brush.planes for slot, _ in plane.identities}
                 fresh_sheets = {slot: tileset_sheet(fresh_assets, fresh.info, slot) for slot in slots}

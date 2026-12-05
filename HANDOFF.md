@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.41** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.42** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -222,7 +222,7 @@ not a pack/index writer or permission to resize maps.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -q`: 121 synthetic model/GUI tests
+- `python -m unittest discover -s tests -q`: 122 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - The synthetic GUI suite exercises each event-property dialog's draft guard,
   save/build blocking, cancelled close and stale-project rejection; this does
@@ -235,6 +235,8 @@ not a pack/index writer or permission to resize maps.
 - Synthetic diagnostics cover button-wait bank boundaries, non-writable
   special variables, combined warnings and unchanged build output. A bank-5
   case is checked against FFOracle's scheduler model, not a retail device.
+- A simulated failed project switch during message-name decoding leaves the
+  original project, compatibility label and main event draft intact.
 - A synthetic matrix loads versions 1–10 with the edits supported in each
   version, builds them and reloads their v10 saves. It checks full map,
   database and message output bytes, including preservation of inactive

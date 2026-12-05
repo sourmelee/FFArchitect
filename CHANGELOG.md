@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.42] - 2026-12-05
+
+### Fixed
+
+- Keep the active project's compatibility status when opening another source
+  fails during preparation.
+
 ## [0.1.41] - 2026-12-05
 
 ### Added

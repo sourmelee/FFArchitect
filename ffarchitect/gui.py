@@ -1050,9 +1050,6 @@ class App(tk.Tk):
             self.destroy()
 
     def set_project(self, project, path=None):
-        self.compatibility_status.set(
-            "Android source verified for editing" if project.android.writable
-            else "INSPECTION ONLY — Android release unverified")
         assets = AssetSource(raw_dir=str(project.source))
         context = DataContext(assets)
         map_labels = {}
@@ -1076,6 +1073,9 @@ class App(tk.Tk):
                 window.destroy()
         self.message_windows.clear()
         self.project, self.path, self.current = project, path, None
+        self.compatibility_status.set(
+            "Android source verified for editing" if project.android.writable
+            else "INSPECTION ONLY — Android release unverified")
         self.dirty, self.built = False, None
         self.undo_stack.clear()
         self.redo_stack.clear()

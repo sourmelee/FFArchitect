@@ -1667,6 +1667,30 @@ class EditorTests(unittest.TestCase):
             if dialog.winfo_exists():
                 dialog.destroy()
 
+    def test_failed_project_switch_preserves_active_status_and_drafts(self):
+        source = self.root / "failed-switch"
+        fixture(source)
+        (source / "system_message.msd").write_bytes(b"malformed")
+        project = Project(source)
+        project.android = AndroidAssessment(None, False, "Unverified")
+        app = self.app
+        active = app.project
+        status = app.compatibility_status.get()
+        app.event_list.selection_set(0)
+        app.show_event()
+        app.event_x.set("unfinished")
+        with patch("ffarchitect.gui.messagebox.askyesno", return_value=True), \
+                patch("ffarchitect.gui.filedialog.askdirectory", return_value=str(source)), \
+                patch("ffarchitect.gui.Project", return_value=project), \
+                patch("ffarchitect.gui.parse_system_message_msd", side_effect=ValueError("Invalid messages")), \
+                patch.object(app, "error") as error:
+            app.open_folder()
+        error.assert_called_once()
+        self.assertIs(app.project, active)
+        self.assertEqual(app.compatibility_status.get(), status)
+        self.assertEqual(app.event_x.get(), "unfinished")
+        self.assertTrue(app.event_form_draft())
+
     def test_event_mode_click_selects_without_painting(self):
         app = self.app
         app.tabs.select(app.event_tab)

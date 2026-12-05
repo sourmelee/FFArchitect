@@ -160,14 +160,31 @@ def load_library(path):
 
 
 def library_path(workspace, source):
-    workspace=Path(workspace).resolve()
-    path=workspace.with_name("brushes.json").resolve()
-    source=Path(source).resolve()
-    checkout=Path(__file__).resolve().parents[1]
-    if (path==workspace or path==source or source in path.parents
-            or path==checkout or checkout in path.parents):
-        raise ValueError("Brush library must be outside the source and editor checkout")
+    workspace = Path(workspace).resolve()
+    path = workspace.with_name("brushes.json")
+    lock = path.with_name(path.name + ".lock")
+    source = Path(source).resolve()
+    checkout = Path(__file__).resolve().parents[1]
+    for candidate in (path, lock):
+        resolved = candidate.resolve()
+        if (candidate.is_symlink() or resolved == workspace or resolved == source
+                or source in resolved.parents or resolved == checkout or checkout in resolved.parents):
+            raise ValueError("Brush library must be outside the source and editor checkout")
     return path
+
+
+def relabel_brush(entries, entry, name, category, *, duplicate=False):
+    """Change only the editor label, never the captured words or fingerprints."""
+    if entry not in entries:
+        raise ValueError("Brush no longer exists; reopen the library")
+    updated = SavedBrush(text_field(name, 100, "name"),
+                         text_field(category, 60, "category"),
+                         entry.brush, entry.metadata)
+    if duplicate:
+        result = (*entries, updated)
+    else:
+        result = tuple(updated if e == entry else e for e in entries)
+    return validated_entries(result), updated
 
 
 @contextmanager

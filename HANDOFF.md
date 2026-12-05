@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.46** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.47** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -14,12 +14,12 @@ asset copies in the repository.
 Phase II decisions: Android only; FFSeraph is the sole reconstructed runtime;
 Tkinter remains; inspect other repositories read-only and seek separate
 authorization for upstream changes. Dual compatibility, retail-only, extended
-and standalone profiles are targets, not yet implemented. **No extracted
-source is presently accepted for editing or building**: the Android version
-assessment fails closed until an evidence-backed release/format adapter exists.
-Old projects load in inspection mode and may be saved without losing edits.
-The observed 1.1.9 application descriptor is not proof of any extracted
-folder's identity. Details and initial upstream requirements:
+and standalone profiles are targets, not yet implemented. The exact core asset
+set matched to FFDeus's documented 1.1.9-associated OBB permits existing
+fixed-field edits and copied builds; other sources remain inspection-only.
+This is structural authorization, not executable, retail-device or FFSeraph
+runtime verification. Old projects may be saved without losing edits.
+Details and upstream requirements:
 `docs/compatibility.md`.
 
 Current functionality and user instructions are in [README.md](README.md).
@@ -228,7 +228,7 @@ not a pack/index writer or permission to resize maps.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -q`: 126 synthetic model/GUI tests
+- `python -m unittest discover -s tests -q`: 127 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - The synthetic GUI suite exercises each event-property dialog's draft guard,
   save/build blocking, cancelled close and stale-project rejection; this does
@@ -244,6 +244,11 @@ not a pack/index writer or permission to resize maps.
 - Synthetic indirect-call tests cover signed bank-2 boundaries, direct versus
   indirect operands, and preserved build output; an out-of-bank case is
   checked against FFOracle's flow model.
+- Synthetic profile tests check exact matching, changed files, duplicate
+  aliases and staged-source reassessment. A matched local source was edited
+  and built into an isolated temporary folder: the intended tile was present,
+  the original map pack was unchanged, and runtime compatibility stayed
+  unknown. This is structural verification, not a game execution.
 - A simulated failed project switch during message-name decoding leaves the
   original project, compatibility label and main event draft intact.
 - Synthetic reference tests cover duplicate branch operands, unsupported
@@ -342,8 +347,8 @@ Record validation and limitations separately from planned work.
 
 ## Next milestone
 
-Validate a specific user-supplied Android release and its association with
-extracted assets before enabling any editor or export adapter. Extend scoped
+Investigate FFDeus execution and OBB rebuilding for the matched 1.1.9-associated
+core, and validate other releases before enabling their adapters. Extend scoped
 semantic diagnostics and compatibility profiles without implying that partial
 checks establish compatibility. Investigate lossless structural event and map
 serialization and relocation, building on the read-only event IR. Inserting commands or changing their

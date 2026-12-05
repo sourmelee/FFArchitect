@@ -4,20 +4,35 @@ Snapshot: 2026-12-05. This is an initial contract, not a compatibility claim.
 
 ## Release assessment
 
-The local Android APKtool metadata identifies application version **1.1.9**,
-version code **119** (HIGH for that metadata). Its association with a selected
-extracted folder, other releases, formats, and runtime behavior is **unknown**.
-`ffarchitect/android_versions.py` records this observation without a matching
-fingerprint or writable features. No release is verified for writing; every
-source currently opens in inspection-only mode. Existing project overrides
-load and can be saved as project data, but editing and asset builds are denied.
-The application does not currently have a mechanism for users to bypass this.
+FFDeus `docs/runtime-status.md` at commit `1b63169` identifies a reviewed
+original ARM64 library (SHA-256
+`4c6dec4cec9cb58dddcb85a7dd70e289356d55564902949da2a21844b38ef93e`)
+and tested user-owned OBB (SHA-256
+`32821a2af97dcbf4b5fbe28838c2281091e6d46fa7035907f2fba59e48510778`)
+and describes matching APK metadata as Android **1.1.9/code 119**. The local
+FFDeus library and OBB independently match those hashes (HIGH for the bytes;
+the release association is FFDeus's documented provenance, not a fresh
+purchase or installation verification).
 
-Future adapters must establish a trustworthy relationship between the user's
-application, source fingerprints and each editable structure; reject unknown
-or changed identities; specify applicable limits and formats; and include
-independently reproducible evidence. A filename or successful parse alone
-is insufficient. Other obtainable Android releases are research targets.
+On 2026-12-05, FFOracle `ffd/containers/obb.py` `load_obb_as_dict(...,
+mode="raw")` extracted the OBB in memory. All 103 selected core files matched
+the local raw and proper extracted collections byte-for-byte: 15 map indexes,
+70 packs, `boot_data.dat`, 16 story-message banks and `system_message`
+(HIGH for those bytes). `.msd` names are aliases for unconverted `.dat`
+message payloads. Sorted normalized names, each followed by a NUL and its
+32-byte SHA-256, yield the aggregate SHA-256
+`122784bcc186a616e39b2bb3f2164bae0ff5aa19df691466c2169f3cf418b9e5`.
+`ffarchitect/android_versions.py` rehashes the complete selected set before
+edits and builds. Missing, added, ambiguous or different selected files
+remain inspection-only. The staged build is reassessed before publication.
+
+This authorizes only existing fixed-size map/event and database edits and
+existing English message edits for the matched core asset set; it does not
+identify the user's executable, verify graphics/audio, establish semantic or
+runtime compatibility, authorize structural rewriting, or prove that a
+modified folder is itself an original release. Rehashing the selected files
+on each edit may affect responsiveness. Other releases remain research
+targets, and old projects remain readable and saveable in inspection mode.
 
 ## Cross-collection fingerprint evidence
 
@@ -28,7 +43,7 @@ indexes, map packs, `boot_data.dat` and story/system message banks. It compares
 extraction renames these bytes without conversion (HIGH:
 `ffd/containers/obb.py` `MSD_BASENAMES`). Duplicate aliases are rejected.
 Graphics, audio, other assets, executable behavior and release identity are
-not compared; no writing capability follows from equality.
+not compared; equality between arbitrary folders alone does not grant writing.
 
 On 2026-12-05, three local extracted collections were compared read-only.
 One is the previously studied collection; the other two have folder labels

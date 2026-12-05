@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.47] - 2026-12-05
+
+### Added
+
+- Permit existing fixed-field edits and copied builds for the exact core assets
+  matched to FFDeus's documented Android 1.1.9-associated OBB.
+
 ## [0.1.46] - 2026-12-05
 
 ### Added

@@ -1118,7 +1118,7 @@ class App(tk.Tk):
         self.message_windows.clear()
         self.project, self.path, self.current = project, path, None
         self.compatibility_status.set(
-            "Android source verified for editing" if project.android.writable
+            "Matched Android core assets — fixed-field editing" if project.android.writable
             else "INSPECTION ONLY — Android release unverified")
         self.dirty, self.built = False, None
         self.undo_stack.clear()

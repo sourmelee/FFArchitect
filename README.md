@@ -3,12 +3,14 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.46**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.47**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
-**Inspection-only safety gate:** No Android release or extracted asset layout
-has yet been verified by the new version adapter. Opening folders and existing
-projects remains available, but edits and builds are disabled until an adapter
-is validated. Existing project changes remain readable and can be saved.
+**Source safety gate:** Existing fixed-field edits and copied builds are enabled
+only when 103 core assets match the OBB documented by FFDeus for the reviewed
+Android 1.1.9 environment. Other sources remain inspection-only; existing
+project changes can still be saved. Matching these assets does not verify the
+entire collection, executable, retail behavior or FFSeraph compatibility.
+Details: [compatibility evidence](docs/compatibility.md).
 The editing instructions below describe the existing controls when a verified
 adapter becomes available; they are not currently enabled for retail sources.
 See [compatibility](docs/compatibility.md).
@@ -205,7 +207,7 @@ flow, release compatibility or relocation safety.
 5. **Build folder** asks for a new, non-existing folder beside an existing
    parent. It copies the source, checks edited map, index and database hashes, and
    patches and rereads the copy. Existing output folders are never overwritten.
-   When a verified adapter permits builds, each output includes
+   For an authorized source, each output includes
    `ffarchitect-compatibility.json`: changed-file hashes and sizes plus scoped
    diagnostics for all indexed maps, not a declaration of retail or FFSeraph
    compatibility. If any indexed map cannot be inspected, the build fails.

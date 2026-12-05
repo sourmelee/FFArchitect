@@ -4,6 +4,9 @@ import hashlib
 from pathlib import Path
 import re
 
+ANDROID_119_CORE_SHA256 = "122784bcc186a616e39b2bb3f2164bae0ff5aa19df691466c2169f3cf418b9e5"
+ANDROID_119_CORE_COUNT = 103
+
 
 @dataclass(frozen=True)
 class AndroidRelease:
@@ -26,17 +29,18 @@ OBSERVED_RELEASES = (
     AndroidRelease(
         application_version="1.1.9",
         version_code=119,
-        fingerprints=(),
-        asset_layout="unknown",
-        archive_format="unknown",
-        database_layout="unknown",
-        event_format="unknown",
-        message_format="unknown",
+        fingerprints=(ANDROID_119_CORE_SHA256,),
+        asset_layout="FFDeus documented 1.1.9-associated OBB core asset fingerprint",
+        archive_format="FFOracle Android OBB; core payloads verified against extracted folder",
+        database_layout="fixed-width fields supported by FFArchitect; other semantics incomplete",
+        event_format="existing fixed-size Android event fields and packets",
+        message_format="existing English story-message slots",
         graphics_format="unknown",
         audio_format="unknown",
         behavioral_differences="unknown",
-        supported_editor_features=(),
-        evidence="Local Android APKtool metadata reports version 1.1.9, code 119; extracted asset association unverified.",
+        supported_editor_features=("fixed_map_tiles", "fixed_event_fields", "fixed_event_packets",
+                                   "fixed_database_fields", "existing_english_messages"),
+        evidence="103 core assets match FFDeus's documented tested OBB; runtime compatibility remains unverified.",
     ),
 )
 
@@ -49,7 +53,17 @@ class AndroidAssessment:
 
 
 def assess_android(source: Path) -> AndroidAssessment:
-    """Fail closed until a release and its asset layouts have been verified."""
+    """Authorize only the exact, evidenced core asset snapshot."""
+    try:
+        files = _comparison_files(source)
+    except ValueError as exc:
+        return AndroidAssessment(None, False, f"{exc}; inspection only.")
+    if len(files) == ANDROID_119_CORE_COUNT and _core_fingerprint(files) == ANDROID_119_CORE_SHA256:
+        return AndroidAssessment(
+            release_id="android-1.1.9-119-ffdeus-core",
+            writable=True,
+            reason="Core assets match the FFDeus-documented 1.1.9-associated OBB; fixed-field editing only.",
+        )
     return AndroidAssessment(
         release_id=None,
         writable=False,
@@ -96,6 +110,14 @@ def _file_sha256(path: Path) -> str:
     with path.open("rb") as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             sha.update(chunk)
+    return sha.hexdigest()
+
+
+def _core_fingerprint(files: dict[str, tuple[str, Path]]) -> str:
+    sha = hashlib.sha256()
+    for key in sorted(files):
+        sha.update(key.encode("ascii") + b"\0")
+        sha.update(bytes.fromhex(_file_sha256(files[key][1])))
     return sha.hexdigest()
 
 

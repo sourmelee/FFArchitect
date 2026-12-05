@@ -655,6 +655,8 @@ class Project(DatabaseEdits, MessageEdits):
             if report_path.exists():
                 raise ValueError("Source already contains ffarchitect-compatibility.json; cannot create build report")
             copied = Project(staged)
+            if copied.android != self.android:
+                raise ValueError("Copied Android source assessment differs from the opened project")
             if copied.maps != self.maps:
                 raise ValueError("Source map indexes changed since the project was opened")
             copied.edits = copy.deepcopy(self.edits)

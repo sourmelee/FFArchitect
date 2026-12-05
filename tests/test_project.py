@@ -34,6 +34,7 @@ from ffarchitect.graphics import Graphics
 from ffarchitect.project import Project, command_offsets, event_offsets, publish_directory, validate_movement
 from ffarchitect.validation import all_map_findings, command_findings, edited_map_findings, introduced_command_findings
 from ffarchitect.android_versions import AndroidAssessment, assess_android, compare_android_sources
+from ffarchitect.android_versions import _comparison_files, _core_fingerprint
 from ffarchitect.event_ir import decode_event_map
 from ffarchitect.event_references import event_call, incoming_local_branches, local_branch_references, reference_census
 from ffarchitect.map_pack_ir import decode_map_pack
@@ -887,6 +888,45 @@ class ProjectTests(unittest.TestCase):
             self.assertEqual(unknown.map("0:0:7").raw, self.original)
             with self.assertRaisesRegex(ValueError, "inspection only"):
                 unknown.paint("0:0:7", 0, 0, 0, 9)
+
+    def test_exact_core_profile_rechecks_source_and_staged_copy(self):
+        source = self.root / "profile"
+        fixture(source)
+        (source / "msg0.msd").write_bytes(b"synthetic message bytes")
+        files = _comparison_files(source)
+        signature = _core_fingerprint(files)
+        with patch("ffarchitect.android_versions.ANDROID_119_CORE_SHA256", signature), \
+                patch("ffarchitect.android_versions.ANDROID_119_CORE_COUNT", len(files)), \
+                patch("ffarchitect.project.assess_android", side_effect=assess_android):
+            project = Project(source)
+            self.assertTrue(project.android.writable)
+            project.paint("0:0:7", 0, 0, 0, 5)
+            message = source / "msg0.msd"
+            message.rename(source / "msg0.dat")
+            self.assertTrue(assess_android(source).writable)
+            (source / "msg0.dat").rename(message)
+            message.write_bytes(b"changed")
+            self.assertFalse(assess_android(source).writable)
+            with self.assertRaisesRegex(ValueError, "inspection only"):
+                project.paint("0:0:7", 0, 1, 0, 5)
+            message.write_bytes(b"synthetic message bytes")
+            (source / "msg0.dat").write_bytes(message.read_bytes())
+            self.assertIn("Ambiguous", assess_android(source).reason)
+            (source / "msg0.dat").unlink()
+            copytree = shutil.copytree
+
+            def mutate_staged(*args, **kwargs):
+                result = copytree(*args, **kwargs)
+                path = Path(result) / "msg0.msd"
+                path.write_bytes(b"changed")
+                return result
+
+            destination = self.root / "profile-build"
+            with patch("ffarchitect.project.shutil.copytree", side_effect=mutate_staged):
+                with self.assertRaisesRegex(ValueError, "Copied Android source assessment"):
+                    project.build(destination)
+            self.assertFalse(destination.exists())
+            self.assertEqual((source / "mpk0_0.dat").read_bytes(), self.original)
 
     def test_project_format_rejects_boolean_and_fractional_versions(self):
         path = self.root / "malformed-version.ffarchitect"

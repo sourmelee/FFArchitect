@@ -43,3 +43,7 @@ v0.1.59 stores only display settings in a versioned OS-local workspace document,
 ## Visual asset picker
 
 v0.1.60 adds switchable list/gallery views for preview-enabled selectors, with paginated thumbnails and exact identity retention. Character sprite browsing is the first consumer. Other visual asset categories require verified metadata/preview adapters.
+
+## Tile clipboard
+
+v0.1.61 adds single-layer rectangle selection, copy and repeated stamps with optional mirror-order and skip-zero. Preserve exact encoded words and require full destination bounds and identical used-slot decoded atlas identity. Clipboard is editor-session only; no native project format change, multi-layer operations or structural authoring.

@@ -2782,6 +2782,35 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(app.project.edits, {})
         self.assertEqual(app.undo_stack, [])
 
+    def test_tile_selection_copy_mirror_stamp_and_history(self):
+        app = self.app
+        app.tile_tool.set("Select")
+        app.canvas_click(SimpleNamespace(x=24, y=8))
+        app.canvas_drag(SimpleNamespace(x=8, y=8))
+        app.canvas_release(SimpleNamespace(x=8, y=8))
+        self.assertTrue(app.canvas.find_withtag("tile-selection"))
+        self.assertEqual(app.project.edits, {})
+        app.copy_tile_selection()
+        self.assertEqual(app.tile_brush.words, (1, 2))
+        self.assertEqual(app.tile_tool.get(), "Stamp")
+        app.brush_mirror_x.set(True)
+        app.canvas_click(SimpleNamespace(x=8, y=24))
+        self.assertEqual([app.project.effective_tile(app.current, 0, x, 1) for x in (0, 1)], [2, 1])
+        self.assertEqual(len(app.undo_stack), 1)
+        app.undo()
+        self.assertEqual(app.project.edits, {})
+        app.redo()
+        self.assertEqual([app.project.effective_tile(app.current, 0, x, 1) for x in (0, 1)], [2, 1])
+        with patch.object(app, "error") as error:
+            app.canvas_click(SimpleNamespace(x=24, y=24))
+            error.assert_called_once()
+        self.assertEqual(len(app.undo_stack), 1)
+        app.hidden_layers.add(0)
+        app.stamp_tiles(SimpleNamespace(x=8, y=8))
+        self.assertEqual(len(app.undo_stack), 1)
+        app.set_project(Project(self.source))
+        self.assertIsNone(app.tile_brush)
+
     def test_rectangle_reverse_drag_clips_undoes_and_builds(self):
         app = self.app
         app.tile_tool.set("Rectangle")

@@ -4,6 +4,14 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.61] - 2026-12-05
+
+### Added
+
+- Rectangular tile selection, session-local copy and repeated stamp placement, with mirror-axis and skip-empty options.
+- Strict used-slot atlas identity checks and full-rectangle bounds validation; single-step stamp undo/redo via the existing batch-paint path.
+- Model and GUI regression tests for brush transformations, safety and history.
+
 ## [0.1.60] - 2026-12-05
 
 ### Added

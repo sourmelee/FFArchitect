@@ -29,6 +29,7 @@ from .annotation_gui import edit_annotation, browse_annotations
 from .themes import apply_theme, THEMES
 from .map_overview import MapOverview
 from .map_tree import MapTree
+from .tile_brush import TileBrush, MAX_BRUSH_CELLS
 from .preferences import Workspace, default_path, load_workspace, save_workspace, window_size
 from .mask_dialog import open_mask
 from .project import Project, digest, event_offsets
@@ -957,6 +958,12 @@ class App(tk.Tk):
         self.tile_tool = tk.StringVar(value="Pencil")
         self.show_grid = tk.BooleanVar(value=workspace.show_grid)
         self.rectangle_start = None
+        self.tile_selection = None
+        self.tile_brush = None
+        self.brush_mirror_x = tk.BooleanVar(value=False)
+        self.brush_mirror_y = tk.BooleanVar(value=False)
+        self.brush_skip_empty = tk.BooleanVar(value=False)
+        self.brush_note = tk.StringVar(value="No tile clipboard")
         self.undo_stack = []
         self.redo_stack = []
         self.saved_edits = {}
@@ -1004,6 +1011,7 @@ class App(tk.Tk):
                             "Use View → Save workspace settings to replace the invalid file.")
         for variable in (self.tile_tool, self.layer, self.slot):
             variable.trace_add("write", lambda *_: self.cancel_rectangle())
+        self.layer.trace_add("write", lambda *_: self.clear_tile_selection())
         self.protocol("WM_DELETE_WINDOW", self.close)
 
     def _ui(self):
@@ -1050,6 +1058,8 @@ class App(tk.Tk):
         self.bind("<Control-s>", lambda _: self._shortcut(self.save_project))
         self.bind("<Control-z>", lambda _: self._history_shortcut(self.undo))
         self.bind("<Control-y>", lambda _: self._history_shortcut(self.redo))
+        self.bind("<Control-c>", lambda _: self._history_shortcut(self.copy_tile_selection))
+        self.bind("<Control-v>", lambda _: self._history_shortcut(self.activate_stamp))
         self.bind("<Escape>", self.escape_rectangle)
         bar = ttk.Frame(self, padding=4)
         self.toolbar = bar
@@ -1177,8 +1187,20 @@ class App(tk.Tk):
         ttk.Radiobutton(tool_row, text="Pencil", variable=self.tile_tool, value="Pencil").pack(side="left", padx=4)
         ttk.Radiobutton(tool_row, text="Rectangle", variable=self.tile_tool, value="Rectangle").pack(side="left", padx=4)
         ttk.Radiobutton(tools, text="Fill connected area", variable=self.tile_tool, value="Fill").pack(anchor="w", padx=4)
+        brush_row = ttk.Frame(tools)
+        brush_row.pack(fill="x")
+        ttk.Radiobutton(brush_row, text="Select", variable=self.tile_tool, value="Select").pack(side="left", padx=4)
+        ttk.Radiobutton(brush_row, text="Stamp", variable=self.tile_tool, value="Stamp").pack(side="left", padx=4)
+        ttk.Button(brush_row, text="Copy", command=self.copy_tile_selection).pack(side="left", padx=2)
+        ttk.Button(brush_row, text="Clear", command=self.clear_tile_selection).pack(side="left", padx=2)
+        options = ttk.Frame(tools)
+        options.pack(fill="x")
+        ttk.Checkbutton(options, text="Mirror X", variable=self.brush_mirror_x).pack(side="left")
+        ttk.Checkbutton(options, text="Mirror Y", variable=self.brush_mirror_y).pack(side="left")
+        ttk.Checkbutton(options, text="Skip empty", variable=self.brush_skip_empty).pack(side="left")
+        ttk.Label(tools, textvariable=self.brush_note, wraplength=320).pack(anchor="w", padx=4)
         ttk.Checkbutton(tools, text="Show tile grid", variable=self.show_grid, command=self.draw_grid).pack(anchor="w", padx=4)
-        ttk.Label(palette, text="Left-click to use the tool; right-click to pick a tile. Escape cancels a rectangle.",
+        ttk.Label(palette, text="Drag Select, Ctrl+C to copy, Ctrl+V to activate Stamp, then click to paste. Right-click picks a tile; Escape cancels selection.",
                   wraplength=320).pack(anchor="w")
         self.palette_canvas = tk.Canvas(palette, width=256, height=256, background="#111")
         self.palette_canvas.pack(anchor="nw")
@@ -1348,6 +1370,11 @@ class App(tk.Tk):
                 window.destroy()
         self.message_windows.clear()
         self.project, self.path, self.current = project, path, None
+        self.clear_tile_selection()
+        self.tile_brush = None
+        self.brush_note.set("No tile clipboard")
+        if self.tile_tool.get() == "Stamp":
+            self.tile_tool.set("Pencil")
         self.map_back.clear()
         self.map_forward.clear()
         self.hidden_layers.clear()
@@ -1603,6 +1630,7 @@ class App(tk.Tk):
                 return
         previous_key = self.current.ref.key if self.current else None
         self.cancel_rectangle()
+        self.clear_tile_selection()
         try:
             m = self.project.map(self.map_keys[selection[0]])
             if m.info["w"] * m.info["h"] * self.tile_px ** 2 > 16_000_000:
@@ -1816,6 +1844,7 @@ class App(tk.Tk):
         self.canvas.create_image(0, 0, image=self.map_photo, anchor="nw", tags="map-image")
         self.canvas.configure(scrollregion=(0, 0, width * px, height * px))
         self.draw_grid()
+        self.draw_tile_selection()
         self.overview.schedule()
 
     def draw_grid(self):
@@ -1902,8 +1931,10 @@ class App(tk.Tk):
         if self.tabs.select() == str(self.palette_tab):
             if self.tile_tool.get() == "Fill":
                 self.fill(event)
-            elif self.tile_tool.get() == "Rectangle":
+            elif self.tile_tool.get() in ("Rectangle", "Select"):
                 self.start_rectangle(event)
+            elif self.tile_tool.get() == "Stamp":
+                self.stamp_tiles(event)
             else:
                 self.paint(event)
         elif self.tabs.select() == str(self.event_tab) and self.current:
@@ -1933,6 +1964,11 @@ class App(tk.Tk):
         if not self.current or self.current.ref.key != start[5]:
             return
         x1, y1, x2, y2 = self.rectangle_bounds(start[:2], event)
+        if start[3] is None:
+            self.tile_selection = (start[5], start[2], start[4], (x1, y1, x2, y2))
+            self.draw_tile_selection()
+            self.status.set(f"Selected {x2-x1+1} × {y2-y1+1} tiles; Copy creates a stamp.")
+            return
         try:
             changes = self.project.paint_many(
                 start[5], start[2], ((x, y, start[3]) for y in range(y1, y2 + 1) for x in range(x1, x2 + 1)),
@@ -1948,13 +1984,16 @@ class App(tk.Tk):
 
     def start_rectangle(self, event):
         self.cancel_rectangle()
+        if self.tile_tool.get() == "Select":
+            self.clear_tile_selection()
         if not self.can_paint_layer():
             return
         x, y = self.coords(event)
         if not (0 <= x < self.current.info["w"] and 0 <= y < self.current.info["h"]):
             return
         try:
-            self.rectangle_start = (x, y, int(self.layer.get()), self.selected_word(),
+            word = None if self.tile_tool.get() == "Select" else self.selected_word()
+            self.rectangle_start = (x, y, int(self.layer.get()), word,
                                     digest(self.current.raw), self.current.ref.key)
             self.preview_rectangle(event)
         except (OSError, ValueError) as exc:
@@ -1972,20 +2011,104 @@ class App(tk.Tk):
         px = self.tile_px
         self.canvas.create_rectangle(x1 * px, y1 * px, (x2 + 1) * px, (y2 + 1) * px,
                                      outline="#ffff00", width=2, tags="rectangle-preview")
-        self.status.set(f"Rectangle: {x2 - x1 + 1} x {y2 - y1 + 1} tiles; release to paint, Escape to cancel")
+        action = "select" if self.rectangle_start[3] is None else "paint"
+        self.status.set(f"Rectangle: {x2 - x1 + 1} x {y2 - y1 + 1} tiles; release to {action}, Escape to cancel")
 
     def cancel_rectangle(self):
         self.rectangle_start = None
         self.canvas.delete("rectangle-preview")
+
+    def clear_tile_selection(self):
+        self.tile_selection = None
+        self.canvas.delete("tile-selection")
+
+    def draw_tile_selection(self):
+        self.canvas.delete("tile-selection")
+        if (not self.current or self.tile_selection is None or
+                self.tabs.select() != str(self.palette_tab)):
+            return
+        key, layer, source_hash, bounds = self.tile_selection
+        if key != self.current.ref.key or str(layer) != self.layer.get() or not self.layer_visible(layer):
+            return
+        x1, y1, x2, y2 = bounds
+        px = self.tile_px
+        self.canvas.create_rectangle(x1*px, y1*px, (x2+1)*px, (y2+1)*px,
+                                     outline="#66e5ff", width=2, dash=(5, 3), tags="tile-selection")
+
+    def copy_tile_selection(self):
+        if (not self.current or self.tile_selection is None or
+                self.tabs.select() != str(self.palette_tab)):
+            self.status.set("Choose Select and drag a tile rectangle first.")
+            return
+        try:
+            key, layer, source_hash, (x1, y1, x2, y2) = self.tile_selection
+            if key != self.current.ref.key or str(layer) != self.layer.get() or not self.layer_visible(layer):
+                raise ValueError("Selection is not on the visible active layer")
+            current = self.project.map(key)
+            if digest(current.raw) != source_hash or current.ref.index_hash != self.current.ref.index_hash:
+                raise ValueError("Source map changed; select it again")
+            width, height = x2-x1+1, y2-y1+1
+            if width * height > MAX_BRUSH_CELLS:
+                raise ValueError("Choose a selection of at most 4096 tiles")
+            words = (self.project.effective_tile(current, layer, x, y)
+                     for y in range(y1, y2+1) for x in range(x1, x2+1))
+            self.tile_brush = TileBrush.capture(width, height, words, current.info, self.render_sheets)
+            self.brush_note.set(f"Clipboard: {width} × {height} tiles (one layer)")
+            self.activate_stamp()
+        except (OSError, ValueError, KeyError) as exc:
+            self.error(exc)
+
+    def activate_stamp(self):
+        if self.tabs.select() != str(self.palette_tab):
+            return
+        if self.tile_brush is None:
+            self.status.set("Copy a tile selection before activating Stamp.")
+            return
+        self.clear_tile_selection()
+        self.tile_tool.set("Stamp")
+        self.status.set("Stamp active — click a destination top-left tile.")
+
+    def stamp_tiles(self, event):
+        if not self.can_paint_layer():
+            return
+        if self.tile_brush is None:
+            self.status.set("Copy a tile selection first.")
+            return
+        x, y = self.coords(event)
+        try:
+            layer = int(self.layer.get())
+            key = self.current.ref.key
+            fresh = self.project.map(key)
+            if digest(fresh.raw) != digest(self.current.raw) or fresh.ref.index_hash != self.current.ref.index_hash:
+                raise ValueError("Source map changed; select it again")
+            changes = self.tile_brush.changes(x, y, fresh.info, self.render_sheets,
+                                               mirror_x=self.brush_mirror_x.get(),
+                                               mirror_y=self.brush_mirror_y.get(),
+                                               skip_empty=self.brush_skip_empty.get())
+            applied = self.project.paint_many(key, layer, changes, expected_hash=digest(fresh.raw))
+            if not applied:
+                self.status.set("Stamp made no changes.")
+                return
+            self.remember(("rectangle", key, (layer,), applied, None))
+            self.clear_tile_selection()
+            self.render_map()
+            self.status.set(f"Stamped {len(applied)} changed tiles; one undo step.")
+        except (OSError, ValueError, KeyError) as exc:
+            self.error(exc)
 
     def escape_rectangle(self, _event=None):
         if self.rectangle_start:
             self.cancel_rectangle()
             self.status.set("Rectangle cancelled.")
             return "break"
+        if self.tile_selection is not None:
+            self.clear_tile_selection()
+            self.status.set("Tile selection cleared.")
+            return "break"
 
     def change_tab(self, _event=None):
         self.cancel_rectangle()
+        self.clear_tile_selection()
         self.draw_event_markers()
 
     def canvas_pick(self, event):

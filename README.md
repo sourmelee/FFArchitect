@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.60**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.61**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Source safety gate:** Existing fixed-field edits and copied builds are enabled
 only when 103 core assets match the OBB documented by FFDeus for the reviewed
@@ -15,6 +15,24 @@ Character database edits additionally require the independently matched
 Details: [compatibility evidence](docs/compatibility.md).
 The editing instructions below apply to this exact matched core profile;
 other sources are inspection-only.
+
+## Rectangular selection and tile stamps
+
+In the tile palette tab, choose **Select** and drag a rectangle on the active
+visible layer. Use **Copy** or Ctrl+C to capture the effective tile words
+(including project edits) as a session-local brush of up to 4096 tiles.
+Copy activates Stamp; Ctrl+V returns to Stamp later. Click a top-left
+destination tile to paste repeatedly. Each stamp is one undo/redo step.
+Mirror X/Y reverses cell order, not the native graphics themselves; Skip
+empty leaves destination cells unchanged where the clipboard word is zero.
+
+Pasting requires the whole rectangle to fit and each used slot to match
+the original brush's decoded atlas identity, dimensions and tile size.
+Cross-map copying is allowed only within the same project and with matching
+used slots; slot remapping and multi-layer clipboard are not implemented.
+Hidden layers cannot be painted; project switches clear the clipboard.
+Selection/copy never edits native data, and inspection-only sources remain
+blocked from painting. Escape clears a selection or cancels an active drag.
 
 ## Visual asset gallery
 

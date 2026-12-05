@@ -1,8 +1,18 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.60** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.61** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
+
+v0.1.61 adds single-layer rectangular selection/copy and reusable stamps
+(up to 4096 cells), mirroring cell order, optional skip-zero, full-fit
+placement and matching used-slot decoded atlas identities. Each stamp uses
+the existing atomic batch-paint path and one history action. Cross-map use
+within the project requires matching slots; no cross-project, multi-layer,
+slot remap or structural changes. Previous v0.1.60 CI run 47562977909 passed
+190 tests on both Windows and Linux (12.038s and 5.724s). Local visual/game
+verification remains pending. Next: palette-defined multi-tile brushes,
+visual formation previews and command navigation improvements.
 
 CI exposed a pre-existing theme widget-type defect when persistent Dark
 mode was restored at startup: ttk.Entry inherits the classic Entry class

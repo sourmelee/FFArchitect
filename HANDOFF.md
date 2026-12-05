@@ -1,8 +1,15 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.59** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.60** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
+
+v0.1.60 adds a paginated thumbnail mode to preview-enabled shared pickers,
+initially used for character graphics. The list and gallery share exact
+selection identities and the same search. Each page decodes at most eight
+thumbnails; runtime graphic verification remains separate. Current sprite
+selection and explicit Light theme restoration are corrected. More asset
+catalogues, multi-tile editing and configurable shortcuts remain pending.
 
 v0.1.59 remembers workspace display preferences in an independent local
 versioned JSON file. It saves on accepted normal exit or explicit save;

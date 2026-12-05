@@ -49,3 +49,42 @@ class PickerTests(unittest.TestCase):
         self.assertEqual(dialog.visible, ["2: Ether"])
         dialog.accept()
         self.assertEqual(dialog.result, "2: Ether")
+
+
+class GalleryPickerTests(unittest.TestCase):
+    def test_gallery_paginates_and_preserves_selection(self):
+        import tkinter as tk
+        from ffarchitect.pickers import ChoiceDialog
+        try:
+            root = tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(str(exc))
+        self.addCleanup(root.destroy)
+        root.withdraw()
+        choices = {f"Graphic [{i}]": i for i in range(19)}
+        preview = Mock(side_effect=lambda _: tk.PhotoImage(master=root, width=8, height=8))
+        dialog = ChoiceDialog(root, "Choose sprite", choices, "Graphic [10]", preview)
+        try:
+            preview.reset_mock()
+            dialog.gallery_mode.set(True)
+            dialog.toggle_gallery()
+            self.assertEqual(dialog.gallery_page, 1)
+            self.assertEqual(dialog.selected(), "Graphic [10]")
+            self.assertEqual(len(dialog.gallery_buttons), 8)
+            self.assertLessEqual(preview.call_count, 9)
+            dialog.move_page(1)
+            self.assertEqual(len(dialog.gallery_buttons), 3)
+            self.assertEqual(dialog.selected(), "Graphic [16]")
+            dialog.select_gallery(18)
+            dialog.query.set("18")
+            self.assertEqual(dialog.gallery_page, 0)
+            self.assertEqual(dialog.selected(), "Graphic [18]")
+            dialog.gallery_mode.set(False)
+            dialog.toggle_gallery()
+            self.assertEqual(dialog.selected(), "Graphic [18]")
+            self.assertEqual(len(dialog.gallery_photos), 0)
+            dialog.accept()
+            self.assertEqual(dialog.result, "Graphic [18]")
+        finally:
+            if dialog.winfo_exists():
+                dialog.destroy()

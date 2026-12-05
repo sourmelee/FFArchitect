@@ -39,3 +39,7 @@ v0.1.58 provides a switchable bank/pack tree based on source metadata, sharing n
 ## Workspace persistence
 
 v0.1.59 stores only display settings in a versioned OS-local workspace document, atomically saved on normal exit or explicitly. Malformed files are preserved until explicit replacement. No asset paths or project data. Custom shortcuts, panel arrangement and toolbar item configuration remain pending.
+
+## Visual asset picker
+
+v0.1.60 adds switchable list/gallery views for preview-enabled selectors, with paginated thumbnails and exact identity retention. Character sprite browsing is the first consumer. Other visual asset categories require verified metadata/preview adapters.

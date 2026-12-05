@@ -4,6 +4,17 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.60] - 2026-12-05
+
+### Added
+
+- Switchable paginated thumbnail mode in the shared preview-enabled selector; initially used by character sprite browsing.
+- Search, page navigation and exact identity selection without eager decoding of the complete asset library.
+
+### Fixed
+
+- Restore explicitly saved Light appearance as well as Dark and Classic; select the current sprite's actual identity when opening its picker.
+
 ## [0.1.59] - 2026-12-05
 
 ### Added

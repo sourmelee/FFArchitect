@@ -512,11 +512,16 @@ class SpriteDialog(EventPropertyDraft, tk.Toplevel):
         self.watch_draft((self.model, self.variant))
 
     def browse_sprite(self):
+        if self.app.project is not self.project:
+            self.app.error(ValueError("Project changed; reopen the sprite dialog"))
+            return
         def preview(value):
             model, variant = value
             image, _ = self.app.graphics.event(dict(self.event, chara_img=model, chara_var=variant))
             return ImageTk.PhotoImage(fit_image(image, 128, 128))
-        label = choose_label(self, "Character graphics", self.choices, self.choice.get(), preview)
+        current = next((label for label, (model, variant) in self.choices.items()
+                        if (str(model), str(variant)) == (self.model.get(), self.variant.get())), "")
+        label = choose_label(self, "Character graphics", self.choices, current, preview)
         if label is not None:
             self.choice.set(label)
             self.select_sprite()
@@ -989,7 +994,7 @@ class App(tk.Tk):
         self.event_photos = []
         self.event_sprite_note = tk.StringVar(value="")
         self._ui()
-        if workspace.theme != "Light":
+        if self.workspace_path.is_file() and self.workspace_warning is None:
             apply_theme(self, workspace.theme)
         self.toggle_map_view()
         self.toggle_overview()

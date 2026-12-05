@@ -58,15 +58,26 @@ class ChoiceDialog(tk.Toplevel):
         self.preview = preview
         self.result = None
         self.visible = []
+        self.gallery_mode = tk.BooleanVar(value=False)
+        self.gallery_page = 0
+        self.gallery_selected = tk.StringVar()
+        self.gallery_photos = []
+        self.gallery_buttons = []
         frame = ttk.Frame(self, padding=10)
         frame.pack(fill="both", expand=True)
         ttk.Label(frame, text="Search by name, text, or ID. Enter selects; Escape cancels.").pack(anchor="w")
         self.query = tk.StringVar()
         entry = ttk.Entry(frame, textvariable=self.query)
         entry.pack(fill="x", pady=6)
+        if preview is not None:
+            ttk.Checkbutton(frame, text="Thumbnail gallery", variable=self.gallery_mode,
+                            command=self.toggle_gallery).pack(anchor="w")
         self.count = tk.StringVar()
         ttk.Label(frame, textvariable=self.count).pack(anchor="w")
-        body = ttk.Frame(frame)
+        self.view_area = ttk.Frame(frame)
+        self.view_area.pack(fill="both", expand=True)
+        body = ttk.Frame(self.view_area)
+        self.list_body = body
         body.pack(fill="both", expand=True)
         self.listbox = tk.Listbox(body, exportselection=False)
         y = ttk.Scrollbar(body, orient="vertical", command=self.listbox.yview)
@@ -77,6 +88,19 @@ class ChoiceDialog(tk.Toplevel):
         self.listbox.grid(row=0, column=0, sticky="nsew")
         y.grid(row=0, column=1, sticky="ns")
         x.grid(row=1, column=0, sticky="ew")
+        self.gallery_body = ttk.Frame(self.view_area)
+        self.gallery_grid = ttk.Frame(self.gallery_body)
+        self.gallery_grid.pack(fill="both", expand=True)
+        for column in range(4):
+            self.gallery_grid.columnconfigure(column, weight=1, uniform="gallery")
+        pages = ttk.Frame(self.gallery_body)
+        pages.pack(fill="x")
+        self.previous_page = ttk.Button(pages, text="← Previous", command=lambda: self.move_page(-1))
+        self.previous_page.pack(side="left")
+        self.page_note = ttk.Label(pages)
+        self.page_note.pack(side="left", padx=8)
+        self.next_page = ttk.Button(pages, text="Next →", command=lambda: self.move_page(1))
+        self.next_page.pack(side="right")
         self.detail = ttk.Label(frame, wraplength=680, justify="left")
         self.detail.pack(fill="x", pady=6)
         if preview is not None:
@@ -98,8 +122,79 @@ class ChoiceDialog(tk.Toplevel):
         entry.focus_set()
 
     def focus_list(self, _event):
-        self.listbox.focus_set()
+        if self.gallery_mode.get() and self.gallery_buttons:
+            self.gallery_buttons[0].focus_set()
+        else:
+            self.listbox.focus_set()
         return "break"
+
+    def toggle_gallery(self):
+        if self.preview is None:
+            self.gallery_mode.set(False)
+        if self.gallery_mode.get():
+            self.list_body.pack_forget()
+            self.gallery_body.pack(fill="both", expand=True)
+            self.geometry("850x730")
+            selected = self.selected()
+            self.gallery_page = self.visible.index(selected) // 8 if selected in self.visible else 0
+            self.render_gallery()
+        else:
+            self.gallery_body.pack_forget()
+            self.list_body.pack(fill="both", expand=True)
+            self.clear_gallery()
+        self.show_detail()
+
+    def clear_gallery(self):
+        for widget in self.gallery_grid.winfo_children():
+            widget.destroy()
+        self.gallery_photos.clear()
+        self.gallery_buttons.clear()
+
+    def render_gallery(self):
+        """Decode at most eight thumbnails per page; no all-assets eager load."""
+        self.clear_gallery()
+        count = max(1, (len(self.visible) + 7) // 8)
+        self.gallery_page = min(max(0, self.gallery_page), count - 1)
+        self.page_note.configure(text=f"Page {self.gallery_page + 1} of {count}")
+        self.previous_page.configure(state="normal" if self.gallery_page else "disabled")
+        self.next_page.configure(state="normal" if self.gallery_page + 1 < count else "disabled")
+        self.gallery_selected.set(self.selected() or "")
+        start = self.gallery_page * 8
+        for offset, label in enumerate(self.visible[start:start+8]):
+            photo = None
+            try:
+                photo = self.preview(self.choices[label])
+            except (OSError, ValueError, KeyError, IndexError, tk.TclError):
+                pass
+            if photo is not None:
+                self.gallery_photos.append(photo)
+            # Retain exact identity in the radio value; shorten display only.
+            caption = label if len(label) <= 23 else label[:20] + "..."
+            if photo is None:
+                caption += "\nNo preview"
+            button = ttk.Radiobutton(self.gallery_grid, text=caption,
+                                     image=photo if photo is not None else "",
+                                     compound="top", variable=self.gallery_selected, value=label,
+                                     command=lambda i=start+offset: self.select_gallery(i))
+            button.grid(row=offset//4, column=offset%4, sticky="nsew", padx=4, pady=4)
+            self.gallery_buttons.append(button)
+
+    def select_gallery(self, index):
+        self.listbox.selection_clear(0, "end")
+        self.listbox.selection_set(index)
+        self.listbox.see(index)
+        self.gallery_selected.set(self.visible[index])
+        self.show_detail()
+
+    def move_page(self, delta):
+        if not self.visible:
+            return
+        target = self.gallery_page + delta
+        if not 0 <= target < (len(self.visible) + 7) // 8:
+            return
+        self.gallery_page = target
+        self.select_gallery(target * 8)
+        self.render_gallery()
 
     def refresh(self):
         old = self.selected() or self.current
@@ -113,6 +208,10 @@ class ChoiceDialog(tk.Toplevel):
             self.listbox.activate(idx)
             self.listbox.see(idx)
         self.count.set(f"{len(self.visible)} of {len(self.choices)} choices")
+        if self.gallery_mode.get():
+            selected = self.selected()
+            self.gallery_page = self.visible.index(selected) // 8 if selected in self.visible else 0
+            self.render_gallery()
         self.show_detail()
 
     def selected(self):

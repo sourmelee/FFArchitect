@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.59**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.60**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Source safety gate:** Existing fixed-field edits and copied builds are enabled
 only when 103 core assets match the OBB documented by FFDeus for the reviewed
@@ -15,6 +15,16 @@ Character database edits additionally require the independently matched
 Details: [compatibility evidence](docs/compatibility.md).
 The editing instructions below apply to this exact matched core profile;
 other sources are inspection-only.
+
+## Visual asset gallery
+
+In **Browse sprites with preview**, toggle Thumbnail gallery to switch from
+the searchable list to paginated representative sprite previews. Browse up
+to eight previews per page, search by name or ID, and select the desired
+graphic; the exact original model/variant identifier is retained. Failed
+previews remain identifiable in the list. This does not authorize new
+graphics or simulate live animations. The same selector can support future
+visual asset catalogues.
 
 ## Persistent workspace settings
 

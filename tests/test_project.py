@@ -392,6 +392,41 @@ class ProjectTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "already exist"):
             self.project.build(self.source)
 
+    def test_interrupted_save_preserves_previous_project_and_cleans_temporary_file(self):
+        path = self.root / "project.ffarchitect"
+        self.project.save(path)
+        original_save = path.read_bytes()
+        self.project.paint("0:0:7", 0, 0, 0, 5)
+        for target in ("ffarchitect.project.json.dump", "ffarchitect.project.os.replace"):
+            with self.subTest(target=target), \
+                    patch(target, side_effect=KeyboardInterrupt), \
+                    self.assertRaises(KeyboardInterrupt):
+                self.project.save(path)
+            self.assertEqual(path.read_bytes(), original_save)
+            self.assertFalse(list(self.root.glob(".ffarchitect-*.tmp")))
+        self.project.save(path)
+        self.assertEqual(Project.load(path).effective_tile(self.project.map("0:0:7"), 0, 0, 0), 5)
+
+    def test_interrupted_build_does_not_publish_or_damage_source(self):
+        self.project.paint("0:0:7", 0, 0, 0, 5)
+        destination = self.root / "interrupted-build"
+        copytree = shutil.copytree
+
+        def copy_then_interrupt(*args, **kwargs):
+            copytree(*args, **kwargs)
+            raise KeyboardInterrupt
+
+        for target, failure in (("ffarchitect.project.shutil.copytree", copy_then_interrupt),
+                                ("ffarchitect.project.publish_directory", KeyboardInterrupt)):
+            with self.subTest(target=target), patch(target, side_effect=failure), \
+                    self.assertRaises(KeyboardInterrupt):
+                self.project.build(destination)
+            self.assertFalse(destination.exists())
+            self.assertFalse(list(self.root.glob(".ffarchitect-build-*")))
+            self.assertEqual((self.source / "mpk0_0.dat").read_bytes(), self.original)
+        self.project.build(destination)
+        self.assertEqual(Project(destination).map("0:0:7").tile(0, 0, 0), 5)
+
     def test_rejects_invalid_edits_and_source_nested_output(self):
         with self.assertRaisesRegex(ValueError, "outside"):
             self.project.paint("0:0:7", 0, 2, 0, 1)

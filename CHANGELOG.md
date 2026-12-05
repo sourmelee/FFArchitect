@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.40] - 2026-12-05
+
+### Added
+
+- Exercise interrupted project saves and staged builds, including cleanup and
+  preservation of existing projects and source assets.
+
 ## [0.1.39] - 2026-12-05
 
 ### Fixed

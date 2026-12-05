@@ -1889,19 +1889,75 @@ class EditorTests(unittest.TestCase):
     def test_all_map_diagnostics_window_reports_preexisting_findings(self):
         source = self.root / "all-diagnostics"
         fixture(source, packets=[bytes.fromhex("2b 00 00 00 00")])
+        Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
         app = self.app
         app.set_project(Project(source))
+        app.filter.set("not in map names")
         app.check_all_maps()
         window = next(child for child in app.winfo_children()
                       if isinstance(child, tkinter.Toplevel) and child.title() == "All-map diagnostics")
         try:
             label = next(child for child in window.winfo_children() if child.winfo_class() == "TLabel")
             self.assertIn("not a full compatibility check", label.cget("text"))
-            frame = next(child for child in window.winfo_children() if child.winfo_class() == "TFrame")
+            frames = [child for child in window.winfo_children() if child.winfo_class() == "TFrame"]
+            frame = next(child for child in frames
+                         if any(isinstance(widget, tkinter.Text) for widget in child.winfo_children()))
             text = next(child for child in frame.winfo_children() if isinstance(child, tkinter.Text))
             self.assertIn("Map 0:0:7, event 9 (index 0), block 0 — preexisting", text.get("1.0", "end"))
+            choices = next(widget for child in frames for widget in child.winfo_children()
+                           if isinstance(widget, tkinter.Listbox))
+            button = next(child for child in window.winfo_children()
+                          if child.winfo_class() == "TButton" and child.cget("text") == "Go to selected finding")
+            choices.selection_set(0)
+            button.invoke()
+            self.assertEqual(app.current.ref.key, "0:0:7")
+            self.assertEqual(app.event_list.curselection(), (0,))
+            command = app.command_windows[-1]
+            self.assertEqual(command.blocks.curselection(), (0,))
+            command.destroy()
+            app.project.set_command("0:0:7", 0, 0, bytes.fromhex("2b 00 00 00 01"))
+            with patch.object(app, "error") as error:
+                button.invoke()
+            self.assertIn("no longer current", str(error.call_args.args[0]))
         finally:
             window.destroy()
+
+    def test_finding_navigation_does_not_discard_unapplied_event_properties(self):
+        source = self.root / "finding-draft"
+        fixture(source, packets=[bytes.fromhex("2b 00 00 00 00")])
+        Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
+        app = self.app
+        app.set_project(Project(source))
+        app.maps.selection_set(0)
+        app.select_map()
+        app.event_list.selection_set(0)
+        app.show_event()
+        finding = all_map_findings(app.project)[0]
+        app.event_x.set("unfinished")
+        with patch("ffarchitect.gui.messagebox.askyesno", return_value=False) as confirm:
+            app.open_finding(app.project, finding)
+        confirm.assert_called_once()
+        self.assertEqual(app.event_x.get(), "unfinished")
+        self.assertEqual(app.command_windows, [])
+        old_project = app.project
+        app.set_project(Project(self.source))
+        with patch.object(app, "error") as error:
+            app.open_finding(old_project, finding)
+        self.assertIn("project changed", str(error.call_args.args[0]).lower())
+
+    def test_appearance_finding_selects_event_without_opening_command(self):
+        source = self.root / "finding-appearance"
+        original = bytearray(fixture(source))
+        original[event_offsets(original)[0] + 34] = 1
+        (source / "mpk0_0.dat").write_bytes(original)
+        Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
+        app = self.app
+        app.set_project(Project(source))
+        finding = all_map_findings(app.project)[0]
+        self.assertIsNone(finding["block_index"])
+        app.open_finding(app.project, finding)
+        self.assertEqual(app.event_list.curselection(), (0,))
+        self.assertEqual(app.command_windows, [])
 
     def test_android_asset_comparison_window_warns_against_version_claim(self):
         other = self.root / "compare-gui"

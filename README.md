@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.34**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.35**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Inspection-only safety gate:** No Android release or extracted asset layout
 has yet been verified by the new version adapter. Opening folders and existing
@@ -33,6 +33,8 @@ See [compatibility](docs/compatibility.md).
 - Use **Edit → Check all map events** to inspect selected known hazards and
   FFSeraph discrepancies across indexed maps, including unedited maps. This
   checks applied changes only and is not a full compatibility assessment.
+  Select a finding and choose **Go to selected finding** to open its event
+  and, when applicable, command. Stale findings require a fresh check.
 - Use **Edit → Compare Android asset fingerprints** to compare map indexes,
   map packs, boot data and story/system messages with another extracted
   folder. Identical hashes do not identify a release or prove compatibility.

@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.34** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.35** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -210,7 +210,7 @@ not a pack/index writer or permission to resize maps.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -q`: 111 synthetic model/GUI tests
+- `python -m unittest discover -s tests -q`: 113 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - All 16 local story-message banks parsed and their English text matched
   FFOracle's bank reader without writing original assets. Synthetic edits were
@@ -233,6 +233,9 @@ not a pack/index writer or permission to resize maps.
   uninspectable map. Permitted builds report the same all-map findings against
   the staged source snapshot and applied edits; changed indexes or an
   uninspectable map abort publication.
+- Diagnostic findings can navigate to their event and command after a fresh
+  per-map check; stale reports or a switched project are rejected. Navigation
+  asks before discarding pending event position/trigger changes or a rectangle.
 - **Edit → Compare Android asset fingerprints** compares selected indexes,
   packs, boot data and message banks without identifying a release or enabling
   writes. On three local collections, indexes, packs and boot data matched;

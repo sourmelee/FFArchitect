@@ -24,7 +24,7 @@ from .graphics import Graphics, fit_image
 from .messages import message_slots
 from .mask_dialog import open_mask
 from .project import Project, digest, event_offsets
-from .validation import all_map_findings, edited_map_findings, introduced_command_findings
+from .validation import all_map_findings, edited_map_findings, introduced_command_findings, map_findings
 
 
 TRIGGER_LABELS = {
@@ -1798,6 +1798,26 @@ class App(tk.Tk):
             ttk.Label(window, text=f"Known command hazards and selected FFSeraph differences in {scope}. "
                       "Only applied edits are included. This is not a full compatibility check.",
                       wraplength=680).pack(anchor="w", padx=8, pady=8)
+            finding_frame = ttk.Frame(window)
+            finding_frame.pack(fill="x", padx=8)
+            choices = tk.Listbox(finding_frame, height=6, exportselection=False)
+            finding_scroll = ttk.Scrollbar(finding_frame, orient="vertical", command=choices.yview)
+            choices.configure(yscrollcommand=finding_scroll.set)
+            finding_scroll.pack(side="right", fill="y")
+            choices.pack(side="left", fill="x", expand=True)
+            for f in findings:
+                location = "appearance" if f["block_index"] is None else f"block {f['block_index']}"
+                choices.insert("end", f"{f['map']} / event {f['event_id']} (index {f['event_index']}) / "
+                               f"{location} — {f['code']}")
+            report_project = self.project
+
+            def open_selected(_event=None):
+                selected = choices.curselection()
+                if selected:
+                    self.open_finding(report_project, findings[selected[0]])
+
+            choices.bind("<Double-Button-1>", open_selected)
+            ttk.Button(window, text="Go to selected finding", command=open_selected).pack(anchor="w", padx=8, pady=4)
             frame = ttk.Frame(window)
             frame.pack(fill="both", expand=True, padx=8, pady=8)
             text = tk.Text(frame, wrap="word")
@@ -1812,6 +1832,51 @@ class App(tk.Tk):
                 for f in findings) or f"No known hazards found in {scope}."
             self.set_text(text, result)
         except (OSError, ValueError, KeyError) as exc:
+            self.error(exc)
+
+    def open_finding(self, report_project, finding):
+        try:
+            if self.project is not report_project:
+                raise ValueError("The project changed since this report was generated. Run the check again.")
+            if finding not in map_findings(self.project, finding["map"]):
+                raise ValueError("This finding is no longer current. Run the check again.")
+            key, event_index, block = finding["map"], finding["event_index"], finding["block_index"]
+            selection = self.event_list.curselection()
+            current_event = selection[0] if self.current and selection else None
+            draft = self.rectangle_start is not None
+            if self.current and current_event is not None:
+                event = self.events[current_event]
+                draft = (draft or self.event_x.get() != str(event["header"][2])
+                         or self.event_y.get() != str(event["header"][3])
+                         or self.trigger_values.get(self.trigger_choice.get()) != event["boot"])
+            if draft and not messagebox.askyesno(
+                    "Unapplied map or event changes",
+                    "Discard unapplied event properties or the in-progress rectangle and navigate?", parent=self):
+                return
+            if key not in self.map_keys:
+                self.filter.set("")
+            row = self.map_keys.index(key)
+            self.maps.selection_clear(0, "end")
+            self.maps.selection_set(row)
+            self.maps.see(row)
+            self.select_map()
+            if not self.current or self.current.ref.key != key:
+                return
+            if not 0 <= event_index < len(self.events):
+                raise ValueError("The event is no longer available. Run the check again.")
+            self.tabs.select(self.event_tab)
+            self.event_list.selection_clear(0, "end")
+            self.event_list.selection_set(event_index)
+            self.event_list.see(event_index)
+            self.show_event()
+            if block is not None:
+                if not 0 <= block < len(self.events[event_index]["scripts"]):
+                    raise ValueError("The command is no longer available. Run the check again.")
+                dialog = CommandDialog(self, event_index)
+                dialog.blocks.selection_set(block)
+                dialog.blocks.see(block)
+                dialog.show_block()
+        except (OSError, ValueError, KeyError, IndexError) as exc:
             self.error(exc)
 
     def build(self):

@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.35] - 2026-12-05
+
+### Added
+
+- Navigate from map diagnostics to the affected event and command, with
+  stale-finding checks and protection for unapplied event properties.
+
 ## [0.1.34] - 2026-12-05
 
 ### Added

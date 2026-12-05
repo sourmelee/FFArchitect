@@ -110,3 +110,8 @@ def edited_map_findings(project) -> list[dict]:
 def all_map_findings(project) -> list[dict]:
     """Inspect known hazards in every indexed map, including unedited maps."""
     return _map_findings(project, project.maps)
+
+
+def map_findings(project, key: str) -> list[dict]:
+    """Inspect one indexed map, including applied edits."""
+    return _map_findings(project, (key,))

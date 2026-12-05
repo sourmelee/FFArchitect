@@ -58,7 +58,9 @@ containing jump starts; and three FFSeraph appearance discrepancies.
 Indirect values, database references and most event semantics are not
 validated. The all-map inspector includes applied project edits, not open
 drafts, and explicitly fails if an indexed map cannot be inspected. A warning
-is not a proof that a particular event executes.
+is not a proof that a particular event executes. Both diagnostic windows can
+navigate to an affected event and command; a finding is rechecked before
+navigation and rejected if it or the project changed.
 
 The editor requests confirmation when a command edit introduces one of these
 hazards, and before building if edited maps contain introduced findings.

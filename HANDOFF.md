@@ -4,12 +4,21 @@ Snapshot: 2026-12-05. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Brush exchange: import existing strict library JSON or `.ffbrush`, skip
+identical entries, reject conflicting case-insensitive category/name pairs
+atomically, confirm before locked stale-checked merge. Export one or all
+entries as new `.ffbrush` outside source/checkout using atomic no-clobber
+hard-link publication (requires filesystem support). No graphics, paths,
+project mutation or compatibility bypass. New model/GUI tests pending CI.
+Previous brush gallery CI 47583775623 passed 242 tests per platform.
+Next: multilayer brushes and context-aware templates.
+
 Saved brush QoL: compatible displayed-atlas thumbnails (96×96, base frames,
 checkerboard empty cells), existing searchable picker gallery, rename/move
 category and duplicate operations. Preserve native words and metadata
 fingerprints, keep project history unchanged, update active renamed brush
 label. Library path checks now also cover the lock sidecar. Activation and
-placement still check fresh source graphics. New model/GUI tests pending CI.
+placement still check fresh source graphics. Model/GUI tests passed on both platforms.
 Command templates passed 240 tests per platform (CI 47582555327). Next:
 brush import/export, context-aware templates and multilayer brush design.
 

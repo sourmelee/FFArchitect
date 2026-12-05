@@ -39,7 +39,8 @@ from .themes import apply_theme, THEMES
 from .map_overview import MapOverview
 from .map_tree import MapTree
 from .tile_brush import TileBrush, MAX_BRUSH_CELLS, palette_rectangle, palette_brush
-from .brush_library import SavedBrush, metadata_identity, library_path, load_library, save_library
+from .brush_library import SavedBrush, metadata_identity, library_path, load_library, save_library, relabel_brush
+from .brush_preview import brush_thumbnail
 from .preferences import Workspace, default_path, load_workspace, save_workspace, window_size
 from .mask_dialog import open_mask
 from .project import Project, digest, event_offsets
@@ -1465,6 +1466,10 @@ class App(tk.Tk):
         ttk.Button(library, text="Save brush...", command=self.save_current_brush).pack(side="left", padx=2)
         ttk.Button(library, text="Brush library...", command=self.open_brush_library).pack(side="left", padx=2)
         ttk.Button(library, text="Delete...", command=self.delete_saved_brush).pack(side="left", padx=2)
+        manage = ttk.Frame(tools)
+        manage.pack(fill="x")
+        ttk.Button(manage, text="Rename / move...", command=self.rename_saved_brush).pack(side="left", padx=2)
+        ttk.Button(manage, text="Duplicate...", command=self.duplicate_saved_brush).pack(side="left", padx=2)
         options = ttk.Frame(tools)
         options.pack(fill="x")
         ttk.Checkbutton(options, text="Mirror X", variable=self.brush_mirror_x).pack(side="left")
@@ -2511,7 +2516,56 @@ class App(tk.Tk):
         if not choices:
             self.status.set("Brush library is empty.")
             return None
-        return choices.get(choose_label(self,title,choices))
+        # Cache only for this modal picker. Preview uses the displayed
+        # snapshot; activation and stamping still re-read native assets.
+        cache = {}
+        def preview(entry):
+            if entry not in cache:
+                if not self.current:
+                    raise ValueError("Open a map to preview brushes")
+                entry.validate_destination(self.current.info, self.render_sheets, self.project.source)
+                cache[entry] = ImageTk.PhotoImage(
+                    brush_thumbnail(entry.brush, self.current.info, self.render_sheets), master=self)
+            return cache[entry]
+        return choices.get(choose_label(self, title, choices, preview=preview))
+
+    def edit_saved_brush_label(self, *, duplicate=False):
+        if not self.project:
+            return
+        try:
+            path = library_path(self.workspace_path, self.project.source)
+            entries = load_library(path)
+            title = "Duplicate brush" if duplicate else "Rename or move brush"
+            entry = self.choose_saved_brush(entries, title)
+            if entry is None:
+                return
+            name = simpledialog.askstring(title, "Brush name:",
+                                          initialvalue=(entry.name[:95] + " copy" if duplicate else entry.name),
+                                          parent=self)
+            if name is None:
+                return
+            category = simpledialog.askstring(title, "Category:",
+                                              initialvalue=entry.category, parent=self)
+            if category is None:
+                return
+            updated, replacement = relabel_brush(entries, entry, name.strip(), category.strip(),
+                                                  duplicate=duplicate)
+            if updated != entries:
+                save_library(path, updated, expected=entries)
+            if not duplicate and self.saved_brush == entry:
+                self.saved_brush = replacement
+                self.brush_note.set(f"Saved: {replacement.category} / {replacement.name} "
+                                    f"({replacement.brush.width} × {replacement.brush.height})")
+            self.status.set(f"{'Duplicated' if duplicate else 'Renamed / moved'} brush: "
+                            f"{replacement.category} / {replacement.name}")
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.error(exc)
+
+    def rename_saved_brush(self):
+        self.edit_saved_brush_label()
+
+    def duplicate_saved_brush(self):
+        self.edit_saved_brush_label(duplicate=True)
 
     def open_brush_library(self):
         if not self.current:

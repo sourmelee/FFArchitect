@@ -40,3 +40,59 @@ class AnimatedChipTests(unittest.TestCase):
         anim,issues=decode_animations(SimpleNamespace(get=data.get),info,{0:(Image.new("RGBA",(256,256)),16)})
         self.assertEqual(anim,{})
         self.assertTrue(issues)
+
+
+    def test_preview_changes_pixels_without_editing_base_words(self):
+        import tkinter as tk
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from ffarchitect.gui import App
+        from ffarchitect.project import Project
+        try:
+            probe=tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(str(exc))
+        probe.destroy()
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            source=root/"source"
+            fixture(source)
+            data=metadata()
+            section=data["capk.dat"][12:]
+            data["capk.dat"]=(2).to_bytes(4,"little")+(16).to_bytes(4,"little")+(16+len(section)).to_bytes(4,"little")+(16+2*len(section)).to_bytes(4,"little")+section*2
+            for key, raw in data.items():
+                (source/key).write_bytes(raw)
+            atlas=Image.new("RGBA",(256,256),"black")
+            atlas.paste((255,0,0,255),(16,0,32,16))
+            atlas.paste((0,255,0,255),(32,0,48,16))
+            atlas.save(source/"mc1_0.png")
+            app=App(workspace_path=root/"workspace.json")
+            try:
+                app.withdraw()
+                app.set_project(Project(source))
+                app.maps.selection_set(0)
+                app.select_map()
+                app.animate_tiles.set(True)
+                app.toggle_tile_animation()
+                preview=app.tile_animation
+                self.assertIn((0,0),preview.cells)
+                self.assertTrue(app.palette_canvas.find_withtag("animated-chip"))
+                app.after_cancel(preview.pending)
+                preview.pending=None
+                preview.started=0
+                with patch.object(app,"winfo_viewable",return_value=True), patch("ffarchitect.tile_animation.monotonic",return_value=0.075):
+                    preview.tick()
+                self.assertEqual(tuple(app.tk.call(str(app.map_photo),"get",0,0)),(0,255,0))
+                self.assertEqual(app.map_image.getpixel((0,0)),(255,0,0,255))
+                self.assertEqual(app.project.effective_tile(app.current,0,0,0),1)
+                self.assertEqual(app.project.edits,{})
+                self.assertFalse(app.dirty)
+                app.animate_tiles.set(False)
+                app.toggle_tile_animation()
+                self.assertIsNone(preview.pending)
+                self.assertEqual(tuple(app.tk.call(str(app.map_photo),"get",0,0)),(255,0,0))
+            finally:
+                app.tile_animation.stop()
+                app.update_idletasks()
+                app.destroy()

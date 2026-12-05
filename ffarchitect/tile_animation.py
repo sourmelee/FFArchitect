@@ -63,7 +63,7 @@ def decode_animations(assets, info, sheets):
                 continue
             base, frames, mode = record[0], record[5], record[4]
             needed = frames if mode in (0,1) else 1
-            if (frames < 1 or (base & 255)+needed > min(256, capacity)
+            if (frames < 1 or (mode == 1 and frames < 2) or (base & 255)+needed > min(256, capacity)
                     or record[10]):
                 issues.append(f"Slot {slot}, tile {base & 255}: unsupported animation bounds/palette")
                 continue
@@ -105,7 +105,10 @@ class TileAnimationPreview:
     def prepare(self):
         self.stop()
         a = self.app
-        self.animations, self.issues = decode_animations(a.assets,a.current.info,a.render_sheets)
+        try:
+            self.animations, self.issues = decode_animations(a.assets,a.current.info,a.render_sheets)
+        except (OSError, ValueError, IndexError, KeyError) as exc:
+            self.animations, self.issues = {}, [str(exc)]
         self.blocked = False
         self.started = monotonic()
         if not a.animate_tiles.get() or not self.animations:

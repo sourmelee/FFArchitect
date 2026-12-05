@@ -4,6 +4,11 @@ Snapshot: 2026-12-05. Version: **0.1.67** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Animated-preview follow-up: reject degenerate one-frame ping-pong records
+and preserve static rendering when metadata reads fail. A synthetic GUI
+regression samples a native loop frame and checks that only the Tk photo
+changes, leaving the base image, project tile word and history unchanged.
+
 v0.1.67 adds an optional read-only animated chip preview based on pinned
 FFOracle chip metadata and frame selection. Map words remain base IDs;
 only the canvas photo changes. The editor uses a sampled approximate

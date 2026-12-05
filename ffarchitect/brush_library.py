@@ -171,7 +171,7 @@ def library_path(workspace, source):
 
 
 @contextmanager
-def library_write_lock(path):
+def library_write_lock(path, *, kind="Brush"):
     """Serialize cooperating writers using a persistent OS-locked sidecar.
 
     Never unlink the sidecar: another process may already have it open.
@@ -190,7 +190,7 @@ def library_write_lock(path):
                 import fcntl
                 fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as exc:
-            raise OSError("Brush library is locked or unavailable; reopen it and retry") from exc
+            raise OSError(f"{kind} library is locked or unavailable; reopen it and retry") from exc
         yield
 
 

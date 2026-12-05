@@ -432,6 +432,86 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(app.project.edits, {})
         self.assertEqual(app.undo_stack, [])
 
+    def test_rectangle_reverse_drag_clips_undoes_and_builds(self):
+        app = self.app
+        app.tile_tool.set("Rectangle")
+        app.selected_tile = 7
+        app.canvas_click(SimpleNamespace(x=24, y=24))
+        app.canvas_drag(SimpleNamespace(x=-10, y=-10))
+        self.assertTrue(app.canvas.find_withtag("rectangle-preview"))
+        self.assertEqual(app.project.edits, {})
+        app.canvas_release(SimpleNamespace(x=-10, y=-10))
+        self.assertFalse(app.canvas.find_withtag("rectangle-preview"))
+        self.assertEqual(len(app.undo_stack), 1)
+        m = app.current
+        self.assertEqual([app.project.effective_tile(m, 0, x, y)
+                          for x, y in ((0, 0), (1, 0), (0, 1), (1, 1))], [7, 7, 7, 7])
+        app.undo()
+        self.assertEqual(app.project.edits, {})
+        app.redo()
+        saved = self.root / "rectangle.ffarchitect"
+        app.project.save(saved)
+        restored = Project.load(saved)
+        output = self.root / "built"
+        restored.build(output)
+        built = Project(output).map("0:0:7")
+        self.assertEqual([built.tile(0, x, y) for x, y in ((0, 0), (1, 0), (0, 1), (1, 1))],
+                         [7, 7, 7, 7])
+        self.assertEqual((self.source / "mpk0_0.dat").read_bytes(), m.raw)
+
+    def test_rectangle_cancels_and_rejects_changed_source(self):
+        app = self.app
+        app.tile_tool.set("Rectangle")
+        app.selected_tile = 7
+        app.canvas_click(SimpleNamespace(x=1, y=1))
+        self.assertEqual(app.escape_rectangle(), "break")
+        app.canvas_release(SimpleNamespace(x=20, y=20))
+        self.assertEqual(app.project.edits, {})
+        app.canvas_click(SimpleNamespace(x=1, y=1))
+        app.tile_tool.set("Pencil")
+        app.canvas_release(SimpleNamespace(x=20, y=20))
+        self.assertEqual(app.project.edits, {})
+        app.tile_tool.set("Rectangle")
+        app.canvas_click(SimpleNamespace(x=1, y=1))
+        app.layer.set("1")
+        app.canvas_release(SimpleNamespace(x=20, y=20))
+        self.assertEqual(app.project.edits, {})
+        app.layer.set("0")
+        app.canvas_click(SimpleNamespace(x=1, y=1))
+        app.change_tab()
+        app.canvas_release(SimpleNamespace(x=20, y=20))
+        self.assertEqual(app.project.edits, {})
+        app.canvas_click(SimpleNamespace(x=1, y=1))
+        pack = self.source / "mpk0_0.dat"
+        changed = bytearray(pack.read_bytes())
+        changed[app.current.cell_offset(0, 0, 0)] = 9
+        pack.write_bytes(changed)
+        with patch.object(app, "error") as error:
+            app.canvas_release(SimpleNamespace(x=20, y=20))
+        self.assertIn("changed since it was opened", str(error.call_args.args[0]))
+        self.assertFalse(app.canvas.find_withtag("rectangle-preview"))
+        self.assertEqual(app.project.edits, {})
+        self.assertEqual(app.undo_stack, [])
+
+    def test_grid_remains_visible_after_zoom_and_can_be_hidden(self):
+        app = self.app
+        app.show_grid.set(True)
+        app.draw_grid()
+        self.assertEqual(len(app.canvas.find_withtag("tile-grid")), 6)
+        app.zoom.set("32")
+        app.change_zoom()
+        self.assertEqual(len(app.canvas.find_withtag("tile-grid")), 6)
+        app.tabs.select(app.event_tab)
+        app.update_idletasks()
+        app.change_tab()
+        app.draw_grid()
+        items = app.canvas.find_all()
+        self.assertLess(items.index(app.canvas.find_withtag("tile-grid")[-1]),
+                        items.index(app.canvas.find_withtag("event-marker")[0]))
+        app.show_grid.set(False)
+        app.draw_grid()
+        self.assertFalse(app.canvas.find_withtag("tile-grid"))
+
 
 if __name__ == "__main__":
     unittest.main()

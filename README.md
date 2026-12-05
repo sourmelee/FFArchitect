@@ -3,12 +3,13 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.3**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.4**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 ## Prototype scope
 
 - Browse indexed Android map contexts by `story bank:pack:map`, view both
-  tileset slots, select a layer and paint or fill existing tile cells.
+  tileset slots, select a layer and paint, fill or draw rectangles on existing
+  tile cells. An optional grid helps align edits.
 - Inspect and move existing field events and change their start triggers.
   Inspect character, job, item, magic, ability, command and monster records
   **read-only**.
@@ -41,14 +42,16 @@ python architect.py
    `mpkh*.dat`, `mpk*.dat` and decoded `mc*.png` or raw image `.dat` files.
 2. Select a map, a populated layer, a sheet slot and a tile. In the **Tiles**
    tab, click the palette or enter a tile ID and choose **Select tile**.
-   Choose **Pencil** and left-click or drag to paint, or choose **Fill connected
-   area** and click to replace the connected matching tiles on the selected
+   Choose **Pencil** and left-click or drag to paint. **Rectangle** paints a
+   filled area: drag to preview, then release to apply; press Escape to cancel.
+   **Fill connected area** replaces connected matching tiles on the selected
    layer. Matching includes the sheet slot; diagonals alone do not connect.
-   One Undo reverses an entire fill. Right-click to pick a tile. Slot 0,
-   tile 0 clears a cell. Use the tile-size selector to zoom (8, 16 or 32
-   pixels), the mouse wheel to scroll vertically, and Shift+wheel to scroll
-   horizontally. The status bar shows the tile under the pointer. Larger
-   maps may require a smaller tile size.
+   One Undo reverses an entire rectangle or fill. Toggle **Show tile grid**
+   to see cell boundaries. Right-click to pick a tile. Slot 0, tile 0 clears
+   a cell. Use the tile-size selector to zoom (8, 16 or 32 pixels), the mouse
+   wheel to scroll vertically, and Shift+wheel to scroll horizontally. The
+   status bar shows the tile under the pointer. Larger maps may require a
+   smaller tile size.
 3. In **Events**, select an event from the list or click its cyan rectangle on
    the map. The selected rectangle is yellow; the red dot marks the stored
    actor spawn offset. Enter X/Y and choose **Move event**. The rectangle and
@@ -61,8 +64,8 @@ python architect.py
    is displayed and preserved until changed. **Moving an event or changing its
    trigger can change or break story progression**; automatic and parallel events
    can repeat.
-   Undo/Redo operates per pencil tile, entire fill, event move or trigger
-   change; history is session-only.
+   Undo/Redo operates per pencil tile, entire fill or rectangle, event move
+   or trigger change; history is session-only.
 4. **Save project** outside the source folder. The project records the local
    source path and hashes, not the original game data. Keep it private if
    its path or your changes are sensitive. Use File > Save project as to
@@ -84,6 +87,23 @@ versions cannot open.
 The File and Edit menus expose Ctrl+O (open project), Ctrl+S (save),
 Ctrl+Z (undo) and Ctrl+Y (redo). When a text-entry control has focus, undo
 and redo remain with that control instead of changing the map.
+
+## Possible future directions
+
+These are not implemented or guaranteed; priorities and feasibility depend on
+the desired workflow, FFOracle's format evidence and FFSeraph support.
+
+- **Maps:** create or resize maps, edit collision and terrain, add map
+  connections, copy selections and display event sprites and animation.
+- **Events:** create and delete events; edit appearance conditions, switches,
+  variables, dialogue and supported commands in a visual event editor.
+- **Database:** edit characters, jobs, abilities, items, monsters and related
+  records rather than only inspecting them.
+- **Assets:** preview, import and replace graphics, audio and text while
+  preserving unsupported data and the user's originals.
+- **Playtesting and distribution:** run full FFSeraph gameplay from a chosen
+  location, package standalone projects or mods, and investigate Android
+  retail repacking and device compatibility.
 
 ## Tests
 

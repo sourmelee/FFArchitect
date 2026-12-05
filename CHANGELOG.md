@@ -4,6 +4,14 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-05
+
+### Added
+
+- Add a filled rectangle map tool with a live outline, cancellation and
+  one-step undo/redo.
+- Add an optional tile grid, retained across map redraws and zoom changes.
+
 ## [0.1.3] - 2026-12-05
 
 ### Added

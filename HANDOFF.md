@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.3** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.4** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -13,10 +13,13 @@ asset copies in the repository.
 
 Current functionality and user instructions are in [README.md](README.md).
 Existing tile cells, event X/Y positions and start triggers can be edited.
-The map tool offers a pencil and a four-neighbor fill of the selected layer,
-matching the full tile word including sheet slot. Fill is one undoable action;
-batch tile validation happens before changes are stored. Project loading
-batches tile edits per layer, avoiding repeated map reads for large fills.
+The map tools offer a pencil, filled rectangle and four-neighbor fill of the
+selected layer, matching the full tile word including sheet slot. Rectangles
+preview before release, clip to the map and cancel on Escape or context
+changes. Rectangle and fill each form one undoable action. An optional grid
+survives redraws and zoom changes. Batch tile validation happens before
+changes are stored; project loading batches tile edits per layer, avoiding
+repeated map reads for large fills.
 The Events tab selects event rectangles without painting; the rectangle and
 stored actor offset move together. Named triggers distinguish call-only 0,
 select 1, hit triggers 2/3, automatic 4, parallel 5 and rectangle triggers
@@ -43,8 +46,12 @@ story behavior and are not rewritten in scripts.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -v`: 24 synthetic model/GUI tests
+- `python -m unittest discover -s tests -v`: 27 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
+- On the local Android extract, map `0:0:501` was edited with the rectangle
+  tool and grid through the GUI, undone/redone, saved, reopened and built.
+  The copied map matched the four intended tile-word changes and the source
+  remained unchanged. This was not an Android-device or gameplay test.
 - A synthetic 10,000-tile fill, save, reopen and copied build completed
   successfully. On the local Android extract, map `0:0:501` was filled through
   the GUI (three tiles), undone/redone, saved, reopened and built. The copied
@@ -74,8 +81,8 @@ Record validation and limitations separately from planned work.
 
 ## Next milestone
 
-Extend the RPG Maker-like event workflow with a small, explicitly supported
-set of command edits. First establish encoding, size/branch constraints and
+Choose the next priority from the possible directions in the README. For
+event command edits, first establish encoding, size/branch constraints and
 source-preserving round-trip vectors against FFOracle; reject unsupported
 edits rather than reconstructing unknown fields. Prove behavior in FFSeraph
 where possible, and keep Android-device compatibility unclaimed until tested.

@@ -49,6 +49,8 @@ class App(tk.Tk):
         self.selected_tile = 1
         self.tile_number = tk.StringVar(value="1")
         self.tile_tool = tk.StringVar(value="Pencil")
+        self.show_grid = tk.BooleanVar(value=False)
+        self.rectangle_start = None
         self.undo_stack = []
         self.redo_stack = []
         self.saved_edits = {}
@@ -61,6 +63,8 @@ class App(tk.Tk):
         self.cursor = tk.StringVar(value="")
         self.events = []
         self._ui()
+        for variable in (self.tile_tool, self.layer, self.slot):
+            variable.trace_add("write", lambda *_: self.cancel_rectangle())
         self.protocol("WM_DELETE_WINDOW", self.close)
 
     def _ui(self):
@@ -82,6 +86,7 @@ class App(tk.Tk):
         self.bind("<Control-s>", lambda _: self._shortcut(self.save_project))
         self.bind("<Control-z>", lambda _: self._history_shortcut(self.undo))
         self.bind("<Control-y>", lambda _: self._history_shortcut(self.redo))
+        self.bind("<Escape>", self.escape_rectangle)
         bar = ttk.Frame(self, padding=4)
         bar.pack(fill="x")
         for label, fn in (("Open folder", self.open_folder), ("Open project", self.open_project),
@@ -141,6 +146,7 @@ class App(tk.Tk):
         frame.columnconfigure(0, weight=1)
         self.canvas.bind("<Button-1>", self.canvas_click)
         self.canvas.bind("<B1-Motion>", self.canvas_drag)
+        self.canvas.bind("<ButtonRelease-1>", self.canvas_release)
         self.canvas.bind("<Button-3>", self.canvas_pick)
         self.canvas.bind("<Motion>", self.canvas_motion)
         self.canvas.bind("<Leave>", lambda _: self.cursor.set(""))
@@ -157,7 +163,7 @@ class App(tk.Tk):
         self.tabs.add(palette, text="Tiles")
         self.tabs.add(events, text="Events")
         self.tabs.add(database, text="Database (read-only)")
-        self.tabs.bind("<<NotebookTabChanged>>", lambda _: self.draw_event_markers())
+        self.tabs.bind("<<NotebookTabChanged>>", self.change_tab)
         self.tile_label = ttk.Label(palette, text="Select a map.")
         self.tile_label.pack(anchor="w")
         tile_controls = ttk.Frame(palette)
@@ -167,9 +173,14 @@ class App(tk.Tk):
         ttk.Button(tile_controls, text="Select tile", command=self.select_tile_number).pack(side="left")
         tools = ttk.LabelFrame(palette, text="Map tool")
         tools.pack(fill="x", pady=4)
-        ttk.Radiobutton(tools, text="Pencil", variable=self.tile_tool, value="Pencil").pack(side="left", padx=4)
-        ttk.Radiobutton(tools, text="Fill connected area", variable=self.tile_tool, value="Fill").pack(side="left", padx=4)
-        ttk.Label(palette, text="Left-click to use the tool; right-click to pick a tile.", wraplength=320).pack(anchor="w")
+        tool_row = ttk.Frame(tools)
+        tool_row.pack(fill="x")
+        ttk.Radiobutton(tool_row, text="Pencil", variable=self.tile_tool, value="Pencil").pack(side="left", padx=4)
+        ttk.Radiobutton(tool_row, text="Rectangle", variable=self.tile_tool, value="Rectangle").pack(side="left", padx=4)
+        ttk.Radiobutton(tools, text="Fill connected area", variable=self.tile_tool, value="Fill").pack(anchor="w", padx=4)
+        ttk.Checkbutton(tools, text="Show tile grid", variable=self.show_grid, command=self.draw_grid).pack(anchor="w", padx=4)
+        ttk.Label(palette, text="Left-click to use the tool; right-click to pick a tile. Escape cancels a rectangle.",
+                  wraplength=320).pack(anchor="w")
         self.palette_canvas = tk.Canvas(palette, width=256, height=256, background="#111")
         self.palette_canvas.pack(anchor="nw")
         self.palette_canvas.bind("<Button-1>", self.choose_tile)
@@ -239,6 +250,7 @@ class App(tk.Tk):
             self.destroy()
 
     def set_project(self, project, path=None):
+        self.cancel_rectangle()
         self.project, self.path, self.current = project, path, None
         self.dirty, self.built = False, None
         self.undo_stack.clear()
@@ -308,6 +320,7 @@ class App(tk.Tk):
         selection = self.maps.curselection()
         if not selection:
             return
+        self.cancel_rectangle()
         try:
             m = self.project.map(self.map_keys[selection[0]])
             if m.info["w"] * m.info["h"] * self.tile_px ** 2 > 16_000_000:
@@ -381,6 +394,7 @@ class App(tk.Tk):
 
     def choose_tile(self, event):
         if 0 <= event.x < 256 and 0 <= event.y < 256:
+            self.cancel_rectangle()
             self.selected_tile = (event.y // 16) * 16 + event.x // 16
             self.tile_number.set(str(self.selected_tile))
             self.highlight_tile()
@@ -390,6 +404,7 @@ class App(tk.Tk):
             tile = int(self.tile_number.get())
             if not 0 <= tile <= 255:
                 raise ValueError("Tile ID must be between 0 and 255")
+            self.cancel_rectangle()
             self.selected_tile = tile
             self.highlight_tile()
         except ValueError as exc:
@@ -436,8 +451,23 @@ class App(tk.Tk):
         self.tile_cache = cache
         self.render_sheets = sheets
         self.canvas.delete("all")
-        self.canvas.create_image(0, 0, image=self.map_photo, anchor="nw")
+        self.canvas.create_image(0, 0, image=self.map_photo, anchor="nw", tags="map-image")
         self.canvas.configure(scrollregion=(0, 0, width * px, height * px))
+        self.draw_grid()
+
+    def draw_grid(self):
+        self.canvas.delete("tile-grid")
+        if not self.current or not self.show_grid.get():
+            return
+        width, height = self.current.info["w"], self.current.info["h"]
+        px = self.tile_px
+        for x in range(width + 1):
+            self.canvas.create_line(x * px, 0, x * px, height * px, fill="#888888", tags="tile-grid")
+        for y in range(height + 1):
+            self.canvas.create_line(0, y * px, width * px, y * px, fill="#888888", tags="tile-grid")
+        if self.canvas.find_withtag("map-image"):
+            self.canvas.tag_raise("tile-grid", "map-image")
+        self.canvas.tag_raise("rectangle-preview")
 
     def redraw_cell(self, x, y):
         m = self.current
@@ -485,6 +515,7 @@ class App(tk.Tk):
         return "break"
 
     def change_zoom(self, _event=None):
+        self.cancel_rectangle()
         previous = self.tile_px
         try:
             target = int(self.zoom.get())
@@ -507,6 +538,8 @@ class App(tk.Tk):
         if self.tabs.select() == str(self.palette_tab):
             if self.tile_tool.get() == "Fill":
                 self.fill(event)
+            elif self.tile_tool.get() == "Rectangle":
+                self.start_rectangle(event)
             else:
                 self.paint(event)
         elif self.tabs.select() == str(self.event_tab) and self.current:
@@ -522,8 +555,74 @@ class App(tk.Tk):
             self.status.set("No event rectangle at this tile; select an event from the list.")
 
     def canvas_drag(self, event):
-        if self.tabs.select() == str(self.palette_tab) and self.tile_tool.get() == "Pencil":
-            self.paint(event)
+        if self.tabs.select() == str(self.palette_tab):
+            if self.tile_tool.get() == "Pencil":
+                self.paint(event)
+            elif self.rectangle_start:
+                self.preview_rectangle(event)
+
+    def canvas_release(self, event):
+        if not self.rectangle_start:
+            return
+        start = self.rectangle_start
+        self.cancel_rectangle()
+        if not self.current or self.current.ref.key != start[5]:
+            return
+        x1, y1, x2, y2 = self.rectangle_bounds(start[:2], event)
+        try:
+            changes = self.project.paint_many(
+                start[5], start[2], ((x, y, start[3]) for y in range(y1, y2 + 1) for x in range(x1, x2 + 1)),
+                expected_hash=start[4])
+            if not changes:
+                self.status.set("Rectangle made no changes.")
+                return
+            self.remember(("rectangle", start[5], (start[2],), changes, None))
+            self.render_map()
+            self.status.set(f"Painted {len(changes)} tiles on {start[5]}, layer {start[2]}")
+        except (OSError, ValueError, KeyError) as exc:
+            self.error(exc)
+
+    def start_rectangle(self, event):
+        self.cancel_rectangle()
+        if not self.current or not self.layer.get():
+            return
+        x, y = self.coords(event)
+        if not (0 <= x < self.current.info["w"] and 0 <= y < self.current.info["h"]):
+            return
+        try:
+            self.rectangle_start = (x, y, int(self.layer.get()), self.selected_word(),
+                                    digest(self.current.raw), self.current.ref.key)
+            self.preview_rectangle(event)
+        except (OSError, ValueError) as exc:
+            self.error(exc)
+
+    def rectangle_bounds(self, start, event):
+        x, y = self.coords(event)
+        x = max(0, min(self.current.info["w"] - 1, x))
+        y = max(0, min(self.current.info["h"] - 1, y))
+        return min(start[0], x), min(start[1], y), max(start[0], x), max(start[1], y)
+
+    def preview_rectangle(self, event):
+        x1, y1, x2, y2 = self.rectangle_bounds(self.rectangle_start[:2], event)
+        self.canvas.delete("rectangle-preview")
+        px = self.tile_px
+        self.canvas.create_rectangle(x1 * px, y1 * px, (x2 + 1) * px, (y2 + 1) * px,
+                                     outline="#ffff00", width=2, tags="rectangle-preview")
+        self.status.set(f"Rectangle: {x2 - x1 + 1} x {y2 - y1 + 1} tiles; release to paint, Escape to cancel")
+
+    def cancel_rectangle(self):
+        self.rectangle_start = None
+        self.canvas.delete("rectangle-preview")
+
+    def escape_rectangle(self, _event=None):
+        if self.rectangle_start:
+            self.cancel_rectangle()
+            self.status.set("Rectangle cancelled.")
+            return "break"
+
+    def change_tab(self, _event=None):
+        self.cancel_rectangle()
+        self.draw_event_markers()
 
     def canvas_pick(self, event):
         if self.tabs.select() == str(self.palette_tab):
@@ -559,7 +658,7 @@ class App(tk.Tk):
         try:
             if kind == "tile":
                 self.project.paint(key, *location, value)
-            elif kind == "fill":
+            elif kind in ("fill", "rectangle"):
                 self.project.paint_many(key, location[0],
                                         ((x, y, before if reverse else after) for x, y, before, after in old))
             elif kind == "event":

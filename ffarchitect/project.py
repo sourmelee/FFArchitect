@@ -220,8 +220,12 @@ class Project:
             self._store_edit(m.ref.key, {**edit, "cells": cells})
         return applied
 
-    def paint_many(self, key: str, layer: int, changes) -> list[tuple[int, int, int, int]]:
-        return self._paint_many(self.map(key), layer, changes)
+    def paint_many(self, key: str, layer: int, changes,
+                   expected_hash: str | None = None) -> list[tuple[int, int, int, int]]:
+        m = self.map(key)
+        if expected_hash is not None and digest(m.raw) != expected_hash:
+            raise ValueError("Source map changed since it was opened; select it again")
+        return self._paint_many(m, layer, changes)
 
     def fill(self, key: str, layer: int, x: int, y: int, tile: int,
              expected_hash: str | None = None) -> list[tuple[int, int, int, int]]:

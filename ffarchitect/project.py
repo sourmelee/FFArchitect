@@ -18,6 +18,7 @@ from ffd.maps.android import parse_android_map_engine
 
 from .database_edits import DatabaseEdits
 from .android_versions import assess_android
+from .annotations import EMPTY, validate_annotation, load_annotations
 from .appearance import validate_appearance
 from .event_commands import validate_change
 from .event_ir import decode_event_map
@@ -160,6 +161,24 @@ class Project(DatabaseEdits, MessageEdits):
         self.edits: dict[str, dict] = {}
         self.database_edits: dict[str, dict] = {}
         self.message_edits: dict[str, dict] = {}
+        self.annotations: dict[str, dict] = {}
+
+    def set_annotation(self, key, value):
+        """Metadata is editor-only and may be edited even for inspection-only sources."""
+        value = validate_annotation(key, value)
+        if key.startswith(("map:", "event:")):
+            parts = key.split(":")
+            map_key = ":".join(parts[1:4])
+            if map_key not in self.maps:
+                raise ValueError("Annotation refers to an unknown map")
+            if parts[0] == "event" and int(parts[4]) >= len(event_offsets(self.map(map_key).raw)):
+                raise ValueError("Annotation refers to an unknown event entry")
+        if value == EMPTY:
+            self.annotations.pop(key, None)
+        else:
+            if key not in self.annotations and len(self.annotations) >= 20000:
+                raise ValueError("Too many project annotations")
+            self.annotations[key] = value
 
     def _require_writable(self, operation="build"):
         if self._loading:
@@ -537,6 +556,9 @@ class Project(DatabaseEdits, MessageEdits):
             raise ValueError("Save the project outside the original asset folder")
         data = {"format": "ffarchitect", "version": 10, "source": str(self.source), "edits": self.edits,
                 "database_edits": self.database_edits, "message_edits": self.message_edits}
+        if self.annotations:
+            data["version"] = 11
+            data["annotations"] = self.annotations
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, name = tempfile.mkstemp(prefix=".ffarchitect-", suffix=".tmp", dir=path.parent)
         try:
@@ -552,7 +574,7 @@ class Project(DatabaseEdits, MessageEdits):
     def load(cls, path: Path) -> "Project":
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         if (not isinstance(data, dict) or data.get("format") != "ffarchitect"
-                or type(data.get("version")) is not int or data["version"] not in range(1, 11)):
+                or type(data.get("version")) is not int or data["version"] not in range(1, 12)):
             raise ValueError("Unsupported FFArchitect project format")
         if not isinstance(data.get("source"), str) or not isinstance(data.get("edits"), dict):
             raise ValueError("Invalid project source or edits")
@@ -632,6 +654,10 @@ class Project(DatabaseEdits, MessageEdits):
                 project.set_movement(key, int(event), values)
         project.load_database_edits(data.get("database_edits", {}), data["version"])
         project.load_message_edits(data.get("message_edits", {}), data["version"])
+        if data["version"] < 11 and data.get("annotations"):
+            raise ValueError("Annotations require project format 11")
+        for key, value in load_annotations(data.get("annotations", {})).items():
+            project.set_annotation(key, value)
         project._loading = False
         return project
 

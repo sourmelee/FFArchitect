@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.54**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.55**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Source safety gate:** Existing fixed-field edits and copied builds are enabled
 only when 103 core assets match the OBB documented by FFDeus for the reviewed
@@ -15,6 +15,20 @@ Character database edits additionally require the independently matched
 Details: [compatibility evidence](docs/compatibility.md).
 The editing instructions below apply to this exact matched core profile;
 other sources are inspection-only.
+
+## Editor-only names, notes and favorites
+
+Use **View → Names and notes** to name existing maps, current map events,
+switches, variables, battle formations, character graphics and database
+records. Map/event names also have direct editing buttons. The name layer is
+stored in format 11 projects only when annotations exist; unannotated
+projects retain format 10. Notes and names do not change game data or
+authorize any new native operations. The ordinary undo/redo history includes
+metadata changes. Map searches include notes and names; the star button and
+Favorites only filter provide map bookmarks. Direct switch and variable
+operands use bank-specific names; formation selection uses a candidate
+map bank and the decoded enemy composition, not a confirmed runtime bank.
+Choose Light, Dark or Classic through View → Theme (session only).
 
 ## Searchable selectors and map navigation
 

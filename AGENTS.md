@@ -18,3 +18,7 @@ Keep local artifacts private; export only a minimal summary with explicit
 scope and statuses. Subsequent tasks: other edit-category scenarios, FFSeraph
 adapter, structural message/event authoring, then first complete authored
 quest with original-engine and FFSeraph evidence (v0.2.0).
+
+## GUI design
+
+Follow the owner-approved decisions in docs/gui-design.md. Prefer names-first selectors, editor-only aliases, traditional RPG Maker layouts and reversible UI changes. Experimental authoring must be visibly restricted. Do not equate cosmetic labels with verified runtime semantics.

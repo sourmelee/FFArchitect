@@ -4,6 +4,15 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.55] - 2026-12-05
+
+### Added
+
+- Project-local names, descriptions and favorites for maps, events, switches, variables, formations, sprites and database records; format 11 when annotations exist.
+- Search annotations and map notes, mark favorites, and undo/redo editor metadata changes without changing native files.
+- Names-first database, map, sprite and event selections, bank-aware switch/variable pickers and decoded formation composition.
+- Session light/dark/classic appearance presets and a persistent GUI design specification.
+
 ## [0.1.54] - 2026-12-05
 
 ### Added

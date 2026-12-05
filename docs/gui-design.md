@@ -1,0 +1,25 @@
+# Owner-approved GUI design
+
+Accepted 2026-12-05. Keep Tkinter and the existing Android/FFSeraph scope.
+
+1. Hybrid of RPG Maker 2000/2003, XP, VX Ace and MV/MZ: approachable traditional layout, contemporary search and tooling.
+2. Traditional map tree, canvas, palette and event inspector, with optional dockable/rearrangeable panels.
+3. Names first, IDs shown as secondary disambiguation; raw input remains available for unresolved references and advanced users.
+4. Editor-only names and descriptions for maps, events, switches, variables, formations and assets; never conflate them with native names.
+5. Searchable categorized lists and switchable thumbnail galleries for visual assets.
+6. Traditional event command list with optional graph and raw views; mark unknown/indirect/fallthrough edges honestly.
+7. Light, dark and classic themes.
+8. Professional QoL beyond RPG Maker: favorites, history, global search, dependency analysis, validation, asset tools and runtime verification.
+9. Integrate experimental authoring in ordinary editors with explicit experimental labels and restricted export; no silent runtime authorization.
+10. Custom shortcuts, toolbars, layouts and persistent preferences.
+
+## Implementation order
+
+- Shared pickers (v0.1.54), annotation metadata and names-first catalogues, bank-aware selectors, map favorites, basic session themes (v0.1.55).
+- Visual map hierarchy, map tabs/history, optional docking and panel layout persistence; theme/shortcut preferences and shortcut conflict checks.
+- Thumbnail gallery, visual formation preview, map-coordinate destination pickers, audio browsing, dialogue search across banks.
+- Event command list enhancements, scope-limited graph and raw views, event clipboard and reusable templates.
+- Integrate experimental dialogue and event authoring with explicit gates; keep native edits limited to verified operations.
+- Continue original-engine and FFSeraph verification for the first new quest (v0.2.0).
+
+Current annotations are stored in the project only, with event keys using the map context and original event entry index. Structural relocation must migrate those identities before becoming a production operation. No new runtime evidence is implied by these UX changes.

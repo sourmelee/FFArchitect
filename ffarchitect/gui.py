@@ -23,6 +23,10 @@ from .event_references import event_call, incoming_local_branches, local_branch_
 from .graphics import Graphics, fit_image
 from .messages import message_slots
 from .pickers import choose_label, choose_into, choose_bank, message_choices
+from .annotations import entry as annotation_entry, display as annotation_name, label as annotation_label, command_number_choices, bank_number_choices
+from .catalogs import map_label, event_label, formation_choices
+from .annotation_gui import edit_annotation, browse_annotations
+from .themes import apply_theme, THEMES
 from .mask_dialog import open_mask
 from .project import Project, digest, event_offsets
 from .validation import all_map_findings, edited_map_findings, introduced_command_findings, map_findings
@@ -238,6 +242,19 @@ class AppearanceDialog(EventPropertyDraft, tk.Toplevel):
                 control.grid(row=1, column=2 * col + 1, padx=4, pady=4)
                 variables.append(var)
                 widgets.append(control)
+            def browse_number(bank_var=variables[0], number_var=variables[1], kind="variable" if variable else "switch"):
+                try:
+                    bank = int(bank_var.get())
+                    options = bank_number_choices(self.project, kind, bank)
+                    current = next((name for name, number in options.items() if str(number) == number_var.get()), "")
+                    selected = choose_label(self, f"Choose {kind} in bank {bank}", options, current)
+                    if selected is not None:
+                        number_var.set(str(options[selected]))
+                except ValueError as exc:
+                    self.app.error(exc)
+            browse = ttk.Button(group, text="Browse names...", command=browse_number)
+            browse.grid(row=3, column=0, columnspan=3, sticky="w", padx=4)
+            widgets.append(browse)
             choices = COMPARISONS if variable else ((0, "Off"), (1, "On"))
             raw = self.original[offset + (8 if variable else 4)]
             selected = raw if variable else int(bool(raw))
@@ -463,7 +480,7 @@ class SpriteDialog(EventPropertyDraft, tk.Toplevel):
                 model, variant = map(int, match.groups())
                 if model < 32768 and variant <= 255:
                     choices.add((model, variant))
-        self.choices = {f"{model}: variant {variant}": (model, variant)
+        self.choices = {annotation_label(self.project, f"sprite:{model}:{variant}", "Character graphic", f"{model}:{variant}"): (model, variant)
                         for model, variant in sorted(choices)}
         self.choice = tk.StringVar()
         self.combo = ttk.Combobox(frame, textvariable=self.choice, values=tuple(self.choices),
@@ -557,15 +574,15 @@ class CommandDialog(tk.Toplevel):
         self.source_hash = digest(app.current.raw)
         self.packets = list(app.events[event_index]["scripts"])
         self.actor_choices = {
-            f"{event['event_id']}: event at {event['header'][2]}, {event['header'][3]}": event["event_id"]
-            for event in app.events if event["type"] == 0 and 0 <= event["event_id"] <= 255
+            event_label(app, i): event["event_id"]
+            for i, event in enumerate(app.events) if event["type"] == 0 and 0 <= event["event_id"] <= 255
         }
         self.call_event_choices = {
-            f"{event['event_id']}: map event at {event['header'][2]}, {event['header'][3]}": event["event_id"]
-            for event in app.events if 0 <= event["event_id"] <= 32767
+            event_label(app, i): event["event_id"]
+            for i, event in enumerate(app.events) if 0 <= event["event_id"] <= 32767
         }
         self.map_choices = {
-            f"{ref.map_id}: {app.map_names.get(ref.key, 'Unnamed map')} (bank {ref.group}, pack {ref.pack})": ref.map_id
+            map_label(app, ref.key): ref.map_id
             for ref in sorted(app.project.maps.values(), key=lambda ref: (ref.map_id, ref.pack))
             if ref.group == app.current.ref.group and 0 <= ref.map_id <= 32767
         }
@@ -755,6 +772,20 @@ class CommandDialog(tk.Toplevel):
                 var.set(next(label for label, number in options.items() if number == value))
                 control = ttk.Combobox(self.field_contents, textvariable=var, values=tuple(options),
                                        state="readonly", width=32)
+            elif (number_options := command_number_choices(self.project, packet, field)):
+                options = number_options
+                var.set(next((label for label, number in options.items() if number == value), str(value)))
+                control = ttk.Combobox(self.field_contents, textvariable=var, values=tuple(options), width=32)
+            elif field.name == "Formation ID":
+                try:
+                    options = {label: int(key.rsplit(":", 1)[1]) for label, key in
+                               formation_choices(self.app, self.project.maps[self.key].group).items()}
+                    var.set(next((label for label, number in options.items() if number == value), str(value)))
+                    control = ttk.Combobox(self.field_contents, textvariable=var, values=tuple(options), width=32)
+                    self.choice_notes.set("Formation list uses candidate map bank; runtime bank may differ.")
+                except (OSError, ValueError, KeyError, IndexError):
+                    options = None
+                    control = ttk.Spinbox(self.field_contents, textvariable=var, from_=field.minimum, to=field.maximum, width=12)
             elif field.name == "Message ID (signed)" and story_message:
                 try:
                     options = message_choices(self.project, self.project.maps[self.key].group)
@@ -797,7 +828,7 @@ class CommandDialog(tk.Toplevel):
                                     open_mask(self, variable, f.bit_labels, f.size * 8, f.signed))
                 button.grid(row=row, column=2, padx=4)
                 bind_form_scroll(self.field_canvas, button, focus=True)
-            if options and not field.bit_labels and (field.reference or field.name == "Message ID (signed)"):
+            if options and not field.bit_labels and not field.choices:
                 button = ttk.Button(self.field_contents, text="Browse...",
                                     command=lambda v=var, o=options, title=field.name:
                                     choose_into(self, title, v, o))
@@ -920,6 +951,9 @@ class App(tk.Tk):
         self.saved_edits = {}
         self.saved_database_edits = {}
         self.saved_message_edits = {}
+        self.saved_annotations = {}
+        self.favorites_only = tk.BooleanVar(value=False)
+        self.theme_choice = tk.StringVar(value="Light")
         self.event_x = tk.StringVar()
         self.event_y = tk.StringVar()
         self.trigger_choice = tk.StringVar()
@@ -970,6 +1004,15 @@ class App(tk.Tk):
         authoring_menu = tk.Menu(menu, tearoff=False)
         authoring_menu.add_command(label="Experimental dialogue authoring...", command=self.open_dialogue_authoring)
         menu.add_cascade(label="Authoring", menu=authoring_menu)
+        view_menu = tk.Menu(menu, tearoff=False)
+        theme_menu = tk.Menu(view_menu, tearoff=False)
+        for theme in THEMES:
+            theme_menu.add_radiobutton(label=theme, variable=self.theme_choice, value=theme,
+                                      command=lambda: apply_theme(self, self.theme_choice.get()))
+        view_menu.add_cascade(label="Theme", menu=theme_menu)
+        view_menu.add_checkbutton(label="Favorite maps only", variable=self.favorites_only, command=self.fill_maps)
+        view_menu.add_command(label="Names and notes...", command=lambda: browse_annotations(self) if self.project else None)
+        menu.add_cascade(label="View", menu=view_menu)
         self.config(menu=menu)
         self.bind("<Control-o>", lambda _: self._shortcut(self.open_project))
         self.bind("<Control-s>", lambda _: self._shortcut(self.save_project))
@@ -1003,6 +1046,12 @@ class App(tk.Tk):
         entry = ttk.Entry(left, textvariable=self.filter)
         entry.pack(fill="x")
         self.filter.trace_add("write", lambda *_: self.fill_maps())
+        map_tools = ttk.Frame(left)
+        map_tools.pack(fill="x")
+        ttk.Button(map_tools, text="Name / notes...", command=self.annotate_map).pack(side="left", padx=2)
+        ttk.Button(map_tools, text="★", width=3, command=self.toggle_map_favorite).pack(side="left")
+        ttk.Checkbutton(left, text="Favorites only", variable=self.favorites_only,
+                        command=self.fill_maps).pack(anchor="w")
         map_frame = ttk.Frame(left)
         map_frame.pack(fill="both", expand=True)
         self.maps = tk.Listbox(map_frame, exportselection=False)
@@ -1084,6 +1133,7 @@ class App(tk.Tk):
         event_nav.pack(fill="x")
         ttk.Button(event_nav, text="Find event...", command=self.find_event).pack(side="left", padx=2)
         ttk.Button(event_nav, text="Locate on map", command=self.locate_event).pack(side="left", padx=2)
+        ttk.Button(event_nav, text="Name...", command=self.annotate_event).pack(side="left", padx=2)
         ttk.Checkbutton(events, text="Show actor graphics on map", variable=self.show_event_sprites,
                         command=self.draw_event_markers).pack(anchor="w")
         ttk.Label(events, textvariable=self.event_sprite_note, wraplength=320).pack(anchor="w")
@@ -1242,6 +1292,7 @@ class App(tk.Tk):
         self.saved_edits = copy.deepcopy(project.edits)
         self.saved_database_edits = copy.deepcopy(project.database_edits)
         self.saved_message_edits = copy.deepcopy(project.message_edits)
+        self.saved_annotations = copy.deepcopy(project.annotations)
         self.assets, self.context = assets, context
         self.graphics = Graphics(assets)
         self.map_names, self.character_names = map_labels, character_names
@@ -1319,6 +1370,7 @@ class App(tk.Tk):
                 self.saved_edits = copy.deepcopy(self.project.edits)
                 self.saved_database_edits = copy.deepcopy(self.project.database_edits)
                 self.saved_message_edits = copy.deepcopy(self.project.message_edits)
+                self.saved_annotations = copy.deepcopy(self.project.annotations)
                 self.update_title()
                 self.status.set(f"Saved project: {self.path.name}")
             except (OSError, ValueError) as exc:
@@ -1329,14 +1381,49 @@ class App(tk.Tk):
         if self.project:
             term = self.filter.get().casefold().strip()
             self.map_keys = [key for key in self.project.maps
-                             if term in key.casefold() or term in self.map_names.get(key, "").casefold()]
+                             if (not self.favorites_only.get() or annotation_entry(self.project, "map:" + key)["favorite"])
+                             and (term in map_label(self, key).casefold()
+                                  or term in self.map_names.get(key, "").casefold()
+                                  or term in annotation_entry(self.project, "map:" + key)["description"].casefold())]
             for key in self.map_keys:
-                name = self.map_names.get(key)
-                self.maps.insert("end", f"{name} [{key}]" if name else f"Unnamed map [{key}]")
+                favorite = annotation_entry(self.project, "map:" + key)["favorite"]
+                self.maps.insert("end", ("★ " if favorite else "") + map_label(self, key))
             if self.current and self.current.ref.key in self.map_keys:
                 index = self.map_keys.index(self.current.ref.key)
                 self.maps.selection_set(index)
                 self.maps.see(index)
+
+    def annotate_map(self):
+        if self.current:
+            key = self.current.ref.key
+            edit_annotation(self, "map:" + key, map_label(self, key))
+
+    def annotate_event(self):
+        if self.current and self.event_list.curselection():
+            index = self.event_list.curselection()[0]
+            edit_annotation(self, f"event:{self.current.ref.key}:{index}", event_label(self, index))
+
+    def toggle_map_favorite(self):
+        if self.current:
+            key = "map:" + self.current.ref.key
+            value = annotation_entry(self.project, key)
+            value["favorite"] = not value["favorite"]
+            self.change_annotation(key, value)
+
+    def refresh_annotations(self):
+        self.fill_maps()
+        if self.current:
+            selected = self.event_list.curselection()
+            self.load_events(selected[0] if selected else None)
+
+    def change_annotation(self, key, value):
+        old = annotation_entry(self.project, key)
+        self.project.set_annotation(key, value)
+        new = annotation_entry(self.project, key)
+        if new != old:
+            self.remember(("annotation", key, (), old, new))
+            self.refresh_annotations()
+            self.status.set("Updated editor-only name / notes")
 
     def select_map(self, _event=None, discard_confirmed=False):
         selection = self.maps.curselection()
@@ -1366,7 +1453,7 @@ class App(tk.Tk):
             self.show_palette()
             self.render_map()
             self.load_events()
-            name = self.map_names.get(m.ref.key, "Unnamed map")
+            name = annotation_name(self.project, "map:" + m.ref.key, self.map_names.get(m.ref.key, "Unnamed map"))
             self.status.set(f"{name} [{m.ref.key}] - {m.info['w']} x {m.info['h']} tiles")
         except (OSError, ValueError, KeyError, IndexError) as exc:
             self.current = None
@@ -1741,7 +1828,8 @@ class App(tk.Tk):
         self.redo_stack.clear()
         self.dirty = (self.project.edits != self.saved_edits
                       or self.project.database_edits != self.saved_database_edits
-                      or self.project.message_edits != self.saved_message_edits)
+                      or self.project.message_edits != self.saved_message_edits
+                      or self.project.annotations != self.saved_annotations)
         self.built = None
         self.update_title()
 
@@ -1778,13 +1866,18 @@ class App(tk.Tk):
             elif kind == "message":
                 self.project.set_message(key, location[0], value, expected_hash=location[1],
                                          expected_current=new if reverse else old)
+            elif kind == "annotation":
+                if annotation_entry(self.project, key) != (new if reverse else old):
+                    raise ValueError("Annotation changed since this history entry")
+                self.project.set_annotation(key, value)
             else:
                 raise ValueError(f"Unknown history action: {kind}")
             stack.pop()
             other.append((kind, key, location, old, new))
             self.dirty = (self.project.edits != self.saved_edits
                           or self.project.database_edits != self.saved_database_edits
-                          or self.project.message_edits != self.saved_message_edits)
+                          or self.project.message_edits != self.saved_message_edits
+                          or self.project.annotations != self.saved_annotations)
             self.built = None
             self.update_title()
             if self.current and self.current.ref.key == key:
@@ -1792,6 +1885,8 @@ class App(tk.Tk):
                 selected = selection[0] if selection else None
                 self.render_map()
                 self.load_events(selected)
+            if kind == "annotation":
+                self.refresh_annotations()
             if kind == "database" and self.database_window and self.database_window.winfo_exists():
                 self.database_window.show_row(key)
             self.status.set(f"{'Undid' if reverse else 'Redid'} {kind} edit on {key}")
@@ -1904,10 +1999,9 @@ class App(tk.Tk):
         result = parse_android_event_pack(self.project.effective_events(self.current))
         self.events = result["events"]
         self.set_text(self.event_text, f"Event parse error: {result['parse_error']}" if result["parse_error"] else "")
-        for event in self.events:
-            h = event["header"]
+        for index, event in enumerate(self.events):
             name = TRIGGER_LABELS.get(event["boot"], "Unrecognized trigger")
-            self.event_list.insert("end", f"ID {event['event_id']} at {h[2]},{h[3]} - {name}")
+            self.event_list.insert("end", f"{event_label(self, index)} — {name}")
         if selected is not None and selected < len(self.events):
             self.event_list.selection_set(selected)
         self.draw_event_markers()

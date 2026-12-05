@@ -15,6 +15,7 @@ from .database_fields import FIELDS, TABLES as FIELD_TABLES, body_offset, source
 from .graphics import fit_image
 from .mask_dialog import open_mask
 from .pickers import choose_into
+from .annotations import label as annotation_label
 
 TABLES = (
     ("characters", "Characters"), ("jobs", "Jobs"), ("items", "Items"),
@@ -45,7 +46,7 @@ def named_choices(app, table, minimum, maximum):
     for row in rows:
         ident = row["id"] if isinstance(row, dict) else row.id
         if minimum <= ident <= maximum:
-            choices[f"{ident}: {display_name(row, app.character_names)}"] = ident
+            choices[annotation_label(getattr(app, "project", None), f"asset:{table}:{ident}", display_name(row, app.character_names), ident)] = ident
     return choices
 
 

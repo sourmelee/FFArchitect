@@ -2401,9 +2401,9 @@ class EditorTests(unittest.TestCase):
                 dialog.blocks.selection_set(0)
                 dialog.show_block()
                 variable, choices = dialog.variables["Item ID"]
-                self.assertEqual(variable.get(), "1: Potion")
-                self.assertEqual(choices["5: Elixir"], 5)
-                variable.set("5: Elixir")
+                self.assertEqual(variable.get(), "Potion [1]")
+                self.assertEqual(choices["Elixir [5]"], 5)
+                variable.set("Elixir [5]")
                 dialog.apply()
                 self.assertEqual(app.events[0]["scripts"][0], bytes.fromhex("08 00 00 05 00 02"))
                 app.undo()
@@ -2418,7 +2418,7 @@ class EditorTests(unittest.TestCase):
         app.show_event()
         dialog = SpriteDialog(app, 0)
         try:
-            dialog.choice.set("25: variant 2")
+            dialog.choice.set("Character graphic [25:2]")
             dialog.select_sprite()
             self.assertEqual((dialog.model.get(), dialog.variant.get()), ("25", "2"))
             dialog.apply()
@@ -2459,7 +2459,7 @@ class EditorTests(unittest.TestCase):
             dialog.blocks.selection_set(0)
             dialog.show_block()
             variable, choices = dialog.variables["Map ID"]
-            label = "7: Example (bank 0, pack 0)"
+            label = "Example [0:0:7]"
             self.assertEqual(choices[label], 7)
             variable.set(label)
             dialog.apply()

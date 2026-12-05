@@ -1,8 +1,17 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.54** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.55** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
+
+v0.1.55 implements the first project-local annotation layer with format 11
+metadata (format 10 retained for unannotated projects). It supports names,
+notes and favorites, direct bank-aware operand browsing, formation composition
+from FFOracle, map favorites and appearance presets. The metadata is not
+included in native asset output. See docs/gui-design.md for the owner's
+approved design and remaining work; themes are session-only, and panel
+docking, persistent preferences, thumbnail grids and command graphs remain
+future implementation. The prior v0.1.54 Windows/Linux CI succeeded.
 
 v0.1.54 starts the RPG Maker-like UX pass: common searchable selectors,
 story bank/message browsing, sprite preview selection and map event navigation

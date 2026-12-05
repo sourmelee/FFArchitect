@@ -91,3 +91,35 @@ class TileBrush:
                     continue
                 result.append((x + dx, y + dy, word))
         return result
+
+
+@dataclass(frozen=True)
+class LayerBrush:
+    """Session-local capture of multiple existing drawable native planes."""
+    width: int
+    height: int
+    planes: tuple[tuple[int, TileBrush], ...]
+
+    @classmethod
+    def capture(cls, width, height, planes, info, sheets):
+        planes = tuple(planes)
+        if not planes or len(planes) < 2:
+            raise ValueError("Select at least two visible drawable layers")
+        indices = [layer for layer, _ in planes]
+        if any(type(layer) is not int or layer < 0 for layer in indices) or indices != sorted(set(indices)):
+            raise ValueError("Invalid or duplicate layer indices")
+        if (type(width) is not int or type(height) is not int or width < 1
+                or height < 1 or width * height * len(planes) > MAX_BRUSH_CELLS):
+            raise ValueError("Multilayer selection may contain at most 4096 cells across all layers")
+        return cls(width, height, tuple(
+            (layer, TileBrush.capture(width, height, words, info, sheets))
+            for layer, words in planes))
+
+    def changes(self, x, y, info, sheets, offsets, visible, **options):
+        result = []
+        for layer, brush in self.planes:
+            if layer >= len(offsets) or offsets[layer] is None or not visible(layer):
+                raise ValueError(f"Destination layer {layer} is missing or hidden")
+            result.extend((layer, cx, cy, word) for cx, cy, word in
+                          brush.changes(x, y, info, sheets, **options))
+        return result

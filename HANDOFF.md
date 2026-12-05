@@ -4,12 +4,23 @@ Snapshot: 2026-12-05. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Documentation overhaul: the [README](README.md) is now the entry point;
+[docs index](docs/README.md) links to installation, map editor, event editor,
+database/dialogue, builds, architecture and roadmap guides. Existing
+compatibility and verification evidence is retained. [CONTRIBUTING](CONTRIBUTING.md)
+documents test and evidence expectations. The clipboard checkpoint
+`3d3087c` passed 236 tests per platform on Windows and Linux (CI 47581044644).
+Windows theme warnings remain (five destroyed-application warnings in that
+run); no claim of a complete teardown fix. Next: reusable editor-only command
+templates, then brush management. Historical notes below describe their own
+checkpoints and may not reflect the latest implementation.
+
 Command clipboard follow-up: existing supported commands can copy applied
 operands and paste a draft into an identical fixed-layout packet on the same
 project/map. Protected bytes, source identity and packet snapshots are checked;
 explicit branches/calls stay in the original event. Apply retains existing
 warnings, authorization and undo history. No structural changes or ID remapping.
-Added model and GUI regression tests; latest clipboard CI is pending. Previous
+Added model and GUI regression tests; CI 47581044644 passed both platforms. Previous
 teardown CI (47580730609) passed 234 tests per platform, though Windows theme
 warnings remain. Next: editor-only reusable command templates.
 
@@ -18,8 +29,7 @@ stale-content validation and atomic replacement. Merge f61f9ad passed all
 233 tests on Windows and Linux (CI 47580549703). Editor root destruction
 now cancels animation and overlay callbacks and drains idle notifications
 before destroying Tk widgets; display probe cleanup and a direct teardown
-regression were added. Latest teardown CI and warning verification remain
-pending. Next: fixed-layout command clipboard and editor-only templates;
+regression were added. Teardown CI passed both platforms; Windows theme warnings remain. Next: fixed-layout command clipboard and editor-only templates;
 retain native source and packet validation. Retail water/candle and gate
 visual verification remain pending.
 
@@ -333,7 +343,7 @@ the exact setup and scope. No equivalent FFSeraph or retail-device run exists.
 Validation for the preceding milestone: `python -m unittest discover -s tests -q`
 passed 151 tests on Windows; the existing Linux CI job was not run locally.
 
-Current functionality and user instructions are in [README.md](README.md).
+Current functionality and user instructions are in the [documentation index](docs/README.md).
 Map labels use the signed big-endian header name ID at chunk +6 and English
 `MapName` records from the user's `system_message` (HIGH, FFOracle
 `ffd/field/map_header.py` and `ffd/text/system_message.py`); ID 0, missing or
@@ -347,8 +357,8 @@ forms edit only the fixed-width fields enumerated in
 Graphics previews use the user's extracted assets via FFOracle `AssetSource`.
 Character events (type 0) use header image/variant and a representative
 `field_anm.dat` frame; map overlays use the stored spawn position with
-approximate bottom-centre anchoring, not runtime appearance, movement,
-visibility or effects. Missing/unsupported animation falls back to a sheet
+native animation-part origin, not runtime appearance, movement,
+visibility or effects (the earlier bottom-centre approximation was replaced in v0.1.56). Missing/unsupported animation falls back to a sheet
 in details, not the map overlay. Non-character events are not assigned
 imaginary graphics. Character database records use f186/f187/f188 and field
 animation type 0's down-facing offset (`boot_data.dat` section 14,
@@ -652,8 +662,7 @@ not a pack/index writer or permission to resize maps.
 Use `ffarchitect/__init__.py` as the canonical semantic version. Record each
 logical change under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md). At a
 milestone, bump the version, promote the unreleased entries into a dated
-section, update the README and this handoff, validate, and make one local
-commit with the Copilot co-author trailer. Do not push unless requested.
+section, update the README and this handoff, validate, and make focused commits. Follow the owner's current branch/push instructions; do not attribute work to an unrelated tool.
 Record validation and limitations separately from planned work.
 
 ## Next milestone

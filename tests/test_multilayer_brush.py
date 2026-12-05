@@ -74,7 +74,7 @@ class MultilayerBrushTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             source = root / "assets"
-            original = fixture(source, extra_layers=((5, 6, 7, 8),))
+            original = fixture(source, extra_layers=((4, 5, 7, 8),))
             data = metadata()
             section = data["capk.dat"][12:]
             data["capk.dat"] = (2).to_bytes(4,"little") + (16).to_bytes(4,"little") + (16+len(section)).to_bytes(4,"little") + (16+2*len(section)).to_bytes(4,"little") + section*2
@@ -99,7 +99,27 @@ class MultilayerBrushTests(unittest.TestCase):
                     app.canvas_release(SimpleNamespace(x=24, y=8))
                     app.copy_visible_layers()
                     self.assertIsInstance(app.tile_brush, LayerBrush)
-                    self.assertEqual([p.words for _, p in app.tile_brush.planes], [(1,2),(5,6)])
+                    self.assertEqual([p.words for _, p in app.tile_brush.planes], [(1,2),(4,5)])
+                    self.assertFalse(app.dirty)
+                    self.assertIsNotNone(app.saved_structure)
+                    with patch("ffarchitect.gui.simpledialog.askstring", side_effect=["Town gate","Town"]):
+                        app.save_current_brush()
+                    path = structure_path(app.workspace_path, source)
+                    entries = load_structures(path)
+                    self.assertEqual(len(entries),1)
+                    self.assertEqual(entries[0].name,"Town gate")
+                    app.set_project(Project(source))
+                    app.maps.selection_set(0)
+                    app.select_map()
+                    self.assertIsNone(app.tile_brush)
+                    def choose(parent, title, choices, **kwargs):
+                        key = next(iter(choices))
+                        photo = kwargs["preview"](choices[key])
+                        self.assertEqual((photo.width(),photo.height()),(96,96))
+                        return key
+                    with patch("ffarchitect.gui.choose_label", side_effect=choose):
+                        app.open_structure_library()
+                    self.assertEqual(app.saved_structure, entries[0])
                     self.assertFalse(app.dirty)
                     app.hidden_layers.add(1)
                     with patch.object(app, "error") as error:
@@ -117,12 +137,16 @@ class MultilayerBrushTests(unittest.TestCase):
                     self.assertEqual(len(app.undo_stack),1)
                     def row(layer):
                         return [app.project.effective_tile(app.current,layer,x,1) for x in (0,1)]
-                    self.assertEqual((row(0),row(1)),([1,2],[5,6]))
+                    self.assertEqual((row(0),row(1)),([1,2],[4,5]))
                     app.undo()
                     self.assertEqual((row(0),row(1)),([3,4],[7,8]))
                     self.assertFalse(app.dirty)
                     app.redo()
-                    self.assertEqual((row(0),row(1)),([1,2],[5,6]))
+                    self.assertEqual((row(0),row(1)),([1,2],[4,5]))
                     self.assertEqual((source/"mpk0_0.dat").read_bytes(),original)
+                    with patch("ffarchitect.gui.choose_label", side_effect=choose), patch("ffarchitect.gui.messagebox.askyesno", return_value=True):
+                        app.delete_saved_structure()
+                    self.assertEqual(load_structures(path),())
+                    self.assertEqual(app.saved_structure,entries[0])
                 finally:
                     app.destroy()

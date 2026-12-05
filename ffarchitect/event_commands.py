@@ -63,7 +63,7 @@ LABELS = {
     0x1b: "Camera follows actor", 0x1f: "Change actor speed",
     0x21: "Change actor visibility", 0x22: "Change actor horizontal offset",
     0x23: "Change actor vertical offset", 0x24: "Change actor collision",
-    0x2a: "Fade screen", 0x2b: "Change background color",
+    0x2a: "Fade screen", 0x2b: "Flash screen",
     0x32: "Wait", 0x34: "Fade music", 0x35: "Play music",
     0x36: "Play sound", 0x3b: "Ask yes or no", 0x68: "Move actor",
     0x6b: "Set variables", 0x6d: "Learn or forget job", 0x73: "Gain JP",
@@ -122,16 +122,18 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
             fields.insert(0, Field("Destination variable", 2, 2, 0, VARIABLE_COUNTS[bank] - 1))
         return tuple(fields)
     if op == 0x2a and len(packet) == 10:
-        return (Field("Red", 3, 1, 0, 255), Field("Green", 4, 1, 0, 255),
+        return (Field("Direction", 1, 1, 0, 1, ((0, "Fade out"), (1, "Fade in"))),
+                Field("Red", 3, 1, 0, 255), Field("Green", 4, 1, 0, 255),
                 Field("Blue", 5, 1, 0, 255), Field("Opacity", 6, 1, 0, 255),
                 Field("Fade duration (frames)", 7, 2, 0, 32767, signed=True),
                 Field("Wait for fade", 9, 1, 0, 1, ((0, "Continue"), (1, "Wait"))))
     if op == 0x2b and len(packet) == 5:
         return (Field("Red", 1, 1, 0, 255), Field("Green", 2, 1, 0, 255),
                 Field("Blue", 3, 1, 0, 255),
-                Field("Duration (frames)", 4, 1, 0, 127, signed=True))
+                Field("Duration (two frames per unit)", 4, 1, 0, 127, signed=True))
     if op == 0x34 and len(packet) == 5:
-        return (Field("Music fade duration (frames)", 3, 2, 0, 32767, signed=True),)
+        return (Field("Wait for music fade", 2, 1, 0, 1, ((0, "Continue"), (1, "Wait"))),
+                Field("Music fade duration (frames)", 3, 2, 0, 32767, signed=True))
     if op in (0x35, 0x36, 0x75) and len(packet) == 4 and packet[1] == 0:
         return (Field("Audio ID", 2, 2, 0, 99 if op == 0x35 else 32767, signed=True),)
     if op == 0x07 and len(packet) == 6 and packet[1] == 0:
@@ -348,6 +350,12 @@ def description(packet: bytes) -> str:
         detail = (f"Waits until an accepted button is held, then stores the matching button bits "
                   f"in variable bank {packet[1]}. A zero button mask never completes. "
                   "Unlisted button bits are preserved by the chooser.")
+    if packet[0] == 0x2a and len(packet) == 10:
+        detail = ("Fade out holds the screen; fade in clears it. The original fade type is preserved. "
+                  "A duration of zero never finishes and can block events that wait for it.")
+    if packet[0] == 0x2b and len(packet) == 5:
+        detail = ("Screen flash color and duration. Each duration unit lasts two frames. "
+                  "A zero duration does not produce a flash-end trigger and can block the event.")
     return detail
 
 

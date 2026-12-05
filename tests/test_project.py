@@ -569,6 +569,29 @@ class ProjectTests(unittest.TestCase):
         built = parse_android_event_pack((output / "mpk0_0.dat").read_bytes())
         self.assertEqual(built["events"][0]["scripts"], [changed])
 
+    def test_fade_and_flash_controls_follow_flow_model(self):
+        memory = vm_vars.FieldMem()
+        frame, hooks = [0] * 20, []
+        fade = bytes.fromhex("2a 00 07 01 02 03 04 00 03 01")
+        changed = update_fields(fade, {"Direction": 1})
+        flow_ops.run_flow_op(memory, changed, frame, hooks)
+        self.assertEqual(hooks, [("FieldClass::SetFade", 1, 7, 0x01020304, 3)])
+        self.assertEqual(changed[2:], fade[2:])
+        flash = bytes.fromhex("2b 01 02 03 04")
+        changed_flash = update_fields(flash, {"Duration (two frames per unit)": 6})
+        flow_ops.run_flow_op(memory, changed_flash, frame, [])
+        self.assertEqual(memory.r32(flow_ops.BG_FRAMES), 12)
+        music = bytes.fromhex("34 05 00 00 0a")
+        changed_music = update_fields(music, {"Wait for music fade": 1})
+        frame = [0] * 20
+        flow_ops.run_flow_op(memory, changed_music, frame, [])
+        self.assertEqual(frame[11:14], [1, 11, 10])
+        self.assertEqual(changed_music[1], music[1])
+        validate_change(fade, changed)
+        validate_change(music, changed_music)
+        with self.assertRaises(ValueError):
+            update_fields(fade, {"Direction": 2})
+
     def test_expanded_commands_follow_fforacle_models_and_preserve_operands(self):
         memory = vm_vars.FieldMem()
         frame = [0] * 20
@@ -1293,6 +1316,31 @@ class EditorTests(unittest.TestCase):
             self.assertEqual(app.events[0]["scripts"][0], bytes.fromhex("67 02 00 04 81"))
             app.redo()
             self.assertEqual(app.events[0]["scripts"][0], bytes.fromhex("67 02 00 07 84"))
+        finally:
+            dialog.destroy()
+
+    def test_fade_dialog_direction_and_history(self):
+        source = self.root / "fade-dialog"
+        fixture(source, packets=[bytes.fromhex("2a 00 07 01 02 03 04 00 03 01")])
+        Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
+        app = self.app
+        app.set_project(Project(source))
+        app.maps.selection_set(0)
+        app.select_map()
+        app.event_list.selection_set(0)
+        dialog = CommandDialog(app, 0)
+        try:
+            dialog.filter("Screen")
+            dialog.blocks.selection_set(0)
+            dialog.show_block()
+            variable, choices = dialog.variables["Direction"]
+            variable.set(next(label for label, value in choices.items() if value == 1))
+            dialog.apply()
+            self.assertEqual(app.events[0]["scripts"][0][1:3], b"\x01\x07")
+            app.undo()
+            self.assertEqual(app.events[0]["scripts"][0][1:3], b"\x00\x07")
+            app.redo()
+            self.assertEqual(app.events[0]["scripts"][0][1:3], b"\x01\x07")
         finally:
             dialog.destroy()
 

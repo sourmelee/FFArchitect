@@ -4,6 +4,17 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.23] - 2026-12-05
+
+### Added
+
+- Choose fade direction and whether to wait for music fades.
+
+### Fixed
+
+- Describe screen flashes and their two-frame duration units correctly, and
+  warn that zero-duration screen fades and flashes can leave events waiting.
+
 ## [0.1.22] - 2026-12-05
 
 ### Added

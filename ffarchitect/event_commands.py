@@ -400,3 +400,18 @@ def validate_change(original: bytes, replacement: bytes) -> None:
     values = {field.name: field.read(replacement) for field in fields}
     if update_fields(original, values) != replacement:
         raise ValueError("Unsupported command or protected command bytes")
+
+
+def clipboard_operands(source: bytes, destination: bytes) -> dict[str, int]:
+    """Copy only verified operands between identical fixed packet layouts.
+
+    Require matching protected bytes, not just opcode and length. Native
+    mode bits, unknown bytes and indirect addressing cannot be transplanted.
+    """
+    fields = command_fields(source)
+    if not fields or not source or not destination or source[0] != destination[0]:
+        raise ValueError("Clipboard requires the same supported command opcode")
+    if len(source) != len(destination) or fields != command_fields(destination):
+        raise ValueError("Clipboard requires identical command operand layouts")
+    validate_change(destination, source)
+    return {field.name: field.read(source) for field in fields}

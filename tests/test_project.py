@@ -33,6 +33,7 @@ from ffarchitect.project import Project, event_offsets, publish_directory, valid
 from ffarchitect.validation import command_findings, edited_map_findings, introduced_command_findings
 from ffarchitect.android_versions import AndroidAssessment, assess_android
 from ffarchitect.event_ir import decode_event_map
+from ffarchitect.event_references import local_branch_references
 
 
 def fixture(root: Path, width=2, height=2, tile_words=(1, 2, 3, 4), second_slot=False,
@@ -760,6 +761,35 @@ class ProjectTests(unittest.TestCase):
             ir = project.inspect_event_map("0:0:7")
             self.assertEqual(ir.events[0].header[2:4], b"\x01\x01")
             self.assertEqual(ir.encode_unchanged(), project.effective_events(project.map("0:0:7")))
+
+    def test_local_branch_references_match_fforacle_models(self):
+        memory = vm_vars.FieldMem()
+        frame = [0] * 20
+        jump = bytes.fromhex("3f ff fe")
+        vm_ops.run_vm_op(memory, jump, frame, {})
+        self.assertEqual(local_branch_references(jump)[0].destination_block, frame[5])
+        random_jump = bytes.fromhex("40 02 00 04 00 09")
+        vm_ops.run_vm_op(memory, random_jump, frame, {}, rand=lambda n: 1)
+        self.assertEqual([r.destination_block for r in local_branch_references(random_jump)], [4, frame[5]])
+        condition = bytearray(26)
+        condition[0], condition[3], condition[13] = 0x3d, 9, 9
+        condition[21] = 1
+        condition[24:26] = b"\xff\xfd"
+        self.assertEqual(local_branch_references(bytes(condition))[0].destination_block,
+                         vm_vars.script_if(memory, bytes(condition)))
+        for packet in (bytes.fromhex("3b 00 01 00 00 07"),
+                       bytes.fromhex("3c 00 02 00 03 00 04 00 05 ff fe")):
+            dialog = dialog_ops.Dialog()
+            dialog_ops.run_dialog_op(memory, packet, frame, dialog)
+            targets = [ref.destination_block for ref in local_branch_references(packet)]
+            calls = [hook[3] for hook in dialog.hooks if hook[0] == "FieldClass::SetDivergeParam"]
+            if packet[0] == 0x3b:
+                self.assertEqual(targets, calls[1:2])
+            else:
+                self.assertEqual(targets, calls[:-1])
+        for packet in (b"", b"\xee\x00\x02", b"\x3f\x00", b"\x40\x00",
+                       b"\x40\x02\x00\x01", b"\x3c\x00\x01"):
+            self.assertEqual(local_branch_references(packet), ())
 
     def test_expanded_commands_follow_fforacle_models_and_preserve_operands(self):
         memory = vm_vars.FieldMem()
@@ -1552,6 +1582,24 @@ class EditorTests(unittest.TestCase):
             self.app.build()
         self.assertIn("inspection only", str(error.call_args.args[0]))
         choose.assert_not_called()
+
+    def test_command_dialog_shows_read_only_branch_destinations(self):
+        source = self.root / "branch-dialog"
+        fixture(source, packets=[bytes.fromhex("3f 00 02")])
+        Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
+        app = self.app
+        app.set_project(Project(source))
+        app.maps.selection_set(0)
+        app.select_map()
+        app.event_list.selection_set(0)
+        dialog = CommandDialog(app, 0)
+        try:
+            dialog.blocks.selection_set(0)
+            dialog.show_block()
+            self.assertIn("jump → block 2", dialog.details.get("1.0", "end"))
+            self.assertEqual(str(dialog.apply_button["state"]), "disabled")
+        finally:
+            dialog.destroy()
 
     def test_command_dialog_named_item_picker_and_raw_id(self):
         source = self.root / "named-command"

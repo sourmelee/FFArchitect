@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.25**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.26**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Inspection-only safety gate:** No Android release or extracted asset layout
 has yet been verified by the new version adapter. Opening folders and existing
@@ -20,7 +20,9 @@ See [compatibility](docs/compatibility.md).
   tile cells. An optional grid helps align edits.
 - Inspect and move existing field events, change character-event sprites and
   movement, start triggers and selected appearance conditions, and edit supported
-  operands of existing commands in a categorized command window.
+  operands of existing commands in a categorized command window. Inspect
+  selected local branch destinations in command details, including in
+  inspection-only mode.
 - Open the **Database** window for separate, searchable character, job, item,
   magic, ability, command and monster tabs with record details and available
   related-record links. Character, job, item and monster records include
@@ -42,6 +44,8 @@ camera and special effects are not simulated. Some maps may be unsupported.
 No Android retail compatibility is claimed.
 The core also provides a read-only, lossless event-map representation for
 structural research. It cannot yet insert, delete, reorder or relocate content.
+Branch inspection is partial: unsupported layouts and implicit or other
+control flow are not a complete reference graph or a safety check.
 
 ## Run
 

@@ -18,6 +18,7 @@ from ffd.text.system_message import parse_system_message_msd
 from . import __version__
 from .database import DatabaseBrowser, bind_form_scroll, choice_value, named_choices
 from .event_commands import CATEGORIES, COMPARISONS, category, command_fields, description, name, update_fields
+from .event_references import local_branch_references
 from .graphics import Graphics, fit_image
 from .messages import message_slots
 from .mask_dialog import open_mask
@@ -567,6 +568,11 @@ class CommandDialog(tk.Toplevel):
                    f"{description(packet)}\n"
                    + ("Only listed operands can be changed; all other bytes are preserved."
                       if fields else "Read-only: unsupported layout, opcode, or operands."))
+        refs = local_branch_references(packet)
+        if refs:
+            details += "\nKnown local destinations: " + ", ".join(
+                f"{ref.kind} → block {ref.destination_block}" for ref in refs)
+            details += ". Other control flow may exist."
         self.app.set_text(self.details, details)
         for row, field in enumerate(fields):
             label = ttk.Label(self.field_contents, text=field.name)

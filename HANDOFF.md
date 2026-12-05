@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.25** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.26** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -179,8 +179,12 @@ source-indexed event headers and packet payloads, retaining prefix and trailing
 bytes. `encode_unchanged` reconstructs and hash-checks the exact input and
 rejects modifications; it is **not** a structural editor or relocation
 serializer. `Project.inspect_event_map` accepts effective legacy edits even in
-inspection-only mode. HIGH for the observed no-op format; branch semantics,
-relocation, cross-references and new content remain unimplemented.
+inspection-only mode. HIGH for the observed no-op format. Selected explicit
+local branch destinations are displayed read-only in command details
+(HIGH for operands, FFOracle `ffd/field/vm_vars.py`, `vm_ops.py` and
+`dialog_ops.py`). This is not a complete control-flow graph: implicit branches,
+calls, unknown layouts, relocation, cross-references and new content remain
+unimplemented.
 
 ## Evidence and validation
 
@@ -188,7 +192,7 @@ relocation, cross-references and new content remain unimplemented.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -q`: 97 synthetic model/GUI tests
+- `python -m unittest discover -s tests -q`: 99 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - All 16 local story-message banks parsed and their English text matched
   FFOracle's bank reader without writing original assets. Synthetic edits were

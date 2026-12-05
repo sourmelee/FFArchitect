@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.26] - 2026-12-05
+
+### Added
+
+- Inspect selected native local branch destinations in event-command details,
+  including conditional, jump, random, yes/no and choice operands.
+
 ## [0.1.25] - 2026-12-05
 
 ### Added

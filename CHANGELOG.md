@@ -4,6 +4,19 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-05
+
+### Added
+
+- Edit verified direct party, money, item and variable operands, actor IDs,
+  movement speeds, pixel offsets and additional movement route actions.
+- Edit additional character equipment, item, magic, ability and monster
+  fields, including signed equipment stat bonuses.
+
+### Changed
+
+- Make database field forms scrollable and reject edits from stale projects.
+
 ## [0.1.7] - 2026-12-05
 
 ### Added

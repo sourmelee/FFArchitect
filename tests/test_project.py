@@ -17,6 +17,7 @@ sys.path.insert(0, os.environ.get("FFORACLE_DIR", str(ROOT.parent / "Python")))
 
 from ffd.events.android import parse_android_event_pack
 from ffd.effects.archive import AnmRecord
+from ffd.field import party_ops, vm_ops, vm_vars
 from ffd.services.assets import AssetSource
 from ffd.services.tables import Row
 from PIL import Image
@@ -276,7 +277,7 @@ class ProjectTests(unittest.TestCase):
         for switch in ("04 00 00 06 00 00 00 01", "04 00 00 03 ff ff 00 01",
                        "04 00 00 03 00 00 00 03"):
             self.assertFalse(command_fields(bytes.fromhex(switch)))
-        self.assertEqual(len(command_fields(bytes([0x68, 0, 0, 0, 32]) + bytes(32))), 32)
+        self.assertEqual(len(command_fields(bytes([0x68, 0, 0, 0, 32]) + bytes(32))), 33)
         self.assertFalse(command_fields(bytes([0x68, 0, 0, 0, 33]) + bytes(33)))
         source = self.root / "negative-wait"
         fixture(source, packets=[wait])
@@ -284,6 +285,84 @@ class ProjectTests(unittest.TestCase):
         project.set_command("0:0:7", 0, 0, changed)
         project.set_command("0:0:7", 0, 0, wait)
         self.assertEqual(project.edits, {})
+
+    def test_expanded_commands_follow_fforacle_models_and_preserve_operands(self):
+        memory = vm_vars.FieldMem()
+        frame = [0] * 20
+        packet = struct.pack(">BBBhhhhhi", 3, 9, 0, 2, 3, 0, 0, 0, 1)
+        changed = update_fields(packet, {"Constant value": -17})
+        vm_ops.run_vm_op(memory, changed, frame, {})
+        self.assertEqual(vm_vars._s32(vm_vars.get_variable(memory, 2, 3)), -17)
+        self.assertEqual(packet[:13], changed[:13])
+        self.assertFalse(command_fields(packet[:1] + b"\x02" + packet[2:]))
+        self.assertFalse(command_fields(packet[:2] + b"\x20" + packet[3:]))
+
+        packet = struct.pack(">BBB", 0x6b, 2, 2) + struct.pack(">hihi", 4, 1, 4, 2)
+        fields = command_fields(packet)
+        self.assertEqual(len({field.name for field in fields}), 2)
+        changed = update_fields(packet, {fields[0].name: 30, fields[1].name: -9})
+        vm_ops.run_vm_op(memory, changed, frame, {})
+        self.assertEqual(vm_vars._s32(vm_vars.get_variable(memory, 2, 4)), -9)
+
+        packet = bytes.fromhex("08 00 00 01 00 02")
+        changed = update_fields(packet, {"Item ID": 5, "Quantity change": -3})
+        hooks = []
+        party_ops.run_op(memory, changed, [], [], hooks)
+        self.assertIn(("GameClass::AddItem", 5, -3), hooks)
+        validate_change(packet, changed)
+        self.assertEqual([f.name for f in command_fields(bytes.fromhex("08 01 00 01 00 02"))],
+                         ["Quantity change"])
+        self.assertFalse(command_fields(bytes.fromhex("08 03 00 01 00 02")))
+        for raw, excluded in (
+            ("07 01 00 00 00 01", "Money change"),
+            ("10 04 01 00 02", "Character ID"),
+            ("11 08 01 00 02", "Value (absolute or change)"),
+        ):
+            self.assertNotIn(excluded, [f.name for f in command_fields(bytes.fromhex(raw))])
+
+        route = bytes.fromhex("68 09 02 00 02 00 10")
+        changed = update_fields(route, {"Actor event ID": 8, "Movement step 2": 0x1d})
+        self.assertEqual(changed, bytes.fromhex("68 08 02 00 02 00 1d"))
+        with self.assertRaises(ValueError):
+            update_fields(bytes.fromhex("68 09 02 04 01 00"), {"Actor event ID": 8})
+        for raw, field, value in (
+            ("07 00 00 00 00 01", "Money change", -10),
+            ("10 00 01 00 02", "Value (absolute or change)", -10),
+            ("13 ff", "Character ID (-1 = whole party)", 2),
+            ("1f 01 ff", "Movement speed", 3),
+            ("22 01 00 00", "Pixel offset", -10),
+        ):
+            original = bytes.fromhex(raw)
+            validate_change(original, update_fields(original, {field: value}))
+
+    def test_expanded_command_edits_save_reopen_and_build(self):
+        packets = [
+            bytes.fromhex("07 00 00 00 00 01"),
+            bytes.fromhex("08 00 00 01 00 02"),
+            struct.pack(">BBBhhhhhi", 3, 9, 0, 2, 3, 0, 0, 0, 1),
+            bytes.fromhex("68 09 02 00 02 00 10"),
+        ]
+        changes = [
+            {"Money change": -50},
+            {"Item ID": 5, "Quantity change": -3},
+            {"Constant value": -17},
+            {"Actor event ID": 8, "Movement step 2": 0x1d},
+        ]
+        source = self.root / "expanded-commands"
+        original = fixture(source, packets=packets)
+        project = Project(source)
+        replacements = [update_fields(packet, fields) for packet, fields in zip(packets, changes)]
+        for i, replacement in enumerate(replacements):
+            project.set_command("0:0:7", 0, i, replacement)
+        path = self.root / "expanded.ffarchitect"
+        project.save(path)
+        restored = Project.load(path)
+        output = self.root / "expanded-build"
+        restored.build(output)
+        parsed = parse_android_event_pack((output / "mpk0_0.dat").read_bytes())
+        self.assertIsNone(parsed["parse_error"])
+        self.assertEqual(parsed["events"][0]["scripts"], replacements)
+        self.assertEqual((source / "mpk0_0.dat").read_bytes(), original)
 
     def test_command_block_identity_across_events_and_empty_packets(self):
         source = self.root / "multi-events"

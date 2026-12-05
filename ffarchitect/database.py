@@ -288,28 +288,41 @@ class DatabaseFieldsDialog(tk.Toplevel):
     def __init__(self, browser, table, ident, name, values, source_hash):
         super().__init__(browser)
         self.browser, self.table, self.ident, self.original = browser, table, ident, values
+        self.project = browser.parent.project
         self.source_hash = source_hash
         self.title(f"Edit {table}: {name} (#{ident})")
         self.transient(browser)
         frame = ttk.Frame(self, padding=12)
         frame.pack(fill="both", expand=True)
         ttk.Label(frame, text="Only listed fields are editable; other bytes are preserved.",
-                  wraplength=450).grid(row=0, column=0, columnspan=2, sticky="w")
+                  wraplength=450).pack(anchor="w")
+        fields_frame = ttk.Frame(frame)
+        fields_frame.pack(fill="both", expand=True, pady=(6, 0))
+        canvas = tk.Canvas(fields_frame, width=450, height=350, highlightthickness=0)
+        scrollbar = ttk.Scrollbar(fields_frame, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+        contents = ttk.Frame(canvas)
+        canvas.create_window((0, 0), window=contents, anchor="nw")
+        contents.bind("<Configure>", lambda _: canvas.configure(scrollregion=canvas.bbox("all")))
         self.values = {}
         for i, field in enumerate(FIELDS[table]):
-            ttk.Label(frame, text=f"{field.label} ({field.minimum}–{field.maximum})").grid(
-                row=i + 1, column=0, sticky="w", padx=(0, 12), pady=2)
+            ttk.Label(contents, text=f"{field.label} ({field.minimum}–{field.maximum})").grid(
+                row=i, column=0, sticky="w", padx=(0, 12), pady=2)
             variable = tk.StringVar(value=str(values[i]))
             self.values[i] = variable
-            ttk.Entry(frame, textvariable=variable, width=16).grid(row=i + 1, column=1, sticky="ew", pady=2)
+            ttk.Entry(contents, textvariable=variable, width=16).grid(row=i, column=1, sticky="ew", pady=2)
         buttons = ttk.Frame(frame)
-        buttons.grid(row=len(self.values) + 1, column=0, columnspan=2, sticky="e", pady=(10, 0))
+        buttons.pack(anchor="e", pady=(10, 0))
         ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="right", padx=4)
         ttk.Button(buttons, text="Apply", command=self.apply).pack(side="right")
         self.protocol("WM_DELETE_WINDOW", self.destroy)
 
     def apply(self):
         try:
+            if self.browser.parent.project is not self.project:
+                raise ValueError("Project changed since this dialog was opened")
             try:
                 new = {i: int(value.get()) for i, value in self.values.items()}
             except ValueError as exc:

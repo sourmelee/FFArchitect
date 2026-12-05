@@ -12,6 +12,7 @@ class Field:
     size: int = 1
     minimum: int = 0
     maximum: int = 255
+    signed: bool = False
 
 
 # Source: FFOracle ffd/{characters,items,jobs,abilities,monsters}/parser.py
@@ -21,6 +22,12 @@ FIELDS = {
         Field("Starting level", 3, minimum=1, maximum=99),
         Field("Strength", 4), Field("Speed", 5), Field("Vitality", 6),
         Field("Intelligence", 7), Field("Mind", 8),
+        Field("Starting job ID", 2, maximum=32),
+        Field("Right-hand item ID", 12, 2, maximum=639),
+        Field("Left-hand item ID", 14, 2, maximum=639),
+        Field("Head item ID", 16, 2, maximum=639),
+        Field("Body item ID", 18, 2, maximum=639),
+        Field("Accessory item ID", 20, 2, maximum=639),
     ),
     "jobs": (
         Field("HP growth (%)", 9), Field("MP growth (%)", 10),
@@ -32,14 +39,26 @@ FIELDS = {
         Field("Price", 1, 4, maximum=2147483647),
         Field("Power / defence", 32), Field("Accuracy / evasion", 33),
         Field("Magic defence", 34), Field("Magic evasion", 35),
+        Field("Item type ID", 0, maximum=25), Field("Use category ID", 5),
+        Field("Use magic ID", 9, 2, maximum=511), Field("Item power", 11),
+        Field("Strength bonus", 36, minimum=-128, maximum=127, signed=True),
+        Field("Speed bonus", 37, minimum=-128, maximum=127, signed=True),
+        Field("Vitality bonus", 38, minimum=-128, maximum=127, signed=True),
+        Field("Intelligence bonus", 39, minimum=-128, maximum=127, signed=True),
+        Field("Mind bonus", 40, minimum=-128, maximum=127, signed=True),
     ),
     "magic": (
         Field("MP cost", 7), Field("Hit", 8), Field("Power", 19),
         Field("Factor", 20),
+        Field("School ID", 0), Field("Effect kind ID", 15),
+        Field("Effect mode ID", 16), Field("Formula ID", 18),
+        Field("Element mask", 31), Field("Status mask", 33, 2, maximum=65535),
     ),
     "abilities": (
         Field("Ability slot cost", 0), Field("Flat stat bonus", 2),
         Field("Stat bonus (%)", 3), Field("Priority", 5),
+        Field("Category ID", 4), Field("Command ID", 6, maximum=49),
+        Field("Rank", 7, 2, minimum=-32768, maximum=32767, signed=True),
     ),
     "commands": (
         Field("Target class ID", 10), Field("Default action ID", 19),
@@ -53,6 +72,11 @@ FIELDS = {
         Field("Gil", 10, 4, maximum=2147483647), Field("AP", 14),
         Field("Drop rate (out of 255)", 46), Field("Common drop weight", 47),
         Field("Rare drop weight", 50), Field("Steal rate", 53),
+        Field("Common drop item ID", 48, 2, maximum=639),
+        Field("Rare drop item ID", 51, 2, maximum=639),
+        Field("Steal item ID", 54, 2, maximum=639),
+        Field("Battle model ID", 56, 2, maximum=65535),
+        Field("Battle model variant", 58),
     ),
 }
 
@@ -126,7 +150,7 @@ def field_value(data, table, ident, field_index):
         raise ValueError("Unsupported database field")
     field = FIELDS[table][field_index]
     offset = body_offset(data, table, ident) + field.offset
-    return int.from_bytes(data[offset:offset + field.size], "big")
+    return int.from_bytes(data[offset:offset + field.size], "big", signed=field.signed)
 
 
 def patch_field(data, table, ident, field_index, value):
@@ -135,4 +159,4 @@ def patch_field(data, table, ident, field_index, value):
     if type(value) is not int or not (field.minimum <= value <= field.maximum or value == original):
         raise ValueError(f"{field.label} must be {field.minimum}–{field.maximum}")
     pos = body_offset(data, table, ident) + field.offset
-    return pos, value.to_bytes(field.size, "big")
+    return pos, value.to_bytes(field.size, "big", signed=field.signed)

@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.7** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.8** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -55,11 +55,14 @@ select 1, hit triggers 2/3, automatic 4, parallel 5 and rectangle triggers
 6–8; new hit triggers require a character event. FFOracle's
 `docs/formats/events.md` **Boot conditions** table supersedes
 its older summary near the top. The event command window groups existing
-packets and edits only message/yes-no IDs, wait and fade frames, direct audio
-IDs, direct switch actions and selected movement steps (`event_commands.py`);
-unsupported packets/operands
-are explicitly read-only. Command and event insertion/deletion/reordering,
-dialogue text, variables and appearance conditions remain unsupported.
+packets and edits selected message/yes-no IDs, wait and fade frames, direct
+audio and switch actions, money, inventory, HP/MP, literal variable values,
+actor movement and route operands (`event_commands.py`); unsupported
+packets/operands are explicitly read-only. Command and event
+insertion/deletion/reordering, dialogue text, variable definitions and
+appearance conditions remain unsupported. Operand layouts follow FFOracle
+`ffd/field/vm_ops.py`, `party_ops.py` and FFSeraph `field_runtime.cpp`
+(HIGH for byte layout; runtime results depend on game state).
 FFSeraph `field_event_reference.h` establishes direction 0 up, 1 down for
 movement steps; the older overview in FFOracle events.md reverses those
 labels. Undo/redo is limited to the last 100
@@ -86,7 +89,7 @@ story behavior and are not rewritten in scripts.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -v`: 49 synthetic model/GUI tests
+- `python -m unittest discover -s tests -v`: 52 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - The retail extract's 21 character records all produced a front-facing field
   preview; job 2 produced selected-character battle idle frames for members

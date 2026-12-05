@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.7**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.8**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 ## Prototype scope
 
@@ -24,8 +24,8 @@ Version **0.1.7**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 This is not yet a full RPG Maker-style editor. Only the command operands and
 database fields described below are editable. Creating, deleting or reordering
-events or commands, editing dialogue text, appearance conditions, variables,
-other database fields, map size, collision attributes, Android OBB packing
+events or commands, editing dialogue text, appearance conditions, variable
+definitions, other database fields, map size, collision attributes, Android OBB packing
 and standalone original games are not supported. Rendering is
 an approximate static preview; animations, event sprites, terrain, collision,
 camera and special effects are not simulated. Some maps may be unsupported.
@@ -78,8 +78,11 @@ python architect.py
    category. Select a block to see its description, raw bytes and adjustable
    operands. Currently supported edits are message and yes/no message IDs
    (not text), selected movement steps, direct switch actions (not their bank
-   or flag ID), wait and fade durations, and direct music, sound and jingle
-   IDs. Other operations and unsupported layouts are read-only.
+   or flag ID), wait and fade durations, direct music, sound and jingle IDs,
+   direct money, inventory and HP/MP operands, selected constant and bulk
+   variable values, and actor movement speeds and pixel offsets. Supported
+   movement routes also offer direct actor IDs and additional walk/turn actions.
+   Indirect operands and other unsupported layouts remain read-only.
    Command count, order, packet lengths and unlisted bytes are preserved;
    even supported changes can alter or break story progression.
    Undo/Redo operates per pencil tile, entire fill or rectangle, event move,
@@ -107,9 +110,10 @@ Magic, ability and command graphics are not mapped. Missing or unsupported
 graphics are reported in the preview.
 
 Choose **Edit supported fields...** to adjust the listed numeric fields.
-These include character starting level and stats, job growth and slots, item
-price and combat stats, magic cost and power, selected ability and command
-values, and monster level, rewards and drop rates. Other fields, text, record
+These include character starting job, level, stats and equipment; job growth
+and slots; item prices, combat stats and bonuses; selected magic, ability and
+command values; and monster rewards, drops and model IDs. Scroll the form to
+see all available fields. Other fields, text, record
 counts and unknown data are not edited. Changes are staged in the project
 and applied only to a new build folder; they can affect game balance or
 behavior and have not been tested on Android devices.

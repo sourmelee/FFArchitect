@@ -19,7 +19,10 @@ class Field:
 
 
 WALK = ((0, "Walk up"), (1, "Walk down"), (2, "Walk left"), (3, "Walk right"),
-        (8, "Walk toward player"), (9, "Walk away from player"), (10, "Walk ahead"))
+        (8, "Walk toward player"), (9, "Walk away from player"), (10, "Walk ahead"),
+        (0x10, "Face up"), (0x11, "Face down"),
+        (0x12, "Face left"), (0x13, "Face right"), (0x14, "Turn left"),
+        (0x15, "Turn right"), (0x1c, "Face player"), (0x1d, "Face away from player"))
 SWITCH = ((0, "Clear / off"), (1, "Set / on"), (2, "Toggle"))
 
 CATEGORIES = {
@@ -54,6 +57,35 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
         return (Field("Music fade duration (frames)", 3, 2, 0, 32767, signed=True),)
     if op in (0x35, 0x36, 0x75) and len(packet) == 4 and packet[1] == 0:
         return (Field("Audio ID", 2, 2, 0, 99 if op == 0x35 else 32767, signed=True),)
+    if op == 0x07 and len(packet) == 6 and packet[1] == 0:
+        return (Field("Money change", 2, 4, -2147483648, 2147483647, signed=True),)
+    if op == 0x08 and len(packet) == 6:
+        fields = []
+        if not packet[1] & 1:
+            fields.append(Field("Item ID", 2, 2, 0, 639, signed=True))
+        if not packet[1] & 2:
+            fields.append(Field("Quantity change", 4, 2, -32768, 32767, signed=True))
+        return tuple(fields)
+    if op in (0x10, 0x11) and len(packet) == 5:
+        fields = []
+        if not packet[1] & 5:
+            fields.append(Field("Character ID", 2, 1, 0, 23))
+        if not packet[1] & 8:
+            fields.append(Field("Value (absolute or change)", 3, 2, -32768, 32767, signed=True))
+        return tuple(fields)
+    if op == 0x13 and len(packet) == 2:
+        return (Field("Character ID (-1 = whole party)", 1, 1, -1, 23, signed=True),)
+    if op == 0x03 and len(packet) == 17 and packet[1] in (9, 10) and not packet[2] & 0x20:
+        return (Field("Constant value", 13, 4, -2147483648, 2147483647, signed=True),)
+    if op == 0x6b and len(packet) >= 3 and packet[1] <= 5 and len(packet) == 3 + packet[2] * 6:
+        return tuple(Field(f"Variable {int.from_bytes(packet[3 + i * 6:5 + i * 6], 'big', signed=True)} (entry {i + 1}) value",
+                           5 + i * 6, 4, -2147483648, 2147483647, signed=True)
+                     for i in range(packet[2]))
+    if op == 0x1f and len(packet) == 3:
+        speed = tuple((n, f"Speed {n}") for n in range(8)) + ((255, "Reset"),)
+        return (Field("Movement speed", 2, 1, 0, 255, speed),)
+    if op in (0x22, 0x23) and len(packet) == 4:
+        return (Field("Pixel offset", 2, 2, -32768, 32767, signed=True),)
     if (op == 0x04 and len(packet) == 8 and packet[1] & 7 == 0
             and 0 <= int.from_bytes(packet[2:4], "big", signed=True) <= 5
             and int.from_bytes(packet[4:6], "big", signed=True) >= 0
@@ -61,8 +93,10 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
         return (Field("Switch action (bank and flag preserved)", 6, 2, 0, 2, SWITCH, True),)
     if op == 0x68 and len(packet) >= 5 and 0 < packet[4] <= 32 and len(packet) == 5 + packet[4]:
         supported = {value for value, _ in WALK}
-        return tuple(Field(f"Movement step {i + 1}", 5 + i, 1, 0, 10, WALK)
-                     for i in range(packet[4]) if packet[5 + i] in supported)
+        fields = [] if packet[3] & 4 else [Field("Actor event ID", 1, 1, 0, 255)]
+        fields.extend(Field(f"Movement step {i + 1}", 5 + i, 1, 0, 0x1d, WALK)
+                      for i in range(packet[4]) if packet[5 + i] in supported)
+        return tuple(fields)
     return ()
 
 

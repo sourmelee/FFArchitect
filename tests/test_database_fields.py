@@ -8,6 +8,9 @@ from unittest.mock import patch
 
 from test_project import fixture
 from ffd.services.tables import Row
+from ffd.items.parser import decode_item_body
+from ffd.abilities.parser import decode_magic_body
+from ffd.monsters.parser import decode_monster_body
 from ffarchitect.database import DatabaseFieldsDialog
 from ffarchitect.database_edits import DatabaseEdits
 from ffarchitect.database_fields import FIELDS, TABLES, body_offset, field_value, patch_field
@@ -67,6 +70,29 @@ class DatabaseFieldTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             body_offset(raw[:-20], "monsters", 1)
 
+    def test_expanded_fields_match_fforacle_decoders(self):
+        boot = boot_fixture()
+        for table, label, value, decoder, key in (
+            ("items", "Strength bonus", -12, decode_item_body, "str_bonus"),
+            ("items", "Use magic ID", 42, decode_item_body, "use_magic"),
+            ("magic", "Status mask", 0x1234, decode_magic_body, "status_mask"),
+            ("monsters", "Rare drop item ID", 42, decode_monster_body, "drop_rare_item"),
+        ):
+            index = next(i for i, field in enumerate(FIELDS[table]) if field.label == label)
+            pos, encoded = patch_field(boot, table, 1, index, value)
+            changed = bytearray(boot)
+            changed[pos:pos + len(encoded)] = encoded
+            start = body_offset(changed, table, 1)
+            body = bytes(changed[start:start + TABLES[table][1]])
+            self.assertEqual(decoder(body)[key], value)
+            self.assertEqual(field_value(changed, table, 1, index), value)
+            self.assertEqual(changed[:pos], boot[:pos])
+            self.assertEqual(changed[pos + len(encoded):], boot[pos + len(encoded):])
+        index = next(i for i, field in enumerate(FIELDS["items"]) if field.label == "Strength bonus")
+        for value in (-129, 128):
+            with self.assertRaises(ValueError):
+                patch_field(boot, "items", 1, index, value)
+
     def test_batch_is_atomic_and_source_bound(self):
         class Project(DatabaseEdits):
             pass
@@ -116,6 +142,8 @@ class DatabaseFieldTests(unittest.TestCase):
             old = project.database_values("items", 1)
             values = dict(old)
             values[0] = 123456
+            bonus = next(i for i, field in enumerate(FIELDS["items"]) if field.label == "Strength bonus")
+            values[bonus] = -12
             project.set_database_values("items", 1, values)
             path = root / "project.ffarchitect"
             project.save(path)
@@ -127,7 +155,11 @@ class DatabaseFieldTests(unittest.TestCase):
             pos, encoded = patch_field(raw, "items", 1, 0, 123456)
             self.assertEqual(result[:pos], raw[:pos])
             self.assertEqual(result[pos:pos + len(encoded)], encoded)
-            self.assertEqual(result[pos + len(encoded):], raw[pos + len(encoded):])
+            bonus_pos, bonus_bytes = patch_field(raw, "items", 1, bonus, -12)
+            expected = bytearray(raw)
+            expected[pos:pos + len(encoded)] = encoded
+            expected[bonus_pos:bonus_pos + len(bonus_bytes)] = bonus_bytes
+            self.assertEqual(result, expected)
             self.assertEqual((source / "boot_data.dat").read_bytes(), raw)
             (source / "boot_data.dat").write_bytes(raw + b"x")
             with self.assertRaisesRegex(ValueError, "Source database changed"):
@@ -167,6 +199,15 @@ class DatabaseFieldTests(unittest.TestCase):
                     self.assertEqual(app.project.database_values("items", 1)[0], 0)
                     app.redo()
                     self.assertEqual(app.project.database_values("items", 1)[0], 123)
+                    browser.edit_fields("items")
+                    dialog = next(w for w in browser.winfo_children() if isinstance(w, DatabaseFieldsDialog))
+                    dialog.values[0].set("50")
+                    app.project = Project(source)
+                    with patch("ffarchitect.database.messagebox.showerror") as error:
+                        dialog.apply()
+                    error.assert_called_once()
+                    self.assertIn("Project changed", error.call_args.args[1])
+                    self.assertEqual(app.project.database_values("items", 1)[0], 0)
             finally:
                 app.update_idletasks()
                 app.destroy()

@@ -493,7 +493,7 @@ class DatabaseFieldTests(unittest.TestCase):
                     dialog = next(w for w in browser.winfo_children() if isinstance(w, DatabaseFieldsDialog))
                     index = next(i for i, f in enumerate(FIELDS["jobs"]) if f.label.startswith("Innate ability 1"))
                     self.assertEqual(dialog.values[index].get(), "0: None")
-                    dialog.values[index].set("5: Ability")
+                    dialog.values[index].set("Ability [5]")
                     dialog.apply()
                     self.assertEqual(app.project.database_values("jobs", 1)[index], 5)
                     app.undo()

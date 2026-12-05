@@ -4,6 +4,12 @@ Snapshot: 2026-12-05. Version: **0.1.57** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+CI hardening: correct an obsolete ability selector label in a GUI test and
+run discovery through a noninteractive runner that rejects unexpected modal
+dialogs, records Tk callback errors, and emits a traceback on a timeout.
+The earlier long-running jobs were observed still in the test step; their
+logs were unavailable, so the exact hang location was not confirmed.
+
 v0.1.57 adds a static tile minimap with click/drag viewport navigation and
 layer visibility/solo controls. View changes are session-only and leave
 game data and authorization unchanged. All tile-paint entry points reject

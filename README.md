@@ -108,6 +108,19 @@ available named references, descriptions or raw hex. Jumping uses existing
 source/packet checks and draft confirmation. Search does not edit packets
 or interpret unsupported bytes as known operands.
 
+## Event command operand clipboard
+
+In an event command window, select an existing supported command and use
+**Copy operands**. Select a compatible existing command and use
+**Paste operands**, review the draft, then choose **Apply command edit**.
+Copy requires an applied command, not an unsaved draft. Pasting never
+inserts, deletes or relocates packets; opcode, operand schema, length and
+protected bytes must match. The clipboard is session-local and restricted
+to its original project and map; explicit branches and calls stay within
+the original event. IDs are not remapped. Existing source checks, warnings,
+write authorization and undo/redo remain active. Switching projects clears
+the clipboard.
+
 ## Graphical transfer destination picker
 
 In an existing direct Transfer to map command, use **Choose transfer

@@ -10,6 +10,7 @@ This is a priority guide, not a release schedule or percentage-complete estimate
 | --- | --- | --- |
 | Maps | Existing-cell pencil, rectangle, fill, stamps, navigation, layer views | No production map creation/resizing |
 | Tiles | Native loop/ping-pong preview, chip inspector, passage and terrain overlays | Read-only metadata; approximate clock |
+| Structures | Multilayer visible-plane clipboard and atomic stamp | Session-only; original map snapshot |
 | Events | Existing positions, triggers, selected properties and operands; branch graph | No insertion, deletion or reordering |
 | Command clipboard | Fixed-layout copy and draft paste | Same map; branch/call context restricted |
 | Command templates | Named persistent timing/effect presets with editable draft | Wait, screen fade/flash, music fade only |
@@ -21,7 +22,7 @@ This is a priority guide, not a release schedule or percentage-complete estimate
 ## Near-term
 
 1. Extend editor-only command templates with explicit context-bound references and parameter substitution; retain fixed-layout validation.
-2. Extend the single-layer brush library (including import/export) toward multilayer brushes and versioned fingerprints.
+2. Extend the session-only multilayer clipboard toward persistent structures, versioned fingerprints and evidence-backed cross-map layer mapping.
 3. GUI polish: remaining Windows Tk theme warnings, keyboard workflows and workspace layout preferences.
 4. Performance: benchmark large retail maps, dense animated water, indoor candles and repeated brush stamping; use measurements before optimizing.
 5. Verify representative retail gate placement and native animation behavior with user-owned assets.

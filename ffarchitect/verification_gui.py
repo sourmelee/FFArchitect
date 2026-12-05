@@ -8,7 +8,8 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from .verification_runner import TileRunConfig, run_tile_scenario
+from .verification_runner import TileRunConfig, run_tile_scenario, check_tile_environment
+from .verification_profile import load_profile, save_profile, SUFFIX
 
 
 FIELDS = (
@@ -71,12 +72,20 @@ class VerificationDialog(tk.Toplevel):
         buttons.grid(row=row, column=0, columnspan=3, sticky="ew", pady=8)
         self.start_button = ttk.Button(buttons, text="Run tile regression", command=self.start)
         self.start_button.pack(side="left")
+        self.check_button = ttk.Button(buttons, text="Check setup", command=lambda: self.start(check_only=True))
+        self.check_button.pack(side="left", padx=6)
+        self.controls.append(self.check_button)
         self.cancel_button = ttk.Button(buttons, text="Stop after current phase", command=self.cancel,
                                         state="disabled")
         self.cancel_button.pack(side="left", padx=6)
         self.copy_button = ttk.Button(buttons, text="Copy shareable summary", command=self.copy_summary,
                                       state="disabled")
         self.copy_button.pack(side="left")
+        self.load_button = ttk.Button(buttons, text="Load profile", command=self.load_profile)
+        self.load_button.pack(side="left", padx=(6, 0))
+        self.save_button = ttk.Button(buttons, text="Save new profile", command=self.save_profile)
+        self.save_button.pack(side="left", padx=(6, 0))
+        self.controls.extend((self.load_button, self.save_button))
         self.status = tk.StringVar(value="Ready. Select prepared test saves, not personal live saves.")
         ttk.Label(frame, textvariable=self.status, wraplength=720).grid(
             row=row + 1, column=0, columnspan=3, sticky="w", pady=(0, 6))
@@ -120,19 +129,48 @@ class VerificationDialog(tk.Toplevel):
         self.output.insert("1.0", value)
         self.output.configure(state="disabled")
 
-    def start(self):
+    def config(self):
+        values = {name: var.get().strip() for name, var in self.inputs.items()}
+        if not all(values.values()):
+            raise ValueError("All input and output paths must be selected.")
+        return TileRunConfig(**{name: Path(value) for name, value in values.items()},
+                             timeout=float(self.timeout.get()))
+
+    def load_profile(self):
+        path = filedialog.askopenfilename(parent=self, title="Load private verification profile",
+                                          filetypes=[("Verification profiles", "*" + SUFFIX)])
+        if not path:
+            return
+        try:
+            config = load_profile(Path(path))
+            for name, var in self.inputs.items():
+                var.set(str(getattr(config, name)))
+            self.timeout.set(str(config.timeout))
+            self.status.set("Profile loaded. Review the paths and check setup before running.")
+        except (ValueError, OSError) as exc:
+            messagebox.showerror("Verification profile", str(exc), parent=self)
+
+    def save_profile(self):
+        try:
+            config = self.config()
+            path = filedialog.asksaveasfilename(parent=self, title="Save a NEW private verification profile",
+                                                defaultextension=SUFFIX,
+                                                filetypes=[("Verification profiles", "*" + SUFFIX)])
+            if path:
+                save_profile(Path(path), config)
+                self.status.set("Private profile saved. Do not share or commit it; it contains local paths.")
+        except (ValueError, OSError) as exc:
+            messagebox.showerror("Verification profile", str(exc), parent=self)
+
+    def start(self, check_only=False):
         if self.busy:
             return
         try:
-            values = {name: var.get().strip() for name, var in self.inputs.items()}
-            if not all(values.values()):
-                raise ValueError("All input and output paths must be selected.")
-            config = TileRunConfig(**{name: Path(value) for name, value in values.items()},
-                                   timeout=float(self.timeout.get()))
+            config = self.config()
         except ValueError as exc:
             messagebox.showerror("Verification", str(exc), parent=self)
             return
-        if not messagebox.askyesno(
+        if not check_only and not messagebox.askyesno(
                 "Run isolated verification?",
                 "Close the source game first. Use the prepared test-save pair, not a live personal save. "
                 "This runs three bounded FFDeus processes and creates two full private OBB copies. "
@@ -144,18 +182,21 @@ class VerificationDialog(tk.Toplevel):
         for control in self.controls:
             control.configure(state="disabled")
         self.start_button.configure(state="disabled")
-        self.cancel_button.configure(state="normal")
+        self.cancel_button.configure(state="disabled" if check_only else "normal")
         self.copy_button.configure(state="disabled")
         self.set_output("")
-        self.status.set("Preparing isolated scenario…")
+        self.status.set("Checking prerequisites…" if check_only else "Preparing isolated scenario…")
         try:
             messages, cancel = self.events, self.cancel_event
 
             def work():
                 try:
-                    result = run_tile_scenario(config, progress=lambda s: messages.put(("phase", s)),
-                                               cancelled=cancel.is_set)
-                    messages.put(("result", result))
+                    if check_only:
+                        messages.put(("preflight", check_tile_environment(config)))
+                    else:
+                        result = run_tile_scenario(config, progress=lambda s: messages.put(("phase", s)),
+                                                   cancelled=cancel.is_set)
+                        messages.put(("result", result))
                 except Exception as exc:
                     messages.put(("error", f"{type(exc).__name__}: {exc}"))
 
@@ -176,6 +217,11 @@ class VerificationDialog(tk.Toplevel):
             if kind == "phase":
                 self.status.set(("Stop requested after phase: " if self.cancel_event.is_set() else "Running: ")
                                 + value.replace("_", " "))
+            elif kind == "preflight":
+                self.finish()
+                self.status.set("Setup " + value["status"] + " — prerequisites only, no game run")
+                self.set_output(json.dumps(value, indent=2))
+                return
             elif kind == "result":
                 self.summary = value.summary
                 self.finish()

@@ -1,8 +1,14 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.51** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.52** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
+
+v0.1.52 adds setup checks and reusable private path profiles. These checks
+are prerequisites only; the correct prepared save state, usable runtime and
+actual checkpoint outcomes still require the local three-run experiment.
+The profile contains absolute paths; keep it private and outside checkouts.
+The preceding v0.1.51 Windows/Linux CI passed 160 tests on both platforms.
 
 The integrated Tk verification window now orchestrates the exact documented
 three-run FFDeus tile regression using the recovered provenance and checkpoint

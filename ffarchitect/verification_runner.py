@@ -3,16 +3,19 @@ from __future__ import annotations
 
 import json
 import math
+import re
+import shutil
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
 from . import __version__
-from .ffdeus import run_probe
+from .android_versions import assess_android
+from .ffdeus import run_probe, _revision, _sha256, _resource_hashes
 from .obb_build import build_obb
 from .project import Project
-from .tile_scenario import verify_replay_set
+from .tile_scenario import verify_replay_set, ORIGINAL_LIBRARY_SHA256, ORIGINAL_OBB_SHA256
 
 SCENARIO_ID = "ffdeus-tile-0-0-1"
 MAP_KEY = "0:0:1"
@@ -78,6 +81,68 @@ def _preflight(config: TileRunConfig) -> dict[str, Path]:
     return paths
 
 
+def check_tile_environment(config: TileRunConfig) -> dict:
+    """Check prerequisites, not gameplay. No builds or original-engine launches."""
+    checks = []
+
+    def add(name, passed, detail):
+        checks.append({"check": name, "status": "pass" if passed else "blocked", "detail": detail})
+
+    try:
+        paths = _preflight(config)
+    except (OSError, ValueError) as exc:
+        # Keep absolute paths and raw errors in local UI only.
+        add("paths", False, str(exc))
+        return {"format": "ffarchitect.verification-preflight/1", "status": "blocked", "checks": checks}
+    add("paths", True, "Required paths and prepared save files exist")
+
+    def verify(name, predicate, good, bad):
+        try:
+            passed = bool(predicate())
+            add(name, passed, good if passed else bad
+        except (OSError, ValueError, KeyError) as exc:
+            add(name, False, f"{bad}: {exc}")
+
+    verify("original_library", lambda: _sha256(paths["library"]) == ORIGINAL_LIBRARY_SHA256,
+           "Matches reviewed Android ARM64 library", "Library fingerprint does not match")
+    verify("original_obb", lambda: _sha256(paths["original_obb"]) == ORIGINAL_OBB_SHA256,
+           "Matches reviewed original OBB", "Original OBB fingerprint does not match")
+    verify("source", lambda: "fixed_map_tiles" in assess_android(paths["source"]).operations,
+           "Source is authorized for tile editing", "Source is not authorized for tile editing")
+
+    def clean_checkout():
+        revision = _revision(paths["checkout"])
+        return (revision.get("dirty") is False
+                and isinstance(revision.get("revision"), str)
+                and re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", revision["revision"]) is not None)
+
+    verify("ffdeus_revision", clean_checkout, "FFDeus checkout has a clean identified revision",
+           "FFDeus checkout must have a clean identified revision")
+
+    def resources_present():
+        hashes = _resource_hashes(paths["resources"])
+        return {"moogle.png", "r_chocobo.png", "person.anmb2"}.issubset(hashes)
+
+    verify("resources", resources_present, "Required raw resources exist",
+           "Required raw resources are missing or unsafe")
+
+    def same_replay():
+        reference = paths["checkout"] / "tests" / "fixtures" / "load_first_slot_controls.json"
+        return (json.loads(reference.read_text(encoding="utf-8-sig"))
+                == json.loads(paths["control_script"].read_text(encoding="utf-8-sig")))
+
+    verify("control_replay", same_replay, "Replay matches the clean checkout's first-slot fixture",
+           "Select the documented first-slot replay fixture (or an equivalent JSON copy)")
+    # Conservative lower bound, not a guarantee: temporary extracted copies can need more space.
+    verify("disk_space", lambda: shutil.disk_usage(paths["output_parent"]).free
+           >= 3 * paths["original_obb"].stat().st_size,
+           "At least three original OBB sizes free; temporary assets may require more",
+           "Insufficient free space for the two output OBBs and temporary files")
+    status = "pass" if all(c["status"] == "pass" for c in checks) else "blocked"
+    return {"format": "ffarchitect.verification-preflight/1", "status": status, "checks": checks,
+            "scope": "Prerequisites only; the prepared save's gameplay state and runtime dependencies still require execution."}
+
+
 def _checkpoint_summary(result: dict, frame: int) -> dict:
     # Explicit allowlist: no local paths, screenshots, save contents, logs or arbitrary metadata.
     return {
@@ -121,7 +186,7 @@ def run_tile_scenario(config: TileRunConfig, *,
         "other_backends": {"ffseraph": "not_run", "retail_android": "not_run", "fflmod_android": "not_run"},
         "scope": "One bounded original-engine tile replay; not retail-device or FFSeraph compatibility.",
     }
-    step = "prepare_project"
+    step = "preflight"
     local_error = None
 
     def begin(name: str) -> None:
@@ -133,6 +198,11 @@ def run_tile_scenario(config: TileRunConfig, *,
             progress(name)
 
     try:
+        begin("preflight")
+        preflight = check_tile_environment(config)
+        if preflight["status"] != "pass":
+            failed = [c["check"] for c in preflight["checks"] if c["status"] != "pass"]
+            raise ValueError("Environment preflight blocked: " + ", ".join(failed))
         begin("prepare_project")
         project = Project(paths["source"])
         if project.map(MAP_KEY).tile(LAYER, X, Y) != BEFORE:

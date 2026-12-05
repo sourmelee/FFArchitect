@@ -13,7 +13,15 @@ extracted source and original OBB, FFDeus checkout/interpreter/library/resources
 native graphics and input bridges, the documented first-slot control script,
 prepared test-save directory, and a private existing output parent outside
 the input directories and repository checkouts. The game must be closed
-before copying the prepared saves. The checkout picker can suggest existing
+before copying the prepared saves. **Check setup** verifies the reviewed
+library and archive fingerprints, source authorization, clean FFDeus revision,
+required raw resources, documented replay fixture and a conservative disk-space
+minimum. It does not execute the game or prove the prepared save's state.
+The same checks run before every scenario. **Save new profile** stores paths
+and timeout in an explicitly chosen new private JSON file; **Load profile**
+restores selections without launching anything. Profiles contain local paths;
+never share them or commit them. Existing files are not overwritten.
+The checkout picker can suggest existing
 documented paths but does not choose personal saves.
 
 The runner creates a new isolated project containing only the reviewed tile

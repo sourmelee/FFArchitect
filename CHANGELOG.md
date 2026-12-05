@@ -4,6 +4,14 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.52] - 2026-12-05
+
+### Added
+
+- Add a GUI preflight for source and original-engine fingerprints, runtime checkout identity, resources, documented replay and minimum disk space; block incompatible runs before building.
+- Save and load explicitly selected private verification profiles without overwriting existing files.
+- Add synthetic tests for preflight failure, configuration validation and profile round-trips.
+
 ## [0.1.51] - 2026-12-05
 
 ### Added

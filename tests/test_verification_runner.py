@@ -24,6 +24,12 @@ class TileRunnerTests(unittest.TestCase):
             values[name] = root / name
             values[name].write_bytes(b"synthetic")
         self.config = TileRunConfig(**values)
+        # Orchestration tests exercise the pipeline independently of original assets.
+        preflight = patch("ffarchitect.verification_runner.check_tile_environment",
+                          return_value={"status": "pass"})
+        self.preflight = preflight
+        preflight.start()
+        self.addCleanup(preflight.stop)
 
     @staticmethod
     def build(**kwargs):
@@ -75,6 +81,17 @@ class TileRunnerTests(unittest.TestCase):
         self.assertEqual(error.summary["evidence"], [])
         self.assertNotIn("private/path", (error.directory / "verification-summary.json").read_text())
         self.assertIn("private/path", (error.directory / "runner-error.txt").read_text())
+
+    def test_preflight_block_stops_before_project_and_build(self):
+        with patch("ffarchitect.verification_runner.check_tile_environment",
+                   return_value={"status": "blocked", "checks": [{"check": "original_obb", "status": "blocked"}]}), \
+                patch("ffarchitect.verification_runner.Project") as project, \
+                patch("ffarchitect.verification_runner.build_obb") as build:
+            result = run_tile_scenario(self.config)
+        project.assert_not_called()
+        build.assert_not_called()
+        self.assertEqual(result.summary["status"], "blocked")
+        self.assertEqual(result.summary["stopped_at"], "preflight")
 
     def test_wrong_tile_stops_before_build_and_probe(self):
         with patch("ffarchitect.verification_runner.Project") as project, \

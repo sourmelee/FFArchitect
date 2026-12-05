@@ -2952,10 +2952,14 @@ class EditorTests(unittest.TestCase):
     def test_event_sprite_overlay_and_selection_preview(self):
         app = self.app
         image = Image.new("RGBA", (16, 24), "red")
+        image.info["ffarchitect_frame_origin"] = (-8, -24)
         with patch.object(app.graphics, "event", return_value=(image, "Representative frame: synthetic")):
             app.tabs.select(app.event_tab)
             app.draw_event_markers()
             self.assertEqual(len(app.canvas.find_withtag("event-sprite")), 1)
+            item = app.canvas.find_withtag("event-sprite")[0]
+            self.assertEqual(app.canvas.itemcget(item, "anchor"), "nw")
+            self.assertEqual(app.canvas.coords(item), [4.0, 4.0])
             self.assertIn("1/1", app.event_sprite_note.get())
             app.event_list.selection_set(0)
             app.show_event()

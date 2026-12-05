@@ -1,8 +1,18 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.55** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.56** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
+
+v0.1.56 addresses the reported sideways placement of large gate sprites:
+the representative frame compositor now retains its signed native top-left
+part offset, and the canvas uses a northwest anchor at the actor spawn
+origin plus that offset. This follows FFOracle's DrawChara model and
+FFSeraph's field renderer; no original game assets were available for the
+reported gate, so local visual confirmation remains required. Added
+synthetic asymmetric multi-part frame geometry coverage at all three zooms.
+Map Back/Forward navigation is session-local and uses the existing draft
+guard. No game data or runtime authorization changes.
 
 v0.1.55 implements the first project-local annotation layer with format 11
 metadata (format 10 retained for unannotated projects). It supports names,

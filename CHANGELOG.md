@@ -4,6 +4,16 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.56] - 2026-12-05
+
+### Fixed
+
+- Preserve signed native frame origins when drawing cropped representative event sprites, rather than recentering them at the actor's feet. Add asymmetric multi-part gate geometry regressions at each zoom.
+
+### Added
+
+- Per-session map Back/Forward navigation independent of search and favorites filters, preserving existing draft confirmation.
+
 ## [0.1.55] - 2026-12-05
 
 ### Added

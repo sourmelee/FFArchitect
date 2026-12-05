@@ -20,7 +20,7 @@ from .android_versions import compare_android_sources
 from .database import DatabaseBrowser, bind_form_scroll, choice_value, named_choices
 from .event_commands import CATEGORIES, COMPARISONS, category, command_fields, description, name, update_fields
 from .event_references import event_call, incoming_local_branches, local_branch_references
-from .graphics import Graphics, fit_image
+from .graphics import Graphics, fit_image, event_frame_geometry
 from .messages import message_slots
 from .pickers import choose_label, choose_into, choose_bank, message_choices
 from .annotations import entry as annotation_entry, display as annotation_name, label as annotation_label, command_number_choices, bank_number_choices
@@ -953,6 +953,8 @@ class App(tk.Tk):
         self.saved_message_edits = {}
         self.saved_annotations = {}
         self.favorites_only = tk.BooleanVar(value=False)
+        self.map_back = []
+        self.map_forward = []
         self.theme_choice = tk.StringVar(value="Light")
         self.event_x = tk.StringVar()
         self.event_y = tk.StringVar()
@@ -1052,6 +1054,13 @@ class App(tk.Tk):
         ttk.Button(map_tools, text="★", width=3, command=self.toggle_map_favorite).pack(side="left")
         ttk.Checkbutton(left, text="Favorites only", variable=self.favorites_only,
                         command=self.fill_maps).pack(anchor="w")
+        map_nav = ttk.Frame(left)
+        map_nav.pack(fill="x")
+        self.back_button = ttk.Button(map_nav, text="← Back", command=lambda: self.navigate_history(True))
+        self.back_button.pack(side="left", padx=2)
+        self.forward_button = ttk.Button(map_nav, text="Forward →", command=lambda: self.navigate_history(False))
+        self.forward_button.pack(side="left", padx=2)
+        self.update_map_history()
         map_frame = ttk.Frame(left)
         map_frame.pack(fill="both", expand=True)
         self.maps = tk.Listbox(map_frame, exportselection=False)
@@ -1281,6 +1290,9 @@ class App(tk.Tk):
                 window.destroy()
         self.message_windows.clear()
         self.project, self.path, self.current = project, path, None
+        self.map_back.clear()
+        self.map_forward.clear()
+        self.update_map_history()
         self.compatibility_status.set(
             ("Matched Android core — fixed-field editing"
              + ("" if "fixed_character_fields" in project.android.operations else "; character data read-only"))
@@ -1425,7 +1437,33 @@ class App(tk.Tk):
             self.refresh_annotations()
             self.status.set("Updated editor-only name / notes")
 
-    def select_map(self, _event=None, discard_confirmed=False):
+    def update_map_history(self):
+        self.back_button.configure(state="normal" if self.map_back else "disabled")
+        self.forward_button.configure(state="normal" if self.map_forward else "disabled")
+
+    def navigate_history(self, backwards):
+        stack, other = (self.map_back, self.map_forward) if backwards else (self.map_forward, self.map_back)
+        if not stack or not self.project:
+            return
+        target = stack[-1]
+        previous = self.current.ref.key if self.current else None
+        # History is independent of the current list filter.
+        self.filter.set("")
+        self.favorites_only.set(False)
+        self.fill_maps()
+        if target not in self.map_keys:
+            return
+        self.maps.selection_clear(0, "end")
+        self.maps.selection_set(self.map_keys.index(target))
+        self.maps.see(self.map_keys.index(target))
+        self.select_map(record_history=False)
+        if self.current and self.current.ref.key == target:
+            stack.pop()
+            if previous and previous != target:
+                other.append(previous)
+            self.update_map_history()
+
+    def select_map(self, _event=None, discard_confirmed=False, record_history=True):
         selection = self.maps.curselection()
         if not selection:
             return
@@ -1437,6 +1475,7 @@ class App(tk.Tk):
                 if self.current and self.current.ref.key in self.map_keys:
                     self.maps.selection_set(self.map_keys.index(self.current.ref.key))
                 return
+        previous_key = self.current.ref.key if self.current else None
         self.cancel_rectangle()
         try:
             m = self.project.map(self.map_keys[selection[0]])
@@ -1455,6 +1494,11 @@ class App(tk.Tk):
             self.load_events()
             name = annotation_name(self.project, "map:" + m.ref.key, self.map_names.get(m.ref.key, "Unnamed map"))
             self.status.set(f"{name} [{m.ref.key}] - {m.info['w']} x {m.info['h']} tiles")
+            if record_history and previous_key and previous_key != m.ref.key:
+                self.map_back.append(previous_key)
+                self.map_back = self.map_back[-100:]
+                self.map_forward.clear()
+            self.update_map_history()
         except (OSError, ValueError, KeyError, IndexError) as exc:
             self.current = None
             self.events = []
@@ -1797,15 +1841,11 @@ class App(tk.Tk):
                     image, description = self.graphics.event(event)
                     if not description.startswith("Representative frame:"):
                         continue
-                    scale = self.tile_px / 32
-                    size = (max(1, round(image.width * scale)), max(1, round(image.height * scale)))
+                    (x, y), size = event_frame_geometry(image, event["header"], self.tile_px)
                     image = image.resize(size, Image.Resampling.NEAREST)
                     photo = ImageTk.PhotoImage(image)
                     self.event_photos.append(photo)
-                    h = event["header"]
-                    x = (h[2] + h[0x39] + 0.5) * self.tile_px
-                    y = (h[3] + h[0x3a] + 1) * self.tile_px
-                    self.canvas.create_image(x, y, image=photo, anchor="s", tags="event-sprite")
+                    self.canvas.create_image(x, y, image=photo, anchor="nw", tags="event-sprite")
                 except (OSError, ValueError, KeyError, IndexError):
                     continue
             self.event_sprite_note.set(

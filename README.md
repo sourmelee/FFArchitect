@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.55**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.56**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Source safety gate:** Existing fixed-field edits and copied builds are enabled
 only when 103 core assets match the OBB documented by FFDeus for the reviewed
@@ -15,6 +15,17 @@ Character database edits additionally require the independently matched
 Details: [compatibility evidence](docs/compatibility.md).
 The editing instructions below apply to this exact matched core profile;
 other sources are inspection-only.
+
+## Event graphics and map navigation
+
+Representative event sprites now retain their decoded animation-part origin.
+The map overlay positions the cropped frame at the actor's initial spawn
+anchor plus that origin, not at an invented bottom-center anchor. This
+corrects a source of sideways or vertical displacement for multi-tile gates
+and other asymmetric sprites. The overlay still does not simulate scripts,
+conditions, live animation, draw order or perspective. Use Back/Forward
+in the map browser to navigate previously visited maps; history is local to
+the open project/session and respects unapplied map/event draft prompts.
 
 ## Editor-only names, notes and favorites
 

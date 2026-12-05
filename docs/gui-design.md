@@ -23,3 +23,7 @@ Accepted 2026-12-05. Keep Tkinter and the existing Android/FFSeraph scope.
 - Continue original-engine and FFSeraph verification for the first new quest (v0.2.0).
 
 Current annotations are stored in the project only, with event keys using the map context and original event entry index. Structural relocation must migrate those identities before becoming a production operation. No new runtime evidence is implied by these UX changes.
+
+## Event overlay placement
+
+v0.1.56 preserves native part origins in the cropped representative frame. See FFOracle `ffd/field/chara_draw.py` and FFSeraph `src/field_story_render.cpp` / `src/field_actors.cpp`: actor spawn center plus 16 native pixels on Y, then each part's own signed offset. Do not recenter large sprites on the trigger rectangle; its dimensions are independent. Exact reported retail gate appearance requires local inspection.

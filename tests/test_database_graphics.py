@@ -9,7 +9,7 @@ from PIL import Image
 from test_project import fixture
 from ffd.effects.archive import AnmRecord
 from ffd.services.tables import Row
-from ffarchitect.graphics import Graphics
+from ffarchitect.graphics import Graphics, event_frame_geometry
 from ffarchitect.gui import App
 from ffarchitect.project import Project
 
@@ -58,6 +58,32 @@ class DatabaseGraphicsTests(unittest.TestCase):
         sheet.putpixel((1, 0), (0, 255, 0, 255))
         for stem in ("fldchr13_0", "fldchr30_0", "fldchr31_3"):
             self.assets.images[stem] = sheet
+
+    def test_asymmetric_multipart_gate_preserves_native_origin_at_every_zoom(self):
+        sheet = Image.new("RGBA", (96, 64), "red")
+        record = AnmRecord(n_anims=1, bindings=[(0, 0)],
+                           sprites=[[0, 0, 0, 64, 64], [0, 64, 0, 32, 64]],
+                           anims=[[1, 0, 0, 0]], keys=[[1, 2, 0]],
+                           parts=[[0, -16, -48, 0, 0, 0, b"\xff" * 4, 0.0],
+                                  [1, 48, -48, 0, 0, 0, b"\xff" * 4, 0.0]])
+        image, sequence = self.graphics.frame(sheet, record, [0])
+        self.assertEqual(sequence, 0)
+        self.assertEqual(image.size, (96, 64))
+        self.assertEqual(image.info["ffarchitect_frame_origin"], (-16, -48))
+        header = bytearray(63)
+        header[2:6] = bytes([4, 5, 3, 2])
+        header[0x39:0x3b] = bytes([1, 1])
+        for zoom in (8, 16, 32):
+            with self.subTest(zoom=zoom):
+                self.assertEqual(event_frame_geometry(image, header, zoom),
+                                 ((5 * zoom, round(5.5 * zoom)), (3 * zoom, 2 * zoom)))
+        # Rectangle dimensions must not override the actor's explicit spawn origin.
+        header[4:6] = bytes([7, 9])
+        self.assertEqual(event_frame_geometry(image, header, 32), ((160, 176), (96, 64)))
+
+    def test_frame_without_native_origin_is_not_placed_on_map(self):
+        with self.assertRaises(KeyError):
+            event_frame_geometry(Image.new("RGBA", (96, 64)), bytearray(63), 16)
 
     def test_character_front_uses_down_facing_animation_not_up(self):
         image, label = self.graphics.database("characters", character(0, 0, 0))

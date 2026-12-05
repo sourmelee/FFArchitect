@@ -168,6 +168,9 @@ class Graphics:
             out = Image.new("RGBA", (x1 - x0, y1 - y0))
             for x, y, image in pieces:
                 out.alpha_composite(image, (x - x0, y - y0))
+            # Keep the native top-left offset relative to the animation origin.
+            # Cropping removes this geometry, so it must travel with the preview.
+            out.info["ffarchitect_frame_origin"] = (x0, y0)
             return out, n
         raise ValueError("Animation has no drawable frames")
 
@@ -219,6 +222,25 @@ class Graphics:
             image, _ = self.frame(sheet, self.battle_record(animation), [0])
             return image, f"Side idle: {stem}, battle animation {animation}:0"
         raise ValueError("No graphic mapping is available for this category")
+
+
+def event_frame_geometry(image, header, tile_px):
+    """Position a cropped animation in map pixels, preserving its native origin.
+
+    Initial actor pixel coordinates are (rect origin + spawn offset)*32+16;
+    DrawChara adds 16 to Y, then draws each part at its own signed offset.
+    The event rectangle is a trigger/movement area, not the sprite bounds.
+    This is a representative static frame, not the script-driven live pose.
+    """
+    dx, dy = image.info["ffarchitect_frame_origin"]
+    scale = tile_px / 32
+    origin_x = (header[2] + header[0x39]) * 32 + 16
+    origin_y = (header[3] + header[0x3a]) * 32 + 32
+    left = round((origin_x + dx) * scale)
+    top = round((origin_y + dy) * scale)
+    right = round((origin_x + dx + image.width) * scale)
+    bottom = round((origin_y + dy + image.height) * scale)
+    return (left, top), (max(1, right - left), max(1, bottom - top))
 
 
 def fit_image(image, width, height, upscale=True):

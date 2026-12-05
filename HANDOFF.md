@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.5** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.6** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -21,6 +21,19 @@ window has seven independently searchable, lazy-loaded category tabs, human
 readable and JSON fields and available FFOracle record links. Character names
 come from `Character` localization by ID with source-name fallback. All
 database inspection remains read-only.
+Graphics previews use the user's extracted assets via FFOracle `AssetSource`.
+Character events (type 0) use header image/variant and a representative
+`field_anm.dat` frame; map overlays use the stored spawn position with
+approximate bottom-centre anchoring, not runtime appearance, movement,
+visibility or effects. Missing/unsupported animation falls back to a sheet
+in details, not the map overlay. Non-character events are not assigned
+imaginary graphics. Character database records use f186/f187/f188; items use
+FFOracle `ICONTBL` and `sysanm` record 0; jobs show their variant-0 model
+sheet and monsters show their model/variant sheet (model >=512 selects
+`fldchr`). References: `ffd/field/map_load.py`, `ffd/characters/parser.py`,
+`ffd/menus/draw.py`, `ffd/ports/battle_ui.py`, `ffd/monsters/parser.py` and
+FFSeraph `field_actors.cpp`. Preview selection and anchoring are approximate
+(MEDIUM); original asset identifiers and item icon mapping are HIGH.
 Existing tile cells, event X/Y positions and start triggers can be edited.
 The map tools offer a pencil, filled rectangle and four-neighbor fill of the
 selected layer, matching the full tile word including sheet slot. Rectangles
@@ -55,8 +68,13 @@ story behavior and are not rewritten in scripts.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -v`: 32 synthetic model/GUI tests
+- `python -m unittest discover -s tests -v`: 35 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
+- Retail extract map `0:0:501` showed event 1 (`fldchr92_0`) and event 2
+  (`fldchr19_0`) as representative frames. Database previews showed character 0,
+  job 2, item 1 and monster 1; magic reported no mapping. Non-character event 3
+  reported no preview. No original files were written or runtime visibility
+  validated.
 - Local extracted Android data: 1,488 of 1,679 map contexts have a nonempty
   English header name; `0:0:501` displays `Lux`. All seven database categories
   loaded and showed details; character 0 displayed `Sol`. This verifies

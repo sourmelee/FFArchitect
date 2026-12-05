@@ -5,8 +5,10 @@ import json
 import tkinter as tk
 from tkinter import ttk
 
+from PIL import ImageTk
 from ffd.characters.parser import parse_chara_set_android
 
+from .graphics import fit_image
 
 TABLES = (
     ("characters", "Characters"), ("jobs", "Jobs"), ("items", "Items"),
@@ -68,6 +70,12 @@ class DatabaseBrowser(tk.Toplevel):
             raw = tk.BooleanVar(value=False)
             ttk.Checkbutton(detail_frame, text="Show raw fields (JSON)", variable=raw,
                             command=lambda k=key: self.show_row(k)).pack(anchor="w")
+            preview_row = ttk.Frame(detail_frame)
+            preview_row.pack(fill="x")
+            preview = ttk.Label(preview_row)
+            preview.pack(side="left", padx=4)
+            preview_text = tk.StringVar(value="Select a record for its graphic.")
+            ttk.Label(preview_row, textvariable=preview_text, wraplength=300).pack(side="left")
             links = tk.Listbox(detail_frame, height=3, exportselection=False)
             ttk.Button(detail_frame, text="Open selected related record",
                        command=lambda k=key: self.open_link(k)).pack(side="bottom", anchor="w")
@@ -79,7 +87,7 @@ class DatabaseBrowser(tk.Toplevel):
             text.pack(fill="both", expand=True)
             self.views[key] = {"frame": frame, "search": search, "summary": summary, "rows": rows,
                                "text": text, "raw": raw, "data": None, "visible": [],
-                               "links": links, "targets": []}
+                               "links": links, "targets": [], "preview": preview, "preview_text": preview_text}
             search.trace_add("write", lambda *_args, k=key: self.filter_rows(k))
             rows.bind("<<ListboxSelect>>", lambda _event, k=key: self.show_row(k))
         self.notebook.bind("<<NotebookTabChanged>>", self.on_tab)
@@ -118,6 +126,9 @@ class DatabaseBrowser(tk.Toplevel):
         self.parent.set_text(view["text"], "")
         view["links"].delete(0, "end")
         view["targets"] = []
+        view["preview"].configure(image="")
+        view["preview"].image = None
+        view["preview_text"].set("Select a record for its graphic.")
         if view["data"] is None:
             return
         query = view["search"].get().strip().casefold()
@@ -138,8 +149,21 @@ class DatabaseBrowser(tk.Toplevel):
         view["targets"] = []
         if not selection:
             self.parent.set_text(view["text"], "")
+            view["preview"].configure(image="")
+            view["preview"].image = None
+            view["preview_text"].set("Select a record for its graphic.")
             return
         row = view["visible"][selection[0]]
+        try:
+            image, description = self.parent.graphics.database(key, row)
+            photo = ImageTk.PhotoImage(fit_image(image, 128, 128))
+            view["preview"].configure(image=photo)
+            view["preview"].image = photo
+            view["preview_text"].set(description)
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            view["preview"].configure(image="")
+            view["preview"].image = None
+            view["preview_text"].set(f"No preview: {exc}")
         data = row_details(row, self.parent.character_names)
         if isinstance(row, dict):
             links = []

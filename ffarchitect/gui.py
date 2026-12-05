@@ -16,6 +16,7 @@ from ffd.text.system_message import parse_system_message_msd
 
 from . import __version__
 from .database import DatabaseBrowser
+from .graphics import Graphics, fit_image
 from .project import Project, digest
 
 
@@ -65,6 +66,9 @@ class App(tk.Tk):
         self.map_names = {}
         self.character_names = []
         self.database_window = None
+        self.show_event_sprites = tk.BooleanVar(value=True)
+        self.event_photos = []
+        self.event_sprite_note = tk.StringVar(value="")
         self._ui()
         for variable in (self.tile_tool, self.layer, self.slot):
             variable.trace_add("write", lambda *_: self.cancel_rectangle())
@@ -189,6 +193,15 @@ class App(tk.Tk):
         self.event_list = tk.Listbox(events, height=12, exportselection=False)
         self.event_list.pack(fill="x")
         self.event_list.bind("<<ListboxSelect>>", self.show_event)
+        ttk.Checkbutton(events, text="Show actor graphics on map", variable=self.show_event_sprites,
+                        command=self.draw_event_markers).pack(anchor="w")
+        ttk.Label(events, textvariable=self.event_sprite_note, wraplength=320).pack(anchor="w")
+        sprite_row = ttk.Frame(events)
+        sprite_row.pack(fill="x")
+        self.event_preview = ttk.Label(sprite_row)
+        self.event_preview.pack(side="left", padx=4)
+        self.event_preview_text = tk.StringVar(value="Select an event.")
+        ttk.Label(sprite_row, textvariable=self.event_preview_text, wraplength=220).pack(side="left")
         event_controls = ttk.Frame(events)
         event_controls.pack(fill="x", pady=4)
         ttk.Label(event_controls, text="Position X").pack(side="left")
@@ -265,10 +278,16 @@ class App(tk.Tk):
         self.redo_stack.clear()
         self.saved_edits = copy.deepcopy(project.edits)
         self.assets, self.context = assets, context
+        self.graphics = Graphics(assets)
         self.map_names, self.character_names = map_labels, character_names
         self.canvas.delete("all")
+        self.event_photos = []
         self.events = []
         self.event_list.delete(0, "end")
+        self.event_preview.configure(image="")
+        self.event_preview.image = None
+        self.event_preview_text.set("Select an event.")
+        self.event_sprite_note.set("")
         self.set_text(self.event_text, "")
         self.event_x.set("")
         self.event_y.set("")
@@ -357,6 +376,10 @@ class App(tk.Tk):
             self.layers.configure(values=())
             self.layer.set("")
             self.event_list.delete(0, "end")
+            self.event_preview.configure(image="")
+            self.event_preview.image = None
+            self.event_preview_text.set("Select an event.")
+            self.event_sprite_note.set("")
             self.set_text(self.event_text, "")
             self.event_x.set("")
             self.event_y.set("")
@@ -642,8 +665,34 @@ class App(tk.Tk):
     def draw_event_markers(self):
         self.canvas.delete("event-marker")
         self.canvas.delete("event-highlight")
+        self.canvas.delete("event-sprite")
+        self.event_photos = []
         if not self.current or self.tabs.select() != str(self.event_tab):
+            self.event_sprite_note.set("")
             return
+        if self.show_event_sprites.get():
+            actor_count = sum(event["type"] == 0 for event in self.events)
+            for event in self.events:
+                try:
+                    image, description = self.graphics.event(event)
+                    if not description.startswith("Representative frame:"):
+                        continue
+                    scale = self.tile_px / 32
+                    size = (max(1, round(image.width * scale)), max(1, round(image.height * scale)))
+                    image = image.resize(size, Image.Resampling.NEAREST)
+                    photo = ImageTk.PhotoImage(image)
+                    self.event_photos.append(photo)
+                    h = event["header"]
+                    x = (h[2] + h[0x39] + 0.5) * self.tile_px
+                    y = (h[3] + h[0x3a] + 1) * self.tile_px
+                    self.canvas.create_image(x, y, image=photo, anchor="s", tags="event-sprite")
+                except (OSError, ValueError, KeyError, IndexError):
+                    continue
+            self.event_sprite_note.set(
+                f"Representative sprites: {len(self.event_photos)}/{actor_count} character events. "
+                "Conditions and script effects are not simulated.")
+        else:
+            self.event_sprite_note.set("Actor graphics hidden.")
         for event in self.events:
             h = event["header"]
             x, y = h[2] * self.tile_px, h[3] * self.tile_px
@@ -769,6 +818,9 @@ class App(tk.Tk):
         self.event_y.set("")
         self.trigger_choice.set("")
         self.trigger_combo.configure(values=())
+        self.event_preview.configure(image="")
+        self.event_preview.image = None
+        self.event_preview_text.set("Select an event.")
         result = parse_android_event_pack(self.project.effective_events(self.current))
         self.events = result["events"]
         self.set_text(self.event_text, f"Event parse error: {result['parse_error']}" if result["parse_error"] else "")
@@ -784,8 +836,21 @@ class App(tk.Tk):
 
     def show_event(self, _event=None):
         if not self.event_list.curselection():
+            self.event_preview.configure(image="")
+            self.event_preview.image = None
+            self.event_preview_text.set("Select an event.")
             return
         event = self.events[self.event_list.curselection()[0]]
+        try:
+            image, description = self.graphics.event(event)
+            photo = ImageTk.PhotoImage(fit_image(image, 96, 96))
+            self.event_preview.configure(image=photo)
+            self.event_preview.image = photo
+            self.event_preview_text.set(description)
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.event_preview.configure(image="")
+            self.event_preview.image = None
+            self.event_preview_text.set(f"No preview: {exc}")
         h = event["header"]
         self.event_x.set(str(h[2]))
         self.event_y.set(str(h[3]))

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import struct
 import sys
 import tempfile
 import tkinter
@@ -15,9 +16,12 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, os.environ.get("FFORACLE_DIR", str(ROOT.parent / "Python")))
 
 from ffd.events.android import parse_android_event_pack
+from ffd.effects.archive import AnmRecord
+from ffd.services.assets import AssetSource
 from ffd.services.tables import Row
 from PIL import Image
 from ffarchitect.gui import App
+from ffarchitect.graphics import Graphics
 from ffarchitect.project import Project, event_offsets
 
 
@@ -295,6 +299,60 @@ class ProjectTests(unittest.TestCase):
         m = project.map("0:0:7")
         self.assertEqual(project.effective_tile(m, 0, 1, 0), 0x101)
         self.assertEqual(project.effective_tile(m, 0, 1, 1), 1)
+
+
+class GraphicsTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.graphics = Graphics(AssetSource(raw_dir=str(self.root)))
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def write_animation(self, name, record):
+        data = record.build()
+        (self.root / name).write_bytes(struct.pack("<iii", 1, 12, 12 + len(data)) + data)
+
+    def test_event_frame_and_item_icon_use_original_animation_rectangles(self):
+        image = Image.new("RGBA", (4, 4), (0, 0, 0, 0))
+        image.paste((255, 0, 0, 255), (1, 1, 3, 3))
+        image.save(self.root / "fldchr19_0.png")
+        image.save(self.root / "sysimg1_0.png")
+        part = [0, -1, -2, 1, 1, 0, b"\xff" * 4, 0.0]
+        self.write_animation("field_anm.dat", AnmRecord(
+            n_anims=1, bindings=[(0, 0)], sprites=[[0, 1, 1, 2, 2]],
+            anims=[[1, 0, 0, 0]], keys=[[1, 1, 0]], parts=[part]))
+        sprites = [[0, 0, 0, 1, 1] for _ in range(61)]
+        sprites[60] = [0, 1, 1, 2, 2]
+        self.write_animation("sysanm.dat", AnmRecord(bindings=[(0, 1)], sprites=sprites))
+        original_files = {path.name: path.read_bytes() for path in self.root.iterdir()}
+        header = bytearray(63)
+        event = {"type": 0, "header": header, "chara_img": 19, "chara_var": 3}
+        frame, label = self.graphics.event(event)
+        self.assertEqual(frame.size, (2, 2))
+        self.assertEqual(frame.getpixel((0, 0)), (255, 0, 0, 255))
+        self.assertIn("fldchr19_0", label)
+        icon, _ = self.graphics.database("items", Row(1, "Item", fields={"item_type": 1}))
+        self.assertEqual(icon.size, (2, 2))
+        self.assertEqual(icon.getpixel((0, 0)), (255, 0, 0, 255))
+        with self.assertRaisesRegex(ValueError, "Not a character event"):
+            self.graphics.event({**event, "type": 1})
+        with self.assertRaisesRegex(ValueError, "no supported icon"):
+            self.graphics.database("items", Row(2, "None", fields={"item_type": 25}))
+        self.assertEqual(original_files, {path.name: path.read_bytes() for path in self.root.iterdir()})
+
+    def test_missing_or_malformed_graphics_are_reported(self):
+        Image.new("RGBA", (4, 4), "red").save(self.root / "fldchr19_0.png")
+        (self.root / "field_anm.dat").write_bytes(b"\xff" * 12)
+        image, note = self.graphics.character(19, 0, 0, 0)
+        self.assertEqual(image.size, (4, 4))
+        self.assertIn("could not be decoded", note)
+        with self.assertRaisesRegex(ValueError, "missing or invalid"):
+            self.graphics.character(900, 0, 0, 0)
+        (self.root / "sysanm.dat").write_bytes(struct.pack("<iii", 1, 13, 12))
+        with self.assertRaisesRegex(ValueError, "invalid animation offsets"):
+            self.graphics.record("sysanm.dat", 0)
 
 
 class EditorTests(unittest.TestCase):
@@ -580,6 +638,10 @@ class EditorTests(unittest.TestCase):
             jobs["raw"].set(True)
             browser.show_row("jobs")
             self.assertEqual(json.loads(jobs["text"].get("1.0", "end"))["body_hex"], "01ff")
+            with patch.object(app.graphics, "database", return_value=(Image.new("RGBA", (8, 8), "red"), "Graphic")):
+                browser.show_row("jobs")
+                self.assertIsNotNone(jobs["preview"].image)
+                self.assertEqual(jobs["preview_text"].get(), "Graphic")
             jobs["links"].selection_set(0)
             browser.open_link("jobs")
             commands = browser.views["commands"]
@@ -600,6 +662,37 @@ class EditorTests(unittest.TestCase):
                    return_value=[{"id": 0, "name": "Source name"}]):
             browser.load("characters")
         self.assertEqual(browser.views["characters"]["rows"].get(0), "0: Source name")
+
+    def test_event_sprite_overlay_and_selection_preview(self):
+        app = self.app
+        image = Image.new("RGBA", (16, 24), "red")
+        with patch.object(app.graphics, "event", return_value=(image, "Representative frame: synthetic")):
+            app.tabs.select(app.event_tab)
+            app.draw_event_markers()
+            self.assertEqual(len(app.canvas.find_withtag("event-sprite")), 1)
+            self.assertIn("1/1", app.event_sprite_note.get())
+            app.event_list.selection_set(0)
+            app.show_event()
+            self.assertIsNotNone(app.event_preview.image)
+            app.event_list.selection_clear(0, "end")
+            app.show_event()
+            self.assertIsNone(app.event_preview.image)
+            self.assertEqual(app.event_preview_text.get(), "Select an event.")
+            app.show_event_sprites.set(False)
+            app.draw_event_markers()
+            self.assertFalse(app.canvas.find_withtag("event-sprite"))
+            self.assertEqual(app.event_sprite_note.get(), "Actor graphics hidden.")
+            app.tabs.select(app.palette_tab)
+            app.draw_event_markers()
+            self.assertFalse(app.event_photos)
+        app.tabs.select(app.event_tab)
+        app.show_event_sprites.set(True)
+        with patch.object(app.graphics, "event", side_effect=ValueError("Missing graphic")):
+            app.draw_event_markers()
+            app.event_list.selection_set(0)
+            app.show_event()
+            self.assertIn("0/1", app.event_sprite_note.get())
+            self.assertIn("Missing graphic", app.event_preview_text.get())
 
 
 if __name__ == "__main__":

@@ -4,6 +4,15 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-05
+
+### Added
+
+- Preview character, job and monster graphics and item-type icons in database
+  records using the extracted assets and animation metadata.
+- Show representative character-event sprites on maps and in event details,
+  with a visibility toggle and explicit unavailable-image messages.
+
 ## [0.1.5] - 2026-12-05
 
 ### Added

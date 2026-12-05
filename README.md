@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.5**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.6**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 ## Prototype scope
 
@@ -13,7 +13,8 @@ Version **0.1.5**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 - Inspect and move existing field events and change their start triggers.
 - Open the **Database** window for separate, searchable character, job, item,
   magic, ability, command and monster tabs with record details and available
-  related-record links. The database is **read-only**.
+  related-record links. Character, job, item and monster records include
+  graphic previews where supported. The database is **read-only**.
 - Undo and redo up to 100 tile or event edits in the current session.
 - Save a source-bound `.ffarchitect` project and build a separate copy of the
   extracted folder with fixed-size tile, event-position and trigger edits.
@@ -59,7 +60,12 @@ python architect.py
    actor spawn offset. Enter X/Y and choose **Move event**. The rectangle and
    actor spawn move together; scripts and conditions do not change. Movement
    is limited to positions where the rectangle and stored spawn fit the map.
-   Events can overlap: use the list to select the intended record. Choose a
+   Character events show representative sprite frames on the map and in
+   their details; use **Show actor graphics on map** to toggle the overlay.
+   The count shows how many character events have a usable frame. Conditions,
+   facing, animation timing, offsets, script effects and visibility are not
+   simulated, so this is not necessarily the in-game appearance. Events can
+   overlap: use the list to select the intended record. Choose a
    named start trigger and select **Apply trigger** to change how the event
    begins. Hit triggers require a character event; the player-hit trigger also
    requires the actor to have an action running. An unrecognized original trigger
@@ -83,7 +89,17 @@ Select **Database...** in the toolbar to open its own window. Each category
 has a search box, record list, readable fields and a raw JSON option. Select
 an available related record and choose **Open selected related record** to
 navigate to it. Character details retain the original source name alongside
-the English name. These are inspection controls, not database editing.
+the English name. Characters show a representative field frame; jobs and
+monsters show their image sheets; items show the icon for their item type.
+Magic, ability and command graphics are not mapped. Missing or unsupported
+graphics are reported in the preview. These are inspection controls, not
+database editing.
+
+Event graphics require the extracted `field_anm.dat` and matching `fldchr`
+images; item icons use `sysanm.dat` and `sysimg` images. Doors, save points
+and other objects may be tiles, effects or script-controlled rather than
+character events; such graphics are not inferred. An unsupported animation
+may show its entire source sheet in the event details instead of an overlay.
 
 English names come from the extracted `system_message.msd` (or `.dat`).
 Map labels use the name ID stored in the map header, not an inferred location:

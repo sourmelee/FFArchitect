@@ -1,0 +1,161 @@
+"""Read-only representative graphics from the user's Android assets."""
+from __future__ import annotations
+
+import struct
+
+from PIL import Image
+from ffd.menus.draw import ICONTBL, NO_ICON_TYPE
+from ffd.ports.battle_ui import SysAnm
+
+
+class Graphics:
+    def __init__(self, assets):
+        self.assets = assets
+        self.archives = {}
+        self.records = {}
+
+    def record(self, filename, index):
+        key = filename, index
+        if key in self.records:
+            return self.records[key]
+        if filename not in self.archives:
+            raw = self.assets.get(filename)
+            if not raw:
+                raise ValueError(f"{filename} is missing")
+            try:
+                count = struct.unpack_from("<i", raw)[0]
+                if not 0 <= count <= 1024 or len(raw) < 4 * (count + 2):
+                    raise ValueError("invalid animation table length")
+                offsets = struct.unpack_from(f"<{count + 1}i", raw, 4)
+                if (offsets[0] < 4 * (count + 2) or offsets[-1] > len(raw)
+                        or any(a > b for a, b in zip(offsets, offsets[1:]))):
+                    raise ValueError("invalid animation offsets")
+                self.archives[filename] = SysAnm(raw)
+            except (struct.error, ValueError, OverflowError) as exc:
+                raise ValueError(f"{filename} could not be decoded: {exc}") from exc
+        if not 0 <= index < len(self.archives[filename].records):
+            raise ValueError(f"{filename} animation {index} is unavailable")
+        try:
+            record = self.archives[filename].record(index)
+        except (IndexError, struct.error, ValueError) as exc:
+            raise ValueError(f"{filename} animation {index} is unavailable: {exc}") from exc
+        self.records[key] = record
+        return record
+
+    def image(self, stem):
+        image = self.assets.image(stem)
+        if image is None:
+            raise ValueError(f"Image {stem}.dat/.png is missing or invalid")
+        return image
+
+    def character_sheet(self, model, palette):
+        stem = f"fldchr{model}_{palette}"
+        image = self.assets.image(stem)
+        if image is None and palette != 0:
+            stem = f"fldchr{model}_0"
+            image = self.assets.image(stem)
+        if image is None:
+            raise ValueError(f"Image {stem}.dat/.png is missing or invalid")
+        return image, stem
+
+    def item(self, row):
+        kind = row.fields.get("item_type")
+        if not isinstance(kind, int) or kind < 0 or kind >= len(ICONTBL) or kind == NO_ICON_TYPE:
+            raise ValueError("This item type has no supported icon")
+        record = self.record("sysanm.dat", 0)
+        sprite = ICONTBL[kind]
+        if sprite >= len(record.sprites):
+            raise ValueError(f"Item icon {sprite} is not in sysanm.dat")
+        texture, x, y, w, h = record.sprites[sprite]
+        if not 0 <= texture < len(record.bindings):
+            raise ValueError(f"Item icon uses unsupported system texture {texture}")
+        bank, sheet = record.bindings[texture]
+        if bank != 0 or sheet not in (0, 1, 2, 3):
+            raise ValueError(f"Item icon uses unsupported system image binding {bank}:{sheet}")
+        return self.crop(self.image(f"sysimg{sheet}_0"), x, y, w, h), f"Item type icon ({kind})"
+
+    @staticmethod
+    def crop(image, x, y, w, h):
+        if w <= 0 or h <= 0 or x < 0 or y < 0 or x + w > image.width or y + h > image.height:
+            raise ValueError("Graphic rectangle is outside its image")
+        return image.crop((x, y, x + w, y + h))
+
+    def character(self, model, palette, animation, sequence):
+        if not (0 <= model < 32768 and 0 <= palette <= 255):
+            raise ValueError("Character image ID is not supported")
+        sheet, stem = self.character_sheet(model, palette)
+        archive_name = "field_anm.dat"
+        try:
+            record = self.record(archive_name, animation)
+            order = [sequence] + [i for i in range(len(record.anims)) if i != sequence]
+            for n in order:
+                if not 0 <= n < len(record.anims):
+                    continue
+                count, first, _, _ = record.anims[n]
+                if count <= 0 or not 0 <= first < len(record.keys):
+                    continue
+                _, part_count, part_index = record.keys[first]
+                if part_count <= 0 or part_index < 0 or part_index + part_count > len(record.parts):
+                    continue
+                pieces = []
+                for part in record.parts[part_index:part_index + part_count]:
+                    sprite, dx, dy, _, _, orient, color, rotation = part
+                    if not 0 <= sprite < len(record.sprites):
+                        raise ValueError("Animation references a missing sprite")
+                    tex, x, y, w, h = record.sprites[sprite]
+                    if tex != 0 or orient not in (0, 1, 2, 3) or rotation != 0 or color != b"\xff" * 4:
+                        raise ValueError("Animation uses unsupported textures or transforms")
+                    image = self.crop(sheet, x, y, w, h)
+                    if orient & 1:
+                        image = image.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+                    if orient & 2:
+                        image = image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                    pieces.append((dx, dy, image))
+                x0 = min(p[0] for p in pieces)
+                y0 = min(p[1] for p in pieces)
+                x1 = max(x + image.width for x, y, image in pieces)
+                y1 = max(y + image.height for x, y, image in pieces)
+                if x1 - x0 > 2048 or y1 - y0 > 2048:
+                    raise ValueError("Animation frame is too large to preview")
+                out = Image.new("RGBA", (x1 - x0, y1 - y0))
+                for x, y, image in pieces:
+                    out.alpha_composite(image, (x - x0, y - y0))
+                return out, f"Representative frame: {stem}, animation {animation}:{n}"
+            raise ValueError("Animation has no drawable frames")
+        except ValueError as exc:
+            return sheet, f"Sprite sheet: {stem} ({exc})"
+
+    def event(self, event):
+        if event["type"] != 0:
+            raise ValueError("Not a character event; graphics may be map tiles or script effects")
+        h = event["header"]
+        return self.character(event["chara_img"], event["chara_var"], h[40], h[41])
+
+    def database(self, key, row):
+        if key == "items":
+            return self.item(row)
+        if key == "characters":
+            return self.character(row["f186"], row["f187"], row["f188"], 1)
+        if key == "monsters":
+            model, variant = row.fields["model_id"], row.fields["model_variant"]
+            if model >= 512:
+                image, stem = self.character_sheet(model - 512, variant)
+            else:
+                stem = f"mon{model}_{variant}"
+                image = self.image(stem)
+            return image, f"Battle image sheet: {stem}"
+        if key == "jobs":
+            model = row.fields.get("sprite_ow")
+            if not isinstance(model, int) or model <= 0:
+                raise ValueError("No job model is specified")
+            image, stem = self.character_sheet(model, 0)
+            return image, f"Job model sheet: {stem} (variant 0)"
+        raise ValueError("No graphic mapping is available for this category")
+
+
+def fit_image(image, width, height, upscale=True):
+    ratio = min(width / image.width, height / image.height)
+    if not upscale:
+        ratio = min(1, ratio)
+    size = (max(1, round(image.width * ratio)), max(1, round(image.height * ratio)))
+    return image.resize(size, Image.Resampling.NEAREST)

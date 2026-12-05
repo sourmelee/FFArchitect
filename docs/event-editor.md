@@ -1,0 +1,189 @@
+# Event editor guide
+
+[Documentation home](README.md) · [Map editor](map-editor.md) · [Project safety](projects-and-builds.md)
+
+Existing event and command editing is fixed-layout. The editor preserves packet counts, order, protected bytes and unsupported fields. Inspect the event and choose the correct record before making changes.
+
+## Editing events and commands
+
+In **Events**, select an event from the list or click its cyan rectangle on
+the map. The selected rectangle is yellow; the red dot marks the stored
+actor spawn offset. Enter X/Y and choose **Move event**. The rectangle and
+actor spawn move together; scripts and conditions do not change. Movement
+is limited to positions where the rectangle and stored spawn fit the map.
+Character events show representative sprite frames on the map and in
+their details; use **Show actor graphics on map** to toggle the overlay.
+Choose **Change character sprite...** to preview and select an extracted
+`fldchr` image and variant for an existing character event. The image must
+be present in the source folder. The event's animation, scripts and
+conditions are unchanged and can override its appearance at runtime.
+The count shows how many character events have a usable frame. Conditions,
+facing, animation timing, offsets, script effects and visibility are not
+simulated, so this is not necessarily the in-game appearance. Events can
+overlap: use the list to select the intended record. Choose a
+named start trigger and select **Apply trigger** to change how the event
+begins. Hit triggers require a character event; the player-hit trigger also
+requires the actor to have an action running. An unrecognized original trigger
+is displayed and preserved until changed. **Moving an event or changing its
+trigger can change or break story progression**; automatic and parallel events
+can repeat.
+**Appearance conditions...** edits up to two switch conditions, one
+variable comparison, item, party-member and script-timer conditions.
+All enabled conditions must match. Switch and variable numbers use their
+raw bank and index, not project-wide names. Party matching includes the
+original's unusual member-count and character-0 behavior. Timer thresholds
+use ticks, with original comparisons including a 15-tick window. **FFSeraph
+currently does not support item or timer appearance conditions**, and its
+party condition does not implement every original quirk. Original unsupported
+values remain unchanged unless replaced.
+**Movement settings...** sets a character event's initial facing, stand or
+wander mode, speed and wander frequency. Rectangle-bound wandering uses the
+event rectangle; scripts may override these initial settings. Frame counts
+describe retail defaults and may differ with modified constants. Original
+unsupported values are preserved until replaced; the static preview does
+not simulate the selected movement.
+Choose **Event commands...** to browse the event's existing blocks by
+category. Select a block to see its description, raw bytes and adjustable
+operands. Currently supported edits are message and yes/no message IDs,
+selected movement steps, direct switch numbers and actions
+(not their bank), wait and fade durations, direct music, sound and jingle IDs,
+direct money, inventory and HP/MP operands, selected constant and bulk
+variable values, and actor movement speeds and pixel offsets. Supported
+movement routes also offer direct actor IDs and additional walk/turn actions.
+Recognized route steps can also be changed to diagonal movement, pauses,
+altitude changes, random turns, speed, frequency, opacity, poses or
+visibility actions. Unsupported steps, including jump markers, are preserved;
+changing surrounding steps can still alter jump behavior.
+Button-wait commands let you choose directional buttons and the destination
+variable within the existing bank; unlisted button bits are preserved by
+the chooser. A zero mask would wait indefinitely and cannot be newly set.
+Map diagnostics also warn about destinations outside nominal variable
+banks or destinations that the reference model does not write.
+Screen fades offer fade-in or fade-out direction; music fades offer a wait
+option. Screen flash duration units are two frames each. A zero-duration
+screen fade or flash does not finish normally and can block an event.
+Additional controls cover equipment and job changes, learning or forgetting
+abilities, magic and jobs, level and JP, timer modes, actor visibility and
+collision, map-name IDs and fade colors. Where source names are available,
+select named characters, items, jobs, abilities or spells from a dropdown;
+numeric IDs can also be entered. Actor choices list character events on the
+current map. Direct map transfer and player-position commands offer map,
+coordinates, layer and facing controls; map names are from the current
+source bank, while actual destination selection still depends on runtime
+state. Some variable destinations and arithmetic operations can be edited.
+Conditional comparison operators and literal operands, message choice
+values, status masks and direct battle setup parameters are also adjustable;
+existing branch destinations are preserved.
+The status-mask **Choose...** button selects named effects and preserves
+unlisted bits. A negative event status mask is sign-extended by the game,
+so its high bit affects status bits above the 16 shown.
+Party commands can adjust existing available-member lists, five lineup
+slots and their values, direct join/leave operands, and active party side
+and item bag (0–2). Lineup changes clear all eight party slots first;
+lineup and join/leave commands can revive party members. Party values retain
+their numeric representation because their full meaning is not established.
+Direct event calls offer map event choices or numeric common-event IDs and
+a starting block; the destination is not validated against runtime state.
+Recollect memory counters, message skipping and forced equipment changes
+are also adjustable where their operands are direct.
+Use the mouse wheel or keyboard focus to navigate long edit forms.
+Indirect operands and other unsupported layouts remain read-only.
+Command count, order, packet lengths and unlisted bytes are preserved;
+even supported changes can alter or break story progression.
+Undo/Redo operates per pencil tile, entire fill or rectangle, event move,
+trigger, appearance, movement, command, database form or message change; history is session-only.
+
+## Event graphics and map navigation
+
+Representative event sprites now retain their decoded animation-part origin.
+The map overlay positions the cropped frame at the actor's initial spawn
+anchor plus that origin, not at an invented bottom-center anchor. This
+corrects a source of sideways or vertical displacement for multi-tile gates
+and other asymmetric sprites. The overlay still does not simulate scripts,
+conditions, live animation, draw order or perspective. Use Back/Forward
+in the map browser to navigate previously visited maps; history is local to
+the open project/session and respects unapplied map/event draft prompts.
+
+## Searchable selectors and map navigation
+
+Use **Browse...** beside named database and event operands to search by
+name or ID. Story-message references show existing text/speaker from the
+candidate map bank; choose the correct bank when runtime state differs.
+The message editor can search existing messages by text and speaker.
+The sprite browser shows a representative preview for each selection.
+Use Find event and Locate on map to navigate, double-click an event list
+entry to open commands, middle-drag to pan, and right-click a tile in Event
+mode to draft the selected event's position (apply with Move event).
+Raw numeric input remains available where encoded IDs or runtime references
+are unresolved.
+
+## Event branch graph
+
+Open **Branch graph** from an event command window to inspect known
+explicit local references alongside the normal command list. Nodes are
+ordered by packet index, with no inferred sequential execution arrows.
+Forward, backward/self and out-of-range branches are distinguished;
+references to another page are shown as labeled stubs. Select a block
+to inspect incoming/outgoing references and raw bytes, locate a valid
+reference or open its command using existing guarded navigation. Event
+calls show encoded operands, not resolved runtime targets. The graph
+is paginated (24 blocks per page) and read-only; it is not a full CFG,
+reachability proof, or safe structural relocation analysis.
+
+## Global dialogue and event command search
+
+Use **View → Search all story dialogue** or **Search all banks** in the
+message editor to search across the effective English story banks by
+speaker, text or bank:ID. The search reads each bank once, reports missing
+or malformed banks and undecodable records, and opens the exact selected
+record in the existing editor. Applied project edits are included; unsaved
+form drafts and experimental appended records are not indexed. Existing
+draft protections remain in effect.
+
+In an event command window, **Search all event commands** searches the
+entire current event irrespective of its category filter. Search by
+operation, category, block number, decoded operand names and values,
+available named references, descriptions or raw hex. Jumping uses existing
+source/packet checks and draft confirmation. Search does not edit packets
+or interpret unsupported bytes as known operands.
+
+## Event command operand clipboard
+
+In an event command window, select an existing supported command and use
+**Copy operands**. Select a compatible existing command and use
+**Paste operands**, review the draft, then choose **Apply command edit**.
+Copy requires an applied command, not an unsaved draft. Pasting never
+inserts, deletes or relocates packets; opcode, operand schema, length and
+protected bytes must match. The clipboard is session-local and restricted
+to its original project and map; explicit branches and calls stay within
+the original event. IDs are not remapped. Existing source checks, warnings,
+write authorization and undo/redo remain active. Switching projects clears
+the clipboard.
+
+## Graphical transfer destination picker
+
+In an existing direct Transfer to map command, use **Choose transfer
+destination visually** to search named maps in the candidate bank and
+click a tile on the effective static map preview. Apply command edit to
+commit the draft. Layer and facing remain unchanged; indirect map or
+coordinate operands and ambiguous duplicate map IDs are excluded from
+visual selection. Raw editing remains available. The picker does not
+verify passability, event state, runtime bank or actual transfer execution.
+
+## Battle formation browser
+
+Use **View → Battle formations** to search and inspect encounters across
+banks by name, composition or full bank/formation identity. The browser
+shows the decoded native enemy coordinates, flags, script reference,
+auto-battle-off field, party-entry override count and selected monster
+image sheet. Its fitted coordinate layout is not a live battle renderer.
+Formation ID operands use the same browser scoped to the candidate map
+bank and encoded operand range. Raw IDs remain available. No formation
+serialization or runtime compatibility claim is introduced.
+
+## Drafts and diagnostics
+
+The command window asks before discarding an unapplied draft when changing blocks, filters, navigating or closing. Apply or discard before saving or building. Old command windows cannot write to a switched project. Event appearance, movement, sprite, position and trigger drafts also block saving/building and guard navigation. Draft protection elsewhere is not comprehensive.
+
+Use **Edit → Check edited maps...** or **Check all map events** to inspect selected known hazards and navigate to findings. Stale findings require a fresh check. Neither the branch graph nor the diagnostics proves reachability, structural relocation safety or runtime behavior. See [compatibility](compatibility.md) for diagnostic coverage.
+

@@ -4,6 +4,16 @@ Snapshot: 2026-12-05. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Persistent structures: separate `structures.json` schema (128 entries,
+2 MiB, 4096 total cells per structure), exact map/chunk/index identity,
+per-plane chip and atlas fingerprints, composite thumbnails, locked atomic
+storage, GUI save/load/delete. Session capture still works without complete
+chip metadata; persistent save requires metadata captured with the brush.
+No cross-map mapping, native serialization changes, import/export or
+rename/duplicate yet. Multilayer clipboard CI 47584478830 passed 247 tests
+per platform. New persistence regressions pending. Next: structure
+management/exchange and broader context-aware templates.
+
 Multilayer clipboard: capture all visible drawable planes by exact native
 layer index (4096 total cells), retain original map/index snapshot, require
 visible destination planes and exact displayed/fresh atlas identities.

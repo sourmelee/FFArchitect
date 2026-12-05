@@ -326,16 +326,19 @@ class Project(DatabaseEdits, MessageEdits):
         if tile and m.info[f"mc_id_slot{slot}"] < 0:
             raise ValueError(f"Map has no tileset in slot {slot}")
 
-    def _paint_many(self, m: MapData, layer: int, changes) -> list[tuple[int, int, int, int]]:
+    def _paint_layers(self, m: MapData, changes) -> list[tuple[int, int, int, int, int]]:
+        """Validate all layers and cells before publishing one sparse edit."""
         self._require_writable("fixed_map_tiles")
         edit = self._checked_edit(m)
         cells = edit["cells"].copy()
         applied = []
         seen = set()
-        for x, y, tile in changes:
-            if (x, y) in seen:
+        for layer, x, y, tile in changes:
+            if any(type(v) is not int for v in (layer, x, y)):
+                raise ValueError("Layer and tile coordinates must be integers")
+            if (layer, x, y) in seen:
                 raise ValueError("Duplicate tile coordinate in batch")
-            seen.add((x, y))
+            seen.add((layer, x, y))
             original = m.tile(layer, x, y)
             self._validate_tile(m, tile, original)
             cell = f"{layer}:{x}:{y}"
@@ -346,10 +349,14 @@ class Project(DatabaseEdits, MessageEdits):
                 cells.pop(cell, None)
             else:
                 cells[cell] = tile
-            applied.append((x, y, old, tile))
+            applied.append((layer, x, y, old, tile))
         if applied:
             self._store_edit(m.ref.key, {**edit, "cells": cells})
         return applied
+
+    def _paint_many(self, m: MapData, layer: int, changes) -> list[tuple[int, int, int, int]]:
+        return [(x, y, old, tile) for _, x, y, old, tile in
+                self._paint_layers(m, ((layer, x, y, tile) for x, y, tile in changes))]
 
     def paint_many(self, key: str, layer: int, changes,
                    expected_hash: str | None = None) -> list[tuple[int, int, int, int]]:
@@ -357,6 +364,26 @@ class Project(DatabaseEdits, MessageEdits):
         if expected_hash is not None and digest(m.raw) != expected_hash:
             raise ValueError("Source map changed since it was opened; select it again")
         return self._paint_many(m, layer, changes)
+
+    def paint_layers(self, key: str, changes, *, expected_hash: str,
+                     expected_index_hash: str, expected_current=None):
+        """One atomic fixed-cell operation across existing native layers.
+
+        History supplies an exact expected-current mapping; no partial undo
+        or redo is possible if any touched cell or source identity changed.
+        """
+        m = self.map(key)
+        if digest(m.raw) != expected_hash or m.ref.index_hash != expected_index_hash:
+            raise ValueError("Source map or index changed; reopen the map")
+        changes = tuple(changes)
+        if expected_current is not None:
+            snapshot = self.tile_snapshot(m)
+            if set(expected_current) != {(layer, x, y) for layer, x, y, _ in changes}:
+                raise ValueError("History cell set does not match")
+            for (layer, x, y), word in expected_current.items():
+                if snapshot.tile(layer, x, y) != word:
+                    raise ValueError("Tile changed since this history entry")
+        return self._paint_layers(m, changes)
 
     def fill(self, key: str, layer: int, x: int, y: int, tile: int,
              expected_hash: str | None = None) -> list[tuple[int, int, int, int]]:

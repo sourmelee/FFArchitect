@@ -4,6 +4,15 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.71] - 2026-12-05
+
+### Changed
+
+- Use partial Tk image uploads for single-cell edits and dirty animated 16×16 tile chunks rather than copying and uploading the entire map every animation tick.
+- Sample the approximate editor animation clock at about 30 Hz rather than 10 Hz.
+- Preserve unchanged animated chunks across pencil edits, with static fallback and explicit preview error status.
+- Add a region-upload regression and an animation dirty-chunk test.
+
 ## [0.1.70] - 2026-12-05
 
 ### Changed

@@ -32,6 +32,7 @@ from .flow_view import choose_flow_block
 from .tile_animation import TileAnimationPreview
 from .chip_properties import ChipInspector, inspect_chip
 from .terrain_overlay import TerrainOverlay, MODES
+from .map_render import upload_region
 from .annotation_gui import edit_annotation, browse_annotations
 from .themes import apply_theme, THEMES
 from .map_overview import MapOverview
@@ -2099,9 +2100,11 @@ class App(tk.Tk):
                 self.tile_cache[word] = atlas.crop((tx, ty, tx + size, ty + size)).resize((px, px), Image.Resampling.NEAREST)
             image.alpha_composite(self.tile_cache[word])
         self.map_image.paste(image, (x * px, y * px))
-        self.map_photo.paste(self.map_image)
+        upload_region(self.map_photo,image,x*px,y*px,self.canvas)
+        was_blocked=self.tile_animation.blocked
         self.tile_animation.update_cell(x,y,snapshot)
-        self.tile_animation.previous = {}
+        if self.tile_animation.blocked and not was_blocked:
+            self.map_photo.paste(self.map_image)
         self.tile_animation.update_note()
         self.tile_animation.schedule()
         self.overview.schedule()

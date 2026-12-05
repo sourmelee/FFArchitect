@@ -96,3 +96,67 @@ class AnimatedChipTests(unittest.TestCase):
                 app.tile_animation.stop()
                 app.update_idletasks()
                 app.destroy()
+
+
+    def test_dirty_chunks_upload_only_changed_region(self):
+        import tkinter as tk
+        from unittest.mock import patch, Mock
+        from PIL import ImageTk
+        from ffarchitect.tile_animation import TileAnimationPreview
+        from ffarchitect.map_render import upload_region
+        try:
+            root=tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(str(exc))
+        try:
+            root.withdraw()
+            canvas=tk.Canvas(root)
+            atlas=Image.new("RGBA",(256,256),"black")
+            atlas.paste((255,0,0,255),(16,0,32,16))
+            atlas.paste((0,255,0,255),(32,0,48,16))
+            static=Image.new("RGBA",(512,512),"red")
+            photo=ImageTk.PhotoImage(static,master=canvas)
+            app=SimpleNamespace(current=SimpleNamespace(info={"w":32,"h":32}),
+                                animate_tiles=SimpleNamespace(get=lambda:True),
+                                tile_px=16, map_image=static, map_photo=photo,
+                                tile_cache={},render_sheets={0:(atlas,16)},canvas=canvas,
+                                winfo_viewable=lambda:True,after=Mock(return_value="pending"),
+                                animation_note=Mock())
+            p=TileAnimationPreview(app)
+            # Known clock output is injected to isolate the upload behavior.
+            p.animations={1:Mock()}
+            p.cells={(0,0):(1,), (20,20):(1,)}
+            p.chunks={(0,0):{(0,0)},(1,1):{(20,20)}}
+            p.previous={1:2}
+            p.dirty={(0,0)}
+            with patch("ffarchitect.tile_animation.frame_words",return_value={1:2}), \
+                 patch("ffarchitect.tile_animation.upload_region",wraps=upload_region) as upload:
+                p.tick()
+                self.assertEqual(upload.call_count,1)
+                self.assertEqual(upload.call_args.args[1].size,(256,256))
+                self.assertEqual(upload.call_args.args[2:4],(0,0))
+                self.assertEqual(tuple(root.tk.call(str(photo),"get",0,0)),(0,255,0))
+                self.assertEqual(tuple(root.tk.call(str(photo),"get",320,320)),(255,0,0))
+                upload.reset_mock()
+                p.tick()
+                upload.assert_not_called()
+            self.assertEqual(static.getpixel((0,0)),(255,0,0,255))
+        finally:
+            root.destroy()
+
+    def test_region_upload_replaces_transparent_pixels(self):
+        import tkinter as tk
+        from PIL import ImageTk
+        from ffarchitect.map_render import upload_region
+        try:
+            root=tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(str(exc))
+        try:
+            root.withdraw()
+            photo=ImageTk.PhotoImage(Image.new("RGBA",(4,4),"red"),master=root)
+            upload_region(photo,Image.new("RGBA",(1,1)),2,2,root)
+            self.assertTrue(root.tk.getboolean(root.tk.call(str(photo),"transparency","get",2,2)))
+            self.assertFalse(root.tk.getboolean(root.tk.call(str(photo),"transparency","get",1,1)))
+        finally:
+            root.destroy()

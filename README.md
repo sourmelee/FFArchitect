@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.70**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.71**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Source safety gate:** Existing fixed-field edits and copied builds are enabled
 only when 103 core assets match the OBB documented by FFDeus for the reviewed
@@ -24,6 +24,9 @@ edits are copied. Rendering, animation indexing, overlays, destination
 previews and selection copying use that snapshot instead of repeatedly
 hashing the map chunk per tile. Native write authorization, fresh source
 checks, build validation and undo history are unchanged.
+Animation updates replace only affected 16×16 tile chunks, and pencil
+edits upload only the changed cell. The sampled clock is approximately
+30 Hz, with native speed indices; late GUI callbacks may skip frames.
 
 ## Map passage and terrain overlays
 
@@ -63,7 +66,7 @@ animated tiles** in the tile tools to display their native loop/ping-pong
 frames. Cyan palette markers identify decoded animated base tiles; the
 selected tile reports its frame count, mode and delay. The preview uses
 FFOracle's chip decoder and clock with capk.dat and field_constant.dat,
-samples an approximate 30 field ticks/second at 10 Hz, and recomposites
+samples an approximate 30 field ticks/second at about 30 Hz, and recomposites
 animated cells with the visible layers. It pauses when the editor is not
 viewable and is capped at 32,768 animated cells. Missing/unsupported
 metadata remains static and is counted in the status. The minimap remains

@@ -4,6 +4,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from time import monotonic
 from PIL import Image
+import tkinter as tk
+from .map_render import chunk_key, chunk_bounds, upload_region
 from ffd.field.chips import ChipWorld, current_frame, CONST_SPEED
 from .chip_properties import chip_records
 
@@ -82,16 +84,21 @@ class TileAnimationPreview:
         self.animations = {}
         self.issues = []
         self.cells = {}
+        self.chunks = {}
+        self.dirty = set()
         self.pending = None
         self.started = monotonic()
         self.previous = {}
         self.blocked = False
+        self.block_reason = ""
 
     def stop(self):
         if self.pending is not None:
             self.app.after_cancel(self.pending)
             self.pending = None
         self.cells.clear()
+        self.chunks.clear()
+        self.dirty.clear()
         self.previous = {}
 
     def prepare(self, snapshot=None):
@@ -102,6 +109,7 @@ class TileAnimationPreview:
         except (OSError, ValueError, IndexError, KeyError) as exc:
             self.animations, self.issues = {}, [str(exc)]
         self.blocked = False
+        self.block_reason = ""
         self.started = monotonic()
         if not a.animate_tiles.get() or not self.animations:
             self.update_note()
@@ -123,7 +131,7 @@ class TileAnimationPreview:
         if self.issues:
             note += f" · {len(self.issues)} metadata warnings"
         if self.blocked:
-            note += " · preview size limit reached"
+            note += " · " + self.block_reason
         elif not self.app.animate_tiles.get():
             note += " · preview off"
         else:
@@ -138,17 +146,28 @@ class TileAnimationPreview:
         words = tuple(snapshot.tile(layer,x,y)
                       for layer,off in enumerate(a.current.offsets)
                       if off is not None and a.layer_visible(layer))
+        pos=(x,y)
+        chunk=chunk_key(x,y)
         if any(word in self.animations for word in words):
-            self.cells[x,y] = words
-        else:
-            self.cells.pop((x,y),None)
+            self.cells[pos] = words
+            self.chunks.setdefault(chunk,set()).add(pos)
+            self.dirty.add(pos)
+        elif pos in self.cells:
+            self.cells.pop(pos)
+            self.chunks[chunk].discard(pos)
+            if not self.chunks[chunk]:
+                del self.chunks[chunk]
+            self.dirty.discard(pos)
         if len(self.cells)>MAX_ANIMATED_CELLS:
             self.cells.clear()
+            self.chunks.clear()
+            self.dirty.clear()
             self.blocked=True
+            self.block_reason="preview size limit reached"
 
     def schedule(self):
         if self.pending is None and self.cells and not self.blocked and self.app.animate_tiles.get():
-            self.pending = self.app.after(100,self.tick)
+            self.pending = self.app.after(33,self.tick)
 
     def tick(self):
         self.pending=None
@@ -156,20 +175,26 @@ class TileAnimationPreview:
         if not a.current or not a.animate_tiles.get() or self.blocked or not self.cells:
             return
         try:
-            # Preview runs on an approximate 30 field ticks/s, sampled at
-            # 10 Hz. Native delay values are retained; not a runtime replay.
+            # Sample approximately every native editor tick; late UI
+            # callbacks may still skip frames. This is not a runtime replay.
             if a.winfo_viewable():
                 frames=frame_words(self.animations,int((monotonic()-self.started)*30))
-                if frames!=self.previous:
-                    out=a.map_image.copy()
-                    px=a.tile_px
-                    composites={}
-                    for (x,y),words in self.cells.items():
-                        # Composite every visible layer so static overlays
-                        # continue to cover the animated tile beneath them.
-                        # Rebuild from the static image each sampled frame;
-                        # cache repeated layer stacks rather than recrop.
-                        resolved=tuple(frames.get(w,w) for w in words)
+                changed={word for word,frame in frames.items()
+                         if frame!=self.previous.get(word,word)}
+                dirty_chunks={chunk_key(*pos) for pos in self.dirty}
+                if changed:
+                    dirty_chunks.update(chunk_key(*pos) for pos,words in self.cells.items()
+                                        if any(word in changed for word in words))
+                px=a.tile_px
+                w,h=a.current.info["w"],a.current.info["h"]
+                composites={}
+                for chunk in sorted(dirty_chunks):
+                    if chunk not in self.chunks:
+                        continue
+                    x0,y0,x1,y1=chunk_bounds(chunk,w,h)
+                    out=a.map_image.crop((x0*px,y0*px,x1*px,y1*px))
+                    for x,y in self.chunks[chunk]:
+                        resolved=tuple(frames.get(word,word) for word in self.cells[x,y])
                         if resolved not in composites:
                             tile=Image.new("RGBA",(px,px),(0,0,0,255))
                             for word in resolved:
@@ -183,12 +208,14 @@ class TileAnimationPreview:
                                     a.tile_cache[word]=atlas.crop((sx,sy,sx+size,sy+size)).resize((px,px),Image.Resampling.NEAREST)
                                 tile.alpha_composite(a.tile_cache[word])
                             composites[resolved]=tile
-                        out.paste(composites[resolved],(x*px,y*px))
-                    a.map_photo.paste(out)
-                    self.previous=frames
-        except (OSError,ValueError,KeyError,IndexError) as exc:
+                        out.paste(composites[resolved],((x-x0)*px,(y-y0)*px))
+                    upload_region(a.map_photo,out,x0*px,y0*px,a.canvas)
+                self.previous=frames
+                self.dirty.clear()
+        except (OSError,ValueError,KeyError,IndexError,tk.TclError) as exc:
             self.issues.append(str(exc))
             self.blocked=True
+            self.block_reason="preview unavailable"
             a.map_photo.paste(a.map_image)
             self.update_note()
         self.schedule()

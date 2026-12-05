@@ -14,13 +14,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ffd.maps.android import parse_android_map_engine
-from ffd.maps.mobile import parse_mpkh_index
 
 from .database_edits import DatabaseEdits
 from .android_versions import assess_android
 from .appearance import validate_appearance
 from .event_commands import validate_change
 from .event_ir import decode_event_map
+from .map_pack_ir import checked_index
 from .messages import MessageEdits
 from .validation import edited_map_findings
 
@@ -50,23 +50,6 @@ def publish_directory(staged: Path, destination: Path) -> None:
     if rename(-100, os.fsencode(staged), -100, os.fsencode(destination), 1) != 0:
         code = ctypes.get_errno()
         raise OSError(code, os.strerror(code), str(destination))
-
-
-def checked_index(raw: bytes, name: str):
-    if len(raw) < 8:
-        raise ValueError(f"Truncated map index {name}")
-    count_width, id_width, size_width, count = raw[4:8]
-    if any(width < 1 or width > 4 for width in (count_width, id_width, size_width)):
-        raise ValueError(f"Invalid field widths in map index {name}")
-    pos = 8
-    for _ in range(count):
-        if pos + count_width > len(raw):
-            raise ValueError(f"Truncated pack count in map index {name}")
-        entries = int.from_bytes(raw[pos:pos + count_width], "big")
-        pos += count_width + entries * (id_width + size_width)
-        if pos > len(raw):
-            raise ValueError(f"Truncated records in map index {name}")
-    return parse_mpkh_index(raw)
 
 
 @dataclass(frozen=True)

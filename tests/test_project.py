@@ -34,6 +34,7 @@ from ffarchitect.validation import command_findings, edited_map_findings, introd
 from ffarchitect.android_versions import AndroidAssessment, assess_android
 from ffarchitect.event_ir import decode_event_map
 from ffarchitect.event_references import event_call, local_branch_references
+from ffarchitect.map_pack_ir import decode_map_pack
 
 
 def fixture(root: Path, width=2, height=2, tile_words=(1, 2, 3, 4), second_slot=False,
@@ -85,6 +86,32 @@ class ProjectTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp.cleanup()
+
+    def test_map_pack_ir_preserves_index_chunks_and_trailing_bytes(self):
+        index = bytes.fromhex("de ad be ef 01 01 02 02 02 07 00 03 08 00 02 01 09 00 01") + b"index-tail"
+        pack = b"abcdepack-tail"
+        ir = decode_map_pack(index, pack, 0)
+        self.assertEqual([(c.source_index, c.map_id, c.source_offset, c.data) for c in ir.chunks],
+                         [(0, 7, 0, b"abc"), (1, 8, 3, b"de")])
+        self.assertEqual(ir.trailing, b"pack-tail")
+        self.assertEqual(ir.encode_unchanged(), (index, pack))
+        other = decode_map_pack(index, b"Ztail", 1)
+        self.assertEqual(other.encode_unchanged(), (index, b"Ztail"))
+        with self.assertRaisesRegex(ValueError, "not supported"):
+            replace(ir, chunks=(replace(ir.chunks[0], data=b"xbc"), *ir.chunks[1:])).encode_unchanged()
+        with self.assertRaisesRegex(ValueError, "not supported"):
+            replace(ir, chunks=(replace(ir.chunks[0], map_id=8), *ir.chunks[1:])).encode_unchanged()
+        with self.assertRaisesRegex(ValueError, "not supported"):
+            replace(ir, chunks=(replace(ir.chunks[0], data=b"ab"),
+                                replace(ir.chunks[1], data=b"cde"))).encode_unchanged()
+        for bad_index in (b"", index[:7], index[:9], index[:11]):
+            with self.assertRaises(ValueError):
+                decode_map_pack(bad_index, pack, 0)
+        with self.assertRaisesRegex(ValueError, "truncated"):
+            decode_map_pack(index, b"abcd", 0)
+        for bad_pack_index in (-1, 2, True):
+            with self.assertRaises(ValueError):
+                decode_map_pack(index, pack, bad_pack_index)
 
     def test_story_message_edit_preserves_other_slots_and_trailing_bytes(self):
         source = self.source / "msg0.msd"

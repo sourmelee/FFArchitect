@@ -86,3 +86,12 @@ a NUL, and the 32-byte SHA-256 of that file. This identifies the inspected
 index set only, not the application release or the contents of the packs.
 No asset bytes were exported or modified. Structural changes and runtime
 behavior remain unverified.
+
+The read-only map-pack representation also round-tripped the full index and
+pack bytes of all 70 packs in this same local dataset (1,679 indexed chunks;
+no unindexed trailing pack bytes observed). Index chunk sizes produce offsets
+as cumulative sums (HIGH: FFOracle `ffd/maps/mobile.py` `parse_mpkh_index`).
+The representation retains any unindexed pack tail and the entire index,
+including unknown bytes, but does not support rewriting either. This is
+structural evidence for this dataset, not release identification or proof
+that a resized pack will load or behave correctly.

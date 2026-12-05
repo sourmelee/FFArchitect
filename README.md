@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.30**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.31**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Inspection-only safety gate:** No Android release or extracted asset layout
 has yet been verified by the new version adapter. Opening folders and existing
@@ -43,8 +43,9 @@ and standalone original games are not supported. Rendering is
 an approximate static preview; animations, event sprites, terrain, collision,
 camera and special effects are not simulated. Some maps may be unsupported.
 No Android retail compatibility is claimed.
-The core also provides a read-only, lossless event-map representation for
-structural research. It cannot yet insert, delete, reorder or relocate content.
+The core also provides read-only, lossless event-map and map-pack
+representations for structural research. They cannot yet insert, delete,
+reorder or relocate content.
 Reference inspection is partial: unsupported layouts and implicit or other
 control flow are not a complete reference graph or a safety check. Event calls
 are not resolved to a local or common event; indirect values require runtime

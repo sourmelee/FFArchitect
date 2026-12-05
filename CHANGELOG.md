@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.31] - 2026-12-05
+
+### Added
+
+- Add a read-only Android map-pack representation preserving index bytes,
+  indexed chunks and unindexed trailing bytes for structural research.
+
 ## [0.1.30] - 2026-12-05
 
 ### Fixed

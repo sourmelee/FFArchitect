@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.30** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.31** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -198,6 +198,11 @@ edits to the new project. Draft protection in other editors is not comprehensive
 Out-of-range targets are not labeled invalid:
 the reference scheduler documents jumps beyond the end as ending a script
 (HIGH, FFOracle `docs/formats/events.md` MoveEventScript).
+`ffarchitect/map_pack_ir.py` retains an entire index, indexed map chunks and
+any unindexed pack tail. `encode_unchanged()` validates reconstruction and
+rejects edits; index records use cumulative sizes (HIGH, FFOracle
+`ffd/maps/mobile.py` `parse_mpkh_index`). This is research infrastructure,
+not a pack/index writer or permission to resize maps.
 
 ## Evidence and validation
 
@@ -205,7 +210,7 @@ the reference scheduler documents jumps beyond the end as ending a script
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -q`: 105 synthetic model/GUI tests
+- `python -m unittest discover -s tests -q`: 106 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - All 16 local story-message banks parsed and their English text matched
   FFOracle's bank reader without writing original assets. Synthetic edits were
@@ -217,6 +222,9 @@ the reference scheduler documents jumps beyond the end as ending a script
   matched FFOracle's event parser for all 1,679. Index fingerprint and scope
   are in `docs/compatibility.md`; this does not establish a release identity,
   safe structural edits or runtime compatibility.
+- All 70 local indexed map packs and their indexes round-tripped byte-for-byte
+  through the read-only pack IR; no unindexed pack tails were observed.
+  No pack or source asset was written.
 - The retail extract's 21 character records all produced a front-facing field
   preview; job 2 produced selected-character battle idle frames for members
   0–7. Individual source files were not written.

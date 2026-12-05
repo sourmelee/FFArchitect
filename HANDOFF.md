@@ -1,6 +1,20 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.50** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.51** (`ffarchitect/__init__.py`).
+
+## Remote development checkpoint
+
+The integrated Tk verification window now orchestrates the exact documented
+three-run FFDeus tile regression using the recovered provenance and checkpoint
+APIs. It creates a separate source-bound test project, not a modification of
+the active editor project, and retains private outputs locally. A shareable
+summary omits paths, images, traces and raw saves. Cancellation stops between
+phases; active probes retain their existing wall-clock timeout. Other backends
+remain explicitly not run. This implementation was developed against the
+recovered v0.1.50 commit without original game files; local execution of the
+new GUI workflow is still required. See AGENTS.md and docs/verification.md.
+The next milestone is a local GUI-run report, then expansion to other edit
+categories and equivalent FFSeraph gameplay scenarios.
 
 ## Scope and decisions
 

@@ -869,6 +869,7 @@ class App(tk.Tk):
         self.message_windows = []
         self.command_windows = []
         self.property_windows = []
+        self.verification_window = None
         self.show_event_sprites = tk.BooleanVar(value=True)
         self.event_photos = []
         self.event_sprite_note = tk.StringVar(value="")
@@ -895,6 +896,9 @@ class App(tk.Tk):
         edit_menu.add_command(label="Check all map events...", command=self.check_all_maps)
         edit_menu.add_command(label="Compare Android asset fingerprints...", command=self.compare_android_assets)
         menu.add_cascade(label="Edit", menu=edit_menu)
+        verification_menu = tk.Menu(menu, tearoff=False)
+        verification_menu.add_command(label="Run FFDeus tile regression...", command=self.open_verification)
+        menu.add_cascade(label="Verification", menu=verification_menu)
         self.config(menu=menu)
         self.bind("<Control-o>", lambda _: self._shortcut(self.open_project))
         self.bind("<Control-s>", lambda _: self._shortcut(self.save_project))
@@ -1089,7 +1093,18 @@ class App(tk.Tk):
             return False
         return not self.dirty or messagebox.askyesno("Unsaved edits", "Discard unsaved project edits?", parent=self)
 
+    def open_verification(self):
+        from .verification_gui import VerificationDialog
+        if self.verification_window is None or not self.verification_window.winfo_exists():
+            self.verification_window = VerificationDialog(self)
+        else:
+            self.verification_window.lift()
+
     def close(self):
+        if (self.verification_window is not None and self.verification_window.winfo_exists()
+                and self.verification_window.busy):
+            self.verification_window.close()
+            return
         if self.can_discard():
             self.destroy()
 

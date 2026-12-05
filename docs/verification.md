@@ -6,6 +6,36 @@ Android remains the only original platform; FFSeraph remains the standalone
 runtime target. FFDeus and FFLmod are research environments, not additional
 standalone targets. No device installation or replacement is automated.
 
+## Integrated GUI runner
+
+Use **Verification → Run FFDeus tile regression**. Select the authorized
+extracted source and original OBB, FFDeus checkout/interpreter/library/resources,
+native graphics and input bridges, the documented first-slot control script,
+prepared test-save directory, and a private existing output parent outside
+the input directories and repository checkouts. The game must be closed
+before copying the prepared saves. The checkout picker can suggest existing
+documented paths but does not choose personal saves.
+
+The runner creates a new isolated project containing only the reviewed tile
+change (map 0:0:1, layer 0, cell 66,81, 32 to 0). It builds unchanged and
+edited archives, runs the original and both repacks for 1800 frames using
+the same scripted clock and input, then invokes the recovered provenance
+verifier at frames 1320 and 1550. It uses no active editor-project changes.
+Each replay has a user-selected wall-clock timeout. The UI remains responsive;
+Stop after current phase is cooperative, not immediate process termination.
+Closing the app is blocked while this runner is active.
+
+The private run directory contains the project, OBBs, runtime reports,
+captures and logs. Allow sufficient local disk space. The
+verification-summary.json (also available via Copy shareable summary) contains
+only scoped results and fingerprints, not local paths or raw artifacts.
+Share only that summary, after reviewing it. A checkpoint mismatch is fail;
+missing evidence, runtime errors and cancellation are blocked. Only two
+passing provenance-bound checkpoints award the aggregate original-engine
+evidence label. FFSeraph, FFLmod and retail-device results are explicitly not
+run; this is not a universal four-backend runner. No local original-engine
+execution of this new GUI orchestration was possible during remote development.
+
 ## FFDeus adapter
 
 `python -m ffarchitect.ffdeus --help` exposes an isolated wrapper around

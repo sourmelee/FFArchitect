@@ -1,6 +1,7 @@
 """Local, bounded brush library. No native assets or project writes."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 import hashlib
 import json
@@ -169,22 +170,46 @@ def library_path(workspace, source):
     return path
 
 
+@contextmanager
+def library_write_lock(path):
+    """Serialize cooperating writers using a persistent OS-locked sidecar.
+
+    Never unlink the sidecar: another process may already have it open.
+    Closing the handle releases the OS lock, including on process exit.
+    """
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = path.with_name(path.name + ".lock")
+    with lock_path.open("a+b") as lock:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise OSError("Brush library is locked or unavailable; reopen it and retry") from exc
+        yield
+
+
 def save_library(path, entries, *, expected):
-    """Do not overwrite malformed or changed library contents."""
-    path=Path(path)
-    entries=validated_entries(tuple(entries))
-    if load_library(path)!=expected:
-        raise ValueError("Brush library changed; reopen it")
-    raw=(json.dumps({"format":FORMAT,"brushes":[encode(e) for e in entries]},
-                    ensure_ascii=False,indent=2)+"\n").encode("utf-8")
-    if len(raw)>MAX_BYTES:
+    """Validate and replace while holding the same lock as other writers."""
+    path = Path(path)
+    entries = validated_entries(tuple(entries))
+    raw = (json.dumps({"format": FORMAT, "brushes": [encode(e) for e in entries]},
+                      ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    if len(raw) > MAX_BYTES:
         raise ValueError("Brush library exceeds size limit")
-    path.parent.mkdir(parents=True,exist_ok=True)
-    fd,tmp=tempfile.mkstemp(prefix=".brushes-",suffix=".tmp",dir=path.parent)
-    try:
-        with os.fdopen(fd,"wb") as stream:
-            stream.write(raw)
-        os.replace(tmp,path)
-    finally:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
+    with library_write_lock(path):
+        if load_library(path) != expected:
+            raise ValueError("Brush library changed; reopen it")
+        fd, tmp = tempfile.mkstemp(prefix=".brushes-", suffix=".tmp", dir=path.parent)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(raw)
+            os.replace(tmp, path)
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)

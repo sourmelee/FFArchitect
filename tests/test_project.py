@@ -29,7 +29,7 @@ from ffarchitect.gui import App, AppearanceDialog, CommandDialog, MessageDialog,
 from ffarchitect.messages import append_story_record, message_slots
 from ffarchitect.appearance import validate_appearance
 from ffarchitect.mask_dialog import MaskDialog
-from ffarchitect.event_commands import WALK, command_fields, update_fields, validate_change
+from ffarchitect.event_commands import WALK, command_fields, update_fields, validate_change, clipboard_operands
 from ffarchitect.graphics import Graphics
 from ffarchitect.project import Project, command_offsets, event_offsets, publish_directory, validate_movement
 from ffarchitect.validation import all_map_findings, command_findings, edited_map_findings, introduced_command_findings
@@ -649,6 +649,22 @@ class ProjectTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "changed"):
             project.build(self.root / "stale-command-build")
         self.assertFalse((self.root / "stale-command-build").exists())
+
+    def test_command_clipboard_requires_matching_protected_layout(self):
+        source=bytes.fromhex("32 00 0c")
+        destination=bytes.fromhex("32 00 02")
+        values=clipboard_operands(source,destination)
+        self.assertEqual(values,{"Frames":12})
+        self.assertEqual(update_fields(destination,values),source)
+        for a,b in (
+            ("32 00 01","35 00 00 01"),
+            ("32 ff ff","32 00 02"),
+            ("ee 01","ee 01"),
+            ("2a 01 02 03 04 05 06 00 0a 01","2a 01 03 03 04 05 06 00 0a 01"),
+            ("68 01 02 00 02 40 ff","68 01 02 00 02 40 fe"),
+        ):
+            with self.subTest(a=a,b=b), self.assertRaises(ValueError):
+                clipboard_operands(bytes.fromhex(a),bytes.fromhex(b))
 
     def test_command_layout_boundaries_and_original_values(self):
         self.assertEqual(dict(WALK)[0], "Walk up")
@@ -1863,6 +1879,53 @@ class EditorTests(unittest.TestCase):
         app.event_list.selection_clear(0, "end")
         app.canvas_click(SimpleNamespace(x=16, y=16))
         self.assertEqual(app.event_list.curselection(), (0,))
+
+    def test_command_clipboard_pastes_draft_then_apply_undo_redo(self):
+        source=self.root/"clipboard-commands"
+        fixture(source,packets=[b"\x32\x00\x0c",b"\x32\x00\x02",b"\xee\x01"])
+        Image.new("RGBA",(256,256),"red").save(source/"mc1_0.png")
+        app=self.app
+        app.set_project(Project(source))
+        app.maps.selection_set(0)
+        app.select_map()
+        dialog=CommandDialog(app,0)
+        stale=CommandDialog(app,0)
+        try:
+            dialog.go_to_block(0)
+            dialog.copy_operands()
+            self.assertIsNotNone(app.command_clipboard)
+            dialog.go_to_block(1)
+            dialog.variables["Frames"][0].set("8")
+            with patch("ffarchitect.gui.messagebox.askyesno",return_value=False):
+                dialog.paste_operands()
+            self.assertEqual(dialog.variables["Frames"][0].get(),"8")
+            with patch("ffarchitect.gui.messagebox.askyesno",return_value=True):
+                dialog.paste_operands()
+            self.assertEqual(dialog.variables["Frames"][0].get(),"12")
+            self.assertFalse(app.dirty)
+            self.assertEqual(app.events[0]["scripts"][1],b"\x32\x00\x02")
+            dialog.apply()
+            self.assertEqual(app.events[0]["scripts"][1],b"\x32\x00\x0c")
+            self.assertTrue(app.dirty)
+            stale.blocks.selection_set(0)
+            stale.show_block()
+            with patch.object(app,"error") as error:
+                stale.copy_operands()
+            self.assertIn("changed",str(error.call_args.args[0]))
+            app.undo()
+            self.assertEqual(app.events[0]["scripts"][1],b"\x32\x00\x02")
+            self.assertFalse(app.dirty)
+            app.redo()
+            self.assertEqual(app.events[0]["scripts"][1],b"\x32\x00\x0c")
+            dialog.go_to_block(2)
+            with patch.object(app,"error") as error:
+                dialog.paste_operands()
+            self.assertIn("supported command opcode",str(error.call_args.args[0]))
+            app.set_project(Project(source))
+            self.assertIsNone(app.command_clipboard)
+        finally:
+            dialog.destroy()
+            stale.destroy()
 
     def test_command_dialog_filter_edit_undo_redo_and_stale_dialog(self):
         source = self.root / "dialog-commands"

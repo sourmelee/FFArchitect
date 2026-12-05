@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.44] - 2026-12-05
+
+### Added
+
+- Add a read-only JSON event-reference census for extracted Android folders,
+  including direct and indirect call operands.
+
 ## [0.1.43] - 2026-12-05
 
 ### Added

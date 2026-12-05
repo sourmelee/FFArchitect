@@ -113,6 +113,18 @@ The command window presents the encoded operands, not a resolved destination:
 the runtime resolves indirect operands and looks up the first matching map or
 common event. This does not validate the target or its starting block.
 
+The read-only `--reference-census` CLI scans an extracted folder and reports
+aggregate encoded references without disclosing packet contents. On the local
+1,679-map collection on 2026-12-05, it counted 18,833 event records, 166,863
+packets, 20,512 recognized explicit local branch operands, 414 opcode 0x3b
+packets and 86 opcode 0x3c packets. Of 9,426 recognized calls, 149 encode an
+indirect starting block and 42 an indirect event operand; the two categories
+can overlap. This is a static byte census, not proof that those calls execute.
+Choice defaults depend on the next block rather than an encoded target (HIGH:
+FFOracle `ffd/field/dialog_ops.py` `run_dialog_op`). Dynamic calls and implicit
+choice paths demonstrate why merely rewriting explicit branch operands does
+not establish safe structural relocation.
+
 Synthetic tests exercise diagnostics, source-bound project restoration,
 unchanged bytes, isolated builds and GUI warning confirmation. Build byte
 readback is structural verification, not original Android or FFSeraph gameplay.

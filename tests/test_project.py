@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import tkinter
@@ -34,7 +35,7 @@ from ffarchitect.project import Project, command_offsets, event_offsets, publish
 from ffarchitect.validation import all_map_findings, command_findings, edited_map_findings, introduced_command_findings
 from ffarchitect.android_versions import AndroidAssessment, assess_android, compare_android_sources
 from ffarchitect.event_ir import decode_event_map
-from ffarchitect.event_references import event_call, incoming_local_branches, local_branch_references
+from ffarchitect.event_references import event_call, incoming_local_branches, local_branch_references, reference_census
 from ffarchitect.map_pack_ir import decode_map_pack
 
 
@@ -975,6 +976,35 @@ class ProjectTests(unittest.TestCase):
                          [(0, "jump", 1), (1, "random choice", 2), (1, "random choice", 4)])
         self.assertEqual(incoming_local_branches(packets, 0), ())
         self.assertEqual(incoming_local_branches(packets, -1)[0].source_block, 1)
+
+    def test_reference_census_cli_reports_partial_counts_and_fails_on_bad_map(self):
+        source = self.root / "census"
+        fixture(source, packets=[bytes.fromhex("3f 00 01"), bytes.fromhex("3b 00 00 00 00 02"),
+                                 bytes.fromhex("3c 00 01 00 01 00 03"),
+                                 bytes.fromhex("66 00 01 00 02 00 03"),
+                                 bytes.fromhex("66 00 02 00 02 00 03"), b"\x66", b""])
+        project = Project(source)
+        report = reference_census(project)
+        counts = report["counts"]
+        self.assertEqual(report["format"], "ffarchitect-event-reference-census/1")
+        self.assertEqual((counts["maps"], counts["events"], counts["packets"], counts["empty_packets"]),
+                         (1, 1, 7, 1))
+        self.assertEqual((counts["explicit_local_branch_operands"], counts["choice_0x3b_packets"],
+                          counts["choice_0x3c_packets"]), (3, 1, 1))
+        self.assertEqual((counts["call_direct_event"], counts["call_indirect_event"],
+                          counts["call_direct_block"], counts["call_indirect_block"],
+                          counts["call_unrecognized_layout"]), (1, 1, 1, 1, 1))
+        result = subprocess.run([sys.executable, str(ROOT / "architect.py"), "--reference-census", str(source)],
+                                cwd=ROOT, capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(result.stdout)["counts"], counts)
+        (source / "mpk0_0.dat").write_bytes(b"short")
+        with self.assertRaisesRegex(ValueError, "Cannot inspect map 0:0:7"):
+            reference_census(project)
+        result = subprocess.run([sys.executable, str(ROOT / "architect.py"), "--reference-census", str(source)],
+                                cwd=ROOT, capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("Reference census failed:", result.stderr)
 
     def test_event_call_operands_match_fforacle_for_direct_and_indirect_values(self):
         for mask in (0, 1, 2, 3, 0x83):

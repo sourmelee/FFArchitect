@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.43** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.44** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -225,7 +225,7 @@ not a pack/index writer or permission to resize maps.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -q`: 124 synthetic model/GUI tests
+- `python -m unittest discover -s tests -q`: 125 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - The synthetic GUI suite exercises each event-property dialog's draft guard,
   save/build blocking, cancelled close and stale-project rejection; this does
@@ -243,6 +243,11 @@ not a pack/index writer or permission to resize maps.
 - Synthetic reference tests cover duplicate branch operands, unsupported
   packets, filtered incoming navigation, cancelled drafts and stale snapshots;
   they do not establish complete control flow or relocation safety.
+- `python architect.py --reference-census "<extracted-assets>"` scans read-only
+  and emits aggregate JSON; malformed maps fail instead of producing partial
+  results. The local 1,679-map collection has 9,426 recognized calls, including
+  149 indirect starting blocks, and 500 choice packets with implicit next-block
+  defaults. See `docs/compatibility.md` for the scoped census and limitations.
 - A synthetic matrix loads versions 1–10 with the edits supported in each
   version, builds them and reloads their v10 saves. It checks full map,
   database and message output bytes, including preservation of inactive

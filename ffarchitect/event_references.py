@@ -64,3 +64,48 @@ def incoming_local_branches(packets: list[bytes] | tuple[bytes, ...], destinatio
                  for index, packet in enumerate(packets)
                  for ref in local_branch_references(packet)
                  if ref.destination_block == destination)
+
+
+def reference_census(project) -> dict:
+    """Count selected encoded references without resolving control flow."""
+    counts = {
+        "maps": 0, "events": 0, "packets": 0, "empty_packets": 0,
+        "explicit_local_branch_operands": 0,
+        "choice_0x3b_packets": 0, "choice_0x3c_packets": 0,
+        "call_direct_event": 0, "call_indirect_event": 0,
+        "call_direct_block": 0, "call_indirect_block": 0, "call_unrecognized_layout": 0,
+    }
+    for key in sorted(project.maps):
+        try:
+            event_map = project.inspect_event_map(key)
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            raise ValueError(f"Cannot inspect map {key}: {exc}") from exc
+        counts["maps"] += 1
+        counts["events"] += len(event_map.events)
+        for event in event_map.events:
+            counts["packets"] += len(event.packets)
+            for packet in event.packets:
+                data = packet.data
+                if not data:
+                    counts["empty_packets"] += 1
+                    continue
+                counts["explicit_local_branch_operands"] += len(local_branch_references(data))
+                if data[0] in (0x3b, 0x3c):
+                    counts[f"choice_0x{data[0]:02x}_packets"] += 1
+                if data[0] == 0x66:
+                    call = event_call(data)
+                    if call is None:
+                        counts["call_unrecognized_layout"] += 1
+                    else:
+                        counts[f"call_{'indirect' if call.event.indirect else 'direct'}_event"] += 1
+                        counts[f"call_{'indirect' if call.start_block.indirect else 'direct'}_block"] += 1
+    return {
+        "format": "ffarchitect-event-reference-census/1",
+        "android_release": project.android.release_id,
+        "counts": counts,
+        "limitations": [
+            "Counts encoded operands, not execution or resolved call targets.",
+            "Implicit, unsupported and unknown control flow are not counted.",
+            "This is not a compatibility or relocation-safety assessment.",
+        ],
+    }

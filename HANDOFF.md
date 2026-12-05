@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.40** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.41** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -104,6 +104,10 @@ bank and a button mask with named direction bits; the mask chooser preserves
 other bits and newly setting a zero mask is rejected because the wait would
 not end (HIGH, FFOracle `ffd/field/scheduler.py` `move_wait` and FFSeraph
 `field_runtime.cpp` `fieldKeyPush`). Other buttons are not named here.
+Diagnostics also warn when a button-wait destination is outside its nominal
+variable bank or cannot be written (HIGH, FFOracle `ffd/field/vm_vars.py`
+`set_variable` and `ffd/field/scheduler.py` `move_wait`). This preserves
+historical packets and does not prove that the event executes.
 Map picker labels describe source contexts in the current bank, not a proof of
 which map the runtime will load. Switch and variable index bounds are
 conservative subsets of FFSeraph `FieldBanks`, not a claim that every index
@@ -218,7 +222,7 @@ not a pack/index writer or permission to resize maps.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -q`: 120 synthetic model/GUI tests
+- `python -m unittest discover -s tests -q`: 121 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - The synthetic GUI suite exercises each event-property dialog's draft guard,
   save/build blocking, cancelled close and stale-project rejection; this does
@@ -228,6 +232,9 @@ not a pack/index writer or permission to resize maps.
 - Injected `KeyboardInterrupt` tests cover project serialization and replacement
   and staged-build copy and publication. They check cleanup and preservation;
   abrupt process termination and power-loss durability have not been tested.
+- Synthetic diagnostics cover button-wait bank boundaries, non-writable
+  special variables, combined warnings and unchanged build output. A bank-5
+  case is checked against FFOracle's scheduler model, not a retail device.
 - A synthetic matrix loads versions 1–10 with the edits supported in each
   version, builds them and reloads their v10 saves. It checks full map,
   database and message output bytes, including preservation of inactive

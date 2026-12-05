@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.41] - 2026-12-05
+
+### Added
+
+- Warn about out-of-bank or non-writable destination variables in button-wait
+  commands without changing historical packets.
+
 ## [0.1.40] - 2026-12-05
 
 ### Added

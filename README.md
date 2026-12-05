@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.40**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.41**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Inspection-only safety gate:** No Android release or extracted asset layout
 has yet been verified by the new version adapter. Opening folders and existing
@@ -150,6 +150,8 @@ python architect.py
    Button-wait commands let you choose directional buttons and the destination
    variable within the existing bank; unlisted button bits are preserved by
    the chooser. A zero mask would wait indefinitely and cannot be newly set.
+   Map diagnostics also warn about destinations outside nominal variable
+   banks or destinations that the reference model does not write.
    Screen fades offer fade-in or fade-out direction; music fades offer a wait
    option. Screen flash duration units are two frames each. A zero-duration
    screen fade or flash does not finish normally and can block an event.

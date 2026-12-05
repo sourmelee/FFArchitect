@@ -718,6 +718,46 @@ class ProjectTests(unittest.TestCase):
         built = parse_android_event_pack((output / "mpk0_0.dat").read_bytes())
         self.assertEqual(built["events"][0]["scripts"], [changed])
 
+    def test_button_wait_destination_diagnostics_follow_reference_banks(self):
+        counts = (128, 80, 32, 24, 8)
+        packet = lambda bank, index, mask=1: bytes((0x67, bank)) + index.to_bytes(2, "big") + bytes((mask,))
+        for bank, count in enumerate(counts):
+            with self.subTest(bank=bank):
+                self.assertEqual(command_findings(packet(bank, count - 1)), ())
+                self.assertEqual(command_findings(packet(bank, count))[0].code,
+                                 "event.key_wait.variable_outside_bank")
+        for index in (0, 2, 3, 5, 6, 7):
+            self.assertEqual(command_findings(packet(5, index)), ())
+        for bank, index in ((5, 1), (5, 4), (5, 8), (6, 0), (255, 0)):
+            self.assertEqual(command_findings(packet(bank, index))[0].code,
+                             "event.key_wait.variable_not_writable")
+        self.assertEqual([f.code for f in command_findings(packet(2, 32, 0))],
+                         ["event.key_wait.empty_mask", "event.key_wait.variable_outside_bank"])
+        self.assertEqual([f.code for f in introduced_command_findings(packet(2, 31), packet(2, 32))],
+                         ["event.key_wait.variable_outside_bank"])
+        self.assertEqual(introduced_command_findings(packet(2, 32), packet(2, 33)), ())
+        memory = vm_vars.FieldMem(gc={vm_vars.GC_LANG: 9})
+        frame = [0] * 20
+        flow_ops.run_flow_op(memory, packet(5, 4), frame, [])
+        machine = scheduler.Scheduler(memory, [], 0, lambda *_: None)
+        machine.triggers.append((2, 1))
+        self.assertEqual(machine.move_wait([0, 2, frame[13]]), 0)
+        self.assertEqual(memory.gc[vm_vars.GC_LANG], 9)
+        source = self.root / "bad-wait-destination"
+        original = fixture(source, packets=[packet(5, 4), packet(2, 32, 0)])
+        project = Project(source)
+        findings = all_map_findings(project)
+        self.assertEqual([(f["block_index"], f["code"], f["origin"]) for f in findings],
+                         [(0, "event.key_wait.variable_not_writable", "preexisting"),
+                          (1, "event.key_wait.empty_mask", "preexisting"),
+                          (1, "event.key_wait.variable_outside_bank", "preexisting")])
+        output = self.root / "bad-wait-report"
+        project.build(output)
+        report = json.loads((output / "ffarchitect-compatibility.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["findings"], findings)
+        self.assertEqual((output / "mpk0_0.dat").read_bytes(), original)
+        self.assertEqual((source / "mpk0_0.dat").read_bytes(), original)
+
     def test_fade_and_flash_controls_follow_flow_model(self):
         memory = vm_vars.FieldMem()
         frame, hooks = [0] * 20, []

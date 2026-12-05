@@ -53,8 +53,15 @@ contents.
 selected hazards in edited maps or, through the all-map inspector, every
 indexed map. It distinguishes preexisting
 from introduced issues: nonpositive screen-fade and flash durations; an empty
-button-wait mask; direct literal division or remainder by zero; changed routes
-containing jump starts; and three FFSeraph appearance discrepancies.
+button-wait mask or an out-of-bank/non-writable button-wait destination;
+direct literal division or remainder by zero; changed routes containing jump
+starts; and three FFSeraph appearance discrepancies. The button-wait
+destination warning uses the nominal bank sizes and writable bank-5 indices in
+FFOracle `ffd/field/vm_vars.py` `set_variable` and the packed destination
+decoding in `ffd/field/scheduler.py` `Scheduler.move_wait` (HIGH, ARM-verified
+models). The original does not bounds-check ordinary variable banks; an
+out-of-bank destination can affect other field state rather than being
+categorically rejected.
 Indirect values, database references and most event semantics are not
 validated. The all-map inspector includes applied project edits, not open
 drafts, and explicitly fails if an indexed map cannot be inspected. A warning

@@ -25,10 +25,27 @@ def command_findings(packet: bytes) -> tuple[Finding, ...]:
         return (Finding("event.flash.nonpositive_duration", "warning",
                         "A nonpositive flash duration does not generate its completion trigger; the event can stall.",
                         evidence),)
-    if op == 0x67 and len(packet) == 5 and packet[4] == 0:
-        return (Finding("event.key_wait.empty_mask", "warning",
-                        "No button can satisfy this wait; the event can stall.",
-                        "FFOracle ffd/field/scheduler.py, Scheduler.move_wait"),)
+    if op == 0x67 and len(packet) == 5:
+        from .event_commands import VARIABLE_COUNTS
+
+        findings = []
+        if packet[4] == 0:
+            findings.append(Finding("event.key_wait.empty_mask", "warning",
+                                    "No button can satisfy this wait; the event can stall.",
+                                    "FFOracle ffd/field/scheduler.py, Scheduler.move_wait"))
+        bank, index = packet[1], int.from_bytes(packet[2:4], "big")
+        evidence = "FFOracle ffd/field/scheduler.py, Scheduler.move_wait; ffd/field/vm_vars.py, set_variable"
+        if bank < len(VARIABLE_COUNTS) and index >= VARIABLE_COUNTS[bank]:
+            findings.append(Finding("event.key_wait.variable_outside_bank", "warning",
+                                    f"Destination variable {bank}:{index} is outside its nominal bank; "
+                                    "the original does not bounds-check the write and may alter other field state.",
+                                    evidence))
+        elif (bank == 5 and index not in (0, 2, 3, 5, 6, 7)) or bank > 5:
+            findings.append(Finding("event.key_wait.variable_not_writable", "warning",
+                                    f"Destination variable {bank}:{index} is not writable by the reference model; "
+                                    "the button result is not stored.",
+                                    evidence))
+        return tuple(findings)
     if (op == 0x03 and len(packet) == 17 and packet[1] in (9, 10)
             and not packet[2] & 0x24 and int.from_bytes(packet[7:9], "big", signed=True) in (4, 5)
             and int.from_bytes(packet[13:17], "big", signed=True) == 0):

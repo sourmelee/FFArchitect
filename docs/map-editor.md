@@ -96,6 +96,31 @@ sidecar to serialize writes; if another writer holds it, reopen the library
 and retry. The sidecar may remain after exit and should not be deleted while
 an editor is running. Keep the library local; it contains your selected tile IDs.
 
+## Brush import and export
+
+Use **Export brushes...** to write the entire saved library or choose one
+brush to export as a new `.ffbrush` file. Exchange files use the same
+bounded, versioned JSON schema as the local library and contain tile
+words, names/categories, dimensions and compatibility fingerprints, not
+decoded graphics, project paths, native maps or event records.
+
+Use **Import brushes...** to read an existing `.ffbrush` or compatible
+brush-library JSON document. The editor validates the complete document,
+skips identical entries and rejects any differing entry with a conflicting
+case-insensitive name/category. Rename conflicting entries in the originating
+library before trying again. A confirmed merge is atomic and still subject
+to the library size limit and stale-content check. Imported entries need
+not match the current map until activation; preview and placement retain
+the existing compatibility and source checks.
+
+Export requires a new file outside the source and editor checkout, on a
+filesystem supporting same-directory hard links (for atomic no-overwrite
+publication, such as NTFS or ext4). Existing files are never replaced.
+If a destination filesystem does not support hard links, export to a
+supported local filesystem first, then copy the completed exchange file.
+Neither operation changes the project, clipboard, or undo history.
+Treat collections as private if they contain sensitive names or tile layouts.
+
 ## Animated map chips
 
 Existing animated base chips (water, flames and other tile-based effects)

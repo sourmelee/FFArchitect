@@ -1,8 +1,17 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.65** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.66** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
+
+v0.1.66 adds a paginated explicit local branch graph to the command
+editor. It preserves packet order, highlights backward/self and invalid
+references, and shows unresolved direct/indirect call operands. No
+fallthrough edges or runtime call targets are inferred. Graph navigation
+uses the existing source/packet checks and draft guard. v0.1.65 passed
+205 tests on both Windows and Linux (12.349s and 5.305s). Latest CI and
+local visual confirmation pending. Next: fixed-layout command clipboard,
+editor-only templates and persistent brush library.
 
 v0.1.65 adds a read-only global English dialogue catalogue with explicit
 coverage diagnostics and a current-event command search including decoded

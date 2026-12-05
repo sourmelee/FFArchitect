@@ -2444,6 +2444,18 @@ class EditorTests(unittest.TestCase):
             if dialog.winfo_exists():
                 dialog.destroy()
 
+    def test_branch_graph_routes_to_guarded_navigation(self):
+        dialog = CommandDialog(self.app, 0)
+        try:
+            with patch("ffarchitect.gui.choose_flow_block", return_value=1), patch.object(dialog, "go_to_block") as navigate:
+                dialog.open_flow_view()
+                navigate.assert_called_once_with(1)
+            with patch("ffarchitect.gui.choose_flow_block", return_value=None), patch.object(dialog, "go_to_block") as navigate:
+                dialog.open_flow_view()
+                navigate.assert_not_called()
+        finally:
+            dialog.destroy()
+
     def test_command_search_routes_to_guarded_navigation(self):
         app = self.app
         dialog = CommandDialog(app, 0)

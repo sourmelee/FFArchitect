@@ -55,3 +55,7 @@ v0.1.62 permits rectangular selection from the displayed tile-ID grid and a non-
 ## Search navigation
 
 v0.1.65 adds global English dialogue search and current-event command search. Preserve bank and block identities, report incomplete index coverage, and use existing draft guards. Search names only where decoded references are available; never imply unknown bytes are understood.
+
+## Event branch graph
+
+v0.1.66 adds an optional read-only paginated graph of explicit local references, with raw packet inspection and guarded navigation. Never infer complete control flow, reachability, runtime event call destinations or relocation safety from this graph.

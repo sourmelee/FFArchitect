@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.65**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.66**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Source safety gate:** Existing fixed-field edits and copied builds are enabled
 only when 103 core assets match the OBB documented by FFDeus for the reviewed
@@ -15,6 +15,19 @@ Character database edits additionally require the independently matched
 Details: [compatibility evidence](docs/compatibility.md).
 The editing instructions below apply to this exact matched core profile;
 other sources are inspection-only.
+
+## Event branch graph
+
+Open **Branch graph** from an event command window to inspect known
+explicit local references alongside the normal command list. Nodes are
+ordered by packet index, with no inferred sequential execution arrows.
+Forward, backward/self and out-of-range branches are distinguished;
+references to another page are shown as labeled stubs. Select a block
+to inspect incoming/outgoing references and raw bytes, locate a valid
+reference or open its command using existing guarded navigation. Event
+calls show encoded operands, not resolved runtime targets. The graph
+is paginated (24 blocks per page) and read-only; it is not a full CFG,
+reachability proof, or safe structural relocation analysis.
 
 ## Global dialogue and event command search
 

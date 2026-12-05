@@ -28,6 +28,7 @@ from .catalogs import map_label, event_label, formation_catalogue
 from .formation_browser import browse_formations
 from .destination_picker import direct_transfer, choose_destination, tileset_sheet
 from .search_catalogues import search_dialogue, command_catalogue
+from .flow_view import choose_flow_block
 from .annotation_gui import edit_annotation, browse_annotations
 from .themes import apply_theme, THEMES
 from .map_overview import MapOverview
@@ -622,7 +623,10 @@ class CommandDialog(tk.Toplevel):
         for i, label in enumerate(("All", *CATEGORIES, "Other / unknown")):
             ttk.Button(buttons, text=label, command=lambda label=label: self.filter(label)).grid(
                 row=i // 6, column=i % 6, sticky="ew", padx=2, pady=2)
-        ttk.Button(self, text="Search all event commands...", command=self.search_commands).pack(anchor="w", padx=8)
+        navigation = ttk.Frame(self)
+        navigation.pack(fill="x", padx=8)
+        ttk.Button(navigation, text="Search all event commands...", command=self.search_commands).pack(side="left")
+        ttk.Button(navigation, text="Branch graph...", command=self.open_flow_view).pack(side="left", padx=6)
         block_frame = ttk.Frame(self)
         block_frame.pack(fill="x", padx=8, pady=4)
         self.blocks = tk.Listbox(block_frame, height=10, exportselection=False)
@@ -876,6 +880,14 @@ class CommandDialog(tk.Toplevel):
         story_message = ((len(packet) == 8 and packet[0] == 0x00 and packet[6] & 0x10)
                          or (len(packet) == 6 and packet[0] == 0x3b and not packet[3] & 1))
         self.message_button.configure(state="normal" if story_message else "disabled")
+
+    def open_flow_view(self):
+        if self.app.project is not self.project:
+            self.app.error(ValueError("Project changed; reopen the command editor"))
+            return
+        selected = choose_flow_block(self, self.packets, self.active_index)
+        if selected is not None:
+            self.go_to_block(selected)
 
     def search_commands(self):
         if self.app.project is not self.project:

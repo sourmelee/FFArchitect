@@ -4,6 +4,14 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.66] - 2026-12-05
+
+### Added
+
+- Paginated read-only event branch graph, explicit incoming and outgoing reference inspection, backward/self and invalid destination markers, and cross-page reference navigation.
+- Display call operands without guessing resolved runtime event targets.
+- Guarded command opening and graph-model/GUI regression tests.
+
 ## [0.1.65] - 2026-12-05
 
 ### Added

@@ -38,7 +38,7 @@ from .annotation_gui import edit_annotation, browse_annotations
 from .themes import apply_theme, THEMES
 from .map_overview import MapOverview
 from .map_tree import MapTree
-from .tile_brush import TileBrush, MAX_BRUSH_CELLS, palette_rectangle, palette_brush
+from .tile_brush import TileBrush, LayerBrush, MAX_BRUSH_CELLS, palette_rectangle, palette_brush
 from .brush_library import SavedBrush, metadata_identity, library_path, load_library, save_library, relabel_brush, read_brush_document, merge_brushes, export_brushes
 from .brush_preview import brush_thumbnail
 from .preferences import Workspace, default_path, load_workspace, save_workspace, window_size
@@ -1216,6 +1216,7 @@ class App(tk.Tk):
         self.rectangle_start = None
         self.tile_selection = None
         self.tile_brush = None
+        self.layer_brush_source = None
         self.brush_metadata = None
         self.saved_brush = None
         self.palette_drag = None
@@ -1461,6 +1462,7 @@ class App(tk.Tk):
         ttk.Radiobutton(brush_row, text="Stamp", variable=self.tile_tool, value="Stamp").pack(side="left", padx=4)
         ttk.Button(brush_row, text="Copy", command=self.copy_tile_selection).pack(side="left", padx=2)
         ttk.Button(brush_row, text="Clear", command=self.clear_tile_selection).pack(side="left", padx=2)
+        ttk.Button(tools, text="Copy visible layers", command=self.copy_visible_layers).pack(anchor="w", padx=4)
         library = ttk.Frame(tools)
         library.pack(fill="x")
         ttk.Button(library, text="Save brush...", command=self.save_current_brush).pack(side="left", padx=2)
@@ -1699,6 +1701,7 @@ class App(tk.Tk):
         self.clear_tile_selection()
         self.cancel_palette_drag()
         self.tile_brush = None
+        self.layer_brush_source = None
         self.brush_metadata = None
         self.saved_brush = None
         self.brush_note.set("No tile clipboard")
@@ -2078,6 +2081,7 @@ class App(tk.Tk):
             bounds = palette_rectangle(start, (event.x // 16, event.y // 16))
             brush = palette_brush(int(slot), bounds, self.current.info, self.render_sheets)
             self.tile_brush = brush
+            self.layer_brush_source = None
             self.capture_brush_metadata()
             self.brush_note.set(f"Palette brush: {brush.width} × {brush.height} tiles (slot {slot})")
             self.activate_stamp()
@@ -2303,6 +2307,10 @@ class App(tk.Tk):
                 brush = self.tile_brush
                 fits = x + brush.width <= self.current.info["w"] and y + brush.height <= self.current.info["h"]
                 visible = bool(self.layer.get()) and self.layer_visible(int(self.layer.get()))
+                if isinstance(brush, LayerBrush):
+                    visible = visible and self.layer_brush_source == (self.current.ref.key, digest(self.current.raw), self.current.ref.index_hash)
+                    visible = visible and all(layer < len(self.current.offsets) and self.current.offsets[layer] is not None
+                                              and self.layer_visible(layer) for layer, _ in brush.planes)
                 px = self.tile_px
                 self.canvas.create_rectangle(x*px, y*px, (x+brush.width)*px, (y+brush.height)*px,
                                              outline="#66e5ff" if fits and visible else "#ff6666",
@@ -2467,8 +2475,43 @@ class App(tk.Tk):
             words = (snapshot.tile(layer, x, y)
                      for y in range(y1, y2+1) for x in range(x1, x2+1))
             self.tile_brush = TileBrush.capture(width, height, words, current.info, self.render_sheets)
+            self.layer_brush_source = None
             self.capture_brush_metadata()
             self.brush_note.set(f"Clipboard: {width} × {height} tiles (one layer)")
+            self.activate_stamp()
+        except (OSError, ValueError, KeyError) as exc:
+            self.error(exc)
+
+    def copy_visible_layers(self):
+        if (not self.current or self.tile_selection is None or
+                self.tabs.select() != str(self.palette_tab)):
+            self.status.set("Choose Select and drag a tile rectangle first.")
+            return
+        try:
+            key, selected_layer, source_hash, (x1, y1, x2, y2) = self.tile_selection
+            if (key != self.current.ref.key or str(selected_layer) != self.layer.get()
+                    or not self.layer_visible(selected_layer)):
+                raise ValueError("Selection is not on the visible active layer")
+            current = self.project.map(key)
+            if digest(current.raw) != source_hash or current.ref.index_hash != self.current.ref.index_hash:
+                raise ValueError("Source map changed; select it again")
+            layers = [i for i, offset in enumerate(current.offsets)
+                      if offset is not None and self.layer_visible(i)]
+            width, height = x2-x1+1, y2-y1+1
+            if len(layers) < 2 or width * height * len(layers) > MAX_BRUSH_CELLS:
+                raise ValueError("Choose at least two visible layers and at most 4096 total cells")
+            snapshot = self.project.tile_snapshot(current)
+            planes = [(layer, tuple(snapshot.tile(layer, x, y)
+                                    for y in range(y1, y2+1) for x in range(x1, x2+1)))
+                      for layer in layers]
+            brush = LayerBrush.capture(width, height, planes, current.info, self.render_sheets)
+            # Initially restrict structures to their exact source map; native
+            # layer roles may differ even when another map uses the same atlas.
+            self.tile_brush = brush
+            self.layer_brush_source = (key, source_hash, current.ref.index_hash)
+            self.saved_brush = None
+            self.brush_metadata = None
+            self.brush_note.set(f"Structure: {width} × {height}, {len(layers)} layers (session only)")
             self.activate_stamp()
         except (OSError, ValueError, KeyError) as exc:
             self.error(exc)
@@ -2497,6 +2540,8 @@ class App(tk.Tk):
             self.status.set("Copy a brush before saving it.")
             return
         try:
+            if isinstance(self.tile_brush, LayerBrush):
+                raise ValueError("Multilayer brushes are session-only; save a single-layer brush instead")
             if self.brush_metadata is None:
                 raise ValueError("Brush has no verified chip metadata; capture it again from complete assets")
             path = library_path(self.workspace_path,self.project.source)
@@ -2635,6 +2680,7 @@ class App(tk.Tk):
                 return
             self.validate_saved_brush(entry,self.current.info)
             self.tile_brush=entry.brush
+            self.layer_brush_source = None
             self.brush_metadata=entry.metadata
             self.saved_brush=entry
             self.brush_note.set(f"Saved: {entry.category} / {entry.name} ({entry.brush.width} × {entry.brush.height})")
@@ -2679,6 +2725,28 @@ class App(tk.Tk):
             fresh = self.project.map(key)
             if digest(fresh.raw) != digest(self.current.raw) or fresh.ref.index_hash != self.current.ref.index_hash:
                 raise ValueError("Source map changed; select it again")
+            if isinstance(self.tile_brush, LayerBrush):
+                if self.layer_brush_source != (key, digest(fresh.raw), fresh.ref.index_hash):
+                    raise ValueError("Multilayer clipboard is restricted to its original map snapshot")
+                fresh_assets = AssetSource(raw_dir=str(self.project.source))
+                slots = {slot for _, plane in self.tile_brush.planes for slot, _ in plane.identities}
+                fresh_sheets = {slot: tileset_sheet(fresh_assets, fresh.info, slot) for slot in slots}
+                options = dict(mirror_x=self.brush_mirror_x.get(), mirror_y=self.brush_mirror_y.get(),
+                               skip_empty=self.brush_skip_empty.get())
+                changes = self.tile_brush.changes(x, y, fresh.info, self.render_sheets,
+                                                   fresh.offsets, self.layer_visible, **options)
+                self.tile_brush.changes(x, y, fresh.info, fresh_sheets, fresh.offsets,
+                                        self.layer_visible, **options)
+                applied = self.project.paint_layers(key, changes, expected_hash=digest(fresh.raw),
+                                                    expected_index_hash=fresh.ref.index_hash)
+                if not applied:
+                    self.status.set("Structure stamp made no changes.")
+                    return
+                self.remember(("multilayer stamp", key, (digest(fresh.raw), fresh.ref.index_hash), applied, None))
+                self.clear_tile_selection()
+                self.render_map()
+                self.status.set(f"Stamped {len(applied)} cells across layers; one undo step.")
+                return
             if self.saved_brush is not None:
                 self.validate_saved_brush(self.saved_brush,fresh.info)
             changes = self.tile_brush.changes(x, y, fresh.info, self.render_sheets,
@@ -2806,6 +2874,12 @@ class App(tk.Tk):
         try:
             if kind == "tile":
                 self.project.paint(key, *location, value)
+            elif kind == "multilayer stamp":
+                self.project.paint_layers(key, ((layer, x, y, before if reverse else after)
+                                               for layer, x, y, before, after in old),
+                                          expected_hash=location[0], expected_index_hash=location[1],
+                                          expected_current={(layer, x, y): after if reverse else before
+                                                            for layer, x, y, before, after in old})
             elif kind in ("fill", "rectangle"):
                 self.project.paint_many(key, location[0],
                                         ((x, y, before if reverse else after) for x, y, before, after in old))

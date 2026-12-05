@@ -65,6 +65,31 @@ Hidden layers cannot be painted; project switches clear the clipboard.
 Selection/copy never edits native data, and inspection-only sources remain
 blocked from painting. Escape clears a selection or cancels an active drag.
 
+## Multilayer structure clipboard
+
+To capture a complete structure, show the drawable layers you want to copy
+using the layer visibility controls. Choose **Select**, drag a rectangle
+on a visible active layer, then click **Copy visible layers** instead of
+the ordinary Copy button. The clipboard captures effective tile words on
+all visible drawable native planes, with their original layer indices.
+At least two planes are required; the selection may contain up to 4096
+cells in total across all planes.
+
+Click the destination top-left cell in Stamp mode. All captured layers
+must exist and be visible. Mirror X/Y and Skip empty apply independently
+to the captured planes. The complete rectangle must fit. Placement
+checks the original map/index identity and both displayed and freshly
+read atlas graphics, then validates and publishes the tile changes as
+one operation. Undo/redo is atomic across layers and checks expected
+cell values. The native attribute/effect planes, events, and layer
+configuration are not copied.
+
+Multilayer brushes are currently session-only and restricted to the
+original map snapshot. Cross-map layer-role mapping, named persistent
+structures, and multilayer import/export require a separate format and
+compatibility design. Ordinary Copy and saved single-layer brushes
+continue to work as before. Switch projects to clear the clipboard.
+
 ## Persistent brush library
 
 Capture a map selection or palette brush, then choose **Save brush** to

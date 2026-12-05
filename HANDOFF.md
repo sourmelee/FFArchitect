@@ -1,8 +1,16 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.62** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.63** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
+
+v0.1.63 adds a read-only formation browser and candidate-bank Formation ID
+picker. Native coordinates are fitted as markers, not live sprite anchors;
+monster previews are sheets. The legacy no_escape field denotes initial
+auto-battle disable, not escape permission. v0.1.62 CI passed 196 tests on
+Windows and Linux (13.847s and 3.544s); latest CI and local visual
+confirmation remain pending. Next: global dialogue search and command
+navigation. No native format or authorization change.
 
 v0.1.62 builds on the tile clipboard with rectangular palette brushes and a
 hover footprint for stamp placement. The palette uses the displayed

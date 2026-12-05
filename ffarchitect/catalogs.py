@@ -18,7 +18,7 @@ def event_label(app, index):
                  f"ID {event['event_id']}, entry {index}")
 
 
-def formation_choices(app, bank=None):
+def formation_catalogue(app, bank=None):
     """FFOracle's decoded formation members; bank scope must remain visible."""
     from ffd.formats.form_bin import parse_form_bin_android
     raw = app.assets.get("form.bin")
@@ -41,8 +41,13 @@ def formation_choices(app, bank=None):
                                monster_names.get(monster) or f"Monster {monster}") if monster >= 0 else str(monster)
                 names.append(f"{count}× {name}" if count > 1 else name)
             key = f"formation:{group}:{ident}"
-            result[label(app.project, key, ", ".join(names) or "Empty formation", f"{group}:{ident}")] = key
+            result[label(app.project, key, ", ".join(names) or "Empty formation", f"{group}:{ident}")] = (group, ident, record)
     return result
+
+
+def formation_choices(app, bank=None):
+    return {name: f"formation:{group}:{ident}" for name, (group, ident, _) in
+            formation_catalogue(app, bank).items()}
 
 
 def annotation_choices(app, category):

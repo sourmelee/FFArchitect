@@ -24,7 +24,8 @@ from .graphics import Graphics, fit_image, event_frame_geometry
 from .messages import message_slots
 from .pickers import choose_label, choose_into, choose_bank, message_choices
 from .annotations import entry as annotation_entry, display as annotation_name, label as annotation_label, command_number_choices, bank_number_choices
-from .catalogs import map_label, event_label, formation_choices
+from .catalogs import map_label, event_label, formation_catalogue
+from .formation_browser import browse_formations
 from .annotation_gui import edit_annotation, browse_annotations
 from .themes import apply_theme, THEMES
 from .map_overview import MapOverview
@@ -787,8 +788,9 @@ class CommandDialog(tk.Toplevel):
                 control = ttk.Combobox(self.field_contents, textvariable=var, values=tuple(options), width=32)
             elif field.name == "Formation ID":
                 try:
-                    options = {label: int(key.rsplit(":", 1)[1]) for label, key in
-                               formation_choices(self.app, self.project.maps[self.key].group).items()}
+                    options = {label: ident for label, (_, ident, _) in
+                               formation_catalogue(self.app, self.project.maps[self.key].group).items()
+                               if field.minimum <= ident <= field.maximum}
                     var.set(next((label for label, number in options.items() if number == value), str(value)))
                     control = ttk.Combobox(self.field_contents, textvariable=var, values=tuple(options), width=32)
                     self.choice_notes.set("Formation list uses candidate map bank; runtime bank may differ.")
@@ -838,9 +840,11 @@ class CommandDialog(tk.Toplevel):
                 button.grid(row=row, column=2, padx=4)
                 bind_form_scroll(self.field_canvas, button, focus=True)
             if options and not field.bit_labels and not field.choices:
-                button = ttk.Button(self.field_contents, text="Browse...",
-                                    command=lambda v=var, o=options, title=field.name:
-                                    choose_into(self, title, v, o))
+                if field.name == "Formation ID":
+                    command = lambda v=var, o=options: self.browse_formation_operand(v, o)
+                else:
+                    command = lambda v=var, o=options, title=field.name: choose_into(self, title, v, o)
+                button = ttk.Button(self.field_contents, text="Browse...", command=command)
                 button.grid(row=row, column=2, padx=4)
                 bind_form_scroll(self.field_canvas, button, focus=True)
             self.variables[field.name] = (var, options)
@@ -849,6 +853,22 @@ class CommandDialog(tk.Toplevel):
         story_message = ((len(packet) == 8 and packet[0] == 0x00 and packet[6] & 0x10)
                          or (len(packet) == 6 and packet[0] == 0x3b and not packet[3] & 1))
         self.message_button.configure(state="normal" if story_message else "disabled")
+
+    def browse_formation_operand(self, variable, options):
+        if self.app.project is not self.project:
+            self.app.error(ValueError("Project changed; reopen the command editor"))
+            return
+        try:
+            bank = self.project.maps[self.key].group
+            catalogue = {label: record for label, record in formation_catalogue(self.app, bank).items()
+                         if label in options and record[1] == options[label]}
+            current = next((label for label, ident in options.items()
+                            if label == variable.get() or str(ident) == variable.get()), "")
+            choice = browse_formations(self, self.app, catalogue, current, select=True)
+            if choice is not None:
+                variable.set(choice)
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.app.error(exc)
 
     def update_branch_navigation(self, _event=None):
         selected = self.branch_choice.current()
@@ -1053,6 +1073,7 @@ class App(tk.Tk):
         view_menu.add_checkbutton(label="Grouped map explorer", variable=self.grouped_maps, command=self.toggle_map_view)
         view_menu.add_checkbutton(label="Toolbar", variable=self.show_toolbar, command=self.toggle_toolbar)
         view_menu.add_command(label="Names and notes...", command=lambda: browse_annotations(self) if self.project else None)
+        view_menu.add_command(label="Battle formations...", command=self.open_formation_browser)
         view_menu.add_separator()
         view_menu.add_command(label="Save workspace settings", command=self.save_workspace_now)
         view_menu.add_command(label="Reset workspace settings...", command=self.reset_workspace)
@@ -1310,6 +1331,18 @@ class App(tk.Tk):
                 "Discard unapplied event properties or the in-progress rectangle?", parent=self):
             return False
         return not self.dirty or messagebox.askyesno("Unsaved edits", "Discard unsaved project edits?", parent=self)
+
+    def open_formation_browser(self):
+        if not self.project:
+            return
+        try:
+            catalogue = formation_catalogue(self)
+            if not catalogue:
+                self.status.set("No decoded formation records available.")
+                return
+            browse_formations(self, self, catalogue)
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.error(exc)
 
     def open_dialogue_authoring(self):
         if self.dialogue_window is not None and self.dialogue_window.winfo_exists():

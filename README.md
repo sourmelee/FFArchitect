@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.62**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.63**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Source safety gate:** Existing fixed-field edits and copied builds are enabled
 only when 103 core assets match the OBB documented by FFDeus for the reviewed
@@ -15,6 +15,17 @@ Character database edits additionally require the independently matched
 Details: [compatibility evidence](docs/compatibility.md).
 The editing instructions below apply to this exact matched core profile;
 other sources are inspection-only.
+
+## Battle formation browser
+
+Use **View → Battle formations** to search and inspect encounters across
+banks by name, composition or full bank/formation identity. The browser
+shows the decoded native enemy coordinates, flags, script reference,
+auto-battle-off field, party-entry override count and selected monster
+image sheet. Its fitted coordinate layout is not a live battle renderer.
+Formation ID operands use the same browser scoped to the candidate map
+bank and encoded operand range. Raw IDs remain available. No formation
+serialization or runtime compatibility claim is introduced.
 
 ## Rectangular selection and tile stamps
 

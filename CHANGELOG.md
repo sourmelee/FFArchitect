@@ -4,6 +4,14 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.63] - 2026-12-05
+
+### Added
+
+- Searchable battle formation browser with bank identity, fitted native coordinate layout, decoded member fields and selected monster sheet previews.
+- Reuse the browser for bank-scoped Formation ID operands without altering native serialization.
+- Synthetic catalogue, geometry and selection tests.
+
 ## [0.1.62] - 2026-12-05
 
 ### Added

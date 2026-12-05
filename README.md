@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.20**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.21**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 ## Prototype scope
 
@@ -103,6 +103,10 @@ python architect.py
    direct money, inventory and HP/MP operands, selected constant and bulk
    variable values, and actor movement speeds and pixel offsets. Supported
    movement routes also offer direct actor IDs and additional walk/turn actions.
+   Recognized route steps can also be changed to diagonal movement, pauses,
+   altitude changes, random turns, speed, frequency, opacity, poses or
+   visibility actions. Unsupported steps, including jump markers, are preserved;
+   changing surrounding steps can still alter jump behavior.
    Additional controls cover equipment and job changes, learning or forgetting
    abilities, magic and jobs, level and JP, timer modes, actor visibility and
    collision, map-name IDs and fade colors. Where source names are available,

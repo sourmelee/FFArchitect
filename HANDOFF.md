@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.20** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.21** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -76,6 +76,12 @@ Named ID selectors use source table names, accept numeric IDs when absent, and
 do not establish that a reference is meaningful at runtime. Actor selectors
 list character events from the opened map; dynamic and missing actors can
 still be entered by ID. Flag controls modify only their verified bit.
+Movement-route controls include diagonal steps, pause, altitude, random turns,
+frequency, speed, opacity, pose and visibility actions (HIGH for command
+mapping, FFSeraph `field_actor_commands.cpp` and `field_motor.cpp`).
+Jump markers and unknown steps remain protected; editing adjacent steps can
+change jump lookahead and execution. Runtime results depend on actor state and
+engine support.
 Map picker labels describe source contexts in the current bank, not a proof of
 which map the runtime will load. Switch and variable index bounds are
 conservative subsets of FFSeraph `FieldBanks`, not a claim that every index
@@ -152,7 +158,7 @@ story behavior and are not rewritten in scripts.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -q`: 80 synthetic model/GUI tests
+- `python -m unittest discover -s tests -q`: 82 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - All 16 local story-message banks parsed and their English text matched
   FFOracle's bank reader without writing original assets. Synthetic edits were

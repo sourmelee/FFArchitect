@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.21] - 2026-12-05
+
+### Added
+
+- Expand movement-route choices with diagonal steps, pauses, altitude, random
+  turns, speed, frequency, opacity, poses and visibility actions.
+
 ## [0.1.20] - 2026-12-05
 
 ### Added

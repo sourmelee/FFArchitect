@@ -447,7 +447,7 @@ class ProjectTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             update_fields(packets[3], {"Movement step 2": 1})
         with self.assertRaises(ValueError):
-            update_fields(packets[3], {"Movement step 1": 4})
+            update_fields(packets[3], {"Movement step 1": 0x7f})
         with self.assertRaises(ValueError):
             project.set_command(key, 0, 20, packets[2])
         changed = update_fields(packets[2], {"Frames": 10})
@@ -511,6 +511,29 @@ class ProjectTests(unittest.TestCase):
         project.set_command("0:0:7", 0, 0, wait)
         self.assertEqual(project.edits, {})
 
+    def test_expanded_route_actions_preserve_unrecognized_steps(self):
+        packet = bytes.fromhex("68 09 02 04 05 00 20 89 30 ff")
+        replacements = {"Movement step 1": 4, "Movement step 2": 0x2d,
+                        "Movement step 3": 0x45}
+        changed = update_fields(packet, replacements)
+        self.assertEqual(changed, bytes.fromhex("68 09 02 04 05 04 2d 45 30 ff"))
+        validate_change(packet, changed)
+        for name in ("Movement step 4", "Movement step 5"):
+            with self.assertRaises(ValueError):
+                update_fields(packet, {name: 0})
+        with self.assertRaises(ValueError):
+            update_fields(packet, {"Movement step 1": 0x30})
+        source = self.root / "route-actions"
+        fixture(source, packets=[packet])
+        project = Project(source)
+        project.set_command("0:0:7", 0, 0, changed)
+        saved = self.root / "route-actions.ffarchitect"
+        project.save(saved)
+        project = Project.load(saved)
+        output = self.root / "route-actions-build"
+        project.build(output)
+        built = parse_android_event_pack((output / "mpk0_0.dat").read_bytes())
+        self.assertEqual(built["events"][0]["scripts"], [changed])
     def test_expanded_commands_follow_fforacle_models_and_preserve_operands(self):
         memory = vm_vars.FieldMem()
         frame = [0] * 20
@@ -1183,6 +1206,31 @@ class EditorTests(unittest.TestCase):
         finally:
             dialog.destroy()
             stale.destroy()
+
+    def test_command_dialog_route_action_picker_and_history(self):
+        source = self.root / "route-dialog"
+        fixture(source, packets=[bytes.fromhex("68 01 02 00 02 40 ff")])
+        Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
+        app = self.app
+        app.set_project(Project(source))
+        app.maps.selection_set(0)
+        app.select_map()
+        app.event_list.selection_set(0)
+        dialog = CommandDialog(app, 0)
+        try:
+            dialog.filter("Movement")
+            dialog.blocks.selection_set(0)
+            dialog.show_block()
+            variable, choices = dialog.variables["Movement step 1"]
+            variable.set(next(label for label, value in choices.items() if value == 0x89))
+            dialog.apply()
+            self.assertEqual(app.events[0]["scripts"][0][-2:], b"\x89\xff")
+            app.undo()
+            self.assertEqual(app.events[0]["scripts"][0][-2:], b"\x40\xff")
+            app.redo()
+            self.assertEqual(app.events[0]["scripts"][0][-2:], b"\x89\xff")
+        finally:
+            dialog.destroy()
 
     def test_command_dialog_named_item_picker_and_raw_id(self):
         source = self.root / "named-command"

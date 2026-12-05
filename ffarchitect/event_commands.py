@@ -25,10 +25,23 @@ class Field:
 
 
 WALK = ((0, "Walk up"), (1, "Walk down"), (2, "Walk left"), (3, "Walk right"),
+        (4, "Walk up-left"), (5, "Walk down-left"), (6, "Walk up-right"), (7, "Walk down-right"),
         (8, "Walk toward player"), (9, "Walk away from player"), (10, "Walk ahead"),
+        (0x0b, "Pause"), (0x0c, "Move upward in altitude"), (0x0d, "Move downward in altitude"),
         (0x10, "Face up"), (0x11, "Face down"),
         (0x12, "Face left"), (0x13, "Face right"), (0x14, "Turn left"),
-        (0x15, "Turn right"), (0x1c, "Face player"), (0x1d, "Face away from player"))
+        (0x15, "Turn right"), (0x1a, "Turn randomly left or right"),
+        (0x1b, "Turn randomly"), (0x1c, "Face player"), (0x1d, "Face away from player"),
+        (0x20, "Increase movement frequency"), (0x21, "Decrease movement frequency"),
+        (0x22, "Maximum movement frequency"), (0x23, "Minimum movement frequency"),
+        (0x24, "Reset movement frequency"), (0x25, "Increase speed index"),
+        (0x26, "Decrease speed index"), (0x27, "Maximum speed index"),
+        (0x28, "Minimum speed index"), (0x29, "Reset speed"),
+        (0x2a, "Increase opacity"), (0x2b, "Decrease opacity"),
+        (0x2c, "Maximum opacity"), (0x2d, "Minimum opacity"),
+        (0x40, "Pose 0"), (0x41, "Pose 1"), (0x42, "Pose 2"),
+        (0x43, "Pose 3"), (0x44, "Pose 4"), (0x45, "Long pause"),
+        (0x88, "Show actor"), (0x89, "Hide actor"), (0x90, "Face current direction"))
 SWITCH = ((0, "Clear / off"), (1, "Set / on"), (2, "Toggle"))
 LEARN = ((0, "Forget"), (1, "Learn"))
 AMOUNT_MODE = ((0, "Change by value"), (1, "Set to value"))
@@ -292,7 +305,7 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
     if op == 0x68 and len(packet) >= 5 and 0 < packet[4] <= 32 and len(packet) == 5 + packet[4]:
         supported = {value for value, _ in WALK}
         fields = [] if packet[3] & 4 else [Field("Actor event ID", 1, 1, 0, 255, reference="events")]
-        fields.extend(Field(f"Movement step {i + 1}", 5 + i, 1, 0, 0x1d, WALK)
+        fields.extend(Field(f"Movement step {i + 1}", 5 + i, 1, 0, 0x90, WALK)
                       for i in range(packet[4]) if packet[5 + i] in supported)
         return tuple(fields)
     return ()
@@ -315,7 +328,8 @@ def description(packet: bytes) -> str:
         detail += f"\nBank operand: {bank}; flag operand: {flag}; indirect mask: 0x{packet[1]:02X}."
     if packet[0] == 0x68 and len(packet) >= 5:
         detail += (f"\nActor operand: {packet[1]} ({'indirect' if packet[3] & 4 else 'direct'}); "
-                   f"mode: {packet[2]}; step count: {packet[4]}. Other action bytes are preserved.")
+                   f"mode: {packet[2]}; step count: {packet[4]}. Unsupported action bytes are preserved; "
+                   "changing nearby actions may alter jump behavior.")
     if packet[0] == 0x66:
         detail = ("Calls an event at a starting block. Map events are listed; common events can be "
                   "entered by ID. The destination and block are not validated against runtime state.")

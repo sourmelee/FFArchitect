@@ -68,8 +68,16 @@ blocked from painting. Escape clears a selection or cancels an active drag.
 ## Persistent brush library
 
 Capture a map selection or palette brush, then choose **Save brush** to
-assign a name and category. **Brush library** searches saved entries;
-**Delete** removes an entry after confirmation. The local brushes.json
+assign a name and category. **Brush library** searches saved entries and
+shows a static thumbnail when the displayed map has compatible atlases and
+metadata. Toggle **Thumbnail gallery** for up to eight entries per page.
+Incompatible entries remain listed, with no preview. **Rename / move**
+changes a name or category, **Duplicate** creates a second named entry,
+and **Delete** removes an entry after confirmation. These operations only
+change the local library; they do not change native tile words or project
+undo history. Renaming an active saved brush updates its displayed label.
+Thumbnails are bounded 96×96 base-frame previews with a checkerboard for
+empty cells; activation and placement still perform fresh source checks. The local brushes.json
 lives beside workspace preferences, outside the asset folder and editor
 checkout. It stores tile words, dimensions and fingerprints, not graphics
 or native map records. Up to 128 named brushes, 4096 cells each, with a

@@ -4,12 +4,23 @@ Snapshot: 2026-12-05. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Multilayer clipboard: capture all visible drawable planes by exact native
+layer index (4096 total cells), retain original map/index snapshot, require
+visible destination planes and exact displayed/fresh atlas identities.
+`Project.paint_layers` validates the full sparse batch before publishing;
+undo/redo checks source and effective cell values atomically. No native
+attribute/effect plane changes, event copying, layer remapping, persistence
+or cross-map structure placement. Tests added for atomic rejection and
+GUI capture/stamp/undo/redo; latest CI pending. Brush exchange CI
+47584067116 passed 244 tests per platform. Next: persistent multilayer
+format design and context-aware templates.
+
 Brush exchange: import existing strict library JSON or `.ffbrush`, skip
 identical entries, reject conflicting case-insensitive category/name pairs
 atomically, confirm before locked stale-checked merge. Export one or all
 entries as new `.ffbrush` outside source/checkout using atomic no-clobber
 hard-link publication (requires filesystem support). No graphics, paths,
-project mutation or compatibility bypass. New model/GUI tests pending CI.
+project mutation or compatibility bypass. Model/GUI tests passed on both platforms.
 Previous brush gallery CI 47583775623 passed 242 tests per platform.
 Next: multilayer brushes and context-aware templates.
 

@@ -1,0 +1,159 @@
+# Map editor guide
+
+[Documentation home](README.md) · [Getting started](getting-started.md) · [Event editor](event-editor.md)
+
+FFArchitect edits existing Android map cells, not map dimensions or new map records. All write operations require the matched source profile described in [compatibility](compatibility.md). Preview features are available without granting write authorization.
+
+## Your first map edit
+
+Search the map list by English name or `bank:pack:map` and select a map,
+a populated layer, a sheet slot and a tile. In the **Tiles**
+tab, click the palette or enter a tile ID and choose **Select tile**.
+Choose **Pencil** and left-click or drag to paint. **Rectangle** paints a
+filled area: drag to preview, then release to apply; press Escape to cancel.
+**Fill connected area** replaces connected matching tiles on the selected
+layer. Matching includes the sheet slot; diagonals alone do not connect.
+One Undo reverses an entire rectangle or fill. Toggle **Show tile grid**
+to see cell boundaries. Right-click to pick a tile. Slot 0, tile 0 clears
+a cell. Use the tile-size selector to zoom (8, 16 or 32 pixels), the mouse
+wheel to scroll vertically, and Shift+wheel to scroll horizontally. The
+status bar shows the tile under the pointer. Larger maps may require a
+smaller tile size.
+
+## Grouped map explorer
+
+Switch on **Group by bank / pack** in the map browser or select
+**View → Grouped map explorer**. Expand native source banks and packs,
+then double-click a map or press Enter to open it. Searches and favorites
+filter both list and tree; filtered groups expand automatically. The tree
+uses the same project-local names, full map identities and draft guards as
+the original list. This is native source organization, not a verified
+chapter progression hierarchy. The list remains available.
+
+## Map overview and layer inspection
+
+The map browser includes a clickable minimap with a live viewport outline.
+Click or drag on it to pan; toggle it from View. The Layers dialog lets you
+hide individual drawable layers, and Solo shows only the selected layer.
+These controls affect rendering only, not project data or build output.
+Painting a hidden layer is blocked; visibility changes cancel an unfinished
+rectangle. Visibility resets on map selection. The overview depicts the
+current static tile composite, without runtime event sprites.
+
+## Rectangular selection and tile stamps
+
+In the tile palette tab, choose **Select** and drag a rectangle on the active
+visible layer. Use **Copy** or Ctrl+C to capture the effective tile words
+(including project edits) as a session-local brush of up to 4096 tiles.
+Copy activates Stamp; Ctrl+V returns to Stamp later. Click a top-left
+destination tile to paste repeatedly. Each stamp is one undo/redo step.
+Mirror X/Y reverses cell order, not the native graphics themselves; Skip
+empty leaves destination cells unchanged where the clipboard word is zero.
+
+Alternatively enable **Drag a rectangular palette brush** and drag over
+adjacent displayed palette tile IDs. This creates a stamp without copying
+an existing map region. The brush follows the displayed 16-column palette
+layout, which may differ from the physical atlas layout. The map shows a
+hover outline for the stamp footprint (red for bounds/hidden-layer issues;
+full tileset compatibility is checked on placement).
+
+Pasting requires the whole rectangle to fit and each used slot to match
+the original brush's decoded atlas identity, dimensions and tile size.
+Cross-map copying is allowed only within the same project and with matching
+used slots; slot remapping and multi-layer clipboard are not implemented.
+Hidden layers cannot be painted; project switches clear the clipboard.
+Selection/copy never edits native data, and inspection-only sources remain
+blocked from painting. Escape clears a selection or cancels an active drag.
+
+## Persistent brush library
+
+Capture a map selection or palette brush, then choose **Save brush** to
+assign a name and category. **Brush library** searches saved entries;
+**Delete** removes an entry after confirmation. The local brushes.json
+lives beside workspace preferences, outside the asset folder and editor
+checkout. It stores tile words, dimensions and fingerprints, not graphics
+or native map records. Up to 128 named brushes, 4096 cells each, with a
+2 MiB file limit. Saving requires valid chip metadata at capture; loading
+and stamping saved brushes require exact decoded atlas identity and
+whole capk.dat/field_constant.dat fingerprints, including the used-slot
+mapping even for word zero. Saved placement also re-reads the used
+source graphics to detect changes since map selection. This deliberately conservative
+check can reject otherwise compatible sources. Cell effect/attribute
+planes, event records and collision state are not copied. The existing
+session clipboard remains available without chip metadata. A saved brush
+does not bypass native authorization or bounds checks; stamping remains
+one undo action. Invalid or changed library documents are not silently
+overwritten. Concurrent editor instances use an OS-locked `brushes.json.lock`
+sidecar to serialize writes; if another writer holds it, reopen the library
+and retry. The sidecar may remain after exit and should not be deleted while
+an editor is running. Keep the library local; it contains your selected tile IDs.
+
+## Animated map chips
+
+Existing animated base chips (water, flames and other tile-based effects)
+retain their encoded tile word when painted or copied. Enable **Preview
+animated tiles** in the tile tools to display their native loop/ping-pong
+frames. Cyan palette markers identify decoded animated base tiles; the
+selected tile reports its frame count, mode and delay. The preview uses
+FFOracle's chip decoder and clock with capk.dat and field_constant.dat,
+samples an approximate 30 field ticks/second at about 30 Hz, and recomposites
+animated cells with the visible layers. It pauses when the editor is not
+viewable and is capped at 32,768 animated cells. Missing/unsupported
+metadata remains static and is counted in the status. The minimap remains
+a static base-frame overview. The setting is session-local and defaults
+off. No new chip metadata, collision flags, palette animations or
+tileset files are written; original runtime timing and specific retail
+visuals still need local confirmation.
+
+## Native tile properties
+
+Use **Tile properties** for the selected palette chip or choose **Inspect
+map cell (read only)** and click a cell on the active layer. Inspect the
+original directional pass bits, chip flags, decoded cell attribute
+overrides, animation mode/count/speed, palette-animation bit, terrain
+battle background and minimap color class. Cell inspection uses the
+effective edited tile word, but the original attribute plane. Unknown
+out-of-table override values are explicitly unresolved. This is not a
+complete movement verdict: neighboring cells, actor state and events
+matter. No capk or field constant serialization is authorized.
+
+## Map passage and terrain overlays
+
+Select Passage, Terrain or Effects from the tile tools' Overlay selector.
+The overlay applies to the selected visible layer only. Passage draws
+cardinal movement edges using source and destination pass bits, effective
+flags and map wrapping, following FFSeraph's map-only directional test.
+Green/red/gray mean open/blocked/unknown; actor collision, events, motor
+layer changes and live script modifications are not simulated. Terrain
+colors encode chip battle-background ID/variant, not named terrain types.
+Effects highlights selected flag categories (damage, water/wading,
+counter, draw/visibility, other). All modes are read-only and use
+effective tile edits. The overlay is a separate image above the map,
+not a mutation of the animated tile preview or exported map. Pencil
+changes coalesce at idle and refresh only the edited cell and affected
+cardinal neighbors (including wrapped neighbors for Passage); full
+refreshes are reserved for changed view state or larger operations.
+
+The inspector and overlay use the actual effect plane (flag_b), after
+the optional attribute plane (flag_a), as verified by FFSeraph's
+fieldTileMap decoder. Unknown effect indices remain unresolved.
+
+## Map rendering performance
+
+Read-only map scans now use an operation-local immutable tile snapshot:
+the source/edit fingerprint is checked once and the sparse effective
+edits are copied. Rendering, animation indexing, overlays, destination
+previews and selection copying use that snapshot instead of repeatedly
+hashing the map chunk per tile. Native write authorization, fresh source
+checks, build validation and undo history are unchanged.
+Animation updates replace only affected 16×16 tile chunks, and pencil
+edits upload only the changed cell. The sampled clock is approximately
+30 Hz, with native speed indices; late GUI callbacks may skip frames.
+
+## Troubleshooting
+
+- If painting is unavailable, check the source compatibility banner and selected layer visibility.
+- If a brush is incompatible, recapture it using the target map's exact atlas and native metadata. Do not edit fingerprints to force compatibility.
+- If animations are static, check the preview toggle and the metadata warning count. Palette animation and exact retail timing are not implemented.
+- If a large map is slow, try a smaller zoom. The preview has bounds and retail performance is not comprehensively benchmarked.
+

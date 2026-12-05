@@ -793,6 +793,7 @@ class App(tk.Tk):
         self.map_names = {}
         self.character_names = []
         self.database_window = None
+        self.database_edit_windows = []
         self.message_windows = []
         self.command_windows = []
         self.show_event_sprites = tk.BooleanVar(value=True)
@@ -988,6 +989,11 @@ class App(tk.Tk):
     def can_discard(self):
         self.message_windows = [window for window in self.message_windows if window.winfo_exists()]
         self.command_windows = [window for window in self.command_windows if window.winfo_exists()]
+        self.database_edit_windows = [window for window in self.database_edit_windows if window.winfo_exists()]
+        if any(window.has_draft() for window in self.database_edit_windows):
+            if not messagebox.askyesno("Unapplied database fields",
+                                       "Discard unapplied database field changes?", parent=self):
+                return False
         if any(window.has_draft() for window in self.message_windows):
             if not messagebox.askyesno("Unapplied message", "Discard unapplied message changes?", parent=self):
                 return False
@@ -1087,6 +1093,11 @@ class App(tk.Tk):
         if any(window.winfo_exists() and window.project is self.project and window.has_draft()
                for window in self.command_windows):
             messagebox.showinfo("Unapplied command", "Apply or discard command edits before saving.", parent=self)
+            return
+        if any(window.winfo_exists() and window.project is self.project and window.has_draft()
+               for window in self.database_edit_windows):
+            messagebox.showinfo("Unapplied database fields", "Apply or discard database edits before saving.",
+                                parent=self)
             return
         path = None if save_as else self.path
         path = path or filedialog.asksaveasfilename(parent=self, defaultextension=".ffarchitect",
@@ -1891,6 +1902,11 @@ class App(tk.Tk):
         if any(window.winfo_exists() and window.project is self.project and window.has_draft()
                for window in self.command_windows):
             messagebox.showinfo("Unapplied command", "Apply or discard command edits before building.", parent=self)
+            return
+        if any(window.winfo_exists() and window.project is self.project and window.has_draft()
+               for window in self.database_edit_windows):
+            messagebox.showinfo("Unapplied database fields", "Apply or discard database edits before building.",
+                                parent=self)
             return
         try:
             introduced = [f for f in edited_map_findings(self.project) if f["origin"] == "introduced"]

@@ -4,6 +4,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.37] - 2026-12-05
+
+### Fixed
+
+- Protect database field drafts when closing editors, switching projects,
+  saving, building or closing the application.
+
 ## [0.1.36] - 2026-12-05
 
 ### Added

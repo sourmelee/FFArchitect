@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.36** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.37** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -194,7 +194,9 @@ that navigation, a block or filter change, or the window close control. Draft
 command windows are tracked across application close and project switching;
 saving or building is blocked while the active project has a command draft.
 Old command windows remain open after switching projects but cannot apply
-edits to the new project. Draft protection in other editors is not comprehensive.
+edits to the new project. Database field drafts block save/build and require
+confirmation before closing their editor, the database window or application,
+or switching projects. Draft protection in other editors is not comprehensive.
 Out-of-range targets are not labeled invalid:
 the reference scheduler documents jumps beyond the end as ending a script
 (HIGH, FFOracle `docs/formats/events.md` MoveEventScript).
@@ -210,7 +212,7 @@ not a pack/index writer or permission to resize maps.
   `docs/formats/events.md`; map index and engine map parsers in `ffd/maps/`.
 - FFSeraph 0.1.307, commit `84abf8f`: `ffseraph_walk` accepts
   `--map GROUP:PACK:ID --explore yes`.
-- `python -m unittest discover -s tests -q`: 114 synthetic model/GUI tests
+- `python -m unittest discover -s tests -q`: 115 synthetic model/GUI tests
   passed on Windows with Tk. GUI tests skip if no display is available.
 - A synthetic matrix loads versions 1–10 with the edits supported in each
   version, builds them and reloads their v10 saves. It checks full map,

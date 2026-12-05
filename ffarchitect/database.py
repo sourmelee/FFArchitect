@@ -158,7 +158,17 @@ class DatabaseBrowser(tk.Toplevel):
             search.trace_add("write", lambda *_args, k=key: self.filter_rows(k))
             rows.bind("<<ListboxSelect>>", lambda _event, k=key: self.show_row(k))
         self.notebook.bind("<<NotebookTabChanged>>", self.on_tab)
+        self.protocol("WM_DELETE_WINDOW", self.close)
         self.load("characters")
+
+    def close(self):
+        windows = [window for window in self.parent.database_edit_windows
+                   if window.winfo_exists() and window.browser is self]
+        if any(window.has_draft() for window in windows):
+            if not messagebox.askyesno("Unapplied database fields",
+                                       "Discard unapplied database field changes?", parent=self):
+                return
+        self.destroy()
 
     def on_tab(self, _event=None):
         selected = self.notebook.select()
@@ -405,9 +415,22 @@ class DatabaseFieldsDialog(tk.Toplevel):
                       wraplength=450).pack(anchor="w")
         buttons = ttk.Frame(frame)
         buttons.pack(anchor="e", pady=(10, 0))
-        ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="right", padx=4)
+        ttk.Button(buttons, text="Cancel", command=self.close).pack(side="right", padx=4)
         ttk.Button(buttons, text="Apply", command=self.apply).pack(side="right")
-        self.protocol("WM_DELETE_WINDOW", self.destroy)
+        self.initial_values = {i: variable.get() for i, variable in self.values.items()}
+        self.protocol("WM_DELETE_WINDOW", self.close)
+        app = browser.parent
+        app.database_edit_windows = [window for window in app.database_edit_windows if window.winfo_exists()]
+        app.database_edit_windows.append(self)
+
+    def has_draft(self):
+        return any(variable.get() != self.initial_values[i] for i, variable in self.values.items())
+
+    def close(self):
+        if (not self.has_draft()
+                or messagebox.askyesno("Unapplied database fields",
+                                       "Discard unapplied database field changes?", parent=self)):
+            self.destroy()
 
     def apply(self):
         try:

@@ -2308,7 +2308,10 @@ class App(tk.Tk):
                 fits = x + brush.width <= self.current.info["w"] and y + brush.height <= self.current.info["h"]
                 visible = bool(self.layer.get()) and self.layer_visible(int(self.layer.get()))
                 if isinstance(brush, LayerBrush):
-                    visible = visible and self.layer_brush_source == (self.current.ref.key, digest(self.current.raw), self.current.ref.index_hash)
+                    # Hover is advisory only; full source hashing occurs on placement.
+                    visible = visible and self.layer_brush_source is not None and (
+                        self.layer_brush_source[0] == self.current.ref.key and
+                        self.layer_brush_source[2] == self.current.ref.index_hash)
                     visible = visible and all(layer < len(self.current.offsets) and self.current.offsets[layer] is not None
                                               and self.layer_visible(layer) for layer, _ in brush.planes)
                 px = self.tile_px

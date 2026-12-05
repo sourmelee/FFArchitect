@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.47**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.48**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Source safety gate:** Existing fixed-field edits and copied builds are enabled
 only when 103 core assets match the OBB documented by FFDeus for the reviewed
@@ -11,9 +11,8 @@ Android 1.1.9 environment. Other sources remain inspection-only; existing
 project changes can still be saved. Matching these assets does not verify the
 entire collection, executable, retail behavior or FFSeraph compatibility.
 Details: [compatibility evidence](docs/compatibility.md).
-The editing instructions below describe the existing controls when a verified
-adapter becomes available; they are not currently enabled for retail sources.
-See [compatibility](docs/compatibility.md).
+The editing instructions below apply to this exact matched core profile;
+other sources are inspection-only.
 
 ## Prototype scope
 
@@ -44,6 +43,8 @@ See [compatibility](docs/compatibility.md).
   extracted folder with tile, event, database and story-message edits.
   Original files are not changed.
 - Open a built map in FFSeraph's **event-free** `ffseraph_walk` explorer.
+- Run isolated, user-supplied FFDeus probes with scripted input and local
+  reports and captures. See [verification](docs/verification.md).
 
 This is not yet a full RPG Maker-style editor. Only the command operands and
 database fields described below are editable. Creating, deleting or reordering

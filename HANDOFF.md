@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.47** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.48** (`ffarchitect/__init__.py`).
 
 ## Scope and decisions
 
@@ -21,6 +21,28 @@ This is structural authorization, not executable, retail-device or FFSeraph
 runtime verification. Old projects may be saved without losing edits.
 Details and upstream requirements:
 `docs/compatibility.md`.
+
+FFDeus is an additional original-engine verification environment, and FFLmod
+is a modified Android reference, not a new runtime target or unmodified retail
+oracle. `docs/verification.md` documents the FFArchitect-side probe CLI, the
+proposed common scenario/result contract and FFLmod licensing and confounders.
+The adapter copies the two initial save files into a fresh isolated run and
+leaves reports, logs and captures local; successful execution does not
+automatically validate a checkpoint. Do not copy proprietary content into the
+repository or modify FFDeus/FFLmod without separate authorization.
+The local FFOracle OBB repack and the first isolated FFDeus/FFSeraph
+single-tile observation, including differing empty-cell colors and its
+event-free limitation, are recorded in `docs/compatibility.md`. They do not
+verify device deployment or other edits.
+Validation: `python -m unittest discover -s tests -q` from FFArchitect passed
+139 tests; the FFDeus CLI also ran a 10-frame OpenGL smoke. A graphics-stop
+probe failed explicitly on the original engine's `glViewport` call; it is not
+a headless graphics substitute. Reproduce the FFDeus replay with its documented
+`tests/fixtures/load_first_slot_controls.json`, copied prepared first-slot
+save, native bridges, replay clock, battle trace and captures at frames 1320
+and 1550. Reproduce the explorer view with `ffseraph_walk <assets> --map
+0:0:1 --spawn 65,81 --explore yes --snapshot <local-output>`. The prepared
+save, original OBB, screenshots and reports are private local inputs/artifacts.
 
 Current functionality and user instructions are in [README.md](README.md).
 Map labels use the signed big-endian header name ID at chunk +6 and English
@@ -347,8 +369,8 @@ Record validation and limitations separately from planned work.
 
 ## Next milestone
 
-Investigate FFDeus execution and OBB rebuilding for the matched 1.1.9-associated
-core, and validate other releases before enabling their adapters. Extend scoped
+Investigate safe, manifest-bound FFArchitect OBB building and validate other
+releases before enabling their adapters. Extend scoped
 semantic diagnostics and compatibility profiles without implying that partial
 checks establish compatibility. Investigate lossless structural event and map
 serialization and relocation, building on the read-only event IR. Inserting commands or changing their

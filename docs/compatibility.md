@@ -110,10 +110,48 @@ conditions and omits the original's final zero in party-member matching
 would need original-equivalent item/timer ownership and character-0 matching,
 plus regression vectors for true/false, boundary and absent-party cases,
 before these conditions can be treated as compatible. This repository does
-not modify FFSeraph. A gameplay testing/debug interface is also required;
+not modify FFSeraph. Its native gameplay replay and checkpoint facilities
+need an FFArchitect adapter and a documented cross-runtime state/input mapping;
 the existing map explorer is event-free and cannot verify events.
 
 ## Verification
+
+FFDeus at `1b6316944e9202b665964d6cec338b3168b10049` ran the
+documented 1.1.9-associated OBB with the existing first-slot control replay,
+an isolated copy of the prepared local saves, replay clock and original
+battle/save observer. It presented 1,800 frames, applied 14 control
+snapshots, and recorded one load and one suspend-save entry with no stop
+reason (HIGH for those observations). This is an original-engine execution
+in a reconstructed environment, not a retail-device test; function counts
+alone do not establish gameplay checkpoints.
+
+FFOracle `ffd/containers/obb.py` `dict_to_obb` rebuilt the supplied OBB
+from raw payloads locally. All 2,533 extracted payloads matched after
+repacking, and FFDeus presented 900 title frames from the rebuilt archive
+without a stop reason (HIGH for these checks). That demonstrates a
+limited repack/startup path, not general gameplay compatibility.
+The experimental adapter and evidence framework are described in
+[verification.md](verification.md); it does not yet create OBBs.
+
+On the same local setup, FFArchitect built a copy with one existing layer-0
+tile at map `0:0:1` position `(66,81)` changed from 32 to 0. Only its
+`mpk0_0.dat` raw payload was substituted into the raw OBB; all 2,533
+re-extracted payloads matched the intended dictionary. The original source
+pack and source saves remained unchanged. With the same copied first-slot
+save and control replay, the original and unchanged-repacked OBB captures at
+frames 1320 and 1550 matched exactly; the edited OBB visibly cleared that
+tile in both captures. Each repacked replay reached 1,800 frames and the
+observer recorded one load and one suspend-save entry (HIGH for this local
+test). Captures and full reports remain private.
+
+FFSeraph `ffseraph_walk` at commit
+`84abf8f0319e043c15c7a511ad77600f305abbfe` inspected the same original
+and edited map at camera tile `(65,81)`: its snapshots differed only in one
+32-by-32 tile region, which visibly cleared (HIGH for this event-free
+explorer). FFDeus rendered the empty cell black and the FFSeraph explorer
+blue; they are not pixel-identical and no equivalent story replay or retail
+device test was performed. These observations concern this one tile and
+context, not general compatibility or other edit types.
 
 `ffarchitect/event_references.py` exposes explicitly encoded signed local block
 destinations for recognized layouts of opcodes 0x3d, 0x3f, 0x40, 0x3b and

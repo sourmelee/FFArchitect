@@ -4,6 +4,15 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.48] - 2026-12-05
+
+### Added
+
+- Add an isolated FFDeus probe CLI with copied saves, scripted replay,
+  optional captures, status and controlled termination.
+- Document a common multi-environment verification contract and the
+  limitations of FFDeus, FFLmod and FFSeraph testing.
+
 ## [0.1.47] - 2026-12-05
 
 ### Added

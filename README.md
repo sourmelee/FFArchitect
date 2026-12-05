@@ -3,7 +3,7 @@
 Experimental editor for a user's extracted Final Fantasy Dimensions Android
 asset folder, built on [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)
 and intended for use with [FFSeraph](https://github.com/sourmelee/ffseraph).
-Version **0.1.67**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
+Version **0.1.68**. See [CHANGELOG](CHANGELOG.md) and [handoff](HANDOFF.md).
 
 **Source safety gate:** Existing fixed-field edits and copied builds are enabled
 only when 103 core assets match the OBB documented by FFDeus for the reviewed
@@ -15,6 +15,18 @@ Character database edits additionally require the independently matched
 Details: [compatibility evidence](docs/compatibility.md).
 The editing instructions below apply to this exact matched core profile;
 other sources are inspection-only.
+
+## Native tile properties
+
+Use **Tile properties** for the selected palette chip or choose **Inspect
+map cell (read only)** and click a cell on the active layer. Inspect the
+original directional pass bits, chip flags, decoded cell attribute
+overrides, animation mode/count/speed, palette-animation bit, terrain
+battle background and minimap color class. Cell inspection uses the
+effective edited tile word, but the original attribute plane. Unknown
+out-of-table override values are explicitly unresolved. This is not a
+complete movement verdict: neighboring cells, actor state and events
+matter. No capk or field constant serialization is authorized.
 
 ## Animated map chips
 

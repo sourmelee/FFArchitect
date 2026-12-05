@@ -1,8 +1,16 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.67** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-05. Version: **0.1.68** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
+
+v0.1.68 adds native tile and selected-cell properties through a read-only
+inspector. It shares the animation decoder's bounded capk loader, exposes
+raw pass bits and flag overrides separately, and does not infer a full
+movement verdict or resolve arbitrary out-of-table attribute values. No
+capk edits, format changes or authorization changes. v0.1.67 CI passed
+211 tests on both Windows and Linux (11.840s and 6.328s). Next: map passage
+overlay, command clipboard, templates and brush library.
 
 Animated-preview follow-up: reject degenerate one-frame ping-pong records
 and preserve static rendering when metadata reads fail. A synthetic GUI

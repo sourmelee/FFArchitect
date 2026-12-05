@@ -30,6 +30,7 @@ from .destination_picker import direct_transfer, choose_destination, tileset_she
 from .search_catalogues import search_dialogue, command_catalogue
 from .flow_view import choose_flow_block
 from .tile_animation import TileAnimationPreview
+from .chip_properties import ChipInspector, inspect_chip
 from .annotation_gui import edit_annotation, browse_annotations
 from .themes import apply_theme, THEMES
 from .map_overview import MapOverview
@@ -1294,6 +1295,7 @@ class App(tk.Tk):
         ttk.Label(tile_controls, text="Tile ID").pack(side="left")
         ttk.Spinbox(tile_controls, textvariable=self.tile_number, from_=0, to=255, width=5).pack(side="left", padx=4)
         ttk.Button(tile_controls, text="Select tile", command=self.select_tile_number).pack(side="left")
+        ttk.Button(palette, text="Tile properties...", command=self.open_chip_inspector).pack(anchor="w")
         tools = ttk.LabelFrame(palette, text="Map tool")
         tools.pack(fill="x", pady=4)
         tool_row = ttk.Frame(tools)
@@ -1301,6 +1303,7 @@ class App(tk.Tk):
         ttk.Radiobutton(tool_row, text="Pencil", variable=self.tile_tool, value="Pencil").pack(side="left", padx=4)
         ttk.Radiobutton(tool_row, text="Rectangle", variable=self.tile_tool, value="Rectangle").pack(side="left", padx=4)
         ttk.Radiobutton(tools, text="Fill connected area", variable=self.tile_tool, value="Fill").pack(anchor="w", padx=4)
+        ttk.Radiobutton(tools, text="Inspect map cell (read only)", variable=self.tile_tool, value="Inspect").pack(anchor="w", padx=4)
         brush_row = ttk.Frame(tools)
         brush_row.pack(fill="x")
         ttk.Radiobutton(brush_row, text="Select", variable=self.tile_tool, value="Select").pack(side="left", padx=4)
@@ -2147,6 +2150,8 @@ class App(tk.Tk):
                 self.start_rectangle(event)
             elif self.tile_tool.get() == "Stamp":
                 self.stamp_tiles(event)
+            elif self.tile_tool.get() == "Inspect":
+                self.inspect_map_cell(event)
             else:
                 self.paint(event)
         elif self.tabs.select() == str(self.event_tab) and self.current:
@@ -2475,6 +2480,34 @@ class App(tk.Tk):
 
     def redo(self):
         self.apply_history(self.redo_stack, self.undo_stack, False)
+
+    def open_chip_inspector(self, word=None, cell=None):
+        if not self.current:
+            return
+        try:
+            if word is None:
+                word = self.selected_word()
+            inspection = inspect_chip(self, word, cell)
+            window = ChipInspector(self, inspection, self.render_sheets.get(inspection.slot),
+                                   self.assets.get("field_constant.dat"))
+            window.wait_visibility()
+            window.grab_set()
+            self.wait_window(window)
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.error(exc)
+
+    def inspect_map_cell(self, event):
+        if not self.current or not self.layer.get():
+            return
+        x,y = self.coords(event)
+        if not (0 <= x < self.current.info["w"] and 0 <= y < self.current.info["h"]):
+            return
+        try:
+            layer = int(self.layer.get())
+            word = self.project.effective_tile(self.current, layer, x, y)
+            self.open_chip_inspector(word, (layer,x,y))
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.error(exc)
 
     def selected_word(self):
         slot = int(self.slot.get())

@@ -4,6 +4,14 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.1.68] - 2026-12-05
+
+### Added
+
+- Read-only palette tile and map cell property inspector, including raw directional passage bits, effective attribute flags, animation timing, terrain battle backgrounds and minimap classes.
+- Shared bounded chip metadata reader for animation and property inspection; unresolved attribute indices remain explicit.
+- Synthetic metadata, cell override and GUI inspection tests.
+
 ## [0.1.67] - 2026-12-05
 
 ### Added

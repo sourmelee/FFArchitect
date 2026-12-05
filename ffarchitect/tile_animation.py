@@ -4,7 +4,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from time import monotonic
 from PIL import Image
-from ffd.field.chips import ChipWorld, load_chip_attribute, current_frame, CONST_SPEED
+from ffd.field.chips import ChipWorld, current_frame, CONST_SPEED
+from .chip_properties import chip_records
 
 MAX_ANIMATED_CELLS = 32768
 
@@ -32,33 +33,24 @@ def decode_animations(assets, info, sheets):
     capk, constants = assets.get("capk.dat"), assets.get("field_constant.dat")
     if not capk or not constants:
         return {}, ["capk.dat or field_constant.dat missing"]
-    if len(capk) < 8 or len(constants) < CONST_SPEED + 8:
-        return {}, ["Truncated chip metadata or field constants"]
-    count = int.from_bytes(capk[:4], "little")
-    if not 1 <= count <= 4096 or 4*(count+2) > len(capk):
-        return {}, ["Invalid chip section table"]
-    world = ChipWorld(1, 1, [], const=constants)
+    if len(constants) < CONST_SPEED + 8:
+        return {}, ["Truncated field constants"]
     animations, issues = {}, []
     for slot in (0, 1):
         mc = info[f"mc_id_slot{slot}"]
         if mc < 0:
             continue
-        if mc >= count or sheets.get(slot) is None:
-            issues.append(f"Slot {slot}: missing chip section or sheet")
+        if sheets.get(slot) is None:
+            issues.append(f"Slot {slot}: missing sheet")
             continue
-        off = int.from_bytes(capk[4+4*mc:8+4*mc], "little")
-        end = int.from_bytes(capk[8+4*mc:12+4*mc], "little")
-        if not 4*(count+2) <= off < end <= len(capk) or off+2 > end:
-            issues.append(f"Slot {slot}: invalid chip section offsets")
+        try:
+            records = chip_records(capk, mc, slot)
+        except ValueError as exc:
+            issues.append(f"Slot {slot}: {exc}")
             continue
-        n = int.from_bytes(capk[off:off+2], "big")
-        if not 0 <= n <= 256 or off+2+7*n+2 > end:
-            issues.append(f"Slot {slot}: truncated or oversized chip section")
-            continue
-        load_chip_attribute(world, capk, slot, mc)
         image, size = sheets[slot]
         capacity = (image.width//size)*(image.height//size)
-        for record in world.records[slot][:n]:
+        for record in records:
             if record[3] != 1 or record[0] == 0:
                 continue
             base, frames, mode = record[0], record[5], record[4]

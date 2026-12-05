@@ -9,7 +9,8 @@ from test_project import fixture
 from test_tile_animation import metadata
 from ffarchitect.tile_brush import TileBrush
 from ffarchitect.brush_library import (SavedBrush,metadata_identity,load_library,
-    save_library,encode,decode,library_path,library_write_lock,relabel_brush)
+    save_library,encode,decode,library_path,library_write_lock,relabel_brush,
+    read_brush_document,merge_brushes,export_brushes)
 from ffarchitect.brush_preview import brush_thumbnail
 
 
@@ -57,6 +58,41 @@ class BrushLibraryTests(unittest.TestCase):
             brush_thumbnail(self.entry.brush,self.info,changed)
         long=TileBrush.capture(4096,1,[1]*4096,self.info,self.sheets)
         self.assertEqual(brush_thumbnail(long,self.info,self.sheets).size,(96,96))
+
+    def test_exchange_roundtrip_merge_and_no_clobber(self):
+        workspace=self.root/"config"/"workspace.json"
+        output=self.root/"collection.ffbrush"
+        other=replace(self.entry,name="Path")
+        export_brushes(output,(self.entry,other),source=self.source,workspace=workspace)
+        self.assertEqual(read_brush_document(output),(self.entry,other))
+        raw=output.read_bytes()
+        with self.assertRaises(FileExistsError):
+            export_brushes(output,(other,),source=self.source,workspace=workspace)
+        self.assertEqual(output.read_bytes(),raw)
+        self.assertEqual(list(self.root.glob(".brush-export-*.tmp")),[])
+        self.assertEqual(merge_brushes((self.entry,),(self.entry,other)),
+                         ((self.entry,other),1,1))
+        with self.assertRaises(ValueError):
+            merge_brushes((self.entry,),(replace(other,name="bridge"),))
+        conflict=replace(self.entry,metadata=("0"*64,"1"*64))
+        with self.assertRaises(ValueError):
+            merge_brushes((self.entry,),(other,conflict))
+        with self.assertRaises(ValueError):
+            export_brushes(self.source/"bad.ffbrush",(other,),
+                           source=self.source,workspace=workspace)
+        self.assertFalse((self.source/"bad.ffbrush").exists())
+        with self.assertRaises(FileNotFoundError):
+            read_brush_document(self.root/"missing.ffbrush")
+
+    def test_exchange_failed_publication_cleans_temp(self):
+        from unittest.mock import patch
+        output=self.root/"failed.ffbrush"
+        with patch("ffarchitect.brush_library.os.link",side_effect=OSError("test failure")):
+            with self.assertRaises(OSError):
+                export_brushes(output,(self.entry,),source=self.source,
+                               workspace=self.root/"config"/"workspace.json")
+        self.assertFalse(output.exists())
+        self.assertEqual(list(self.root.glob(".brush-export-*.tmp")),[])
 
     def test_roundtrip_and_stale_document(self):
         self.assertEqual(load_library(self.path),())
@@ -235,6 +271,19 @@ class BrushLibraryTests(unittest.TestCase):
                     app.delete_saved_brush()
                 self.assertEqual(len(load_library(path)),1)
                 self.assertEqual(app.tile_brush.words,(1,2))
+                remaining=load_library(path)
+                output=self.root/"gui-export.ffbrush"
+                with patch("ffarchitect.gui.messagebox.askyesnocancel",return_value=True), \
+                     patch("ffarchitect.gui.filedialog.asksaveasfilename",return_value=str(output)):
+                    app.export_saved_brushes()
+                self.assertEqual(read_brush_document(output),remaining)
+                save_library(path,(),expected=remaining)
+                with patch("ffarchitect.gui.filedialog.askopenfilename",return_value=str(output)), \
+                     patch("ffarchitect.gui.messagebox.askyesno",return_value=True):
+                    app.import_saved_brushes()
+                self.assertEqual(load_library(path),remaining)
+                self.assertFalse(app.dirty)
+                self.assertFalse(app.undo_stack)
             finally:
                 app.terrain_overlay.clear()
                 app.tile_animation.stop()

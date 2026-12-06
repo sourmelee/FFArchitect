@@ -6,6 +6,7 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- Editable sequence parameters, reset to saved values and grouped direct actor substitution, with strict operand and actor validation before final diff review and atomic application.
 - Named reusable 2–32 block command sequences, strict compatibility filtering, scrollable operand/warning review, atomic fixed-packet application and single-step undo/redo.
 - Map-bound direct actor command templates for speed, visibility, collision and offsets, with original map/index fingerprints, unique actor ID validation and backwards-readable library schemas.
 - Restricted cross-map structure activation with exact native layer/rendering configuration, source provenance and metadata checks, explicit destination confirmation, and rejection of attribute/effect planes.

@@ -38,6 +38,12 @@ Fixed-origin zoom, clipping, ABGR color multiplication and unchanged-key
 redraw avoidance are implemented. General automatic binding, full transforms,
 effect playback/rendering and editing remain open.
 
+The source image gallery now indexes actual extracted background, character,
+monster and system image stems. Formation previews support an explicitly selected
+reference background, and animation texture slots can be assigned through the
+same paged gallery. Backgrounds and Textures are located under Database/Battles.
+These are inspection assets, not inferred native runtime associations.
+
 ## Milestones
 
 Stage 1 has begun with the read-only graphical sheet layout and fixed native

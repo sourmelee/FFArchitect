@@ -23,6 +23,7 @@ from .event_references import event_call, incoming_local_branches, local_branch_
 from .command_templates import (CommandTemplate, template_path, load_templates, save_templates,
     ALL_SIZES, ACTOR_SIZES, actor_context)
 from .command_sequences import CommandSequence, MAX_STEPS, sequence_path, load_sequences, save_sequences
+from .behavior_presets import compatible_behaviors
 from .graphics import Graphics, fit_image, event_frame_geometry
 from .messages import message_slots
 from .pickers import choose_label, choose_into, choose_bank, message_choices
@@ -1067,6 +1068,7 @@ class CommandDialog(tk.Toplevel):
     def manage_sequences(self):
         actions = {"Save sequence from selected block": self.save_command_sequence,
                    "Apply sequence at selected block": self.apply_command_sequence,
+                   "Quick behavior at selected block": self.apply_builtin_behavior,
                    "Delete saved sequence": self.delete_command_sequence}
         selected = choose_label(self, "Command sequences", actions)
         if selected in actions:
@@ -1109,7 +1111,10 @@ class CommandDialog(tk.Toplevel):
         except (OSError, ValueError, KeyError, IndexError) as exc:
             self.app.error(exc)
 
-    def apply_command_sequence(self):
+    def apply_builtin_behavior(self):
+        self.apply_command_sequence(builtin=True)
+
+    def apply_command_sequence(self, *, builtin=False):
         try:
             self.clipboard_packet()
             # Do not silently discard a single-command draft or mutate another dialog's draft.
@@ -1117,15 +1122,23 @@ class CommandDialog(tk.Toplevel):
                 raise ValueError("Apply or discard the current command draft first")
             start = self.active_index
             context, actors = self.sequence_context()
-            compatible = []
-            for entry in load_sequences(self.sequence_file()):
-                try:
-                    entry.replacements(self.packets[start:start+len(entry.steps)],
-                                       context=context, actors=actors)
-                except ValueError:
-                    continue
-                compatible.append(entry)
-            entry = self.choose_sequence(compatible, "Apply compatible command sequence")
+            if builtin:
+                choices = {f"{preset.name} — {preset.description}": entry for preset, entry in
+                           compatible_behaviors(self.packets[start:], context=context, actors=actors)}
+                if not choices:
+                    self.choice_notes.set("No quick behavior matches the consecutive existing blocks.")
+                    return
+                entry = choices.get(choose_label(self, "Quick behavior — existing compatible blocks only", choices))
+            else:
+                compatible = []
+                for entry in load_sequences(self.sequence_file()):
+                    try:
+                        entry.replacements(self.packets[start:start+len(entry.steps)],
+                                           context=context, actors=actors)
+                    except ValueError:
+                        continue
+                    compatible.append(entry)
+                entry = self.choose_sequence(compatible, "Apply compatible command sequence")
             if entry is None:
                 return
             self.clipboard_packet()

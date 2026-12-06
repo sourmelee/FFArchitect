@@ -4,6 +4,18 @@ Snapshot: 2026-12-05. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Battle animation preview refinement: fixed 320×220 viewport centered on
+native origin, 0.25–4× zoom with clipping, explicit multi-slot texture
+assignment, and source character model/palette resolution for matching
+bank-0 own-model records only. Native ABGR per-part tint, supported flips,
+no arbitrary rotations; cumulative sprite-region work bounded; unchanged
+keys skip recomposition. Bindings cleared on record/bank change. Added
+synthetic texture/tint/geometry/character matching and GUI regressions.
+No runtime job/status model simulation or general texture binding inference.
+CI logs remain unavailable; last confirmed baseline 255. Next: integrate
+battle backgrounds and asset galleries, native effect sampling, persistent
+formation edits only after verified regressions and retail evidence.
+
 Battle animation preview: validated bounded record bytes feed FFOracle
 AnimeData for native loop/key sampling, adjustable preview ticks/s,
 scrub/step/play/pause/reset and optional repeat of the finite preview

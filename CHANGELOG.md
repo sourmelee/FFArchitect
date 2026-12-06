@@ -6,6 +6,7 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- Map-bound direct actor command templates for speed, visibility, collision and offsets, with original map/index fingerprints, unique actor ID validation and backwards-readable library schemas.
 - Restricted cross-map structure activation with exact native layer/rendering configuration, source provenance and metadata checks, explicit destination confirmation, and rejection of attribute/effect planes.
 - Persistent structure rename/move/duplicate, conflict-safe `.ffstructure` import/export, and exchange regressions.
 - Proposed ecosystem reuse guide for FFOracle and FFSeraph integration boundaries.

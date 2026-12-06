@@ -60,15 +60,18 @@ Open **Database → Battles → Animations → Open animations workspace...**.
 Choose a native bank, record and sequence from `btlanm_sp.dat`, then select
 an individual key. The inspector lists native durations, loop records,
 texture bindings, sprite regions, part offsets, orientation, color and rotation.
-Enter an extracted image stem (for example a known `fldchr` sheet) for a
-manual single-texture composition preview. This is not a verified automatic
-asset binding. Unsupported textures, colors and transforms produce explicit
-diagnostics. Use Play, Pause, Reset, step buttons or the timeline slider to sample the
+Select a texture slot, enter an extracted image stem and choose **Bind / Preview**.
+Multiple slots can be assigned independently. For matching bank-0 own-character
+records, select a character to bind its native model/palette sheet to slot 0;
+this does not simulate job/status-dependent runtime model selection. Other
+bindings remain manual. The preview uses a fixed native origin, adjustable
+0.25×–4× zoom and explicit viewport clipping; it no longer fits each key
+independently. Stored ABGR color is multiplied per channel. Unsupported
+orientation/rotation and missing texture slots are reported explicitly. Use Play, Pause, Reset, step buttons or the timeline slider to sample the
 native key and loop model from FFOracle. The selectable preview tick rate
 is an editor clock, not a guarantee of retail timing. The finite preview
 window includes the initial duration and declared loop limits; optional
-repeat restarts that window. Automatic binding, full transforms and native
-editing remain future work. No native files are changed.
+repeat restarts that window. General automatic binding, full transforms and native editing remain future work. No native files are changed.
 
 ## Battle effects
 

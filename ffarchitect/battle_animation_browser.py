@@ -4,7 +4,8 @@ from __future__ import annotations
 import struct
 import tkinter as tk
 from tkinter import ttk
-from PIL import Image, ImageTk
+from PIL import Image, ImageTk, ImageChops
+from ffd.characters.parser import parse_chara_set_android
 from ffd.effects.archive import AnmRecord
 from ffd.effects.anime import AnimeData
 from .graphics import fit_image
@@ -95,6 +96,45 @@ def key_parts(record,index):
     return duration,tuple(record.parts[first:first+count])
 
 
+def own_character_choices(rows, record_id):
+    """Bank 0 own-model records, not the runtime job/status model selection."""
+    choices = {}
+    for row in rows:
+        try:
+            if row["f189"] != record_id:
+                continue
+            model,palette=row["f186"],row["f187"]
+            if not 0<=model<32768 or not 0<=palette<=255:
+                continue
+            label=f"{row['id']}: {row.get('name') or 'Character'} — fldchr{model}_{palette}"
+            choices[label]=(model,palette)
+        except (KeyError,TypeError):
+            continue
+    return choices
+
+
+def viewport_image(image,origin,scale,width=320,height=220):
+    """Fixed origin and scale across keys, clipping without recentering."""
+    if scale not in (0.25,0.5,1,2,3,4):
+        raise ValueError("Invalid preview scale")
+    if not 1<=width<=1024 or not 1<=height<=1024:
+        raise ValueError("Invalid preview dimensions")
+    x,y=origin
+    left,top=round(width/2+x*scale),round(height/2+y*scale)
+    right,bottom=round(width/2+(x+image.width)*scale),round(height/2+(y+image.height)*scale)
+    right,bottom=max(left+1,right),max(top+1,bottom)
+    out=Image.new("RGBA",(width,height))
+    # Sample only the visible area to avoid allocating oversized scaled frames.
+    a,b,c,d=max(0,left),max(0,top),min(width,right),min(height,bottom)
+    if a<c and b<d:
+        resized=image.transform((c-a,d-b),Image.Transform.AFFINE,
+            (image.width/(right-left),0,(a-left)*image.width/(right-left),
+             0,image.height/(bottom-top),(b-top)*image.height/(bottom-top)),
+            resample=Image.Resampling.NEAREST)
+        out.alpha_composite(resized,(a,b))
+    return out, (left<0 or top<0 or right>width or bottom>height)
+
+
 def timeline_key(model,record,sequence,frame):
     """Use FFOracle's native timing model after bounded range checks."""
     keys = sequence_keys(record,sequence)
@@ -117,7 +157,8 @@ def timeline_extent(record,sequence):
 
 
 def render_key(graphics,record,index,sheet):
-    """Manual single-sheet preview; do not infer native texture binding."""
+    """Compose explicitly bound texture slots; retain signed native origin."""
+    sheets = sheet if isinstance(sheet,dict) else {0:sheet}
     duration,parts = key_parts(record,index)
     pieces=[]
     for part in parts:
@@ -125,16 +166,23 @@ def render_key(graphics,record,index,sheet):
         if not 0<=sprite<len(record.sprites):
             raise ValueError("Missing sprite reference")
         texture,x,y,w,h = record.sprites[sprite]
-        if texture!=0 or orient not in (0,1,2,3) or color!=b"\xff"*4 or rotation!=0:
-            raise ValueError("Unsupported texture or transform; inspect raw parts instead")
-        image=graphics.crop(sheet,x,y,w,h).convert("RGBA")
+        if not 0<=texture<len(record.bindings) or texture not in sheets:
+            raise ValueError(f"Texture slot {texture} is not bound")
+        if orient not in (0,1,2,3) or rotation!=0:
+            raise ValueError("Unsupported orientation or rotation; inspect raw parts instead")
+        if w<=0 or h<=0 or w*h>4*1024*1024:
+            raise ValueError("Sprite region exceeds preview bounds")
+        image=graphics.crop(sheets[texture],x,y,w,h).convert("RGBA")
+        if color!=b"\xff"*4:
+            # Native stored A,B,G,R; channel multiplication rounds down.
+            image=ImageChops.multiply(image,Image.new("RGBA",image.size,tuple(reversed(color))))
         if orient&1:
             image=image.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
         if orient&2:
             image=image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
         pieces.append((dx,dy,image))
     if not pieces:
-        raise ValueError("Empty frame")
+        return Image.new("RGBA",(1,1)),(0,0)
     x0=min(x for x,y,img in pieces)
     y0=min(y for x,y,img in pieces)
     x1=max(x+img.width for x,y,img in pieces)
@@ -161,6 +209,10 @@ class BattleAnimationBrowser(tk.Toplevel):
         self.repeat=tk.BooleanVar(value=False)
         self.frame_note=tk.StringVar()
         self.extent=1
+        self.manual_bindings={}
+        self.character_binding=None
+        self.character_options={}
+        self.preview_scale=tk.StringVar(value="1")
         self.title("Battle animations — native inspection")
         self.geometry("900x650")
         outer=ttk.Frame(self,padding=10)
@@ -207,17 +259,35 @@ class BattleAnimationBrowser(tk.Toplevel):
         self.keys.bind("<<ListboxSelect>>",self.show_key)
         row=ttk.Frame(right)
         row.pack(fill="x")
-        ttk.Label(row,text="Manual sheet stem").pack(side="left")
+        ttk.Label(row,text="Texture slot").pack(side="left")
+        self.slot=tk.StringVar(value="0")
+        self.slot_box=ttk.Combobox(row,textvariable=self.slot,values=("0",),state="readonly",width=4)
+        self.slot_box.pack(side="left",padx=3)
+        self.slot_box.bind("<<ComboboxSelected>>",self.select_slot)
+        ttk.Label(row,text="Sheet stem").pack(side="left")
         self.sheet=tk.StringVar()
         ttk.Entry(row,textvariable=self.sheet).pack(side="left",fill="x",expand=True,padx=4)
-        ttk.Button(row,text="Preview",command=self.show_key).pack(side="left")
-        self.preview=ttk.Label(right)
+        ttk.Button(row,text="Bind / Preview",command=self.bind_sheet).pack(side="left")
+        ttk.Button(row,text="Clear",command=self.clear_binding).pack(side="left")
+        choices=ttk.Frame(right)
+        choices.pack(fill="x",pady=3)
+        ttk.Label(choices,text="Own character (bank 0)").pack(side="left")
+        self.character_choice=tk.StringVar()
+        self.character_box=ttk.Combobox(choices,textvariable=self.character_choice,state="readonly")
+        self.character_box.pack(side="left",fill="x",expand=True,padx=4)
+        self.character_box.bind("<<ComboboxSelected>>",self.bind_character)
+        ttk.Label(choices,text="Zoom").pack(side="left")
+        zoom=ttk.Combobox(choices,textvariable=self.preview_scale,values=("0.25","0.5","1","2","3","4"),state="readonly",width=4)
+        zoom.pack(side="left")
+        zoom.bind("<<ComboboxSelected>>",lambda _:self.show_key())
+        self.preview=tk.Canvas(right,width=320,height=220,background="#252a32",highlightthickness=0)
         self.preview.pack(anchor="w",pady=4)
+        self.preview.image=None
         self.preview_note=tk.StringVar()
         ttk.Label(right,textvariable=self.preview_note,wraplength=520).pack(anchor="w")
         self.details=tk.Text(right,wrap="word",state="disabled")
         self.details.pack(fill="both",expand=True)
-        ttk.Label(outer,text="Read-only. Native key/loop sampling; adjustable preview clock, not a live game. Manual sheet binding; unsupported transforms are explicit.",wraplength=820).pack(anchor="w")
+        ttk.Label(outer,text="Read-only. Native key/loop sampling; adjustable preview clock, not a live game. Explicit texture slots or matching own-character context; unsupported transforms are explicit.",wraplength=820).pack(anchor="w")
         ttk.Button(outer,text="Close",command=self.destroy).pack(anchor="e")
         self.boxes[0].configure(values=tuple(range(len(archive.banks)-1)))
         if len(archive.banks)>1:
@@ -231,7 +301,7 @@ class BattleAnimationBrowser(tk.Toplevel):
         self.timeline.configure(to=1)
         self.keys.delete(0,"end")
         self.key_indices=()
-        self.preview.configure(image="")
+        self.preview.delete("all")
         self.preview.image=None
         self.preview_note.set("")
         self.details.configure(state="normal")
@@ -242,6 +312,13 @@ class BattleAnimationBrowser(tk.Toplevel):
         self.clear()
         self.record=None
         self.model=None
+        self.manual_bindings.clear()
+        self.character_binding=None
+        self.character_options={}
+        self.character_choice.set("")
+        self.character_box.configure(values=())
+        self.slot_box.configure(values=())
+        self.sheet.set("")
         self.record_value.set("")
         self.sequence_value.set("")
         self.boxes[1].configure(values=())
@@ -261,12 +338,29 @@ class BattleAnimationBrowser(tk.Toplevel):
         self.clear()
         self.record=None
         self.model=None
+        self.manual_bindings.clear()
+        self.character_binding=None
+        self.character_options={}
+        self.character_choice.set("")
+        self.character_box.configure(values=())
+        self.slot.set("0")
+        self.slot_box.configure(values=())
+        self.sheet.set("")
         self.sequence_value.set("")
         self.boxes[2].configure(values=())
         try:
             bank,index=int(self.bank_value.get()),int(self.record_value.get())
             self.record=self.archive.record(bank,index)
             self.model=AnimeData(self.archive.record_bytes(bank,index))
+            self.slot_box.configure(values=tuple(range(len(self.record.bindings))))
+            if bank==0 and self.record.bindings:
+                raw=self.app.assets.get("chara_set.dat")
+                if raw:
+                    try:
+                        self.character_options=own_character_choices(parse_chara_set_android(raw),index)
+                    except (ValueError,IndexError,struct.error,KeyError,TypeError):
+                        self.character_options={}
+                self.character_box.configure(values=tuple(self.character_options))
             self.boxes[2].configure(values=tuple(range(len(self.record.anims))))
             if self.record.anims:
                 self.sequence_value.set("0")
@@ -351,8 +445,55 @@ class BattleAnimationBrowser(tk.Toplevel):
         self.pause()
         super().destroy()
 
+    def select_slot(self,_event=None):
+        self.sheet.set(self.manual_bindings.get(int(self.slot.get()),""))
+
+    def bind_sheet(self):
+        try:
+            self.pause()
+            slot=int(self.slot.get())
+            stem=self.sheet.get().strip()
+            import re
+            if (self.record is None or not 0<=slot<len(self.record.bindings)
+                    or not re.fullmatch(r"[A-Za-z0-9_]{1,80}",stem)
+                    or self.app.project is not self.project):
+                raise ValueError("Invalid texture slot, sheet stem or project")
+            self.app.graphics.image(stem)
+            self.manual_bindings[slot]=stem
+            if slot==0:
+                self.character_binding=None
+                self.character_choice.set("")
+            self.show_key()
+        except (OSError,ValueError,KeyError,IndexError) as exc:
+            self.preview_note.set(str(exc))
+
+    def clear_binding(self):
+        self.pause()
+        slot=int(self.slot.get())
+        self.manual_bindings.pop(slot,None)
+        if slot==0:
+            self.character_binding=None
+            self.character_choice.set("")
+        self.sheet.set("")
+        self.show_key()
+
+    def bind_character(self,_event=None):
+        self.pause()
+        selected=self.character_options.get(self.character_choice.get())
+        if selected is None or self.app.project is not self.project:
+            return
+        try:
+            _,stem=self.app.graphics.character_sheet(*selected)
+            self.manual_bindings[0]=stem
+            self.character_binding=stem
+            self.slot.set("0")
+            self.select_slot()
+            self.show_key()
+        except (OSError,ValueError,KeyError,IndexError) as exc:
+            self.preview_note.set(str(exc))
+
     def show_key(self,_event=None):
-        self.preview.configure(image="")
+        self.preview.delete("all")
         self.preview.image=None
         self.preview_note.set("")
         self.details.configure(state="normal")
@@ -371,18 +512,22 @@ class BattleAnimationBrowser(tk.Toplevel):
                 region=self.record.sprites[sprite] if 0<=sprite<len(self.record.sprites) else "missing"
                 lines.append(f"Part {i}: sprite {sprite}; region {region}; offset {part[1:3]}; orientation {part[5]}; color {part[6].hex()}; rotation {part[7]}")
             self.details.insert("1.0","\n".join(lines))
-            stem=self.sheet.get().strip()
-            if stem:
-                import re
-                if not re.fullmatch(r"[A-Za-z0-9_]{1,80}",stem) or self.app.project is not self.project:
-                    raise ValueError("Invalid sheet stem or project changed")
-                image,origin=render_key(self.app.graphics,self.record,index,self.app.graphics.image(stem))
-                photo=ImageTk.PhotoImage(fit_image(image,320,220),master=self)
-                self.preview.configure(image=photo)
+            if self.app.project is not self.project:
+                raise ValueError("Project changed; reopen the inspector")
+            if self.manual_bindings:
+                sheets={slot:self.app.graphics.image(stem) for slot,stem in self.manual_bindings.items()}
+                image,origin=render_key(self.app.graphics,self.record,index,sheets)
+                rendered,clipped=viewport_image(image,origin,float(self.preview_scale.get()))
+                photo=ImageTk.PhotoImage(rendered,master=self)
+                self.preview.create_image(0,0,image=photo,anchor="nw")
                 self.preview.image=photo
-                self.preview_note.set(f"Manual sheet {stem}; native top-left offset {origin}")
+                self.preview.create_line(154,110,166,110,fill="#ffdb80")
+                self.preview.create_line(160,104,160,116,fill="#ffdb80")
+                mode="Own-character slot 0 + manual slots" if self.character_binding else "Manual bindings"
+                self.preview_note.set(f"{mode}: {self.manual_bindings}; native top-left offset {origin}"
+                                      + ("; clipped by viewport" if clipped else ""))
             else:
-                self.preview_note.set("Enter an extracted sheet stem to inspect supported single-texture parts.")
+                self.preview_note.set("Bind a sheet per texture slot, or choose a matching own-character record in bank 0.")
         except (OSError,ValueError,KeyError,IndexError,tk.TclError) as exc:
             self.preview_note.set(f"Preview unavailable: {exc}")
         finally:

@@ -4,6 +4,20 @@ Snapshot: 2026-12-05. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Source graphics gallery: enumerate bounded known image families (btlbg,
+fldchr including menu suffix, mon, sysimg) in the open extracted source;
+deduplicate DAT/PNG stems, preserve numeric identity, decode only requested
+thumbnails through the existing paged picker. Backgrounds/Textures entries
+under Database/Battles; formation background is a session-only visual
+reference, preserving native inspection coordinates, and animation Browse
+binds the selected slot explicitly. No inferred encounter associations or
+native writes. Added synthetic gallery and formation geometry tests.
+Independent Source diagnostics workflow checks syntax without FFOracle
+checkout/dependencies and preserves output as an artifact if the runner
+executes. Existing CI diagnostic logs remain inaccessible, so the baseline
+is still 255 verified tests per platform. Prioritize restoring verified tests
+before persistent native edits or further complex rendering.
+
 Battle animation preview refinement: fixed 320×220 viewport centered on
 native origin, 0.25–4× zoom with clipping, explicit multi-slot texture
 assignment, and source character model/palette resolution for matching

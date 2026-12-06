@@ -4,6 +4,18 @@ Snapshot: 2026-12-05. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Formation patch preview: strict bank/table bounds and all neighboring record
+boundaries, maximum eight native members, explicit bank/record aliases;
+reject shared targets. Fixed-length in-memory member ID/X/Y patches preserve
+flags/counts, padding and unrelated data, with exact source SHA-256 and full
+FFOracle catalogue comparison after reparse. GUI Validate reports changed
+member/byte counts and record range. Synthetic boundary, alias, stale/forged
+draft and GUI tests added; no native output or project build integration.
+CI diagnostics remain unavailable; last verified baseline 255 per platform.
+Next: restore confirmed CI and validate representative authorized retail
+records before native formation edits. Battle animation inspection remains
+an independent read-only workstream.
+
 Formation drafts: immutable source-bound member snapshots, signed 16-bit
 coordinate and available monster validation, preserved flags/count, fixed-scale
 drag preview, numeric editing, local undo/redo and discard confirmation.

@@ -4,7 +4,7 @@
 
 ## Database
 
-Select **Database...** in the toolbar to open its own window. The grouped navigation is **Characters** (characters/jobs), **Equipment** (items), **Skills** (magic/abilities/commands), and **Battles** (monsters/formations/animations). Related-record links switch groups automatically. Each record category
+Select **Database...** in the toolbar to open its own window. The grouped navigation is **Characters** (characters/jobs), **Equipment** (items), **Skills** (magic/abilities/commands), and **Battles** (monsters/formations/animations/effects). Related-record links switch groups automatically. Each record category
 has a search box, record list, readable fields and a raw JSON option. Select
 an available related record and choose **Open selected related record** to
 navigate to it. Character details retain the original source name alongside
@@ -63,8 +63,21 @@ texture bindings, sprite regions, part offsets, orientation, color and rotation.
 Enter an extracted image stem (for example a known `fldchr` sheet) for a
 manual single-texture composition preview. This is not a verified automatic
 asset binding. Unsupported textures, colors and transforms produce explicit
-diagnostics. Playback, automatic binding, editing and effect tracks remain
-future work. No native files are changed.
+diagnostics. Use Play, Pause, Reset, step buttons or the timeline slider to sample the
+native key and loop model from FFOracle. The selectable preview tick rate
+is an editor clock, not a guarantee of retail timing. The finite preview
+window includes the initial duration and declared loop limits; optional
+repeat restarts that window. Automatic binding, full transforms and native
+editing remain future work. No native files are changed.
+
+## Battle effects
+
+Open **Database → Battles → Effects → Open effects workspace...** to inspect
+`btlefc_sp.dat` banks and records. Select a layer, channel and key to see
+frame, interpolation, loops and raw value bytes. The timeline displays the
+selected channel's keys. Channel identity follows the track's position in
+its layer, not the stored channel ID. The inspector does not simulate or
+render effect layers, infer spell associations or write archives.
 
 ## Story messages
 

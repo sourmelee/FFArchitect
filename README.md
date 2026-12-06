@@ -23,7 +23,7 @@ The goal is to make the original game's maps, events, database and dialogue appr
 | Tiles and terrain | Native animation preview, chip properties, directional passage, battle-background and effect overlays |
 | Brushes | Session clipboard, rectangular palette brushes, reusable named single-layer brushes with thumbnail gallery, rename, duplicate, import/export and compatibility checks; persistent multilayer structures with composite thumbnails, management, import/export and restricted cross-map placement |
 | Events | Existing event positions, triggers, selected appearance/movement settings and representative sprites |
-| Command editor | Supported fixed-layout operands, named selectors, command search, explicit branch graph, draft-only operand clipboard, reusable timing/effect and map-bound actor templates, atomic fixed-layout command sequences with editable parameters and grouped actor substitution |
+| Command editor | Supported fixed-layout operands, named selectors, command search, explicit branch graph, draft-only operand clipboard, reusable timing/effect and map-bound actor templates, atomic fixed-layout command sequences with editable parameters, grouped actor substitution and quick behavior presets |
 | Database | Searchable character, job, item, magic, ability, command and monster records; selected numeric field editing |
 | Dialogue | Existing English story messages, global search and separate experimental new-record authoring |
 | Workspace | Light/dark/classic themes, editor-only names, notes, favorites and saved display preferences |
@@ -84,13 +84,13 @@ Read the full [compatibility contract](docs/compatibility.md) and [build guide](
 - **[FFSeraph](https://github.com/sourmelee/ffseraph)** — reconstructed game runtime.
 - **FFDeus** — additional scoped original-engine verification environment; not a new supported authoring target.
 
-See the [ecosystem reuse plan](docs/ecosystem-reuse.md) for proposed read-only model sharing and runtime diagnostic integration.
+See the [ecosystem reuse plan](docs/ecosystem-reuse.md) for proposed read-only model sharing and runtime diagnostic integration. The [standalone RPG roadmap](docs/standalone-rpg-roadmap.md) describes the proposed long-term authoring, playtest and packaging milestones.
 
 The project works with user-owned assets only; no commercial game data is supplied.
 
 ## Development status
 
-Version **0.1.73** is the current declared version, with additional unreleased work on main. The reusable command sequence milestone and preceding changes passed **254 automated tests per platform** on Windows and Linux at [CI run 47587673498](https://github.com/sourmelee/FFArchitect/actions/runs/47587673498). Windows Tk theme warnings remain; passing tests do not establish retail visual or device compatibility.
+Version **0.1.73** is the current declared version, with additional unreleased work on main. The sequence parameter milestone and preceding changes passed **255 automated tests per platform** on Windows and Linux at [CI run 47589398690](https://github.com/sourmelee/FFArchitect/actions/runs/47589398690). Windows Tk theme warnings remain; passing tests do not establish retail visual or device compatibility.
 
 Next priorities include broader context-aware command templates, broader structure compatibility research, further GUI improvements and evidence-gated structural authoring. Full map/event creation, palette animation, custom tileset metadata writing, standalone games and Android deployment are not current supported workflows.
 

@@ -4,6 +4,15 @@ Snapshot: 2026-12-05. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Formation workspace: read-only sheet thumbnail layout, fitted or fixed
+native-coordinate modes (centered inspection origin; 0.25–4×), linked canvas
+and member table selection, bounded thumbnail caches, missing asset fallback
+and out-of-viewport counts. No inferred battle poses or runtime anchors,
+no native writes. Added synthetic model/GUI tests; CI not yet verified.
+Previous Quick Behavior CI remains failed with job logs returning
+BlobNotFound. Next: isolate CI diagnostics, verify native battle geometry,
+then formation member drafts and animation key/record inspection.
+
 Owner clarification: FFSmith is discontinued and will be remade from scratch
 in the future. Exclude it from format, runtime and build authority, reference
 implementations and dependencies. FFOracle provides native evidence;

@@ -4,6 +4,19 @@ Snapshot: 2026-12-05. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Battle animation preview: validated bounded record bytes feed FFOracle
+AnimeData for native loop/key sampling, adjustable preview ticks/s,
+scrub/step/play/pause/reset and optional repeat of the finite preview
+window. Timer cancels on context change/close. Manual single-sheet
+composition remains restricted; not live runtime playback. Effects tab
+under Database/Battles opens a bounded EfcRecord inspector: layer track
+ordinal determines channel, raw key/value/loop metadata, selectable key
+timeline. No rendering, inferred associations or writes. Synthetic tests
+added for timing, lifecycle, effect values and navigation. CI diagnostics
+still unavailable; last confirmed baseline 255. Next: automatic verified
+binding, stable preview origin and integrated panel polish, then native
+effect sampling/rendering through FFOracle models.
+
 Database layout: grouped Characters/Equipment/Skills/Battles notebooks;
 existing record tabs and cross-record links preserved via select_section.
 Standalone formation access now lives under Database/Battles, with contextual

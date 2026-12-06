@@ -84,6 +84,9 @@ class FormationDraftTests(unittest.TestCase):
             with patch("ffarchitect.formation_browser.simpledialog.askinteger",side_effect=[2,10,20]):
                 browser.edit_member()
             self.assertEqual(browser.draft.members[0].as_record(),{"enemy_id":2,"x":10,"y":20,"flags":3})
+            browser.validate_draft_preview()
+            self.assertIn("In-memory validation passed: 1 changed member(s)",browser.draft_note.get())
+            self.assertIn("No file written",browser.draft_note.get())
             self.assertEqual(self.path.read_bytes(),self.raw)
             self.path.write_bytes(self.raw+b"x")
             before = browser.draft

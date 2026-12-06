@@ -21,9 +21,10 @@ authoring and runtime contract for original, independently distributable games.
 
 FFArchitect owns project authoring, validation, undo history and build
 orchestration. FFOracle supplies authoritative native decoding/evidence.
-FFSmith may contribute asset/build tooling once its output contract is
-verified. FFSeraph owns gameplay and any future playtest/debug protocol.
-Do not treat FFSmith's baked formats as native FFSeraph input by default.
+FFSeraph owns gameplay and any future playtest/debug protocol.
+FFSmith is a discontinued prototype, slated for a future ground-up remake.
+It is not a format authority, reference implementation, supported dependency,
+or source of build/runtime contracts. Do not rely on its models or outputs.
 FFTrainman and other preservation targets remain separate unless their
 interfaces are explicitly supported.
 

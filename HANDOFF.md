@@ -4,6 +4,17 @@ Snapshot: 2026-12-05. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Restricted cross-map structures: compare pinned FFOracle LoadMapInfo evidence
+(`ffd/field/map_header.py`, `ffd/maps/android.py`) against raw layer headers,
+clear chip/color, slots, far/background, overhead and map flags. Require
+original source map/index/chunk identity, matching metadata/atlases, no
+attribute/effect planes anywhere, and explicit confirmation for each new
+destination activation. Retain original saved identity; stamp is bound to
+destination snapshot. No general layer remapping or runtime guarantee.
+Added indexed two-map and GUI confirmation/undo tests; CI pending. Next:
+context-aware command templates and reusable sequences, with broader
+structure compatibility gated on native attribute-plane evidence.
+
 Structure management/exchange: metadata-only rename/move/duplicate,
 versioned `.ffstructure` export of one/all entries with no-clobber publication,
 strict validated import/merge, identical-entry skipping and conflict rejection.

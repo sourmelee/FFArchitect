@@ -8,7 +8,8 @@ from unittest.mock import patch
 from test_project import fixture
 from test_tile_animation import metadata
 from dataclasses import replace
-from ffarchitect.structure_library import SavedStructure, structure_path, load_structures, save_structures, encode, decode
+from ffarchitect.structure_library import (SavedStructure, structure_path, load_structures, save_structures, encode, decode,
+    relabel_structure, merge_structures, read_structure_document, export_structures)
 from ffarchitect.brush_preview import structure_thumbnail
 from PIL import Image
 from ffarchitect.tile_brush import LayerBrush
@@ -65,6 +66,34 @@ class MultilayerBrushTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 decode(bad)
             self.assertEqual(load_structures(path), (entry,))
+            entries, renamed = relabel_structure((entry,), entry, "Town gate", "Buildings")
+            self.assertEqual((renamed.brush, renamed.context, renamed.metadata),
+                             (entry.brush, entry.context, entry.metadata))
+            entries, copied = relabel_structure(entries, renamed, "Gate copy", "Buildings", duplicate=True)
+            self.assertEqual(entries, (renamed, copied))
+            self.assertEqual(copied.brush, entry.brush)
+            with self.assertRaises(ValueError):
+                relabel_structure(entries, renamed, "GATE COPY", "buildings")
+            output = root / "export.ffstructure"
+            workspace = root / "config" / "workspace.json"
+            export_structures(output, entries, source=source, workspace=workspace)
+            self.assertEqual(read_structure_document(output), entries)
+            raw = output.read_bytes()
+            with self.assertRaises(FileExistsError):
+                export_structures(output, (entry,), source=source, workspace=workspace)
+            self.assertEqual(output.read_bytes(), raw)
+            self.assertEqual(merge_structures((renamed,), entries), (entries, 1, 1))
+            with self.assertRaises(ValueError):
+                merge_structures((renamed,), (replace(renamed, context=("0:0:8", *context[1:])),))
+            with self.assertRaises(ValueError):
+                export_structures(source/"bad.ffstructure", entries, source=source, workspace=workspace)
+            with patch("ffarchitect.structure_library.os.link", side_effect=OSError("test failure")):
+                with self.assertRaises(OSError):
+                    export_structures(root/"failed.ffstructure", entries, source=source, workspace=workspace)
+            self.assertFalse((root/"failed.ffstructure").exists())
+            self.assertEqual(list(root.glob(".structure-export-*.tmp")), [])
+            with self.assertRaises(FileNotFoundError):
+                read_structure_document(root/"missing.ffstructure")
 
     def test_gui_structure_stamp_hidden_layer_and_undo_redo(self):
         import tkinter as tk
@@ -121,6 +150,25 @@ class MultilayerBrushTests(unittest.TestCase):
                         app.open_structure_library()
                     self.assertEqual(app.saved_structure, entries[0])
                     self.assertFalse(app.dirty)
+                    with patch("ffarchitect.gui.choose_label", side_effect=choose), patch("ffarchitect.gui.simpledialog.askstring", side_effect=["Renamed gate","Buildings"]):
+                        app.rename_saved_structure()
+                    renamed = load_structures(path)[0]
+                    self.assertEqual(app.saved_structure, renamed)
+                    with patch("ffarchitect.gui.choose_label", side_effect=choose), patch("ffarchitect.gui.simpledialog.askstring", side_effect=["Gate copy","Buildings"]):
+                        app.duplicate_saved_structure()
+                    entries = load_structures(path)
+                    self.assertEqual(len(entries),2)
+                    self.assertEqual(app.saved_structure,renamed)
+                    output = root/"export.ffstructure"
+                    with patch("ffarchitect.gui.messagebox.askyesnocancel", return_value=True), patch("ffarchitect.gui.filedialog.asksaveasfilename", return_value=str(output)):
+                        app.export_saved_structures()
+                    self.assertEqual(read_structure_document(output),entries)
+                    save_structures(path,(),expected=entries)
+                    with patch("ffarchitect.gui.filedialog.askopenfilename",return_value=str(output)), patch("ffarchitect.gui.messagebox.askyesno",return_value=True):
+                        app.import_saved_structures()
+                    self.assertEqual(load_structures(path),entries)
+                    self.assertFalse(app.dirty)
+                    self.assertFalse(app.undo_stack)
                     app.hidden_layers.add(1)
                     with patch.object(app, "error") as error:
                         app.stamp_tiles(SimpleNamespace(x=8, y=24))
@@ -146,7 +194,7 @@ class MultilayerBrushTests(unittest.TestCase):
                     self.assertEqual((source/"mpk0_0.dat").read_bytes(),original)
                     with patch("ffarchitect.gui.choose_label", side_effect=choose), patch("ffarchitect.gui.messagebox.askyesno", return_value=True):
                         app.delete_saved_structure()
-                    self.assertEqual(load_structures(path),())
+                    self.assertEqual(load_structures(path),(entries[1],))
                     self.assertEqual(app.saved_structure,entries[0])
                 finally:
                     app.destroy()

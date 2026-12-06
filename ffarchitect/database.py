@@ -17,11 +17,13 @@ from .mask_dialog import open_mask
 from .pickers import choose_into
 from .annotations import label as annotation_label
 
-TABLES = (
-    ("characters", "Characters"), ("jobs", "Jobs"), ("items", "Items"),
-    ("magic", "Magic"), ("abilities", "Abilities"), ("commands", "Commands"),
-    ("monsters", "Monsters"),
+TABLE_GROUPS = (
+    ("Characters", (("characters", "Characters"), ("jobs", "Jobs"))),
+    ("Equipment", (("items", "Items and equipment"),)),
+    ("Skills", (("magic", "Magic"), ("abilities", "Abilities"), ("commands", "Commands"))),
+    ("Battles", (("monsters", "Monsters"),)),
 )
+TABLES = tuple(table for _, tables in TABLE_GROUPS for table in tables)
 
 
 def display_name(row, character_names=()):
@@ -96,13 +98,25 @@ class DatabaseBrowser(tk.Toplevel):
         super().__init__(parent)
         self.parent = parent
         self.title("Database")
-        self.geometry("900x650")
+        self.geometry("1000x700")
+        self.minsize(720,480)
         self.views = {}
         self.notebook = ttk.Notebook(self)
         self.notebook.pack(fill="both", expand=True, padx=8, pady=8)
+        self.groups = {}
+        self.section_groups = {}
+        for group, tables in TABLE_GROUPS:
+            container = ttk.Frame(self.notebook)
+            self.notebook.add(container,text=group)
+            tabs = ttk.Notebook(container)
+            tabs.pack(fill="both",expand=True,padx=4,pady=4)
+            self.groups[group] = (container,tabs)
+            for key, _label in tables:
+                self.section_groups[key] = group
         for key, label in TABLES:
-            frame = ttk.Frame(self.notebook, padding=8)
-            self.notebook.add(frame, text=label)
+            tabs = self.groups[self.section_groups[key]][1]
+            frame = ttk.Frame(tabs, padding=8)
+            tabs.add(frame, text=label)
             search = tk.StringVar()
             header = ttk.Frame(frame)
             header.pack(fill="x")
@@ -159,7 +173,23 @@ class DatabaseBrowser(tk.Toplevel):
                                "character_choice": character_choice, "character_combo": character_combo}
             search.trace_add("write", lambda *_args, k=key: self.filter_rows(k))
             rows.bind("<<ListboxSelect>>", lambda _event, k=key: self.show_row(k))
+        self.battle_tools = {}
+        battle_tabs = self.groups["Battles"][1]
+        for key, title, note, action in (
+            ("formations","Formations","Browse native formation banks, arrange enemies in a temporary draft and validate candidate member changes.",self.open_formations),
+            ("animations","Animations","Inspect battle animation banks, records, sequences, keyframes and sprite parts.",self.open_animations),
+        ):
+            frame = ttk.Frame(battle_tabs,padding=16)
+            battle_tabs.add(frame,text=title)
+            self.battle_tools[key] = frame
+            self.section_groups[key] = "Battles"
+            ttk.Label(frame,text=f"Battle {title.lower()}",font=("TkDefaultFont",14,"bold")).pack(anchor="w",pady=(0,8))
+            ttk.Label(frame,text=note,wraplength=550).pack(anchor="w",pady=(0,12))
+            ttk.Button(frame,text=f"Open {title.lower()} workspace...",command=action).pack(anchor="w")
+            ttk.Label(frame,text="Experimental inspection tools; no native archive writes.",wraplength=550).pack(anchor="w",pady=8)
         self.notebook.bind("<<NotebookTabChanged>>", self.on_tab)
+        for _,tabs in self.groups.values():
+            tabs.bind("<<NotebookTabChanged>>",self.on_tab)
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.load("characters")
 
@@ -172,12 +202,41 @@ class DatabaseBrowser(tk.Toplevel):
                 return
         self.destroy()
 
+    def select_section(self,key):
+        container,tabs = self.groups[self.section_groups[key]]
+        self.notebook.select(container)
+        frame = self.views[key]["frame"] if key in self.views else self.battle_tools[key]
+        tabs.select(frame)
+        if key in self.views:
+            self.load(key)
+
     def on_tab(self, _event=None):
-        selected = self.notebook.select()
-        for key, view in self.views.items():
-            if str(view["frame"]) == selected:
-                self.load(key)
-                return
+        active = self.notebook.select()
+        for container,tabs in self.groups.values():
+            if str(container) == active:
+                selected = tabs.select()
+                for key,view in self.views.items():
+                    if str(view["frame"]) == selected:
+                        self.load(key)
+                        return
+
+    def open_formations(self):
+        from .catalogs import formation_catalogue
+        from .formation_browser import browse_formations
+        try:
+            catalogue = formation_catalogue(self.parent)
+            if not catalogue:
+                raise ValueError("No decoded formation records available")
+            browse_formations(self,self.parent,catalogue)
+        except (OSError,ValueError,KeyError,IndexError) as exc:
+            messagebox.showerror("Battle formations",str(exc),parent=self)
+
+    def open_animations(self):
+        from .battle_animation_browser import BattleAnimationBrowser
+        try:
+            BattleAnimationBrowser(self,self.parent)
+        except (OSError,ValueError,KeyError,IndexError) as exc:
+            messagebox.showerror("Battle animations",str(exc),parent=self)
 
     def load(self, key):
         view = self.views[key]
@@ -326,8 +385,7 @@ class DatabaseBrowser(tk.Toplevel):
             return
         table, ident = view["targets"][selection[0]]
         target = self.views[table]
-        self.notebook.select(target["frame"])
-        self.load(table)
+        self.select_section(table)
         if target["data"] is None:
             return
         target["search"].set("")

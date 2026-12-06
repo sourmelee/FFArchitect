@@ -4,6 +4,14 @@ Snapshot: 2026-12-05. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Owner clarification: FFSmith is discontinued and will be remade from scratch
+in the future. Exclude it from format, runtime and build authority, reference
+implementations and dependencies. FFOracle provides native evidence;
+FFSeraph is the reconstructed runtime, not an independent retail oracle.
+Prioritize graphical database tooling (formation composition, animation and
+effect inspection) using these boundaries. Quick Behavior CI remains failed;
+GitHub job logs returned BlobNotFound, so the cause is unconfirmed.
+
 Quick behaviors: built-in recipes for opening/closing an actor gate,
 revealing a passage with fade, flash/pause and resetting actor offsets.
 Instantiate only from compatible existing packets, preserve protected
@@ -387,7 +395,7 @@ categories and equivalent FFSeraph gameplay scenarios.
 FFArchitect is a Python/Tk prototype that consumes an extracted Android asset
 folder through a sibling FFOracle checkout, or `FFORACLE_DIR`. FFOracle's
 documented contracts and evidence govern original behavior; FFSeraph is the
-target runtime. FFSmith's baked formats are not FFSeraph's input contract.
+target runtime. FFSmith is a discontinued prototype pending a ground-up remake, not an authority, reference implementation or dependency.
 Do not include commercial assets, local projects, save files, or generated
 asset copies in the repository.
 

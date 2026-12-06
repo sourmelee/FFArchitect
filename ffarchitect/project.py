@@ -459,28 +459,53 @@ class Project(DatabaseEdits, MessageEdits):
             edit["events"][event] = [x, y]
         self._store_edit(key, edit)
 
-    def set_command(self, key: str, event_index: int, block_index: int, packet: bytes,
-                    expected_hash: str | None = None, expected_current: bytes | None = None) -> None:
+    def set_commands(self, key: str, event_index: int, changes, *,
+                     expected_hash: str | None = None,
+                     expected_index_hash: str | None = None):
+        """Atomically edit existing fixed-size packets in one event.
+
+        Each change is (block, replacement, expected_current). Validate
+        all replacements against the original native packet, then publish
+        a copied sparse command dictionary once.
+        """
         self._require_writable("fixed_event_packets")
         m = self.map(key)
         if expected_hash is not None and digest(m.raw) != expected_hash:
             raise ValueError("Source map changed since it was opened; select it again")
+        if expected_index_hash is not None and m.ref.index_hash != expected_index_hash:
+            raise ValueError("Source map index changed; reopen the event")
         offsets = command_offsets(m.raw, event_index)
-        if type(block_index) is not int or not 0 <= block_index < len(offsets):
-            raise ValueError("Command block index is outside the event")
-        pos, length = offsets[block_index]
-        original = m.raw[pos:pos + length]
-        validate_change(original, packet)
         edit = self._checked_edit(m)
-        address = f"{event_index}:{block_index}"
-        current = bytes.fromhex(edit["commands"][address]) if address in edit["commands"] else original
-        if expected_current is not None and current != expected_current:
-            raise ValueError("Command changed since it was opened")
-        if packet == original:
-            edit["commands"].pop(address, None)
-        else:
-            edit["commands"][address] = packet.hex()
-        self._store_edit(key, edit)
+        commands = edit["commands"].copy()
+        applied, seen = [], set()
+        for block_index, packet, expected_current in changes:
+            if type(block_index) is not int or not 0 <= block_index < len(offsets):
+                raise ValueError("Command block index is outside the event")
+            if block_index in seen:
+                raise ValueError("Duplicate command block in batch")
+            seen.add(block_index)
+            pos, length = offsets[block_index]
+            original = m.raw[pos:pos + length]
+            validate_change(original, packet)
+            address = f"{event_index}:{block_index}"
+            current = bytes.fromhex(commands[address]) if address in commands else original
+            if expected_current is not None and current != expected_current:
+                raise ValueError("Command changed since it was opened")
+            if packet == current:
+                continue
+            if packet == original:
+                commands.pop(address, None)
+            else:
+                commands[address] = packet.hex()
+            applied.append((block_index, current, packet))
+        if applied:
+            self._store_edit(key, {**edit, "commands": commands})
+        return applied
+
+    def set_command(self, key: str, event_index: int, block_index: int, packet: bytes,
+                    expected_hash: str | None = None, expected_current: bytes | None = None) -> None:
+        self.set_commands(key, event_index, ((block_index, packet, expected_current),),
+                          expected_hash=expected_hash)
 
     def set_event_sprite(self, key: str, event_index: int, model: int, variant: int,
                          expected_hash: str | None = None, expected_current=None) -> None:

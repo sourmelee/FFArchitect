@@ -46,7 +46,11 @@ formation. Drag a member at fixed native scale, or choose **Edit member...**
 to set its monster ID and signed 16-bit X/Y values. The session draft retains
 member count and flags, and checks the original `form.bin` fingerprint before
 edits and history operations. Undo/redo is local to the draft; closing or
-Discard removes it after confirmation. No project edits, native writes or
+Discard removes it after confirmation. **Validate** constructs a candidate
+in memory, requires a complete exclusive record within its native bank,
+rejects shared offsets, and checks that FFOracle reparses the entire catalogue
+with only the intended member changes. It reports changed bytes and record
+boundaries. It never writes a file. No project edits, native writes or
 build changes are made. Backgrounds, party previews and persistent authoring
 remain future milestones. Formation operand selection remains read-only.
 

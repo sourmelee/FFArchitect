@@ -10,7 +10,7 @@ from test_project import fixture
 from PIL import Image
 from ffarchitect.brush_library import library_write_lock
 from ffarchitect.command_templates import (
-    CommandTemplate, decode, encode, load_templates, save_templates, template_path,
+    CommandTemplate, decode, encode, load_templates, save_templates, template_path, actor_context,
 )
 from ffarchitect.event_commands import update_fields
 
@@ -46,6 +46,64 @@ class CommandTemplateTests(unittest.TestCase):
             fade.draft(bytes.fromhex("2a 01 03 03 04 05 06 00 0a 01"))
         with self.assertRaises(ValueError):
             self.entry.draft(bytes.fromhex("2b 00 00 00 01"))
+
+    def test_actor_context_and_versioned_library(self):
+        context = ("0:0:7", "a"*64, "b"*64)
+        actors = frozenset({9, 12})
+        for raw, target in (("1f 09 04", "1f 0c 01"),
+                            ("21 09 01", "21 0c 00"),
+                            ("24 09 00", "24 0c 01"),
+                            ("22 09 ff fe", "22 0c 00 01"),
+                            ("23 09 00 20", "23 0c 00 00")):
+            source, destination = bytes.fromhex(raw), bytes.fromhex(target)
+            with self.subTest(raw=raw):
+                entry = CommandTemplate.capture("Actor preset", "Actors", source,
+                                                context=context, actors=actors)
+                self.assertEqual(update_fields(destination, entry.draft(destination,
+                                 context=context, actors=actors)), source)
+                self.assertEqual(decode(encode(entry)), entry)
+                with self.assertRaises(ValueError):
+                    entry.draft(destination, context=("0:0:8", *context[1:]), actors=actors)
+                with self.assertRaises(ValueError):
+                    entry.draft(destination, context=context, actors={12})
+                with self.assertRaises(ValueError):
+                    CommandTemplate.capture("Missing", "Actors", source)
+        entry = CommandTemplate.capture("Show actor", "Actors", bytes.fromhex("21 09 01"),
+                                        context=context, actors=actors)
+        save_templates(self.path, (self.entry,), expected=())
+        self.assertEqual(json.loads(self.path.read_bytes())["format"],"ffarchitect.command-templates/1")
+        save_templates(self.path, (self.entry,entry), expected=(self.entry,))
+        self.assertEqual(load_templates(self.path),(self.entry,entry))
+        self.assertEqual(json.loads(self.path.read_bytes())["format"],"ffarchitect.command-templates/2")
+        data = encode(entry)
+        data["operands"]["Actor event ID"] = 255
+        with self.assertRaises(ValueError):
+            decode(data)
+        with self.assertRaises(ValueError):
+            CommandTemplate.capture("Ambiguous", "Actors", bytes.fromhex("21 09 01"),
+                                    context=context, actors=())
+
+    def test_actor_context_reads_native_event_identity(self):
+        from ffarchitect.project import Project
+        from ffarchitect.android_versions import AndroidAssessment, CORE_OPERATIONS
+        source = self.root / "actor-assets"
+        fixture(source, packets=[bytes.fromhex("21 09 01")])
+        assessment = AndroidAssessment("synthetic-test", True, "Synthetic fixture", CORE_OPERATIONS)
+        with patch("ffarchitect.project.assess_android", return_value=assessment):
+            project = Project(source)
+            context, actors = actor_context(project, "0:0:7")
+            self.assertEqual(context[0],"0:0:7")
+            self.assertEqual(actors,frozenset({9}))
+            original = project.inspect_event_map("0:0:7")
+            duplicate = replace(original,events=original.events*2)
+            with patch.object(project,"inspect_event_map",return_value=duplicate):
+                self.assertEqual(actor_context(project,"0:0:7")[1],frozenset())
+            event = original.events[0]
+            header = bytearray(event.header)
+            header[7] = 1
+            changed = replace(original,events=(replace(event,header=bytes(header)),))
+            with patch.object(project,"inspect_event_map",return_value=changed):
+                self.assertEqual(actor_context(project,"0:0:7")[1],frozenset())
 
     def test_roundtrip_stale_and_duplicate_entries(self):
         self.assertEqual(load_templates(self.path), ())
@@ -97,7 +155,8 @@ class CommandTemplateTests(unittest.TestCase):
         from ffarchitect.android_versions import AndroidAssessment, CORE_OPERATIONS
 
         source = self.root / "gui-assets"
-        fixture(source, packets=[bytes.fromhex("32 00 78"), bytes.fromhex("32 00 02")])
+        fixture(source, packets=[bytes.fromhex("32 00 78"), bytes.fromhex("32 00 02"),
+                                 bytes.fromhex("21 09 01"), bytes.fromhex("21 09 00")])
         Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
         workspace = self.root / "gui-config" / "workspace.json"
         assessment = AndroidAssessment("synthetic-test", True, "Synthetic fixture", CORE_OPERATIONS)
@@ -140,5 +199,19 @@ class CommandTemplateTests(unittest.TestCase):
                      patch("ffarchitect.gui.messagebox.askyesno", return_value=True):
                     dialog.delete_command_template()
                 self.assertEqual(load_templates(path), ())
+                dialog.go_to_block(2)
+                with patch("ffarchitect.gui.simpledialog.askstring",side_effect=["Show actor","Actors"]):
+                    dialog.save_command_template()
+                saved = load_templates(path)
+                self.assertEqual(saved[0].context[0],"0:0:7")
+                dialog.go_to_block(3)
+                with patch("ffarchitect.gui.choose_label",side_effect=choose):
+                    dialog.load_command_template()
+                self.assertFalse(app.dirty)
+                dialog.apply()
+                self.assertEqual(app.events[0]["scripts"][3],bytes.fromhex("21 09 01"))
+                app.undo()
+                self.assertEqual(app.events[0]["scripts"][3],bytes.fromhex("21 09 00"))
+                self.assertFalse(app.dirty)
             finally:
                 app.destroy()

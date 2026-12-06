@@ -41,7 +41,8 @@ from .map_tree import MapTree
 from .tile_brush import TileBrush, LayerBrush, MAX_BRUSH_CELLS, palette_rectangle, palette_brush
 from .brush_library import SavedBrush, metadata_identity, library_path, load_library, save_library, relabel_brush, read_brush_document, merge_brushes, export_brushes
 from .brush_preview import brush_thumbnail, structure_thumbnail
-from .structure_library import SavedStructure, structure_path, load_structures, save_structures
+from .structure_library import (SavedStructure, structure_path, load_structures, save_structures,
+    relabel_structure, merge_structures, read_structure_document, export_structures)
 from .preferences import Workspace, default_path, load_workspace, save_workspace, window_size
 from .mask_dialog import open_mask
 from .project import Project, digest, event_offsets
@@ -1468,7 +1469,7 @@ class App(tk.Tk):
         structures.pack(fill="x")
         ttk.Button(structures, text="Copy visible layers", command=self.copy_visible_layers).pack(side="left", padx=2)
         ttk.Button(structures, text="Structures...", command=self.open_structure_library).pack(side="left", padx=2)
-        ttk.Button(structures, text="Delete structure...", command=self.delete_saved_structure).pack(side="left", padx=2)
+        ttk.Button(structures, text="Manage...", command=self.manage_structure_library).pack(side="left", padx=2)
         library = ttk.Frame(tools)
         library.pack(fill="x")
         ttk.Button(library, text="Save brush...", command=self.save_current_brush).pack(side="left", padx=2)
@@ -2649,6 +2650,103 @@ class App(tk.Tk):
             self.brush_metadata = None
             self.brush_note.set(f"Structure: {entry.category} / {entry.name}")
             self.activate_stamp()
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.error(exc)
+
+    def manage_structure_library(self):
+        actions = {"Rename / move structure": self.rename_saved_structure,
+                   "Duplicate structure": self.duplicate_saved_structure,
+                   "Delete structure": self.delete_saved_structure,
+                   "Import structures": self.import_saved_structures,
+                   "Export structures": self.export_saved_structures}
+        action = choose_label(self, "Structure library management", actions)
+        if action in actions:
+            actions[action]()
+
+    def edit_structure_label(self, *, duplicate=False):
+        if not self.project:
+            return
+        try:
+            path = structure_path(self.workspace_path, self.project.source)
+            entries = load_structures(path)
+            title = "Duplicate structure" if duplicate else "Rename or move structure"
+            entry = self.choose_structure(entries, title)
+            if entry is None:
+                return
+            name = simpledialog.askstring(title, "Structure name:",
+                    initialvalue=entry.name[:95] + " copy" if duplicate else entry.name, parent=self)
+            if name is None:
+                return
+            category = simpledialog.askstring(title, "Category:",
+                    initialvalue=entry.category, parent=self)
+            if category is None:
+                return
+            updated, replacement = relabel_structure(entries, entry, name.strip(), category.strip(),
+                                                       duplicate=duplicate)
+            if updated != entries:
+                save_structures(path, updated, expected=entries)
+            if not duplicate and self.saved_structure == entry:
+                self.saved_structure = replacement
+                self.brush_note.set(f"Structure: {replacement.category} / {replacement.name}")
+            self.status.set(f"{'Duplicated' if duplicate else 'Renamed / moved'} structure: "
+                            f"{replacement.category} / {replacement.name}")
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.error(exc)
+
+    def rename_saved_structure(self):
+        self.edit_structure_label()
+
+    def duplicate_saved_structure(self):
+        self.edit_structure_label(duplicate=True)
+
+    def import_saved_structures(self):
+        if not self.project:
+            self.status.set("Open a project or source first.")
+            return
+        try:
+            path = structure_path(self.workspace_path, self.project.source)
+            entries = load_structures(path)
+            selected = filedialog.askopenfilename(parent=self, title="Import structure collection",
+                filetypes=[("FFArchitect structures", "*.ffstructure"), ("JSON", "*.json")])
+            if not selected:
+                return
+            merged, added, skipped = merge_structures(entries, read_structure_document(selected))
+            if not added:
+                self.status.set(f"No new structures to import ({skipped} identical).")
+                return
+            if messagebox.askyesno("Import structure collection",
+                    f"Import {added} new structures and skip {skipped} identical entries?\n"
+                    "The original map/index snapshot is still required for placement.", parent=self):
+                save_structures(path, merged, expected=entries)
+                self.status.set(f"Imported {added} structures; skipped {skipped} identical.")
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.error(exc)
+
+    def export_saved_structures(self):
+        if not self.project:
+            self.status.set("Open a project or source first.")
+            return
+        try:
+            entries = load_structures(structure_path(self.workspace_path, self.project.source))
+            if not entries:
+                self.status.set("Structure library is empty.")
+                return
+            scope = messagebox.askyesnocancel("Export structure collection",
+                "Export the entire library?\nYes: all structures. No: choose one structure.", parent=self)
+            if scope is None:
+                return
+            if not scope:
+                entry = self.choose_structure(entries, "Choose structure to export")
+                if entry is None:
+                    return
+                entries = (entry,)
+            selected = filedialog.asksaveasfilename(parent=self, title="Export structures to a new file",
+                defaultextension=".ffstructure", filetypes=[("FFArchitect structures", "*.ffstructure")])
+            if not selected:
+                return
+            export_structures(selected, entries, source=self.project.source,
+                              workspace=self.workspace_path)
+            self.status.set(f"Exported {len(entries)} structures to a new file.")
         except (OSError, ValueError, KeyError, IndexError) as exc:
             self.error(exc)
 

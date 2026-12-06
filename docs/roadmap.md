@@ -16,7 +16,7 @@ This is a priority guide, not a release schedule or percentage-complete estimate
 | Quick behaviors | Five built-in compatible-block operand recipes | No event or packet insertion |
 | Command sequences | Named 2–32 step presets, editable parameters, grouped actor substitution, operand diff review, atomic apply/undo | Existing compatible blocks only; actor context retained |
 | Command templates | Named timing/effect and map-bound direct actor presets with editable draft | Fixed layouts; no insertion or reference remapping |
-| Database | Seven browsable categories and selected numeric edits; separate read-only formation browser | No formation or animation writes; no general record or text authoring |
+| Database | Seven browsable categories and selected numeric edits; read-only graphical formation browser with fixed native coordinates and linked selection | No formation or animation writes; no general record or text authoring |
 | Dialogue | Existing English text; separate experimental new-record drafts | New records not integrated into ordinary builds |
 | Projects | Source-bound save, copied folder/OBB builds | Matched asset profile only |
 | Verification | Bounded original-engine tile/event experiments and event-free map preview | Not full-story/device compatibility |

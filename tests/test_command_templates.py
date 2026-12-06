@@ -199,6 +199,8 @@ class CommandTemplateTests(unittest.TestCase):
                      patch("ffarchitect.gui.messagebox.askyesno", return_value=True):
                     dialog.delete_command_template()
                 self.assertEqual(load_templates(path), ())
+                dialog.destroy()
+                dialog = CommandDialog(app, 0)
                 dialog.go_to_block(2)
                 with patch("ffarchitect.gui.simpledialog.askstring",side_effect=["Show actor","Actors"]):
                     dialog.save_command_template()

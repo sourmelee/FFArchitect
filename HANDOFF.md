@@ -4,6 +4,16 @@ Snapshot: 2026-12-05. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Formation drafts: immutable source-bound member snapshots, signed 16-bit
+coordinate and available monster validation, preserved flags/count, fixed-scale
+drag preview, numeric editing, local undo/redo and discard confirmation.
+Standalone browser only; no native writes, project history or persistent
+export. Source hash checked before editing/history. Synthetic form.bin and
+GUI tests added. CI failure diagnostics remain unavailable (empty job step
+summaries, missing logs and no artifacts); last verified baseline 255.
+Next: establish CI recovery and strict formation record boundary/alias model
+before enabling source-authorized copied builds.
+
 Formation workspace: read-only sheet thumbnail layout, fitted or fixed
 native-coordinate modes (centered inspection origin; 0.25–4×), linked canvas
 and member table selection, bounded thumbnail caches, missing asset fallback

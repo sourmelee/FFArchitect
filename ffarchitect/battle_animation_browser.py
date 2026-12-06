@@ -8,7 +8,6 @@ from PIL import Image, ImageTk, ImageChops
 from ffd.characters.parser import parse_chara_set_android
 from ffd.effects.archive import AnmRecord
 from ffd.effects.anime import AnimeData
-from .graphics import fit_image
 
 MAX_BYTES = 64 * 1024 * 1024
 
@@ -161,6 +160,7 @@ def render_key(graphics,record,index,sheet):
     sheets = sheet if isinstance(sheet,dict) else {0:sheet}
     duration,parts = key_parts(record,index)
     pieces=[]
+    pixels=0
     for part in parts:
         sprite,dx,dy,_,_,orient,color,rotation = part
         if not 0<=sprite<len(record.sprites):
@@ -170,8 +170,9 @@ def render_key(graphics,record,index,sheet):
             raise ValueError(f"Texture slot {texture} is not bound")
         if orient not in (0,1,2,3) or rotation!=0:
             raise ValueError("Unsupported orientation or rotation; inspect raw parts instead")
-        if w<=0 or h<=0 or w*h>4*1024*1024:
-            raise ValueError("Sprite region exceeds preview bounds")
+        pixels+=w*h
+        if w<=0 or h<=0 or w*h>4*1024*1024 or pixels>8*1024*1024:
+            raise ValueError("Sprite regions exceed preview bounds")
         image=graphics.crop(sheets[texture],x,y,w,h).convert("RGBA")
         if color!=b"\xff"*4:
             # Native stored A,B,G,R; channel multiplication rounds down.
@@ -209,6 +210,7 @@ class BattleAnimationBrowser(tk.Toplevel):
         self.repeat=tk.BooleanVar(value=False)
         self.frame_note=tk.StringVar()
         self.extent=1
+        self.rendered_key=None
         self.manual_bindings={}
         self.character_binding=None
         self.character_options={}
@@ -296,6 +298,7 @@ class BattleAnimationBrowser(tk.Toplevel):
 
     def clear(self):
         self.pause()
+        self.rendered_key=None
         self.frame_value.set(0)
         self.frame_note.set("")
         self.timeline.configure(to=1)
@@ -409,7 +412,8 @@ class BattleAnimationBrowser(tk.Toplevel):
                 self.keys.selection_clear(0,"end")
                 self.keys.selection_set(index)
                 self.keys.see(index)
-            self.show_key()
+            if selected != (index,) or self.rendered_key != index:
+                self.show_key()
             return True
         except (ValueError,IndexError,struct.error) as exc:
             self.frame_note.set(str(exc))
@@ -493,6 +497,7 @@ class BattleAnimationBrowser(tk.Toplevel):
             self.preview_note.set(str(exc))
 
     def show_key(self,_event=None):
+        self.rendered_key=None
         self.preview.delete("all")
         self.preview.image=None
         self.preview_note.set("")
@@ -503,6 +508,7 @@ class BattleAnimationBrowser(tk.Toplevel):
             if not selected or self.record is None:
                 return
             index=self.key_indices[selected[0]]
+            self.rendered_key=index
             duration,parts=key_parts(self.record,index)
             seq=self.record.anims[int(self.sequence_value.get())]
             lines=[f"Native key {index}; duration {duration}; {len(parts)} parts",
@@ -515,7 +521,10 @@ class BattleAnimationBrowser(tk.Toplevel):
             if self.app.project is not self.project:
                 raise ValueError("Project changed; reopen the inspector")
             if self.manual_bindings:
-                sheets={slot:self.app.graphics.image(stem) for slot,stem in self.manual_bindings.items()}
+                used={self.record.sprites[part[0]][0] for part in parts
+                      if 0<=part[0]<len(self.record.sprites)}
+                sheets={slot:self.app.graphics.image(self.manual_bindings[slot])
+                        for slot in used if slot in self.manual_bindings}
                 image,origin=render_key(self.app.graphics,self.record,index,sheets)
                 rendered,clipped=viewport_image(image,origin,float(self.preview_scale.get()))
                 photo=ImageTk.PhotoImage(rendered,master=self)

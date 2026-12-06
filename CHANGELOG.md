@@ -6,6 +6,8 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- Searchable source image catalogue, paged thumbnail selection, illustrative formation background previews and animation texture browsing; dedicated Database/Battles Backgrounds and Textures entries.
+- Independent syntax diagnostic workflow with retained output artifact.
 - Fixed-origin, fixed-scale battle animation preview with explicit texture-slot binding, own-character bank-0 sheet selection, per-part ABGR tint and clipped zoom.
 - Native FFOracle-backed battle animation key/loop sampling, scrub/step and adjustable preview playback controls.
 - Read-only battle effect layer, channel, keyframe, interpolation, loop and value inspector with selectable timeline under Database/Battles.

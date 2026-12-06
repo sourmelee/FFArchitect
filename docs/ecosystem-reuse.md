@@ -10,6 +10,8 @@ This is a proposed integration plan, not a claim that FFOracle or FFSeraph alrea
 - **FFArchitect:** visual authoring, editing policies, local libraries, source-bound project state, transactional edits, drafts and undo/redo.
 - **FFSeraph:** reconstructed runtime, native rendering and execution, runtime diagnostics and gameplay verification.
 
+FFSmith is a discontinued prototype pending a ground-up remake. Do not use it as an authority, reference implementation, dependency or native build contract.
+
 Keep the dependency direction one-way: the authoring application can consume FFOracle models and compare results with FFSeraph, but the runtime should not require Tkinter, Python editor state, or an installed FFArchitect. Avoid copying native format decoders into the editor.
 
 ## Reuse candidates

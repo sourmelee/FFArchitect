@@ -6,6 +6,8 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- Native FFOracle-backed battle animation key/loop sampling, scrub/step and adjustable preview playback controls.
+- Read-only battle effect layer, channel, keyframe, interpolation, loop and value inspector with selectable timeline under Database/Battles.
 - Grouped Database navigation with dedicated battle formation and animation workspace entries; contextual event formation selection retained.
 - Read-only battle animation bank/record/sequence/key inspector with loop and part details and manual single-sheet previews.
 - Strict formation bank/record boundaries, shared-offset rejection and in-memory fixed-length member patch validation with full catalogue reparse; no native writes.

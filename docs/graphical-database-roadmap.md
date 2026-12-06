@@ -10,9 +10,10 @@ not supply models, formats, dependencies or reference implementations.
 ## Existing foundations
 
 - The read-only formation browser uses FFOracle's `parse_form_bin_android`,
-  preserves bank/formation IDs, displays native coordinates as fitted numbered
-  markers and shows a selected enemy image sheet. It does not render actual
-  runtime anchors or write formations.
+  preserves bank/formation IDs, displays fitted or fixed-scale native
+  coordinates with bounded source-sheet thumbnails, linked canvas/table
+  selection, missing-image markers and explicit offscreen counts. It does
+  not render verified battle poses, actual runtime anchors or write formations.
 - The database already previews character field idle frames, job battle idle
   frames, monster sheets and item-type icons. Magic, abilities and commands
   do not yet have verified graphic mappings.
@@ -25,6 +26,10 @@ not supply models, formats, dependencies or reference implementations.
   not a complete native playback engine.
 
 ## Milestones
+
+Stage 1 has begun with the read-only graphical sheet layout and fixed native
+coordinate inspection. Actual pose/anchor evidence, backgrounds and party
+preview remain open.
 
 | Stage | Feature | Acceptance gate |
 | --- | --- | --- |

@@ -46,7 +46,7 @@ Arrows describe data flow, not a guarantee of runtime compatibility. The origina
 - Native identity: map bank:pack:map, event entry index, original packet block index, original tile word and encoded bank/index. These IDs are not necessarily chapter progression, localized names or runtime targets.
 - Project: source-bound edits, source fingerprints and optional editor annotations. The sparse effective edit state is separate from original bytes. Project formats 10 and 11 are current, depending on annotations.
 - Workspace: local display settings, not game data.
-- Brush library: local tile words, dimensions and exact fingerprints, without graphics. Locking serializes cooperating writers. Thumbnails derive from compatible displayed atlases; labels can be changed or duplicated without modifying tile words or fingerprints. Exchange files reuse the validated library schema; conflict-safe merge and no-clobber export preserve the same identities. Multilayer brushes retain exact native layer indices and original map snapshot; named structures persist in a separate versioned JSON library with per-plane metadata and composite thumbnails; the project publishes all fixed-cell edits in a single validated batch. History checks every expected cell before atomic undo/redo. The current schema is conservative; older experimental fingerprints may require recapture.
+- Brush library: local tile words, dimensions and exact fingerprints, without graphics. Locking serializes cooperating writers. Thumbnails derive from compatible displayed atlases; labels can be changed or duplicated without modifying tile words or fingerprints. Exchange files reuse the validated library schema; conflict-safe merge and no-clobber export preserve the same identities. Multilayer brushes retain exact native layer indices and original map snapshot; named structures persist in a separate versioned JSON library with per-plane metadata, composite thumbnails, metadata-only management and `.ffstructure` exchange; the project publishes all fixed-cell edits in a single validated batch. History checks every expected cell before atomic undo/redo. The current schema is conservative; older experimental fingerprints may require recapture.
 - Command clipboard: session-local applied operands, project/map-scoped and draft-only on paste. There is no structural relocation or ID remapping.
 - Command templates: a local bounded JSON library of named numeric operands and protected-layout/schema fingerprints; first allowlist is context-independent wait/fade/flash commands. Loading a preset only drafts compatible existing fields; the original write gate is unchanged.
 
@@ -55,6 +55,10 @@ Arrows describe data flow, not a guarantee of runtime compatibility. The origina
 Read-only previews and diagnostics can operate with incomplete or unverified assets, reporting unknown values. Fixed-field edits require operation-specific authorization; apply paths check source and current values. Build paths validate all loaded edits and inspect the staged copy before publication. Source bytes, index hashes, unsupported fields, unknown bits and trailing bytes remain protected.
 
 Operation-local immutable tile snapshots validate edit provenance once per bulk scan. They are not authorization caches. Animated frames only update preview pixels; dirty 16×16 tile chunks and incremental overlay cells reduce redundant image uploads. A full rebuild remains necessary on view changes. Runtime collision, palette animation and script-driven presentation are not simulated.
+
+## Ecosystem reuse
+
+See [the integration plan](ecosystem-reuse.md) for proposed sharing of pure read-only models, normalized inspection results and evidence fixtures. Editor authorization remains separate from the reconstructed runtime.
 
 ## Evidence and extension rules
 

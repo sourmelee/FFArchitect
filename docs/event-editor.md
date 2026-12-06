@@ -163,8 +163,9 @@ the clipboard.
 ## Reusable command templates
 
 Use **Save template...** in an event command window to name and categorize
-the selected applied command. The first release supports Wait, Fade screen,
-Flash screen and Fade music. Select an existing compatible command and use
+the selected applied command. Generic presets support Wait, Fade screen,
+Flash screen and Fade music. Map-bound actor presets support movement speed,
+visibility, collision, horizontal offset and vertical offset. Select an existing compatible command and use
 **Load template...** to search the matching presets. Review or adjust the
 populated draft and choose **Apply command edit** to commit it through the
 normal write gate, diagnostics and undo history. Use **Delete template...**
@@ -179,12 +180,17 @@ replacement, a stale-content check and an OS-locked sidecar
 (`command-templates.json.lock`); reopen the library if another writer holds
 the lock. Do not delete the lock sidecar while an editor is running.
 
-Only context-independent timing/effect layouts are enabled. These presets
-may be reused across maps or projects when the exact protected layout and
-schema match. The existing command must already be present; templates
-cannot insert or relocate commands. Reference-bearing commands, legacy
-out-of-range values and unknown layouts are excluded. No IDs are remapped,
-and effect behavior is still subject to runtime state.
+Generic timing/effect presets may be reused across maps or projects when
+the exact protected layout and schema match. Actor presets retain the
+original map key, chunk and index fingerprints and require a unique direct
+character-event ID (1–254) from the effective event headers at capture and
+load. No runtime actor existence is guaranteed. The library uses schema
+version 2 when actor contexts are present and continues to read version 1
+for generic presets. Existing command blocks are required; templates cannot
+insert or relocate commands. Branches, calls, indirect targets, unknown
+layouts and legacy out-of-range values remain excluded. Loading is draft-only;
+review any subsequent operand changes through the normal editor. No IDs are
+remapped, and behavior is still subject to runtime state.
 
 ## Graphical transfer destination picker
 

@@ -192,6 +192,32 @@ layouts and legacy out-of-range values remain excluded. Loading is draft-only;
 review any subsequent operand changes through the normal editor. No IDs are
 remapped, and behavior is still subject to runtime state.
 
+## Reusable command sequences
+
+Select an existing command block and choose **Sequences... → Save sequence
+from selected block**. Choose 2–32 consecutive native blocks, then give
+the sequence a name and category. Every block must be a supported command
+template; unsupported packets, branches and calls are rejected.
+
+To reuse it, select a destination starting block and choose **Sequences...
+→ Apply sequence at selected block**. Only sequences matching every
+destination opcode, length, operand schema, protected layout and actor
+context are offered. The complete sequence must fit existing blocks.
+The scrollable review shows changed operands and newly introduced command
+warnings. Cancel leaves the project unchanged. Confirm applies all changes
+atomically, through the ordinary fixed-packet write gate, in one undo
+step. Current unapplied command drafts must be resolved first.
+
+The separate local `command-sequences.json` library supports 128 named
+sequences, at most 32 steps each, and a 1 MiB document limit. It uses
+versioned validation, stale-content checks, a persistent OS-locked
+sidecar and atomic replacement. Generic steps are portable; sequences
+containing actor steps retain the original map/index/chunk fingerprints
+and require unique direct character-event IDs. Delete removes only the
+local preset. There is no insertion, deletion, relocation, reference
+remapping, per-step parameter substitution or runtime execution guarantee.
+Individual commands can still be adjusted through the ordinary editor.
+
 ## Graphical transfer destination picker
 
 In an existing direct Transfer to map command, use **Choose transfer

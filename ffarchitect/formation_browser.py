@@ -6,7 +6,9 @@ from tkinter import ttk, messagebox, simpledialog
 from PIL import ImageTk
 from .annotations import display
 from .graphics import fit_image
-from .formation_draft import FormationDraft, drag_coordinates
+from .formation_draft import FormationDraft, drag_coordinates, MAX_FORM_BYTES
+from .formation_layout import preview_member_patch
+from .brush_library import bounded_bytes
 
 
 def layout_points(enemies, width=420, height=230, padding=24):
@@ -112,7 +114,7 @@ class FormationBrowser(tk.Toplevel):
             draft_controls.pack(fill="x",pady=4)
             for title, action in (("Start draft",self.start_draft),("Edit member...",self.edit_member),
                                   ("Undo",self.undo_draft),("Redo",self.redo_draft),
-                                  ("Discard",self.discard_draft)):
+                                  ("Validate",self.validate_draft_preview),("Discard",self.discard_draft)):
                 ttk.Button(draft_controls,text=title,command=action).pack(side="left",padx=2)
             self.draft_note = tk.StringVar(value="Inspection only. Start a temporary draft to edit members.")
             ttk.Label(right,textvariable=self.draft_note,wraplength=480).pack(anchor="w")
@@ -406,6 +408,19 @@ class FormationBrowser(tk.Toplevel):
 
     def redo_draft(self):
         self.draft_history(self.draft_redo,self.draft_undo)
+
+    def validate_draft_preview(self):
+        try:
+            self.verify_draft()
+            raw = bounded_bytes(self.project.source / "form.bin", MAX_FORM_BYTES)
+            candidate, ranges, layout = preview_member_patch(raw,self.draft,available_ids=self.rows)
+            changed_bytes = sum(a != b for a,b in zip(raw,candidate,strict=True))
+            self.draft_note.set(
+                f"In-memory validation passed: {len(ranges)} changed member(s), "
+                f"{changed_bytes} changed byte(s), record 0x{layout.start:X}–0x{layout.end:X} "
+                "(end exclusive). No file written.")
+        except (OSError,ValueError,KeyError,IndexError) as exc:
+            self.draft_error(exc)
 
     def discard_draft(self):
         if self.draft is not None and self.draft.changed and not messagebox.askyesno(

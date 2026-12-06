@@ -20,7 +20,8 @@ from .android_versions import compare_android_sources
 from .database import DatabaseBrowser, bind_form_scroll, choice_value, named_choices
 from .event_commands import CATEGORIES, COMPARISONS, category, command_fields, description, name, update_fields, clipboard_operands
 from .event_references import event_call, incoming_local_branches, local_branch_references
-from .command_templates import CommandTemplate, template_path, load_templates, save_templates, SIZES
+from .command_templates import (CommandTemplate, template_path, load_templates, save_templates,
+    ALL_SIZES, ACTOR_SIZES, actor_context)
 from .graphics import Graphics, fit_image, event_frame_geometry
 from .messages import message_slots
 from .pickers import choose_label, choose_into, choose_bank, message_choices
@@ -957,13 +958,22 @@ class CommandDialog(tk.Toplevel):
             raise ValueError("Project changed; reopen the command editor")
         return template_path(self.app.workspace_path, self.project.source)
 
+    def template_context(self, packet):
+        if packet and packet[0] in ACTOR_SIZES:
+            context, actors = actor_context(self.project, self.key)
+            if context[1] != self.source_hash:
+                raise ValueError("Source map changed; reopen the command editor")
+            return {"context": context, "actors": actors}
+        return {}
+
     def save_command_template(self):
         try:
             packet = self.clipboard_packet()
             if self.has_draft():
                 raise ValueError("Apply or discard the current draft before saving a template")
             # Validate before showing modal prompts.
-            CommandTemplate.capture("Preview", "General", packet)
+            context = self.template_context(packet)
+            CommandTemplate.capture("Preview", "General", packet, **context)
             path = self.command_template_file()
             entries = load_templates(path)
             title = simpledialog.askstring("Save command template", "Template name:", parent=self)
@@ -973,14 +983,15 @@ class CommandDialog(tk.Toplevel):
                                            initialvalue="General", parent=self)
             if group is None:
                 return
-            entry = CommandTemplate.capture(title.strip(), group.strip(), packet)
+            packet = self.clipboard_packet()
+            entry = CommandTemplate.capture(title.strip(), group.strip(), packet, **self.template_context(packet))
             save_templates(path, (*entries, entry), expected=entries)
             self.choice_notes.set(f"Saved template: {entry.category} / {entry.name}")
         except (OSError, ValueError, KeyError, IndexError) as exc:
             self.app.error(exc)
 
     def choose_command_template(self, entries, title):
-        choices = {f"{entry.category} / {entry.name} [0x{entry.opcode:02X}] #{i+1}": entry
+        choices = {f"{entry.category} / {entry.name} [0x{entry.opcode:02X}, {entry.context[0] if entry.context else 'generic'}] #{i+1}": entry
                    for i, entry in enumerate(entries)}
         if not choices:
             self.choice_notes.set("No matching command templates.")
@@ -990,20 +1001,22 @@ class CommandDialog(tk.Toplevel):
     def load_command_template(self):
         try:
             packet = self.clipboard_packet()
-            if not packet or SIZES.get(packet[0]) != len(packet):
-                raise ValueError("Select an existing Wait, Fade screen, Flash screen or Fade music command")
+            if not packet or ALL_SIZES.get(packet[0]) != len(packet):
+                raise ValueError("Select a supported timing/effect or direct actor command")
+            context = self.template_context(packet)
             entries = load_templates(self.command_template_file())
             compatible = []
             for entry in entries:
                 try:
-                    entry.draft(packet)
+                    entry.draft(packet, **context)
                 except ValueError:
                     continue
                 compatible.append(entry)
             entry = self.choose_command_template(compatible, "Load compatible command template")
             if entry is None:
                 return
-            values = entry.draft(self.clipboard_packet())
+            packet = self.clipboard_packet()
+            values = entry.draft(packet, **self.template_context(packet))
             if set(values) != set(self.variables):
                 raise ValueError("Command form does not match the template")
             if not self.confirm_discard_draft():
@@ -1012,7 +1025,8 @@ class CommandDialog(tk.Toplevel):
                 variable, options = self.variables[field]
                 variable.set(next((label for label, number in (options or {}).items()
                                    if number == value), str(value)))
-            self.choice_notes.set("Template loaded as draft. Adjust values, review, then Apply.")
+            self.choice_notes.set("Map-bound actor template loaded as draft; verify actor ID and runtime context before Apply."
+                                  if entry.context else "Template loaded as draft. Adjust values, review, then Apply.")
         except (OSError, ValueError, KeyError, IndexError) as exc:
             self.app.error(exc)
 

@@ -92,7 +92,7 @@ The project works with user-owned assets only; no commercial game data is suppli
 
 Version **0.1.73** is the current declared version, with additional unreleased work on main. The sequence parameter milestone and preceding changes passed **255 automated tests per platform** on Windows and Linux at [CI run 47589398690](https://github.com/sourmelee/FFArchitect/actions/runs/47589398690). Windows Tk theme warnings remain; passing tests do not establish retail visual or device compatibility.
 
-Next priorities include broader context-aware command templates, broader structure compatibility research, further GUI improvements and evidence-gated structural authoring. Full map/event creation, palette animation, custom tileset metadata writing, standalone games and Android deployment are not current supported workflows.
+Next priorities include [graphical database tooling](docs/graphical-database-roadmap.md), broader context-aware command templates, broader structure compatibility research, further GUI improvements and evidence-gated structural authoring. Full map/event creation, palette animation, custom tileset metadata writing, standalone games and Android deployment are not current supported workflows.
 
 ## Contributing
 

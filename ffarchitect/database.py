@@ -177,7 +177,8 @@ class DatabaseBrowser(tk.Toplevel):
         battle_tabs = self.groups["Battles"][1]
         for key, title, note, action in (
             ("formations","Formations","Browse native formation banks, arrange enemies in a temporary draft and validate candidate member changes.",self.open_formations),
-            ("animations","Animations","Inspect battle animation banks, records, sequences, keyframes and sprite parts.",self.open_animations),
+            ("animations","Animations","Inspect battle animation banks, records, sequences, keyframes, sprite parts and preview playback.",self.open_animations),
+            ("effects","Effects","Inspect native effect layers, channels, keyframes, interpolation, loops and value records.",self.open_effects),
         ):
             frame = ttk.Frame(battle_tabs,padding=16)
             battle_tabs.add(frame,text=title)
@@ -230,6 +231,13 @@ class DatabaseBrowser(tk.Toplevel):
             browse_formations(self,self.parent,catalogue)
         except (OSError,ValueError,KeyError,IndexError) as exc:
             messagebox.showerror("Battle formations",str(exc),parent=self)
+
+    def open_effects(self):
+        from .battle_effect_browser import BattleEffectBrowser
+        try:
+            BattleEffectBrowser(self,self.parent)
+        except (OSError,ValueError,KeyError,IndexError) as exc:
+            messagebox.showerror("Battle effects",str(exc),parent=self)
 
     def open_animations(self):
         from .battle_animation_browser import BattleAnimationBrowser

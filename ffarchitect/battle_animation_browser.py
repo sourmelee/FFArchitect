@@ -6,6 +6,7 @@ import tkinter as tk
 from tkinter import ttk
 from PIL import Image, ImageTk
 from ffd.effects.archive import AnmRecord
+from ffd.effects.anime import AnimeData
 from .graphics import fit_image
 
 MAX_BYTES = 64 * 1024 * 1024
@@ -44,13 +45,16 @@ class BattleArchive:
             self.entries[index] = (start,self.table(data,4096))
         return self.entries[index]
 
-    def record(self,bank,index):
+    def record_bytes(self,bank,index):
         start,offsets = self.bank(bank)
         if not 0 <= index < len(offsets)-1:
             raise ValueError("Unknown animation record")
         pos = offsets[index]
         stop = min(x for x in offsets if x>pos)
-        data = self.raw[start+pos:start+stop]
+        return self.raw[start+pos:start+stop]
+
+    def record(self,bank,index):
+        data = self.record_bytes(bank,index)
         if len(data)<24:
             raise ValueError("Truncated animation record")
         sections = struct.unpack_from("<6i",data)
@@ -61,7 +65,8 @@ class BattleArchive:
         na,ns,ni = struct.unpack_from("<Ihh",data,sections[0])
         if (na>4096 or not 0<=ns<=32767 or not 0<=ni<=1024
                 or sections[0]+8+4*ni>sections[1] or sections[1]+10*ns>sections[2]
-                or any(n>262144 for n in (sections[3]-sections[2],sections[5]-sections[4]))
+                or na != (sections[3]-sections[2])//16
+                or any(n>262144 for n in (sections[3]-sections[2],sections[4]-sections[3],sections[5]-sections[4]))
                 or len(data)-sections[5]>4*1024*1024):
             raise ValueError("Invalid or oversized animation record")
         try:
@@ -88,6 +93,27 @@ def key_parts(record,index):
     if not 0<=count<=1024 or first<0 or first+count>len(record.parts):
         raise ValueError("Invalid animation part range")
     return duration,tuple(record.parts[first:first+count])
+
+
+def timeline_key(model,record,sequence,frame):
+    """Use FFOracle's native timing model after bounded range checks."""
+    keys = sequence_keys(record,sequence)
+    if not keys:
+        raise ValueError("Sequence has no keys")
+    if type(frame) is not int or not 0<=frame<=1000000:
+        raise ValueError("Preview frame must be 0–1000000")
+    wrapped = model.loop_frame(sequence,frame)
+    return keys[model.key_index(sequence,wrapped)],wrapped
+
+
+def timeline_extent(record,sequence):
+    keys = sequence_keys(record,sequence)
+    count,first,nloops,loop_start=record.anims[sequence]
+    durations = [max(0,record.keys[k][0]) for k in keys]
+    loops = record.loops[loop_start:loop_start+nloops] if nloops else ()
+    # The visible preview window covers the initial sequence and declared
+    # finite limits. Infinite loops can be scrubbed repeatedly in this window.
+    return min(1000000,max([1,sum(durations),*(max(start,end,limit)+1 for start,end,limit in loops)]))
 
 
 def render_key(graphics,record,index,sheet):
@@ -127,7 +153,14 @@ class BattleAnimationBrowser(tk.Toplevel):
         super().__init__(parent)
         self.app,self.project,self.archive=app,app.project,archive
         self.record=None
+        self.model=None
         self.key_indices=()
+        self.play_job=None
+        self.frame_value=tk.IntVar(value=0)
+        self.rate=tk.StringVar(value="30")
+        self.repeat=tk.BooleanVar(value=False)
+        self.frame_note=tk.StringVar()
+        self.extent=1
         self.title("Battle animations — native inspection")
         self.geometry("900x650")
         outer=ttk.Frame(self,padding=10)
@@ -148,6 +181,19 @@ class BattleAnimationBrowser(tk.Toplevel):
             self.boxes.append(combo)
         self.note=tk.StringVar()
         ttk.Label(outer,textvariable=self.note,wraplength=820).pack(anchor="w",pady=6)
+        timing=ttk.Frame(outer)
+        timing.pack(fill="x",pady=4)
+        ttk.Button(timing,text="Play",command=self.play).pack(side="left")
+        ttk.Button(timing,text="Pause",command=self.pause).pack(side="left",padx=3)
+        ttk.Button(timing,text="Reset",command=lambda:self.seek(0)).pack(side="left")
+        ttk.Button(timing,text="−1",command=lambda:self.seek(self.frame_value.get()-1)).pack(side="left",padx=3)
+        ttk.Button(timing,text="+1",command=lambda:self.seek(self.frame_value.get()+1)).pack(side="left")
+        ttk.Label(timing,text="Preview ticks/s").pack(side="left",padx=5)
+        ttk.Combobox(timing,textvariable=self.rate,values=("5","10","15","30","60"),state="readonly",width=4).pack(side="left")
+        ttk.Checkbutton(timing,text="Repeat preview window",variable=self.repeat).pack(side="left",padx=5)
+        self.timeline=ttk.Scale(outer,from_=0,to=1,variable=self.frame_value,command=self.scrub)
+        self.timeline.pack(fill="x")
+        ttk.Label(outer,textvariable=self.frame_note).pack(anchor="w")
         panes=ttk.Panedwindow(outer,orient="horizontal")
         panes.pack(fill="both",expand=True)
         left,right=ttk.Frame(panes),ttk.Frame(panes)
@@ -171,7 +217,7 @@ class BattleAnimationBrowser(tk.Toplevel):
         ttk.Label(right,textvariable=self.preview_note,wraplength=520).pack(anchor="w")
         self.details=tk.Text(right,wrap="word",state="disabled")
         self.details.pack(fill="both",expand=True)
-        ttk.Label(outer,text="Read-only. Manual sheet selection is not a verified native binding. No runtime playback or editing.",wraplength=820).pack(anchor="w")
+        ttk.Label(outer,text="Read-only. Native key/loop sampling; adjustable preview clock, not a live game. Manual sheet binding; unsupported transforms are explicit.",wraplength=820).pack(anchor="w")
         ttk.Button(outer,text="Close",command=self.destroy).pack(anchor="e")
         self.boxes[0].configure(values=tuple(range(len(archive.banks)-1)))
         if len(archive.banks)>1:
@@ -179,6 +225,10 @@ class BattleAnimationBrowser(tk.Toplevel):
             self.select_bank()
 
     def clear(self):
+        self.pause()
+        self.frame_value.set(0)
+        self.frame_note.set("")
+        self.timeline.configure(to=1)
         self.keys.delete(0,"end")
         self.key_indices=()
         self.preview.configure(image="")
@@ -191,6 +241,7 @@ class BattleAnimationBrowser(tk.Toplevel):
     def select_bank(self,_event=None):
         self.clear()
         self.record=None
+        self.model=None
         self.record_value.set("")
         self.sequence_value.set("")
         self.boxes[1].configure(values=())
@@ -209,10 +260,13 @@ class BattleAnimationBrowser(tk.Toplevel):
     def select_record(self,_event=None):
         self.clear()
         self.record=None
+        self.model=None
         self.sequence_value.set("")
         self.boxes[2].configure(values=())
         try:
-            self.record=self.archive.record(int(self.bank_value.get()),int(self.record_value.get()))
+            bank,index=int(self.bank_value.get()),int(self.record_value.get())
+            self.record=self.archive.record(bank,index)
+            self.model=AnimeData(self.archive.record_bytes(bank,index))
             self.boxes[2].configure(values=tuple(range(len(self.record.anims))))
             if self.record.anims:
                 self.sequence_value.set("0")
@@ -229,15 +283,71 @@ class BattleAnimationBrowser(tk.Toplevel):
         try:
             index=int(self.sequence_value.get())
             self.key_indices=sequence_keys(self.record,index)
+            self.extent=timeline_extent(self.record,index)
+            self.timeline.configure(to=self.extent)
             count,first,nloops,loop_start=self.record.anims[index]
             self.note.set(f"{count} keys from {first}; {nloops} native loops; {len(self.record.sprites)} sprites; bindings {self.record.bindings}")
             for key in self.key_indices:
                 self.keys.insert("end",f"Key {key} — duration {self.record.keys[key][0]}")
             if self.key_indices:
-                self.keys.selection_set(0)
-                self.show_key()
+                self.seek(0)
         except (ValueError,IndexError) as exc:
             self.note.set(str(exc))
+
+    def seek(self,frame):
+        self.pause()
+        self.sample(frame)
+
+    def scrub(self,value):
+        self.seek(round(float(value)))
+
+    def sample(self,frame):
+        if self.model is None or self.record is None or not self.key_indices:
+            return
+        frame=max(0,min(self.extent,int(frame)))
+        self.frame_value.set(frame)
+        try:
+            key,wrapped=timeline_key(self.model,self.record,int(self.sequence_value.get()),frame)
+            self.frame_note.set(f"Preview tick {frame} / {self.extent} · native loop frame {wrapped} · key {key}")
+            index=self.key_indices.index(key)
+            selected=self.keys.curselection()
+            if selected != (index,):
+                self.keys.selection_clear(0,"end")
+                self.keys.selection_set(index)
+                self.keys.see(index)
+            self.show_key()
+        except (ValueError,IndexError,struct.error) as exc:
+            self.frame_note.set(str(exc))
+            self.pause()
+
+    def play(self):
+        if self.play_job is not None or not self.key_indices:
+            return
+        if self.frame_value.get()>=self.extent:
+            self.sample(0)
+        self.play_job=self.after(max(1,round(1000/int(self.rate.get()))),self.advance)
+
+    def advance(self):
+        self.play_job=None
+        if self.app.project is not self.project:
+            self.frame_note.set("Project changed; reopen the inspector")
+            return
+        frame=self.frame_value.get()+1
+        if frame>self.extent:
+            if not self.repeat.get():
+                return
+            frame=0
+        self.sample(frame)
+        self.play_job=self.after(max(1,round(1000/int(self.rate.get()))),self.advance)
+
+    def pause(self):
+        if self.play_job is not None:
+            self.after_cancel(self.play_job)
+            self.play_job=None
+
+    def destroy(self):
+        self.pause()
+        super().destroy()
 
     def show_key(self,_event=None):
         self.preview.configure(image="")

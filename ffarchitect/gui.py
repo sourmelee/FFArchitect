@@ -22,6 +22,7 @@ from .event_commands import CATEGORIES, COMPARISONS, category, command_fields, d
 from .event_references import event_call, incoming_local_branches, local_branch_references
 from .command_templates import (CommandTemplate, template_path, load_templates, save_templates,
     ALL_SIZES, ACTOR_SIZES, actor_context)
+from .command_sequences import CommandSequence, MAX_STEPS, sequence_path, load_sequences, save_sequences
 from .graphics import Graphics, fit_image, event_frame_geometry
 from .messages import message_slots
 from .pickers import choose_label, choose_into, choose_bank, message_choices
@@ -644,6 +645,7 @@ class CommandDialog(tk.Toplevel):
         ttk.Button(templates, text="Save template...", command=self.save_command_template).pack(side="left")
         ttk.Button(templates, text="Load template...", command=self.load_command_template).pack(side="left", padx=4)
         ttk.Button(templates, text="Delete template...", command=self.delete_command_template).pack(side="left")
+        ttk.Button(templates, text="Sequences...", command=self.manage_sequences).pack(side="left", padx=8)
         block_frame = ttk.Frame(self)
         block_frame.pack(fill="x", padx=8, pady=4)
         self.blocks = tk.Listbox(block_frame, height=10, exportselection=False)
@@ -1040,6 +1042,176 @@ class CommandDialog(tk.Toplevel):
                     parent=self):
                 save_templates(path, tuple(e for e in entries if e != entry), expected=entries)
                 self.choice_notes.set("Template deleted. Current draft is unchanged.")
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.app.error(exc)
+
+    def sequence_file(self):
+        if self.app.project is not self.project:
+            raise ValueError("Project changed; reopen the command editor")
+        return sequence_path(self.app.workspace_path, self.project.source)
+
+    def sequence_context(self):
+        context, actors = actor_context(self.project, self.key)
+        if context[1] != self.source_hash:
+            raise ValueError("Source map changed; reopen the command editor")
+        return context, actors
+
+    def choose_sequence(self, entries, title):
+        choices = {f"{entry.category} / {entry.name} [{len(entry.steps)} blocks] #{i+1}": entry
+                   for i, entry in enumerate(entries)}
+        if not choices:
+            self.choice_notes.set("No compatible command sequences.")
+            return None
+        return choices.get(choose_label(self, title, choices))
+
+    def manage_sequences(self):
+        actions = {"Save sequence from selected block": self.save_command_sequence,
+                   "Apply sequence at selected block": self.apply_command_sequence,
+                   "Delete saved sequence": self.delete_command_sequence}
+        selected = choose_label(self, "Command sequences", actions)
+        if selected in actions:
+            actions[selected]()
+
+    def save_command_sequence(self):
+        try:
+            self.clipboard_packet()
+            if self.has_draft():
+                raise ValueError("Apply or discard the current draft before saving a sequence")
+            start = self.active_index
+            limit = min(MAX_STEPS, len(self.packets) - start)
+            if limit < 2:
+                raise ValueError("Select a block with at least two consecutive commands remaining")
+            count = simpledialog.askinteger("Save command sequence",
+                    "Number of consecutive blocks (including the selected block):",
+                    minvalue=2, maxvalue=limit, initialvalue=2, parent=self)
+            if count is None:
+                return
+            context, actors = self.sequence_context()
+            CommandSequence.capture("Preview", "General", self.packets[start:start+count],
+                                    context=context, actors=actors)
+            path = self.sequence_file()
+            entries = load_sequences(path)
+            title = simpledialog.askstring("Save command sequence", "Sequence name:", parent=self)
+            if title is None:
+                return
+            group = simpledialog.askstring("Save command sequence", "Category:",
+                                           initialvalue="General", parent=self)
+            if group is None:
+                return
+            self.clipboard_packet()
+            if self.active_index != start or self.has_draft():
+                raise ValueError("Selection or draft changed; reopen the sequence dialog")
+            context, actors = self.sequence_context()
+            entry = CommandSequence.capture(title.strip(), group.strip(), self.packets[start:start+count],
+                                           context=context, actors=actors)
+            save_sequences(path, (*entries, entry), expected=entries)
+            self.choice_notes.set(f"Saved sequence: {entry.category} / {entry.name}")
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.app.error(exc)
+
+    def apply_command_sequence(self):
+        try:
+            self.clipboard_packet()
+            # Do not silently discard a single-command draft or mutate another dialog's draft.
+            if self.has_draft():
+                raise ValueError("Apply or discard the current command draft first")
+            start = self.active_index
+            context, actors = self.sequence_context()
+            compatible = []
+            for entry in load_sequences(self.sequence_file()):
+                try:
+                    entry.replacements(self.packets[start:start+len(entry.steps)],
+                                       context=context, actors=actors)
+                except ValueError:
+                    continue
+                compatible.append(entry)
+            entry = self.choose_sequence(compatible, "Apply compatible command sequence")
+            if entry is None:
+                return
+            self.clipboard_packet()
+            if self.active_index != start or self.has_draft():
+                raise ValueError("Selection or draft changed; reopen the sequence dialog")
+            context, actors = self.sequence_context()
+            before = tuple(self.packets[start:start+len(entry.steps)])
+            after = entry.replacements(before, context=context, actors=actors)
+            changes = [(start+i, new, old) for i, (old, new) in enumerate(zip(before, after, strict=True))]
+            changed = [(index, old, new) for index, new, old in changes if old != new]
+            if not changed:
+                self.choice_notes.set("Sequence makes no changes.")
+                return
+            lines = []
+            for index, old, new in changed:
+                fields = command_fields(old)
+                differences = [f"{field.name}: {field.read(old)} → {field.read(new)}"
+                               for field in fields if field.read(old) != field.read(new)]
+                lines.append(f"Block {index}: {name(old)} — " + "; ".join(differences))
+                lines.extend("WARNING: " + finding.message for finding in introduced_command_findings(old, new))
+            # The summary is bounded by the sequence limit; a scrollable text dialog
+            # is preferable to a messagebox with an unbounded line count.
+            if not self.confirm_sequence_changes(entry, lines):
+                return
+            self.clipboard_packet()
+            if self.active_index != start or self.has_draft():
+                raise ValueError("Selection or draft changed; reopen the sequence dialog")
+            checked_context, checked_actors = self.sequence_context()
+            if checked_context != context or entry.replacements(before, context=checked_context,
+                                                                 actors=checked_actors) != after:
+                raise ValueError("Sequence context changed; review again")
+            applied = self.project.set_commands(self.key, self.event_index, changes,
+                       expected_hash=context[1], expected_index_hash=context[2])
+            if not applied:
+                return
+            self.app.remember(("command sequence", self.key,
+                               (self.event_index, context[1], context[2]), applied, None))
+            self.packets[start:start+len(after)] = after
+            if self.app.current and self.app.current.ref.key == self.key:
+                self.app.refresh_events()
+            self.show_block(force=True)
+            self.choice_notes.set(f"Applied {len(applied)} command changes in one undo step.")
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.app.error(exc)
+
+    def confirm_sequence_changes(self, entry, lines):
+        dialog = tk.Toplevel(self)
+        dialog.title("Review command sequence")
+        dialog.transient(self)
+        dialog.geometry("720x420")
+        ttk.Label(dialog, text=f"{entry.category} / {entry.name} — review all changed operands.",
+                  wraplength=680).pack(anchor="w", padx=8, pady=6)
+        frame = ttk.Frame(dialog)
+        frame.pack(fill="both", expand=True, padx=8)
+        detail = tk.Text(frame, wrap="word")
+        scroll = ttk.Scrollbar(frame, orient="vertical", command=detail.yview)
+        detail.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        detail.pack(side="left", fill="both", expand=True)
+        detail.insert("1.0", "\n\n".join(lines))
+        detail.configure(state="disabled")
+        ttk.Label(dialog, text="Existing blocks only. No insertion or control-flow relocation.",
+                  wraplength=680).pack(anchor="w", padx=8, pady=4)
+        result = [False]
+        def accept():
+            result[0] = True
+            dialog.destroy()
+        buttons = ttk.Frame(dialog)
+        buttons.pack(fill="x", padx=8, pady=6)
+        ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="right")
+        ttk.Button(buttons, text="Apply sequence", command=accept).pack(side="right", padx=4)
+        dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        dialog.grab_set()
+        self.wait_window(dialog)
+        return result[0]
+
+    def delete_command_sequence(self):
+        try:
+            path = self.sequence_file()
+            entries = load_sequences(path)
+            entry = self.choose_sequence(entries, "Delete saved sequence")
+            if entry is not None and messagebox.askyesno(
+                    "Delete command sequence", f"Delete {entry.category} / {entry.name}?", parent=self):
+                save_sequences(path, tuple(e for e in entries if e != entry), expected=entries)
+                self.choice_notes.set("Sequence deleted. Native data is unchanged.")
         except (OSError, ValueError, KeyError, IndexError) as exc:
             self.app.error(exc)
 
@@ -3124,6 +3296,10 @@ class App(tk.Tk):
                 self.project.move_event(key, location[0], *value)
             elif kind == "trigger":
                 self.project.set_trigger(key, location[0], value)
+            elif kind == "command sequence":
+                self.project.set_commands(key, location[0],
+                    ((index, before if reverse else after, after if reverse else before)
+                     for index, before, after in old), expected_hash=location[1], expected_index_hash=location[2])
             elif kind == "command":
                 self.project.set_command(key, location[0], location[1], value, expected_hash=location[2],
                                          expected_current=new if reverse else old)

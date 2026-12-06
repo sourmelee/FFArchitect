@@ -179,6 +179,8 @@ class DatabaseBrowser(tk.Toplevel):
             ("formations","Formations","Browse native formation banks, arrange enemies in a temporary draft and validate candidate member changes.",self.open_formations),
             ("animations","Animations","Inspect battle animation banks, records, sequences, keyframes, sprite parts and preview playback.",self.open_animations),
             ("effects","Effects","Inspect native effect layers, channels, keyframes, interpolation, loops and value records.",self.open_effects),
+            ("backgrounds","Backgrounds","Search and preview extracted battle background IDs and variants. No runtime association is inferred.",self.open_backgrounds),
+            ("textures","Textures","Search extracted character, monster, background and system image families.",self.open_textures),
         ):
             frame = ttk.Frame(battle_tabs,padding=16)
             battle_tabs.add(frame,text=title)
@@ -231,6 +233,19 @@ class DatabaseBrowser(tk.Toplevel):
             browse_formations(self,self.parent,catalogue)
         except (OSError,ValueError,KeyError,IndexError) as exc:
             messagebox.showerror("Battle formations",str(exc),parent=self)
+
+    def browse_source_images(self, families=None):
+        from .asset_gallery import choose_asset
+        try:
+            choose_asset(self,self.parent,families=families,title="Browse extracted source images")
+        except (OSError,ValueError,KeyError,IndexError) as exc:
+            messagebox.showerror("Source images",str(exc),parent=self)
+
+    def open_backgrounds(self):
+        self.browse_source_images({"btlbg"})
+
+    def open_textures(self):
+        self.browse_source_images()
 
     def open_effects(self):
         from .battle_effect_browser import BattleEffectBrowser

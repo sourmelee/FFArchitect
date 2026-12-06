@@ -6,6 +6,7 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- Restricted cross-map structure activation with exact native layer/rendering configuration, source provenance and metadata checks, explicit destination confirmation, and rejection of attribute/effect planes.
 - Persistent structure rename/move/duplicate, conflict-safe `.ffstructure` import/export, and exchange regressions.
 - Proposed ecosystem reuse guide for FFOracle and FFSeraph integration boundaries.
 - Persistent multilayer structure library with strict map/index and native metadata fingerprints, composite thumbnails, save/load/delete and atomic locked storage.

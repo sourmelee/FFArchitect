@@ -4,6 +4,15 @@ Snapshot: 2026-12-05. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Actor templates: extend named presets to direct actor speed, visibility,
+collision and horizontal/vertical offsets. Require original map key/chunk/
+index and a unique character-event ID 1–254 in effective headers; no
+reserved endpoints, indirect targets, branches, calls or remapping. Generic
+version 1 remains readable; version 2 records actor contexts. Load is draft
+only, ordinary Apply semantics unchanged. New model/GUI tests pending CI.
+Cross-map structure CI 47586837182 passed 249 tests per platform. Next:
+atomic reusable sequences and broader evidence-backed reference presets.
+
 Restricted cross-map structures: compare pinned FFOracle LoadMapInfo evidence
 (`ffd/field/map_header.py`, `ffd/maps/android.py`) against raw layer headers,
 clear chip/color, slots, far/background, overhead and map flags. Require

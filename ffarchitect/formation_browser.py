@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import ttk
+from tkinter import ttk, messagebox, simpledialog
 from PIL import ImageTk
 from .annotations import display
 from .graphics import fit_image
+from .formation_draft import FormationDraft, drag_coordinates
 
 
 def layout_points(enemies, width=420, height=230, padding=24):
@@ -38,6 +39,11 @@ class FormationBrowser(tk.Toplevel):
         self.app, self.project = app, app.project
         self.catalogue, self.result = dict(catalogue), None
         self.select_mode = select
+        self.draft = None
+        self.draft_label = None
+        self.draft_undo = []
+        self.draft_redo = []
+        self.drag_start = None
         self.title("Battle formation browser")
         self.transient(parent)
         self.geometry("1000x680")
@@ -85,6 +91,8 @@ class FormationBrowser(tk.Toplevel):
         self.canvas = tk.Canvas(right, width=420, height=230, background="#252a32")
         self.canvas.pack(anchor="w")
         self.canvas.bind("<Button-1>",self.select_member_at)
+        self.canvas.bind("<B1-Motion>",self.drag_preview)
+        self.canvas.bind("<ButtonRelease-1>",self.finish_drag)
         self.layout_note = tk.StringVar()
         ttk.Label(right,textvariable=self.layout_note,wraplength=480).pack(anchor="w")
         self.layout_images = []
@@ -99,9 +107,18 @@ class FormationBrowser(tk.Toplevel):
         self.sheet = ttk.Label(right, compound="left", wraplength=400)
         self.sheet.pack(fill="x", pady=4)
         self.members.bind("<<TreeviewSelect>>", self.member_preview)
+        if not select:
+            draft_controls = ttk.Frame(right)
+            draft_controls.pack(fill="x",pady=4)
+            for title, action in (("Start draft",self.start_draft),("Edit member...",self.edit_member),
+                                  ("Undo",self.undo_draft),("Redo",self.redo_draft),
+                                  ("Discard",self.discard_draft)):
+                ttk.Button(draft_controls,text=title,command=action).pack(side="left",padx=2)
+            self.draft_note = tk.StringVar(value="Inspection only. Start a temporary draft to edit members.")
+            ttk.Label(right,textvariable=self.draft_note,wraplength=480).pack(anchor="w")
         buttons = ttk.Frame(outer)
         buttons.pack(fill="x")
-        ttk.Button(buttons, text="Close" if not select else "Cancel", command=self.destroy).pack(side="right")
+        ttk.Button(buttons, text="Close" if not select else "Cancel", command=self.close).pack(side="right")
         if select:
             self.accept_button = ttk.Button(buttons, text="Select formation", command=self.accept)
             self.accept_button.pack(side="right", padx=6)
@@ -110,7 +127,8 @@ class FormationBrowser(tk.Toplevel):
         self.visible = []
         self.listbox.bind("<<ListboxSelect>>", self.show)
         self.query.trace_add("write", lambda *_: self.refresh())
-        self.bind("<Escape>", lambda _: self.destroy())
+        self.protocol("WM_DELETE_WINDOW",self.close)
+        self.bind("<Escape>", lambda _: self.close())
         self.refresh(current)
         search.focus_set()
 
@@ -137,6 +155,8 @@ class FormationBrowser(tk.Toplevel):
         return display(self.project, f"asset:monsters:{ident}", name) if ident >= 0 else name
 
     def show(self, _event=None):
+        self.drag_start = None
+        self.update_draft_note()
         self.canvas.delete("all")
         self.layout_images.clear()
         self.layout_members.clear()
@@ -151,7 +171,7 @@ class FormationBrowser(tk.Toplevel):
             self.layout_note.set("")
             return
         _, _, record = self.catalogue[label]
-        enemies = record.get("enemies", ())
+        enemies = self.current_members(label)
         self.detail.configure(text=f"{label}\nScript: {record.get('battle_script', '?')} · "
                               f"Auto-battle off flag: {record.get('no_escape', '?')} · "
                               f"Party entry overrides: {len(record.get('entries', ()))}")
@@ -183,7 +203,7 @@ class FormationBrowser(tk.Toplevel):
         if not label:
             self.layout_note.set("")
             return
-        enemies = self.catalogue[label][2].get("enemies", ())
+        enemies = self.current_members(label)
         fixed = self.layout_mode.get() == "Native coordinates"
         width,height = 420,230
         scale = float(self.scale.get())
@@ -241,7 +261,166 @@ class FormationBrowser(tk.Toplevel):
                     self.members.selection_set(ident)
                     self.members.see(ident)
                     self.member_preview()
+                    self.drag_start = None
+                    if self.active_draft() and self.layout_mode.get() == "Native coordinates":
+                        member = self.draft.members[int(ident)]
+                        self.drag_start = (self.draft, int(ident), event.x,event.y,
+                                           member.x,member.y,float(self.scale.get()))
                     return
+        self.drag_start = None
+
+    def current_members(self, label):
+        if self.draft is not None and label == self.draft_label:
+            return tuple(m.as_record() for m in self.draft.members)
+        return self.catalogue[label][2].get("enemies", ())
+
+    def active_draft(self):
+        return not self.select_mode and self.draft is not None and self.selected() == self.draft_label
+
+    def update_draft_note(self):
+        if self.select_mode:
+            return
+        if self.draft is None:
+            self.draft_note.set("Inspection only. Start a temporary draft to edit members.")
+        elif self.active_draft():
+            state = "modified" if self.draft.changed else "unchanged"
+            self.draft_note.set(f"Session draft ({state}) — numeric edit or drag at fixed scale. No native writes.")
+        else:
+            self.draft_note.set(f"Draft retained for {self.draft_label}; select it to resume editing.")
+
+    def verify_draft(self):
+        if not self.active_draft() or self.app.project is not self.project:
+            raise ValueError("Select the active draft in its original project")
+        self.draft.verify_source(self.project.source)
+
+    def draft_error(self, exc):
+        messagebox.showerror("Formation draft", str(exc), parent=self)
+
+    def start_draft(self):
+        try:
+            if self.select_mode or self.app.project is not self.project:
+                raise ValueError("Open the formation browser in the original project")
+            label = self.selected()
+            if not label:
+                return
+            if self.draft is not None:
+                if label != self.draft_label:
+                    raise ValueError("Discard the existing session draft before starting another")
+                return
+            bank, ident, record = self.catalogue[label]
+            self.draft = FormationDraft.capture(self.project.source,bank,ident,record)
+            self.draft_label = label
+            self.layout_mode.set("Native coordinates")
+            self.update_draft_note()
+            self.draw_layout()
+        except (OSError,ValueError,KeyError,IndexError) as exc:
+            self.draft_error(exc)
+
+    def show_member_after_change(self,index):
+        self.show()
+        if self.members.exists(str(index)):
+            self.members.selection_set(str(index))
+            self.members.see(str(index))
+            self.member_preview()
+
+    def change_member(self,index,x,y,enemy_id):
+        self.verify_draft()
+        updated = self.draft.change(index,x=x,y=y,enemy_id=enemy_id,available_ids=self.rows)
+        if updated == self.draft:
+            return
+        self.draft_undo.append((self.draft,index))
+        self.draft_undo[:] = self.draft_undo[-100:]
+        self.draft_redo.clear()
+        self.draft = updated
+        self.show_member_after_change(index)
+
+    def edit_member(self):
+        try:
+            self.verify_draft()
+            selected = self.members.selection()
+            if not selected:
+                return
+            index = int(selected[0])
+            old = self.draft.members[index]
+            enemy = simpledialog.askinteger("Formation member","Monster ID (must exist in database):",
+                initialvalue=old.enemy_id,minvalue=0,maxvalue=32767,parent=self)
+            if enemy is None:
+                return
+            x = simpledialog.askinteger("Formation member","Native X:",initialvalue=old.x,
+                                        minvalue=-32768,maxvalue=32767,parent=self)
+            if x is None:
+                return
+            y = simpledialog.askinteger("Formation member","Native Y:",initialvalue=old.y,
+                                        minvalue=-32768,maxvalue=32767,parent=self)
+            if y is None:
+                return
+            self.change_member(index,x,y,enemy)
+        except (OSError,ValueError,KeyError,IndexError) as exc:
+            self.draft_error(exc)
+
+    def drag_preview(self,event):
+        if self.drag_start is None:
+            return
+        draft,index,sx,sy,x,y,scale = self.drag_start
+        if draft is not self.draft or not self.active_draft() or self.layout_mode.get() != "Native coordinates" or scale != float(self.scale.get()):
+            self.drag_start = None
+            self.canvas.delete("drag-preview")
+            return
+        self.canvas.delete("drag-preview")
+        nx,ny = drag_coordinates(x,y,event.x-sx,event.y-sy,scale)
+        px,py = native_points(({"x":nx,"y":ny},),scale=scale)[0]
+        self.canvas.create_oval(px-12,py-12,px+12,py+12,outline="#ffdb80",
+                                dash=(3,2),tags=("drag-preview",))
+        self.canvas.create_text(px,py-17,text=f"{nx}, {ny}",fill="#ffdb80",tags=("drag-preview",))
+
+    def finish_drag(self,event):
+        start,self.drag_start = self.drag_start,None
+        self.canvas.delete("drag-preview")
+        if start is None:
+            return
+        draft,index,sx,sy,x,y,scale = start
+        if draft is not self.draft or not self.active_draft() or self.layout_mode.get() != "Native coordinates" or scale != float(self.scale.get()):
+            return
+        nx,ny = drag_coordinates(x,y,event.x-sx,event.y-sy,scale)
+        if (nx,ny) == (x,y):
+            return
+        try:
+            self.change_member(index,nx,ny,draft.members[index].enemy_id)
+        except (OSError,ValueError,KeyError,IndexError) as exc:
+            self.draft_error(exc)
+
+    def draft_history(self, stack, other):
+        try:
+            self.verify_draft()
+            if not stack:
+                return
+            previous,index = stack.pop()
+            other.append((self.draft,index))
+            self.draft = previous
+            self.show_member_after_change(index)
+        except (OSError,ValueError,KeyError,IndexError) as exc:
+            self.draft_error(exc)
+
+    def undo_draft(self):
+        self.draft_history(self.draft_undo,self.draft_redo)
+
+    def redo_draft(self):
+        self.draft_history(self.draft_redo,self.draft_undo)
+
+    def discard_draft(self):
+        if self.draft is not None and self.draft.changed and not messagebox.askyesno(
+                "Discard formation draft?", "Discard temporary formation changes?", parent=self):
+            return
+        self.draft = self.draft_label = None
+        self.draft_undo.clear()
+        self.draft_redo.clear()
+        self.show()
+
+    def close(self):
+        if self.draft is not None and self.draft.changed and not messagebox.askyesno(
+                "Discard formation draft?", "Closing discards temporary formation changes. Continue?", parent=self):
+            return
+        self.destroy()
 
     def highlight_member(self):
         self.canvas.delete("selection")
@@ -262,7 +441,7 @@ class FormationBrowser(tk.Toplevel):
         self.sheet.image = None
         if not label or not selected:
             return
-        enemies = self.catalogue[label][2].get("enemies", ())
+        enemies = self.current_members(label)
         i = int(selected[0])
         if i >= len(enemies):
             return

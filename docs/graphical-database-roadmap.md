@@ -25,6 +25,12 @@ not supply models, formats, dependencies or reference implementations.
   representative first frames, with limited texture/transform support. It is
   not a complete native playback engine.
 
+The Database now groups Characters, Equipment, Skills and Battles. Formations
+and Animations are dedicated battle-tool entries, opening focused workspaces.
+The event formation picker remains contextual. The initial battle animation
+inspector supports bounded archive navigation, keys, loops, parts and manual
+single-sheet previews. Native binding, timing/playback and effects remain open.
+
 ## Milestones
 
 Stage 1 has begun with the read-only graphical sheet layout and fixed native

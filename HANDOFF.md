@@ -4,6 +4,17 @@ Snapshot: 2026-12-05. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Database layout: grouped Characters/Equipment/Skills/Battles notebooks;
+existing record tabs and cross-record links preserved via select_section.
+Standalone formation access now lives under Database/Battles, with contextual
+event picker unchanged. Battle animation inspector uses bounded native archive
+tables and FFOracle AnmRecord, exposes banks/records/sequences/keys/loops and
+parts, and manually previews supported single-sheet compositions. No native
+binding inference, playback or writes. Added synthetic model/GUI tests.
+CI failure diagnostics remain unavailable; last confirmed baseline 255.
+Next: verify grouped navigation and animation tests, then native binding and
+preview timing, battle effect workspace, and broader layout cleanup.
+
 Formation patch preview: strict bank/table bounds and all neighboring record
 boundaries, maximum eight native members, explicit bank/record aliases;
 reject shared targets. Fixed-length in-memory member ID/X/Y patches preserve

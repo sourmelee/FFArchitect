@@ -4,7 +4,7 @@
 
 ## Database
 
-Select **Database...** in the toolbar to open its own window. Each category
+Select **Database...** in the toolbar to open its own window. The grouped navigation is **Characters** (characters/jobs), **Equipment** (items), **Skills** (magic/abilities/commands), and **Battles** (monsters/formations/animations). Related-record links switch groups automatically. Each record category
 has a search box, record list, readable fields and a raw JSON option. Select
 an available related record and choose **Open selected related record** to
 navigate to it. Character details retain the original source name alongside
@@ -34,7 +34,7 @@ behavior and have not been tested on Android devices.
 
 ## Battle formations
 
-Choose **View → Battle formations...** to browse the decoded bank-aware
+Choose **Database → Battles → Formations → Open formations workspace...** to browse the decoded bank-aware
 formation catalogue. The canvas supports fitted or fixed-scale native
 coordinates (0.25×–4×, centered inspection origin). Click a member on the
 canvas or choose its row to inspect its ID, native X/Y, flags and image
@@ -53,6 +53,18 @@ with only the intended member changes. It reports changed bytes and record
 boundaries. It never writes a file. No project edits, native writes or
 build changes are made. Backgrounds, party previews and persistent authoring
 remain future milestones. Formation operand selection remains read-only.
+
+## Battle animations
+
+Open **Database → Battles → Animations → Open animations workspace...**.
+Choose a native bank, record and sequence from `btlanm_sp.dat`, then select
+an individual key. The inspector lists native durations, loop records,
+texture bindings, sprite regions, part offsets, orientation, color and rotation.
+Enter an extracted image stem (for example a known `fldchr` sheet) for a
+manual single-texture composition preview. This is not a verified automatic
+asset binding. Unsupported textures, colors and transforms produce explicit
+diagnostics. Playback, automatic binding, editing and effect tracks remain
+future work. No native files are changed.
 
 ## Story messages
 

@@ -17,6 +17,7 @@
 | Guide | What it covers |
 | --- | --- |
 | [Architecture](architecture.md) | Ecosystem, modules, source/write boundaries and preview architecture |
+| [Ecosystem reuse](ecosystem-reuse.md) | Proposed shared models, diagnostics and evidence contracts |
 | [Compatibility](compatibility.md) | Exact reviewed asset profile, fingerprints, diagnostics and runtime evidence |
 | [Verification](verification.md) | FFDeus probes, OBB repack and scoped scenario/checkpoint contracts |
 | [GUI design](gui-design.md) | Owner-approved design, current milestones and editor constraints |

@@ -9,6 +9,7 @@ from .graphics import fit_image
 from .formation_draft import FormationDraft, drag_coordinates, MAX_FORM_BYTES
 from .formation_layout import preview_member_patch
 from .brush_library import bounded_bytes
+from .asset_gallery import choose_asset
 
 
 def layout_points(enemies, width=420, height=230, padding=24):
@@ -46,6 +47,8 @@ class FormationBrowser(tk.Toplevel):
         self.draft_undo = []
         self.draft_redo = []
         self.drag_start = None
+        self.background_stem = None
+        self.background_photo = None
         self.title("Battle formation browser")
         self.transient(parent)
         self.geometry("1000x680")
@@ -90,6 +93,12 @@ class FormationBrowser(tk.Toplevel):
         self.show_sheets = tk.BooleanVar(value=True)
         ttk.Checkbutton(controls,text="Sheets",variable=self.show_sheets,
                         command=self.draw_layout).pack(side="left")
+        bg_controls = ttk.Frame(right)
+        bg_controls.pack(fill="x",pady=(0,4))
+        ttk.Button(bg_controls,text="Background...",command=self.choose_background).pack(side="left")
+        ttk.Button(bg_controls,text="Clear",command=self.clear_background).pack(side="left",padx=4)
+        self.background_note = tk.StringVar(value="No reference background")
+        ttk.Label(bg_controls,textvariable=self.background_note,wraplength=230).pack(side="left")
         self.canvas = tk.Canvas(right, width=420, height=230, background="#252a32")
         self.canvas.pack(anchor="w")
         self.canvas.bind("<Button-1>",self.select_member_at)
@@ -197,6 +206,29 @@ class FormationBrowser(tk.Toplevel):
             self.sheet_cache[eid] = (fit_image(image,120,100,upscale=False),note)
         return self.sheet_cache[eid]
 
+    def choose_background(self):
+        try:
+            if self.app.project is not self.project:
+                raise ValueError("Project changed; reopen the formation browser")
+            stem=choose_asset(self,self.app,families={"btlbg"},current=self.background_stem or "",
+                              title="Choose illustrative battle background")
+            if stem is None:
+                return
+            image=self.app.graphics.image(stem)
+            if image.width*image.height>16*1024*1024:
+                raise ValueError("Background exceeds preview bounds")
+            photo=ImageTk.PhotoImage(fit_image(image,420,230),master=self)
+            self.background_stem,self.background_photo=stem,photo
+            self.background_note.set(f"Reference: {stem}")
+            self.draw_layout()
+        except (OSError,ValueError,KeyError,IndexError,tk.TclError) as exc:
+            self.background_note.set(f"Background unavailable: {exc}")
+
+    def clear_background(self):
+        self.background_stem=self.background_photo=None
+        self.background_note.set("No reference background")
+        self.draw_layout()
+
     def draw_layout(self):
         self.canvas.delete("all")
         self.layout_images.clear()
@@ -208,6 +240,8 @@ class FormationBrowser(tk.Toplevel):
         enemies = self.current_members(label)
         fixed = self.layout_mode.get() == "Native coordinates"
         width,height = 420,230
+        if self.background_photo is not None:
+            self.canvas.create_image(width/2,height/2,image=self.background_photo,tags=("background-reference",))
         scale = float(self.scale.get())
         points = native_points(enemies,width,height,scale) if fixed else layout_points(enemies,width,height,padding=48)
         if fixed:

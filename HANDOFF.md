@@ -4,6 +4,16 @@ Snapshot: 2026-12-05. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Structure management/exchange: metadata-only rename/move/duplicate,
+versioned `.ffstructure` export of one/all entries with no-clobber publication,
+strict validated import/merge, identical-entry skipping and conflict rejection.
+Original map/index and per-plane metadata authorization unchanged. Existing
+persistence CI 47584928222 passed 248 tests on both platforms; new exchange
+regressions pending CI. `docs/ecosystem-reuse.md` proposes read-only model
+sharing, native identity and evidence contracts for FFOracle/FFSeraph;
+no upstream repositories modified. Next: investigate map layer-role evidence
+for cross-map structures, then broader context-aware templates and GUI QoL.
+
 Persistent structures: separate `structures.json` schema (128 entries,
 2 MiB, 4096 total cells per structure), exact map/chunk/index identity,
 per-plane chip and atlas fingerprints, composite thumbnails, locked atomic
@@ -11,7 +21,7 @@ storage, GUI save/load/delete. Session capture still works without complete
 chip metadata; persistent save requires metadata captured with the brush.
 No cross-map mapping, native serialization changes, import/export or
 rename/duplicate yet. Multilayer clipboard CI 47584478830 passed 247 tests
-per platform. New persistence regressions pending. Next: structure
+per platform. Persistence regressions subsequently passed (248 per platform). Next: structure
 management/exchange and broader context-aware templates.
 
 Multilayer clipboard: capture all visible drawable planes by exact native

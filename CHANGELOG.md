@@ -6,6 +6,8 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- Shared-axis multi-channel effect timeline, bounded scrollable overview and cross-track key selection.
+- Targeted noninteractive test discovery/execution and Codex continuation instructions with explicit verification and authority boundaries.
 - Searchable source image catalogue, paged thumbnail selection, illustrative formation background previews and animation texture browsing; dedicated Database/Battles Backgrounds and Textures entries.
 - Independent syntax diagnostic workflow with retained output artifact.
 - Fixed-origin, fixed-scale battle animation preview with explicit texture-slot binding, own-character bank-0 sheet selection, per-part ABGR tint and clipped zoom.

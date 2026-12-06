@@ -67,6 +67,31 @@ def value_bytes(record, layer, ordinal, key):
     return section,raw[index*stride:(index+1)*stride]
 
 
+MAX_TIMELINE_TRACKS = 64
+MAX_TIMELINE_KEYS = 4096
+
+
+def timeline_rows(record, layer):
+    """Bound visual work, keep native track/key identities, and share one axis."""
+    tracks=layer_tracks(record,layer)
+    if len(tracks)>MAX_TIMELINE_TRACKS:
+        raise ValueError("Too many tracks for the multi-channel timeline")
+    rows=[]
+    total=0
+    low,high=0,max(1,record.duration)
+    for ordinal,track in enumerate(tracks):
+        keys=track_keys(record,track)
+        total+=len(keys)
+        if total>MAX_TIMELINE_KEYS:
+            raise ValueError("Too many keys for the multi-channel timeline")
+        points=tuple((key,*record.keys[key]) for key in keys)
+        for key,frame,interpolation,value in points:
+            low=min(low,frame)
+            high=max(high,frame)
+        rows.append((ordinal,track,points))
+    return (low,high),tuple(rows)
+
+
 class BattleEffectBrowser(tk.Toplevel):
     def __init__(self,parent,app):
         archive=BattleArchive(app.assets.get("btlefc_sp.dat"))
@@ -107,8 +132,21 @@ class BattleEffectBrowser(tk.Toplevel):
             widget.pack(fill="both",expand=True)
             widget.bind("<<ListboxSelect>>",callback)
             self.lists.append(widget)
-        self.timeline=tk.Canvas(outer,height=84,background="#252a32",highlightthickness=0)
-        self.timeline.pack(fill="x",pady=6)
+        timeline_controls=ttk.Frame(outer)
+        timeline_controls.pack(fill="x")
+        self.all_tracks=tk.BooleanVar(value=True)
+        ttk.Checkbutton(timeline_controls,text="All channels in selected layer",variable=self.all_tracks,
+                        command=self.draw_timeline).pack(side="left")
+        self.timeline_status=tk.StringVar()
+        ttk.Label(timeline_controls,textvariable=self.timeline_status).pack(side="left",padx=8)
+        timeline_frame=ttk.Frame(outer)
+        timeline_frame.pack(fill="x",pady=6)
+        self.timeline=tk.Canvas(timeline_frame,height=180,background="#252a32",highlightthickness=0)
+        timeline_scroll=ttk.Scrollbar(timeline_frame,orient="vertical",command=self.timeline.yview)
+        timeline_scroll.pack(side="right",fill="y")
+        self.timeline.configure(yscrollcommand=timeline_scroll.set)
+        self.timeline.pack(side="left",fill="x",expand=True)
+        self.timeline_hits=[]
         self.timeline.bind("<Configure>",lambda _:self.draw_timeline())
         self.timeline.bind("<Button-1>",self.select_timeline_key)
         self.detail=tk.StringVar()
@@ -236,6 +274,12 @@ class BattleEffectBrowser(tk.Toplevel):
 
     def draw_timeline(self):
         self.timeline.delete("all")
+        self.timeline_hits=[]
+        self.timeline_status.set("")
+        self.timeline.configure(scrollregion=(0,0,max(1,self.timeline.winfo_width()),180))
+        if self.all_tracks.get():
+            self.draw_all_tracks()
+            return
         points=self.timeline_points()
         if not points:
             return
@@ -248,7 +292,60 @@ class BattleEffectBrowser(tk.Toplevel):
             if selected==i:
                 self.timeline.create_text(x,59,text=str(frame),fill=color)
 
+    def draw_all_tracks(self):
+        layer=self.selected(self.lists[0])
+        if self.record is None or layer is None:
+            return
+        try:
+            (low,high),rows=timeline_rows(self.record,layer)
+        except ValueError as exc:
+            self.timeline_status.set(str(exc)+"; switch to single-channel view.")
+            return
+        width=max(160,self.timeline.winfo_width())
+        left,right=84,width-22
+        height=max(180,32+26*len(rows))
+        self.timeline.configure(scrollregion=(0,0,width,height))
+        self.timeline_status.set(f"{len(rows)} channels · native frames {low}–{high}")
+        for i in range(5):
+            frame=round(low+(high-low)*i/4)
+            x=left+(right-left)*(frame-low)/(high-low)
+            self.timeline.create_text(x,12,text=str(frame),fill="#b9c3cf")
+            self.timeline.create_line(x,24,x,height,fill="#414b58")
+        active=self.selected(self.lists[1])
+        selected=self.selected(self.lists[2])
+        for ordinal,track,points in rows:
+            y=34+26*ordinal
+            self.timeline.create_text(8,y,text=f"Channel {ordinal}",anchor="w",fill="#e1e7ef")
+            self.timeline.create_line(left,y,right,y,fill="#687587")
+            for pos,(key,frame,interp,value) in enumerate(points):
+                x=left+(right-left)*(frame-low)/(high-low)
+                color="#ffdb80" if (ordinal,pos)==(active,selected) else "#8ab8e0"
+                self.timeline.create_polygon(x,y-5,x+5,y,x,y+5,x-5,y,fill=color)
+                self.timeline_hits.append((ordinal,pos,x,y))
+
     def select_timeline_key(self,event):
+        if self.all_tracks.get():
+            if not self.timeline_hits:
+                return
+            x,y=self.timeline.canvasx(event.x),self.timeline.canvasy(event.y)
+            candidates=[hit for hit in self.timeline_hits if abs(hit[3]-y)<=12]
+            if not candidates:
+                return
+            ordinal,pos,px,py=min(candidates,key=lambda hit:abs(hit[2]-x))
+            if abs(px-x)>12:
+                return
+            tracks=self.lists[1]
+            tracks.selection_clear(0,"end")
+            tracks.selection_set(ordinal)
+            tracks.see(ordinal)
+            self.select_track()
+            widget=self.lists[2]
+            if pos<len(self.key_indices):
+                widget.selection_clear(0,"end")
+                widget.selection_set(pos)
+                widget.see(pos)
+                self.select_key()
+            return
         points=self.timeline_points()
         if not points:
             return

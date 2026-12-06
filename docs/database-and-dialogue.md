@@ -13,7 +13,8 @@ the selected character's side-facing battle idle frame; monsters show their
 image sheets and items show the icon for their item type. Choose **Preview as
 character** on the Jobs tab to change the job preview.
 Magic, ability and command graphics are not mapped. Missing or unsupported
-graphics are reported in the preview.
+graphics are reported in the preview. For planned formation, animation and
+effect editors, see the [graphical database roadmap](graphical-database-roadmap.md).
 
 Choose **Edit supported fields...** to adjust the listed numeric fields.
 These include character starting job, level, stats and equipment; job growth

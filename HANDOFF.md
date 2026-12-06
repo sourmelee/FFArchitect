@@ -4,6 +4,17 @@ Snapshot: 2026-12-05. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Quick behaviors: built-in recipes for opening/closing an actor gate,
+revealing a passage with fade, flash/pause and resetting actor offsets.
+Instantiate only from compatible existing packets, preserve protected
+bytes, bind actor defaults to the first validated direct actor and use
+existing parameter/diff review and atomic history. No structural changes.
+New behavior model/GUI tests pending CI. Previous parameter CI 47589398690
+passed 255 tests per platform. Long-term milestone documented in
+`docs/standalone-rpg-roadmap.md`: separate original-game authoring,
+structural serialization, isolated FFSeraph playtest, runtime debugger,
+custom assets and reproducible packaging. No upstream changes made.
+
 Sequence parameters: `CommandSequence.replacements` accepts temporary
 per-step numeric overrides, validates full operand schema and actor context,
 and preserves the stored preset. Group substitution affects all occurrences

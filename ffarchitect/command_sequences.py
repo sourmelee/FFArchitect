@@ -8,8 +8,9 @@ from pathlib import Path
 import tempfile
 
 from .brush_library import bounded_bytes, no_duplicates, library_write_lock
-from .command_templates import CommandTemplate, encode as encode_template, decode as decode_template, label
-from .event_commands import update_fields
+from .command_templates import (CommandTemplate, encode as encode_template, decode as decode_template,
+    label, checked_values, check_actor, ACTOR_SIZES)
+from .event_commands import command_fields, update_fields, validate_change
 
 FORMAT = "ffarchitect.command-sequences/1"
 MAX_STEPS = 32
@@ -33,12 +34,49 @@ class CommandSequence:
                                     context=context, actors=actors)
             for i, packet in enumerate(packets)))
 
-    def replacements(self, packets, *, context=None, actors=()):
+    def replacements(self, packets, *, context=None, actors=(), overrides=None):
+        """Apply temporary numeric parameters without changing the saved preset.
+
+        Overrides are keyed by zero-based step index, then verified field name.
+        Even with a substituted actor, original map provenance and the captured
+        actor's existence remain mandatory. Never accept unknown field names,
+        protected bytes, indirect targets or out-of-range preserved values.
+        """
         packets = tuple(packets)
         if len(packets) != len(self.steps):
             raise ValueError("The complete sequence must fit existing command blocks")
-        return tuple(update_fields(packet, step.draft(packet, context=context, actors=actors))
-                     for step, packet in zip(self.steps, packets, strict=True))
+        if overrides is None:
+            overrides = {}
+        if not isinstance(overrides, dict) or any(
+                type(i) is not int or not 0 <= i < len(self.steps)
+                or not isinstance(values, dict) for i, values in overrides.items()):
+            raise ValueError("Invalid sequence parameter step")
+        result = []
+        for i, (step, packet) in enumerate(zip(self.steps, packets, strict=True)):
+            values = step.draft(packet, context=context, actors=actors)
+            changes = overrides.get(i, {})
+            if set(changes) - values.keys():
+                raise ValueError("Unsupported sequence parameter")
+            values.update(changes)
+            values = dict(checked_values(command_fields(packet), values))
+            if step.opcode in ACTOR_SIZES:
+                check_actor(values, actors)
+            replacement = update_fields(packet, values)
+            validate_change(packet, replacement)
+            result.append(replacement)
+        return tuple(result)
+
+    def actor_substitution(self, old, new, *, actors):
+        """Return overrides for every captured occurrence of a direct actor."""
+        if (type(old) is not int or type(new) is not int
+                or old not in actors or new not in actors):
+            raise ValueError("Actor substitution requires unique direct character events")
+        overrides = {i: {"Actor event ID": new}
+                     for i, step in enumerate(self.steps)
+                     if step.opcode in ACTOR_SIZES and dict(step.operands)["Actor event ID"] == old}
+        if not overrides:
+            raise ValueError("Actor does not occur in this sequence")
+        return overrides
 
 
 def encode(entry):

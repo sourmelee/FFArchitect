@@ -32,7 +32,10 @@ inspector supports bounded archive navigation, keys, loops, parts and manual
 single-sheet previews. Preview timing now delegates native loop/key selection to FFOracle with an
 adjustable editor clock. The read-only effect inspector exposes native
 layers, channel ordinals, keyframes, interpolation, loop records and raw
-value bytes with a selectable timeline. Automatic binding, full transforms,
+value bytes with a selectable timeline. Matching bank-0 own-character records can now resolve slot 0 through the
+native model/palette fields; other texture slots are explicitly assigned.
+Fixed-origin zoom, clipping, ABGR color multiplication and unchanged-key
+redraw avoidance are implemented. General automatic binding, full transforms,
 effect playback/rendering and editing remain open.
 
 ## Milestones

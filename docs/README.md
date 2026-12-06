@@ -18,6 +18,7 @@
 | --- | --- |
 | [Architecture](architecture.md) | Ecosystem, modules, source/write boundaries and preview architecture |
 | [Ecosystem reuse](ecosystem-reuse.md) | Proposed shared models, diagnostics and evidence contracts |
+| [Standalone RPG roadmap](standalone-rpg-roadmap.md) | Proposed original-game creation, playtest and packaging milestones |
 | [Compatibility](compatibility.md) | Exact reviewed asset profile, fingerprints, diagnostics and runtime evidence |
 | [Verification](verification.md) | FFDeus probes, OBB repack and scoped scenario/checkpoint contracts |
 | [GUI design](gui-design.md) | Owner-approved design, current milestones and editor constraints |

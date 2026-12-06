@@ -1,0 +1,65 @@
+# Graphical database tooling
+
+[Documentation home](README.md) · [Database and dialogue](database-and-dialogue.md) · [Roadmap](roadmap.md)
+
+These are proposed milestones, not claims of implemented editors. FFOracle's pinned
+native format evidence is the decoding authority; FFSeraph is the reconstructed
+runtime for independent comparisons. FFSmith is a discontinued prototype and must
+not supply models, formats, dependencies or reference implementations.
+
+## Existing foundations
+
+- The read-only formation browser uses FFOracle's `parse_form_bin_android`,
+  preserves bank/formation IDs, displays native coordinates as fitted numbered
+  markers and shows a selected enemy image sheet. It does not render actual
+  runtime anchors or write formations.
+- The database already previews character field idle frames, job battle idle
+  frames, monster sheets and item-type icons. Magic, abilities and commands
+  do not yet have verified graphic mappings.
+- FFOracle's `ffd/effects/archive.py` provides bank/entry archive, animation
+  and effect record models for `btlanm_sp.dat` and `btlefc_sp.dat`. The
+  module documents retail round-trip tests. Recheck those claims against the
+  pinned revision and authorized assets before enabling authoring.
+- FFArchitect's current animation decoder uses bank 0 battle records and
+  representative first frames, with limited texture/transform support. It is
+  not a complete native playback engine.
+
+## Milestones
+
+| Stage | Feature | Acceptance gate |
+| --- | --- | --- |
+| 1 | Formation workspace: sprite thumbnails, selectable members, native coordinate labels, background/party context preview | Correct native anchors and scaling verified against FFOracle and FFSeraph; missing assets explicit; no write support |
+| 2 | Edit existing formation member ID and position with drag and numeric controls | Independently checked record boundaries and bank aliases, original bytes and index provenance, exact fixed-length output, undo/redo and reparse |
+| 3 | Animation inspector: bank/record/sequence/key selection, sprite regions, offsets, timeline and playback | Bounded decoding, correct bindings, duration/loop behavior and transform evidence, explicit unsupported cases |
+| 4 | Effect inspector: layers, tracks, keyframes, interpolation, variants and linked animation assets | Verified effect sampling/rendering, documented unsupported channels; no inferred magic/ability mapping |
+| 5 | Controlled animation/effect edits | Lossless unchanged archive round-trip, isolated source-authorized builds, shared record/offset protection, semantic validation and runtime smoke tests |
+| 6 | Structural formation and animation creation/duplication | Validated offset-table/archive rebuilding, stable references, count/range limits, reference inventory and verified playback |
+
+The initial formation editor should distinguish enemy composition and coordinates
+from runtime positioning, party overrides, encounter sets and battle scripts.
+The original parser's compatibility key `no_escape` actually refers to initially
+disabling auto-battle; it must not be presented as escape permission. The native
+loader retains at most eight enemies.
+
+For animation authoring, start with inspection of native frames and timelines.
+Use actual asset bindings, signed origins, orientation, color/rotation, key
+durations and loops only where verified. A static sprite sheet or representative
+frame is not an animation playback implementation. Separate battle sprite
+animation from battle effect animation and from action execution/timing.
+
+## Broader graphical database
+
+- Characters and jobs: field/battle sprite and palette selection, pose browsing,
+  equipment/weapon preview where supported, visual job progression.
+- Monsters: model/variant browser, supported pose previews, formation membership,
+  drop/reward references and battle-action inspection.
+- Magic/abilities/commands: evidence-backed icon and effect references, targeting
+  and action timing visualization; do not infer links from matching IDs.
+- Items/equipment: icon galleries, equipment comparisons and verified weapon
+  sprite associations.
+- Encounters: bank-aware formation and encounter-set browsing, weights and map
+  cross-references; distinguish static data from runtime selection.
+
+Every new authoring operation must respect source authorization, provenance,
+bounded validation, undo history, preserved unknown fields and copied builds.
+A successful synthetic GUI test is not evidence of retail gameplay fidelity.

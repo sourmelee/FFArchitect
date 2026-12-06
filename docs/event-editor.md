@@ -224,6 +224,20 @@ remapping or runtime execution guarantee. Both original and substituted
 actor IDs must pass the map context checks.
 Individual commands can still be adjusted through the ordinary editor.
 
+### Quick behavior presets
+
+Choose **Sequences... → Quick behavior at selected block** to see built-in
+recipes that match the consecutive existing commands. Initial recipes are
+Open gate, Close gate, Reveal passage with fade, Flash and pause, and Reset
+actor offsets. Recipes derive their protected layout from the destination
+packets, never fabricate native packets, and use the same parameter editor,
+diff review and atomic undo as saved sequences. Actor recipes initially
+target the first validated direct actor in the matching blocks; review or
+substitute that target before applying. These are operand recipes, not
+complete events: triggers, switches, animation, control flow and gameplay
+outcomes remain separate concerns. Incompatible block layouts are not
+offered. No new blocks are inserted.
+
 ## Graphical transfer destination picker
 
 In an existing direct Transfer to map command, use **Choose transfer

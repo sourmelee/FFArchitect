@@ -9,13 +9,49 @@ from test_project import fixture
 from test_tile_animation import metadata
 from dataclasses import replace
 from ffarchitect.structure_library import (SavedStructure, structure_path, load_structures, save_structures, encode, decode,
-    relabel_structure, merge_structures, read_structure_document, export_structures)
+    relabel_structure, merge_structures, read_structure_document, export_structures, validate_cross_map, map_layout_identity)
 from ffarchitect.brush_preview import structure_thumbnail
 from PIL import Image
 from ffarchitect.tile_brush import LayerBrush
 
 
 class MultilayerBrushTests(unittest.TestCase):
+    def test_cross_map_layout_matches_and_rejects_unknown_roles(self):
+        from ffarchitect.project import Project, digest
+        from ffarchitect.android_versions import AndroidAssessment, CORE_OPERATIONS
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "assets"
+            original = fixture(source, extra_layers=((4,5,7,8),))
+            # Two actual indexed chunks, with different tile words and map names.
+            other = bytearray(original)
+            other[6:8] = b"\x00\x01"
+            other[40:42] = b"\x03\x00"
+            index = bytes(4) + bytes([1,1,2,1,2,7]) + len(original).to_bytes(2,"big") + bytes([8]) + len(other).to_bytes(2,"big")
+            (source/"mpkh0.dat").write_bytes(index)
+            (source/"mpk0_0.dat").write_bytes(original+other)
+            assessment = AndroidAssessment("synthetic-test", True, "Synthetic fixture", CORE_OPERATIONS)
+            with patch("ffarchitect.project.assess_android", return_value=assessment):
+                project = Project(source)
+                a, b = project.map("0:0:7"), project.map("0:0:8")
+                entry = SimpleNamespace(context=(a.ref.key,digest(a.raw),a.ref.index_hash),
+                                        brush=SimpleNamespace(planes=((0,None),(1,None))))
+                validate_cross_map(entry,a,b)
+                for offset in (12, 29, 32, 35, 40+16+6+4+10):
+                    changed=bytearray(b.raw)
+                    changed[offset] ^= 1
+                    with self.assertRaises(ValueError):
+                        validate_cross_map(entry,a,replace(b,raw=bytes(changed)))
+                for offset in (27,28):
+                    changed=bytearray(b.raw)
+                    changed[offset]=1
+                    with self.assertRaisesRegex(ValueError,"attribute or effect"):
+                        map_layout_identity(replace(b,raw=bytes(changed)))
+                with self.assertRaises(ValueError):
+                    validate_cross_map(entry,replace(a,raw=a.raw+b"x"),b)
+                with self.assertRaises(ValueError):
+                    validate_cross_map(entry,a,replace(b,offsets=[b.offsets[0],None]))
+
     def test_exact_layer_indices_mirror_and_skip_empty(self):
         info = {"w": 4, "h": 4, "mc_id_slot0": 1, "variant_slot0": 0}
         sheets = {0: (Image.new("RGBA", (256, 256)), 16)}
@@ -104,6 +140,10 @@ class MultilayerBrushTests(unittest.TestCase):
             root = Path(temp)
             source = root / "assets"
             original = fixture(source, extra_layers=((4, 5, 7, 8),))
+            other = bytearray(original)
+            other[6:8] = b"\x00\x01"
+            (source/"mpkh0.dat").write_bytes(bytes(4)+bytes([1,1,2,1,2,7])+len(original).to_bytes(2,"big")+bytes([8])+len(other).to_bytes(2,"big"))
+            (source/"mpk0_0.dat").write_bytes(original+other)
             data = metadata()
             section = data["capk.dat"][12:]
             data["capk.dat"] = (2).to_bytes(4,"little") + (16).to_bytes(4,"little") + (16+len(section)).to_bytes(4,"little") + (16+2*len(section)).to_bytes(4,"little") + section*2
@@ -191,7 +231,24 @@ class MultilayerBrushTests(unittest.TestCase):
                     self.assertFalse(app.dirty)
                     app.redo()
                     self.assertEqual((row(0),row(1)),([1,2],[4,5]))
-                    self.assertEqual((source/"mpk0_0.dat").read_bytes(),original)
+                    self.assertEqual((source/"mpk0_0.dat").read_bytes(),original+other)
+                    app.maps.selection_clear(0,"end")
+                    app.maps.selection_set(1)
+                    app.select_map()
+                    self.assertEqual(app.current.ref.key,"0:0:8")
+                    before = app.layer_brush_source
+                    with patch("ffarchitect.gui.choose_label",side_effect=choose), patch("ffarchitect.gui.messagebox.askyesno",return_value=False):
+                        app.open_structure_library()
+                    self.assertEqual(app.layer_brush_source,before)
+                    with patch("ffarchitect.gui.choose_label",side_effect=choose), patch("ffarchitect.gui.messagebox.askyesno",return_value=True):
+                        app.open_structure_library()
+                    self.assertEqual(app.layer_brush_source[0],"0:0:8")
+                    self.assertEqual(app.saved_structure.context[0],"0:0:7")
+                    app.stamp_tiles(SimpleNamespace(x=8,y=24))
+                    self.assertEqual((row(0),row(1)),([1,2],[4,5]))
+                    app.undo()
+                    self.assertEqual((row(0),row(1)),([3,4],[7,8]))
+                    self.assertEqual((source/"mpk0_0.dat").read_bytes(),original+other)
                     with patch("ffarchitect.gui.choose_label", side_effect=choose), patch("ffarchitect.gui.messagebox.askyesno", return_value=True):
                         app.delete_saved_structure()
                     self.assertEqual(load_structures(path),(entries[1],))

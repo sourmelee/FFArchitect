@@ -4,6 +4,17 @@ Snapshot: 2026-12-05. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Final pre-Codex milestone (2026-12-06): Effects workspace now has a shared
+native frame axis across channels in the selected layer, a scrollable
+bounded overview (64 tracks/4096 keys), linked cross-track key selection,
+and a single-channel fallback. Synthetic model/GUI tests added. Test
+runner accepts --pattern and --list for local failure isolation. Read
+`docs/codex-handoff.md` and updated AGENTS.md first. Last confirmed
+baseline 255 tests per platform (47589398690); subsequent commits remain
+unverified. Even minimal syntax CI 47643837414 failed with no logs, steps
+or artifacts. Restore local baseline before expanding persistent edits.
+No native writes, no upstream edits, FFSmith excluded as authority.
+
 Source graphics gallery: enumerate bounded known image families (btlbg,
 fldchr including menu suffix, mon, sysimg) in the open extracted source;
 deduplicate DAT/PNG stems, preserve numeric identity, decode only requested

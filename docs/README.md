@@ -28,3 +28,5 @@
 | [Handoff](../HANDOFF.md) | Detailed engineering history and next steps |
 
 Start with the user guides for day-to-day tasks. Consult the compatibility and verification documents before interpreting a build or runtime result. The handoff is a historical development record; earlier checkpoints are not necessarily the current implementation.
+
+For the next development session, read the [Codex continuation plan](codex-handoff.md).

@@ -13,6 +13,7 @@ This is a priority guide, not a release schedule or percentage-complete estimate
 | Structures | Multilayer clipboard, persistent named structures, composite gallery, management/exchange and atomic stamp | Exact original snapshot or explicitly confirmed compatible map without attribute/effect planes |
 | Events | Existing positions, triggers, selected properties and operands; branch graph | No insertion, deletion or reordering |
 | Command clipboard | Fixed-layout copy and draft paste | Same map; branch/call context restricted |
+| Quick behaviors | Five built-in compatible-block operand recipes | No event or packet insertion |
 | Command sequences | Named 2–32 step presets, editable parameters, grouped actor substitution, operand diff review, atomic apply/undo | Existing compatible blocks only; actor context retained |
 | Command templates | Named timing/effect and map-bound direct actor presets with editable draft | Fixed layouts; no insertion or reference remapping |
 | Database | Seven browsable categories and selected numeric edits | No general record or text authoring |
@@ -22,7 +23,7 @@ This is a priority guide, not a release schedule or percentage-complete estimate
 
 ## Near-term
 
-1. Extend editor-only templates to additional evidence-backed references, broader reusable sequence support and parameterized behavior presets; retain fixed-layout validation.
+1. Extend editor-only templates to additional evidence-backed references, broader reusable sequence support and additional evidence-backed behavior presets; retain fixed-layout validation.
 2. Expand cross-map structure compatibility only with evidence for native layer roles and attribute/effect plane semantics. See also the [ecosystem reuse plan](ecosystem-reuse.md).
 3. GUI polish: remaining Windows Tk theme warnings, keyboard workflows and workspace layout preferences.
 4. Performance: benchmark large retail maps, dense animated water, indoor candles and repeated brush stamping; use measurements before optimizing.
@@ -39,3 +40,5 @@ This is a priority guide, not a release schedule or percentage-complete estimate
 Optional docking, custom shortcuts, toolbar customization, audio browsing, dependency analysis and full playtesting are design targets, not shipped features. Standalone games, Android deployment and dual-runtime compatibility are not current supported workflows.
 
 Track concrete implementation changes in [CHANGELOG](../CHANGELOG.md); preserve evidence in [HANDOFF](../HANDOFF.md) and the compatibility/verification guides.
+
+See the [standalone RPG roadmap](standalone-rpg-roadmap.md) for the proposed long-term integrated playtest and original-game pipeline.

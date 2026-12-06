@@ -412,7 +412,7 @@ class BattleAnimationBrowser(tk.Toplevel):
                 self.keys.selection_clear(0,"end")
                 self.keys.selection_set(index)
                 self.keys.see(index)
-            if selected != (index,) or self.rendered_key != index:
+            if selected != (index,) or self.rendered_key != key:
                 self.show_key()
             return True
         except (ValueError,IndexError,struct.error) as exc:

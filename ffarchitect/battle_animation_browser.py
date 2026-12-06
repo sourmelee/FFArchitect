@@ -316,9 +316,11 @@ class BattleAnimationBrowser(tk.Toplevel):
                 self.keys.selection_set(index)
                 self.keys.see(index)
             self.show_key()
+            return True
         except (ValueError,IndexError,struct.error) as exc:
             self.frame_note.set(str(exc))
             self.pause()
+            return False
 
     def play(self):
         if self.play_job is not None or not self.key_indices:
@@ -337,8 +339,8 @@ class BattleAnimationBrowser(tk.Toplevel):
             if not self.repeat.get():
                 return
             frame=0
-        self.sample(frame)
-        self.play_job=self.after(max(1,round(1000/int(self.rate.get()))),self.advance)
+        if self.sample(frame):
+            self.play_job=self.after(max(1,round(1000/int(self.rate.get()))),self.advance)
 
     def pause(self):
         if self.play_job is not None:

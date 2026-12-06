@@ -4,7 +4,7 @@
 
 ## Ecosystem
 
-FFArchitect is the desktop authoring and inspection layer for Final Fantasy Dimensions Android data. [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis) supplies format decoders and evidence-backed models. [FFSeraph](https://github.com/sourmelee/ffseraph) is the reconstructed runtime target. FFDeus is an additional original-engine verification environment; FFLmod is a modified reference, not a retail oracle. FFSmith's baked formats are not the FFSeraph native input contract.
+FFArchitect is the desktop authoring and inspection layer for Final Fantasy Dimensions Android data. [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis) supplies format decoders and evidence-backed models. [FFSeraph](https://github.com/sourmelee/ffseraph) is the reconstructed runtime target. FFDeus is an additional original-engine verification environment; FFLmod is a modified reference, not a retail oracle. FFSmith is a discontinued prototype pending a ground-up remake; it is not an authority, reference implementation or dependency.
 
 ```mermaid
 flowchart TD

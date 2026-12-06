@@ -4,6 +4,17 @@ Snapshot: 2026-12-05. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Command sequences: separate bounded `command-sequences.json` library,
+128 presets/1 MiB/2–32 consecutive existing blocks. Reuse generic and
+map-bound actor template validation; no raw packets or structural edits.
+GUI save/apply/delete, compatible destination filtering, scrollable operand
+changes and diagnostics review. `Project.set_commands` publishes one copied
+sparse command dictionary after checking every packet and expected current
+value. Atomic history uses source/index fingerprints. No insertion or
+parameter substitution. Model/GUI regression tests pending CI. Previous
+actor template CI 47587249332 passed 251 tests per platform. Next: editable
+sequence parameter review, broader reference presets and workspace QoL.
+
 Actor templates: extend named presets to direct actor speed, visibility,
 collision and horizontal/vertical offsets. Require original map key/chunk/
 index and a unique character-event ID 1–254 in effective headers; no

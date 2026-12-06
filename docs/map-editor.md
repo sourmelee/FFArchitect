@@ -84,7 +84,7 @@ one operation. Undo/redo is atomic across layers and checks expected
 cell values. The native attribute/effect planes, events, and layer
 configuration are not copied.
 
-Multilayer brushes remain restricted to the original map snapshot.
+Session-only captures remain restricted to the original map snapshot. Saved structures can be activated on an explicitly confirmed compatible destination (see below).
 Ordinary Copy and saved single-layer brushes continue to work as before.
 Switch projects to clear the active clipboard.
 
@@ -102,7 +102,22 @@ brushes. It uses exact map/chunk/index identity and per-plane atlas/chip
 fingerprints, and locked, atomic writes. Missing chip metadata leaves
 session-only capture available. Loading and stamping saved structures
 recheck native identity and graphics. No graphics, source paths or event
-records are stored in the library. Cross-map layer mapping is not implemented.
+records are stored in the library.
+
+### Restricted cross-map structure placement
+
+Open a destination map, choose **Structures...**, and select a compatible
+saved structure. Confirm the cross-map placement prompt. The source map
+must still exist in the open project and its original chunk/index hashes
+must match the saved structure. All seven raw descriptor bytes for every
+native layer must match, as must the clear chip/color, both tileset slots,
+far/background setup, overhead threshold and map flags. Maps containing
+attribute or second/effect planes are excluded from cross-map placement.
+Exact per-plane chip metadata and atlas fingerprints still apply. The
+confirmation binds the clipboard to that particular destination snapshot;
+reopen the library on another map to confirm again. No layer remapping,
+event copying, attribute copying or gameplay equivalence is implied.
+All layers must be visible and the stamp must fit. Undo/redo remains atomic.
 
 ### Portable structure collections
 
@@ -115,7 +130,8 @@ storage. Rename/move and duplicate preserve every plane and fingerprint.
 Export requires a filesystem supporting same-directory hard links, such as
 NTFS or ext4, for atomic no-overwrite publication. Existing files are never
 replaced. The original map/index snapshot and metadata checks still apply
-on loading and placement. These operations do not change native data or
+on loading and placement; restricted cross-map activation requires the
+original map to remain available in the destination project. These operations do not change native data or
 undo history. Keep private layouts and names private.
 
 ## Persistent brush library

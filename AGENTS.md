@@ -9,15 +9,28 @@
 - Use main for reviewed coherent changes; do not force-push. Preserve interrupted work and check HEAD before writing; milestone branches may stage tests. Ask before merging pull requests or major architecture changes.
 - Read HANDOFF.md, docs/compatibility.md and docs/verification.md before changing authoring or verification. Document actual results and blockers after each milestone.
 
-## Current priority
+## Current priority — Codex handoff (2026-12-06)
 
-Integrate the automated verification runner into the existing GUI. Reuse the
-OBB builder, probe and replay verifier; avoid duplicating format research.
-The first supported regression is the reviewed three-run tile scenario.
-Keep local artifacts private; export only a minimal summary with explicit
-scope and statuses. Subsequent tasks: other edit-category scenarios, FFSeraph
-adapter, structural message/event authoring, then first complete authored
-quest with original-engine and FFSeraph evidence (v0.2.0).
+Read [the Codex continuation plan](docs/codex-handoff.md) first. Restore a
+verified local baseline before expanding unverified native editors. Hosted
+CI has reported failure with missing logs, step summaries and artifacts,
+including the independent syntax-only workflow. Do not assume infrastructure
+is the only cause. Last confirmed baseline: 255 tests on each platform
+(run 47589398690); subsequent commits are not verified.
+
+The owner wants battle formations, animations, effects, backgrounds and
+related tools in Database, with coherent RPG Maker-inspired navigation.
+Keep FFOracle's pinned native evidence and FFSeraph's runtime distinct.
+FFSmith is a discontinued prototype pending a ground-up remake; never use
+it as authority, dependency or reference implementation. Audit any legacy
+FFSmith-named helpers in FFOracle without assuming their equivalence to the
+discontinued project; replace unsupported reliance using verified evidence.
+
+Current milestone: read-only graphical database tools, temporary formation
+drafts and in-memory validation, multi-channel effect timeline, targeted
+test runner. No native formation or animation writes, no upstream edits.
+Original-engine verification and integrated FFSeraph playtest remain
+long-term gates; do not silently broaden compatibility or release claims.
 
 ## GUI design
 

@@ -6,6 +6,7 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- Strict formation bank/record boundaries, shared-offset rejection and in-memory fixed-length member patch validation with full catalogue reparse; no native writes.
 - Source-checked session-only formation composition drafts with drag/numeric member positioning, monster replacement and local undo/redo; no native writes.
 - Graphical formation member sheet thumbnails, fixed-scale native coordinate inspection, canvas/table selection and missing/offscreen member diagnostics.
 - Five built-in quick behavior recipes for matching existing command sequences, with parameter review and atomic application.

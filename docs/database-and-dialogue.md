@@ -32,6 +32,19 @@ counts and unknown data are not edited. Changes are staged in the project
 and applied only to a new build folder; they can affect game balance or
 behavior and have not been tested on Android devices.
 
+## Battle formations
+
+Choose **View → Battle formations...** to browse the decoded bank-aware
+formation catalogue. The canvas supports fitted or fixed-scale native
+coordinates (0.25×–4×, centered inspection origin). Click a member on the
+canvas or choose its row to inspect its ID, native X/Y, flags and image
+sheet. Turn Sheets off for marker-only display. Missing graphics fall back
+to markers, and out-of-viewport members are counted instead of clamped.
+Thumbnails show bounded source monster sheets, not verified battle poses,
+camera coordinates or sprite anchors. The browser remains read-only;
+battle backgrounds, party previews, drag editing and writes are future
+milestones.
+
 ## Story messages
 
 Select **Messages...** to load an English story message and speaker by bank

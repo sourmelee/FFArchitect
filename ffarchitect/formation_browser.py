@@ -20,6 +20,18 @@ def layout_points(enemies, width=420, height=230, padding=24):
             for x, y in zip(xs, ys)]
 
 
+def native_points(enemies, width=420, height=230, scale=1):
+    """Fixed-scale inspection coordinates with an explicit centered origin.
+
+    This is not a claim about the native battle camera or sprite anchors.
+    Out-of-viewport points remain outside rather than being silently clamped.
+    """
+    if scale not in (0.25, 0.5, 1, 2, 4):
+        raise ValueError("Unsupported formation preview scale")
+    return [(round(width/2+e["x"]*scale), round(height/2+e["y"]*scale))
+            for e in enemies]
+
+
 class FormationBrowser(tk.Toplevel):
     def __init__(self, parent, app, catalogue, current="", select=False):
         super().__init__(parent)
@@ -53,10 +65,32 @@ class FormationBrowser(tk.Toplevel):
         self.listbox.pack(fill="both", expand=True)
         self.detail = ttk.Label(right, wraplength=480)
         self.detail.pack(anchor="w")
+        controls = ttk.Frame(right)
+        controls.pack(fill="x", pady=4)
+        self.layout_mode = tk.StringVar(value="Fit members")
+        ttk.Label(controls,text="Layout").pack(side="left")
+        mode = ttk.Combobox(controls,textvariable=self.layout_mode,
+                            values=("Fit members","Native coordinates"),state="readonly",width=19)
+        mode.pack(side="left",padx=4)
+        mode.bind("<<ComboboxSelected>>",lambda _event:self.draw_layout())
+        self.scale = tk.StringVar(value="1")
+        ttk.Label(controls,text="Scale").pack(side="left")
+        zoom = ttk.Combobox(controls,textvariable=self.scale,
+                            values=("0.25","0.5","1","2","4"),state="readonly",width=5)
+        zoom.pack(side="left",padx=4)
+        zoom.bind("<<ComboboxSelected>>",lambda _event:self.draw_layout())
+        self.show_sheets = tk.BooleanVar(value=True)
+        ttk.Checkbutton(controls,text="Sheets",variable=self.show_sheets,
+                        command=self.draw_layout).pack(side="left")
         self.canvas = tk.Canvas(right, width=420, height=230, background="#252a32")
         self.canvas.pack(anchor="w")
-        ttk.Label(right, text="Fitted native coordinates; numbered markers are not live sprite anchors.",
-                  wraplength=480).pack(anchor="w")
+        self.canvas.bind("<Button-1>",self.select_member_at)
+        self.layout_note = tk.StringVar()
+        ttk.Label(right,textvariable=self.layout_note,wraplength=480).pack(anchor="w")
+        self.layout_images = []
+        self.layout_members = []
+        self.thumbnail_cache = {}
+        self.sheet_cache = {}
         self.members = ttk.Treeview(right, columns=("enemy", "xy", "flags"), show="headings", height=7)
         for k, title, size in (("enemy", "Enemy [ID]", 210), ("xy", "Native X,Y", 100), ("flags", "Flags", 65)):
             self.members.heading(k, text=title)
@@ -104,6 +138,8 @@ class FormationBrowser(tk.Toplevel):
 
     def show(self, _event=None):
         self.canvas.delete("all")
+        self.layout_images.clear()
+        self.layout_members.clear()
         self.members.delete(*self.members.get_children())
         self.sheet.configure(image="", text="")
         self.sheet.image = None
@@ -112,23 +148,116 @@ class FormationBrowser(tk.Toplevel):
             self.accept_button.configure(state="normal" if label else "disabled")
         if not label:
             self.detail.configure(text="No matching encounter")
+            self.layout_note.set("")
             return
         _, _, record = self.catalogue[label]
         enemies = record.get("enemies", ())
         self.detail.configure(text=f"{label}\nScript: {record.get('battle_script', '?')} · "
                               f"Auto-battle off flag: {record.get('no_escape', '?')} · "
                               f"Party entry overrides: {len(record.get('entries', ()))}")
-        for i, (e, (x, y)) in enumerate(zip(enemies, layout_points(enemies))):
-            self.canvas.create_oval(x-11,y-11,x+11,y+11,fill="#506c92",outline="white")
-            self.canvas.create_text(x,y,text=str(i+1),fill="white")
+        for i, e in enumerate(enemies):
             self.members.insert("", "end", iid=str(i), values=(
                 f"{i+1}. {self.name(e['enemy_id'])} [{e['enemy_id']}]", f"{e['x']}, {e['y']}", f"0x{e['flags']:02X}"))
+        self.draw_layout()
         if enemies:
             self.members.selection_set("0")
             self.member_preview()
 
+    def monster_sheet(self, eid):
+        if eid not in self.rows:
+            raise ValueError("Monster record unavailable")
+        if eid not in self.sheet_cache:
+            # Cache only successful bounded previews, not full decoded source sheets.
+            row = self.rows[eid]
+            image, note = self.app.graphics.database("monsters", row)
+            if len(self.sheet_cache) >= 128:
+                self.sheet_cache.pop(next(iter(self.sheet_cache)))
+            self.sheet_cache[eid] = (fit_image(image,120,100,upscale=False),note)
+        return self.sheet_cache[eid]
+
+    def draw_layout(self):
+        self.canvas.delete("all")
+        self.layout_images.clear()
+        self.layout_members.clear()
+        label = self.selected()
+        if not label:
+            self.layout_note.set("")
+            return
+        enemies = self.catalogue[label][2].get("enemies", ())
+        fixed = self.layout_mode.get() == "Native coordinates"
+        width,height = 420,230
+        scale = float(self.scale.get())
+        points = native_points(enemies,width,height,scale) if fixed else layout_points(enemies,width,height,padding=48)
+        if fixed:
+            self.canvas.create_line(width/2,0,width/2,height,fill="#657181",dash=(3,4))
+            self.canvas.create_line(0,height/2,width,height/2,fill="#657181",dash=(3,4))
+            self.canvas.create_text(width/2+5,height/2-5,text="0,0",anchor="sw",fill="#b9c3cf")
+        hidden = missing = 0
+        for i,(enemy,(x,y)) in enumerate(zip(enemies,points)):
+            if not (0 <= x < width and 0 <= y < height):
+                hidden += 1
+                continue
+            tag = f"member:{i}"
+            image_drawn = False
+            if self.show_sheets.get():
+                try:
+                    ident = enemy["enemy_id"]
+                    if ident not in self.thumbnail_cache:
+                        image,_ = self.monster_sheet(ident)
+                        if len(self.thumbnail_cache) >= 128:
+                            self.thumbnail_cache.pop(next(iter(self.thumbnail_cache)))
+                        self.thumbnail_cache[ident] = ImageTk.PhotoImage(
+                            fit_image(image,64,48,upscale=False),master=self)
+                    photo = self.thumbnail_cache[ident]
+                    self.layout_images.append(photo)
+                    self.canvas.create_image(x,y-5,image=photo,tags=(tag,))
+                    image_drawn = True
+                except (OSError,ValueError,KeyError,IndexError,AttributeError,tk.TclError):
+                    missing += 1
+            if not image_drawn:
+                self.canvas.create_oval(x-11,y-11,x+11,y+11,fill="#506c92",outline="white",tags=(tag,))
+            self.canvas.create_text(x,y+21 if image_drawn else y,text=str(i+1),
+                                    fill="white",tags=(tag,))
+            self.canvas.create_line(x-3,y,x+3,y,fill="#ffdb80",tags=(tag,))
+            self.canvas.create_line(x,y-3,x,y+3,fill="#ffdb80",tags=(tag,))
+            self.layout_members.append((i,x,y))
+        message = (f"Fixed {scale:g}× native coordinates; origin at canvas center." if fixed
+                   else "Fitted native coordinates; spacing scales to the member group.")
+        message += " Sheets are illustrative thumbnails, not live sprite anchors."
+        if hidden:
+            message += f" {hidden} member(s) outside viewport."
+        if missing:
+            message += f" {missing} missing graphic(s)."
+        self.layout_note.set(message)
+        self.highlight_member()
+
+    def select_member_at(self,event):
+        # Prefer the topmost tagged canvas item (overlapping members may share
+        # an origin); the member table remains the unambiguous alternative.
+        for item in reversed(self.canvas.find_overlapping(event.x-2,event.y-2,event.x+2,event.y+2)):
+            for tag in self.canvas.gettags(item):
+                if tag.startswith("member:"):
+                    ident = tag.split(":",1)[1]
+                    self.members.selection_set(ident)
+                    self.members.see(ident)
+                    self.member_preview()
+                    return
+
+    def highlight_member(self):
+        self.canvas.delete("selection")
+        selected = self.members.selection()
+        if not selected:
+            return
+        tag = f"member:{selected[0]}"
+        bounds = self.canvas.bbox(tag)
+        if bounds:
+            x0,y0,x1,y1 = bounds
+            self.canvas.create_rectangle(x0-3,y0-3,x1+3,y1+3,outline="#ffdb80",
+                                         dash=(3,2),width=2,tags=("selection",))
+
     def member_preview(self, _event=None):
         label, selected = self.selected(), self.members.selection()
+        self.highlight_member()
         self.sheet.configure(image="", text="")
         self.sheet.image = None
         if not label or not selected:
@@ -139,10 +268,8 @@ class FormationBrowser(tk.Toplevel):
             return
         eid = enemies[i]["enemy_id"]
         try:
-            if eid not in self.rows:
-                raise ValueError("Monster record unavailable")
-            image, note = self.app.graphics.database("monsters", self.rows[eid])
-            photo = ImageTk.PhotoImage(fit_image(image,120,100),master=self)
+            image, note = self.monster_sheet(eid)
+            photo = ImageTk.PhotoImage(image,master=self)
             self.sheet.configure(image=photo,text=note)
             self.sheet.image = photo
         except (OSError, ValueError, KeyError, IndexError, tk.TclError) as exc:

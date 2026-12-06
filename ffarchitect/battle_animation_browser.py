@@ -8,6 +8,7 @@ from PIL import Image, ImageTk, ImageChops
 from ffd.characters.parser import parse_chara_set_android
 from ffd.effects.archive import AnmRecord
 from ffd.effects.anime import AnimeData
+from .asset_gallery import choose_asset
 
 MAX_BYTES = 64 * 1024 * 1024
 
@@ -269,6 +270,7 @@ class BattleAnimationBrowser(tk.Toplevel):
         ttk.Label(row,text="Sheet stem").pack(side="left")
         self.sheet=tk.StringVar()
         ttk.Entry(row,textvariable=self.sheet).pack(side="left",fill="x",expand=True,padx=4)
+        ttk.Button(row,text="Browse...",command=self.browse_sheet).pack(side="left",padx=3)
         ttk.Button(row,text="Bind / Preview",command=self.bind_sheet).pack(side="left")
         ttk.Button(row,text="Clear",command=self.clear_binding).pack(side="left")
         choices=ttk.Frame(right)
@@ -451,6 +453,20 @@ class BattleAnimationBrowser(tk.Toplevel):
 
     def select_slot(self,_event=None):
         self.sheet.set(self.manual_bindings.get(int(self.slot.get()),""))
+
+    def browse_sheet(self):
+        self.pause()
+        try:
+            if self.record is None or not 0<=int(self.slot.get())<len(self.record.bindings):
+                raise ValueError("Select an available texture slot first")
+            if self.app.project is not self.project:
+                raise ValueError("Project changed; reopen the inspector")
+            stem=choose_asset(self,self.app,current=self.sheet.get(),title="Choose manual texture binding")
+            if stem is not None:
+                self.sheet.set(stem)
+                self.bind_sheet()
+        except (OSError,ValueError,KeyError,IndexError) as exc:
+            self.preview_note.set(str(exc))
 
     def bind_sheet(self):
         try:

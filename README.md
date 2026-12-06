@@ -24,7 +24,7 @@ The goal is to make the original game's maps, events, database and dialogue appr
 | Brushes | Session clipboard, rectangular palette brushes, reusable named single-layer brushes with thumbnail gallery, rename, duplicate, import/export and compatibility checks; persistent multilayer structures with composite thumbnails, management, import/export and restricted cross-map placement |
 | Events | Existing event positions, triggers, selected appearance/movement settings and representative sprites |
 | Command editor | Supported fixed-layout operands, named selectors, command search, explicit branch graph, draft-only operand clipboard, reusable timing/effect and map-bound actor templates, atomic fixed-layout command sequences with editable parameters, grouped actor substitution and quick behavior presets |
-| Database | Searchable character, job, item, magic, ability, command and monster records; selected numeric field editing; graphical formation browser and session-only composition drafts |
+| Database | Searchable character, job, item, magic, ability, command and monster records; selected numeric field editing; grouped Characters/Equipment/Skills/Battles navigation; graphical formation drafts and native battle animation inspector |
 | Dialogue | Existing English story messages, global search and separate experimental new-record authoring |
 | Workspace | Light/dark/classic themes, editor-only names, notes, favorites and saved display preferences |
 | Projects | Source-bound edits, undo/redo, copied folder builds and limited matched-OBB repacking |

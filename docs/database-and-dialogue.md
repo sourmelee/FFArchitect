@@ -4,7 +4,7 @@
 
 ## Database
 
-Select **Database...** in the toolbar to open its own window. The grouped navigation is **Characters** (characters/jobs), **Equipment** (items), **Skills** (magic/abilities/commands), and **Battles** (monsters/formations/animations/effects). Related-record links switch groups automatically. Each record category
+Select **Database...** in the toolbar to open its own window. The grouped navigation is **Characters** (characters/jobs), **Equipment** (items), **Skills** (magic/abilities/commands), and **Battles** (monsters/formations/animations/effects/backgrounds/textures). Related-record links switch groups automatically. Each record category
 has a search box, record list, readable fields and a raw JSON option. Select
 an available related record and choose **Open selected related record** to
 navigate to it. Character details retain the original source name alongside
@@ -51,8 +51,7 @@ in memory, requires a complete exclusive record within its native bank,
 rejects shared offsets, and checks that FFOracle reparses the entire catalogue
 with only the intended member changes. It reports changed bytes and record
 boundaries. It never writes a file. No project edits, native writes or
-build changes are made. Backgrounds, party previews and persistent authoring
-remain future milestones. Formation operand selection remains read-only.
+build changes are made. Choose **Background...** to select a source `btlbg<ID>_<variant>` image as a visual reference beneath the formation; Clear removes it. This is a session-only illustrative background, not the native camera or an inferred encounter association. Party previews and persistent authoring remain future milestones. Formation operand selection remains read-only.
 
 ## Battle animations
 
@@ -61,7 +60,7 @@ Choose a native bank, record and sequence from `btlanm_sp.dat`, then select
 an individual key. The inspector lists native durations, loop records,
 texture bindings, sprite regions, part offsets, orientation, color and rotation.
 Select a texture slot, enter an extracted image stem and choose **Bind / Preview**.
-Multiple slots can be assigned independently. For matching bank-0 own-character
+Multiple slots can be assigned independently. **Browse...** opens the shared searchable source image gallery for the selected slot. For matching bank-0 own-character
 records, select a character to bind its native model/palette sheet to slot 0;
 this does not simulate job/status-dependent runtime model selection. Other
 bindings remain manual. The preview uses a fixed native origin, adjustable
@@ -81,6 +80,16 @@ frame, interpolation, loops and raw value bytes. The timeline displays the
 selected channel's keys. Channel identity follows the track's position in
 its layer, not the stored channel ID. The inspector does not simulate or
 render effect layers, infer spell associations or write archives.
+
+## Backgrounds and textures
+
+Open **Database → Battles → Backgrounds** for a filtered source background gallery,
+or **Textures** for the supported background, character, monster and system image
+families. The picker lists exact source stems and available DAT/PNG formats, deduplicates
+format alternatives, and offers a paged thumbnail gallery. Images are decoded only
+for requested previews. The catalogue reads the open extracted source directory;
+it does not scan arbitrary binary archives or infer runtime asset associations.
+Choosing an image in a standalone gallery does not edit the project.
 
 ## Story messages
 

@@ -1621,7 +1621,6 @@ class App(tk.Tk):
         view_menu.add_checkbutton(label="Grouped map explorer", variable=self.grouped_maps, command=self.toggle_map_view)
         view_menu.add_checkbutton(label="Toolbar", variable=self.show_toolbar, command=self.toggle_toolbar)
         view_menu.add_command(label="Names and notes...", command=lambda: browse_annotations(self) if self.project else None)
-        view_menu.add_command(label="Battle formations...", command=self.open_formation_browser)
         view_menu.add_command(label="Search all story dialogue...", command=self.open_dialogue_search)
         view_menu.add_separator()
         view_menu.add_command(label="Save workspace settings", command=self.save_workspace_now)
@@ -1911,16 +1910,7 @@ class App(tk.Tk):
         return not self.dirty or messagebox.askyesno("Unsaved edits", "Discard unsaved project edits?", parent=self)
 
     def open_formation_browser(self):
-        if not self.project:
-            return
-        try:
-            catalogue = formation_catalogue(self)
-            if not catalogue:
-                self.status.set("No decoded formation records available.")
-                return
-            browse_formations(self, self, catalogue)
-        except (OSError, ValueError, KeyError, IndexError) as exc:
-            self.error(exc)
+        self.open_database("formations")
 
     def open_dialogue_authoring(self):
         if self.dialogue_window is not None and self.dialogue_window.winfo_exists():
@@ -3713,7 +3703,7 @@ class App(tk.Tk):
         except (OSError, ValueError, KeyError) as exc:
             self.error(exc)
 
-    def open_database(self):
+    def open_database(self, section=None):
         if not self.project:
             messagebox.showinfo("FFArchitect", "Open an extracted folder or project first.", parent=self)
             return
@@ -3722,6 +3712,8 @@ class App(tk.Tk):
         else:
             self.database_window.lift()
             self.database_window.focus_force()
+        if section is not None:
+            self.database_window.select_section(section)
 
     def show_dialogue_coverage(self, readable, issues):
         self.status.set(f"Dialogue search: {readable}/16 banks readable; {len(issues)} coverage warnings.")

@@ -30,8 +30,10 @@ not supply models, formats, dependencies or reference implementations.
 Stage 1 has begun with the read-only graphical sheet layout and fixed native
 coordinate inspection. Actual pose/anchor evidence, backgrounds and party
 preview remain open. Session-only formation drafts now allow numeric monster
-ID and position changes, drag positioning and local undo/redo. Persistent
-formation writes remain gated on strict record boundaries and build integration.
+ID and position changes, drag positioning and local undo/redo. The in-memory patch validator now checks bank/record boundaries, rejects
+bank and record aliases, preserves untouched bytes and compares the full
+FFOracle catalogue after candidate reparse. Persistent formation writes
+remain gated on confirmed regressions, retail evidence and build integration.
 
 | Stage | Feature | Acceptance gate |
 | --- | --- | --- |

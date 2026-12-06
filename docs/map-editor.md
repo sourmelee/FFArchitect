@@ -93,7 +93,8 @@ Switch projects to clear the active clipboard.
 After copying visible layers, choose **Save brush** to name and categorize
 the structure, provided the capture had complete native chip metadata.
 **Structures...** opens a searchable library with composite base-frame
-thumbnails; **Delete structure...** removes an entry after confirmation,
+thumbnails. **Manage...** provides rename/move, duplicate, delete, import
+and export; deleting removes an entry after confirmation,
 without changing the active clipboard or project. The bounded local
 `structures.json` library (128 entries, 2 MiB, 4096 cells per structure)
 is stored beside workspace preferences, separately from single-layer
@@ -101,8 +102,21 @@ brushes. It uses exact map/chunk/index identity and per-plane atlas/chip
 fingerprints, and locked, atomic writes. Missing chip metadata leaves
 session-only capture available. Loading and stamping saved structures
 recheck native identity and graphics. No graphics, source paths or event
-records are stored in the library. Cross-map layer mapping, structure
-rename/duplicate and import/export are not implemented yet.
+records are stored in the library. Cross-map layer mapping is not implemented.
+
+### Portable structure collections
+
+Under **Manage...**, export one or all saved structures to a new
+`.ffstructure` document; import that document or an existing compatible
+structure-library JSON. Identical entries are skipped; differing entries
+with conflicting case-insensitive category/name pairs reject the entire
+merge. Import requires confirmation and uses stale-content-checked locked
+storage. Rename/move and duplicate preserve every plane and fingerprint.
+Export requires a filesystem supporting same-directory hard links, such as
+NTFS or ext4, for atomic no-overwrite publication. Existing files are never
+replaced. The original map/index snapshot and metadata checks still apply
+on loading and placement. These operations do not change native data or
+undo history. Keep private layouts and names private.
 
 ## Persistent brush library
 

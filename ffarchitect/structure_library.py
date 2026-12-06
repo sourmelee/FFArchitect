@@ -50,6 +50,50 @@ class SavedStructure:
                 info, sheets, source)
 
 
+def map_layout_identity(m):
+    """Conservative raw layout comparison, not a proof of gameplay equivalence.
+
+    FFOracle's pinned LoadMapInfo model documents the seven-byte layer
+    descriptors, clear chip/color, chip slots and overhead threshold.
+    Reject attribute/second planes entirely for cross-map stamping: their
+    per-cell data is not captured by a structure.
+    """
+    raw, info = m.raw, m.info
+    count = info["n_layers"]
+    end = int.from_bytes(raw[:4], "big") + 4
+    pos = 26 + 7 * count
+    if not 1 <= count <= 255 or pos > end or end > len(raw):
+        raise ValueError("Incomplete map layer descriptors")
+    descriptors = raw[26:pos]
+    for layer in range(count):
+        tiles, attr, second, *_ = descriptors[layer*7:layer*7+7]
+        if attr or second:
+            raise ValueError("Cross-map structures do not support attribute or effect planes")
+        if tiles:
+            pos += info["w"] * info["h"] * 2
+    # Default spawn (6 bytes) is deliberately excluded. Compare both chip
+    # slots, far/background setup, overhead threshold and three map flags.
+    if pos + 24 > end:
+        raise ValueError("Incomplete map layout tail")
+    return (raw[12:18], descriptors, raw[pos+6:pos+24])
+
+
+def validate_cross_map(entry, original, destination):
+    """Require the original source snapshot and exact raw layer configuration."""
+    from .project import digest
+    context = original.ref.key, digest(original.raw), original.ref.index_hash
+    if context != entry.context:
+        raise ValueError("Original structure map or index changed")
+    if map_layout_identity(original) != map_layout_identity(destination):
+        raise ValueError("Cross-map structure requires identical native layer and rendering configuration")
+    if original.ref.key == destination.ref.key:
+        raise ValueError("Original map snapshot changed")
+    for layer, _ in entry.brush.planes:
+        if (layer >= len(original.offsets) or original.offsets[layer] is None
+                or layer >= len(destination.offsets) or destination.offsets[layer] is None):
+            raise ValueError(f"Destination layer {layer} is missing")
+
+
 def encode(entry):
     b = entry.brush
     planes = []

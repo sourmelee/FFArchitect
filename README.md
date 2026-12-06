@@ -21,7 +21,7 @@ The goal is to make the original game's maps, events, database and dialogue appr
 | --- | --- |
 | Map editor | Bank/pack explorer, map history, minimap, layer visibility, pencil, rectangle, fill, selection and tile stamps |
 | Tiles and terrain | Native animation preview, chip properties, directional passage, battle-background and effect overlays |
-| Brushes | Session clipboard, rectangular palette brushes, reusable named single-layer brushes with thumbnail gallery, rename, duplicate, import/export and compatibility checks; persistent multilayer structures with composite thumbnails |
+| Brushes | Session clipboard, rectangular palette brushes, reusable named single-layer brushes with thumbnail gallery, rename, duplicate, import/export and compatibility checks; persistent multilayer structures with composite thumbnails, management and import/export |
 | Events | Existing event positions, triggers, selected appearance/movement settings and representative sprites |
 | Command editor | Supported fixed-layout operands, named selectors, command search, explicit branch graph, draft-only operand clipboard, reusable timing/effect templates |
 | Database | Searchable character, job, item, magic, ability, command and monster records; selected numeric field editing |
@@ -84,13 +84,15 @@ Read the full [compatibility contract](docs/compatibility.md) and [build guide](
 - **[FFSeraph](https://github.com/sourmelee/ffseraph)** — reconstructed game runtime.
 - **FFDeus** — additional scoped original-engine verification environment; not a new supported authoring target.
 
+See the [ecosystem reuse plan](docs/ecosystem-reuse.md) for proposed read-only model sharing and runtime diagnostic integration.
+
 The project works with user-owned assets only; no commercial game data is supplied.
 
 ## Development status
 
-Version **0.1.73** is the current declared version, with additional unreleased work on main. The multilayer clipboard and preceding changes passed **247 automated tests per platform** on Windows and Linux at [CI run 47584478830](https://github.com/sourmelee/FFArchitect/actions/runs/47584478830). Windows Tk theme warnings remain; passing tests do not establish retail visual or device compatibility.
+Version **0.1.73** is the current declared version, with additional unreleased work on main. The persistent structure library and preceding changes passed **248 automated tests per platform** on Windows and Linux at [CI run 47584928222](https://github.com/sourmelee/FFArchitect/actions/runs/47584928222). Windows Tk theme warnings remain; passing tests do not establish retail visual or device compatibility.
 
-Next priorities include broader context-aware command templates, structure import/export and management, further GUI improvements and evidence-gated structural authoring. Full map/event creation, palette animation, custom tileset metadata writing, standalone games and Android deployment are not current supported workflows.
+Next priorities include broader context-aware command templates, evidence-backed cross-map structure placement, further GUI improvements and evidence-gated structural authoring. Full map/event creation, palette animation, custom tileset metadata writing, standalone games and Android deployment are not current supported workflows.
 
 ## Contributing
 

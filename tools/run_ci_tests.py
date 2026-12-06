@@ -1,4 +1,5 @@
 """Noninteractive GUI regression runner for hosted CI."""
+import argparse
 import faulthandler
 import os
 import sys
@@ -30,7 +31,12 @@ class CallbackAwareResult(unittest.TextTestResult):
         super().stopTest(test)
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--pattern", default="test*.py",
+                        help="unittest discovery filename pattern (e.g. test_battle_effect_browser.py)")
+    parser.add_argument("--list", action="store_true", help="List discovered test IDs without running them")
+    options = parser.parse_args(argv)
     runner = unittest.TextTestRunner(verbosity=2, resultclass=CallbackAwareResult)
     result = runner._makeResult()
     runner._makeResult = lambda: result
@@ -51,7 +57,25 @@ def main():
             for name in ("askdirectory", "askopenfilename", "askopenfilenames",
                          "asksaveasfilename", "askopenfile", "asksaveasfile"):
                 stack.enter_context(patch.object(filedialog, name, unexpected))
-            suite = unittest.defaultTestLoader.discover(str(ROOT / "tests"))
+            loader = unittest.TestLoader()
+            suite = loader.discover(str(ROOT / "tests"), pattern=options.pattern)
+            if options.list:
+                def ids(tests):
+                    for test in tests:
+                        if isinstance(test, unittest.TestSuite):
+                            yield from ids(test)
+                        else:
+                            yield test.id()
+                for ident in ids(suite):
+                    print(ident)
+                if loader.errors:
+                    for error in loader.errors:
+                        print(error, file=sys.stderr)
+                    return 1
+                return 0 if suite.countTestCases() else 1
+            if not suite.countTestCases():
+                print("No tests matched the requested pattern", file=sys.stderr)
+                return 1
             outcome = runner.run(suite)
         return 0 if outcome.wasSuccessful() else 1
     finally:

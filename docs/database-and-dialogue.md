@@ -41,9 +41,14 @@ canvas or choose its row to inspect its ID, native X/Y, flags and image
 sheet. Turn Sheets off for marker-only display. Missing graphics fall back
 to markers, and out-of-viewport members are counted instead of clamped.
 Thumbnails show bounded source monster sheets, not verified battle poses,
-camera coordinates or sprite anchors. The browser remains read-only;
-battle backgrounds, party previews, drag editing and writes are future
-milestones.
+camera coordinates or sprite anchors. Choose **Start draft** in the standalone browser to experiment with an existing
+formation. Drag a member at fixed native scale, or choose **Edit member...**
+to set its monster ID and signed 16-bit X/Y values. The session draft retains
+member count and flags, and checks the original `form.bin` fingerprint before
+edits and history operations. Undo/redo is local to the draft; closing or
+Discard removes it after confirmation. No project edits, native writes or
+build changes are made. Backgrounds, party previews and persistent authoring
+remain future milestones. Formation operand selection remains read-only.
 
 ## Story messages
 

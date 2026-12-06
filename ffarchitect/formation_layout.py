@@ -63,20 +63,27 @@ def record_layout(raw, bank, ident):
     if ident >= len(offsets) or not offsets[ident]:
         raise ValueError("Formation is absent")
     offset = offsets[ident]
-    start = section + offset
-    limit = min((section + value for value in offsets if value > offset), default=bank_end)
-    if start + 4 > limit:
-        raise ValueError("Truncated formation record header")
-    count = raw[start + 3]
-    if count > 8:
-        raise ValueError("Formation contains more than eight native members")
-    members = tuple(start + 4 + 7 * i for i in range(count))
-    entry_count_pos = start + 4 + 7 * count
-    if entry_count_pos >= limit:
-        raise ValueError("Truncated formation members or party entry count")
-    end = entry_count_pos + 1 + 4 * raw[entry_count_pos]
-    if end > limit:
-        raise ValueError("Truncated formation party entries")
+    # Check every distinct record in the selected bank, including preceding
+    # records, so an earlier truncated/overlong record cannot claim our bytes.
+    distinct = sorted(set(value for value in offsets if value))
+    bounds = {}
+    for i, value in enumerate(distinct):
+        start = section + value
+        limit = section + distinct[i+1] if i+1 < len(distinct) else bank_end
+        if start + 4 > limit:
+            raise ValueError("Truncated or overlapping formation record header")
+        count = raw[start + 3]
+        if count > 8:
+            raise ValueError("Formation contains more than eight native members")
+        members = tuple(start + 4 + 7 * i for i in range(count))
+        entry_count_pos = start + 4 + 7 * count
+        if entry_count_pos >= limit:
+            raise ValueError("Truncated or overlapping formation members or party entry count")
+        end = entry_count_pos + 1 + 4 * raw[entry_count_pos]
+        if end > limit:
+            raise ValueError("Truncated or overlapping formation party entries")
+        bounds[value] = (start, end, limit, members)
+    start, end, limit, members = bounds[offset]
     aliases = tuple((b, i) for b, value in enumerate(banks) if value == section
                     for i, item in enumerate(offsets) if item == offset and (b, i) != (bank, ident))
     return RecordLayout(bank, ident, start, end, limit, members, aliases)

@@ -25,11 +25,15 @@ not supply models, formats, dependencies or reference implementations.
   representative first frames, with limited texture/transform support. It is
   not a complete native playback engine.
 
-The Database now groups Characters, Equipment, Skills and Battles. Formations
-and Animations are dedicated battle-tool entries, opening focused workspaces.
+The Database now groups Characters, Equipment, Skills and Battles. Formations,
+Animations and Effects are dedicated battle-tool entries, opening focused workspaces.
 The event formation picker remains contextual. The initial battle animation
 inspector supports bounded archive navigation, keys, loops, parts and manual
-single-sheet previews. Native binding, timing/playback and effects remain open.
+single-sheet previews. Preview timing now delegates native loop/key selection to FFOracle with an
+adjustable editor clock. The read-only effect inspector exposes native
+layers, channel ordinals, keyframes, interpolation, loop records and raw
+value bytes with a selectable timeline. Automatic binding, full transforms,
+effect playback/rendering and editing remain open.
 
 ## Milestones
 

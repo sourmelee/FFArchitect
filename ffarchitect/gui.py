@@ -42,7 +42,7 @@ from .tile_brush import TileBrush, LayerBrush, MAX_BRUSH_CELLS, palette_rectangl
 from .brush_library import SavedBrush, metadata_identity, library_path, load_library, save_library, relabel_brush, read_brush_document, merge_brushes, export_brushes
 from .brush_preview import brush_thumbnail, structure_thumbnail
 from .structure_library import (SavedStructure, structure_path, load_structures, save_structures,
-    relabel_structure, merge_structures, read_structure_document, export_structures)
+    relabel_structure, merge_structures, read_structure_document, export_structures, validate_cross_map)
 from .preferences import Workspace, default_path, load_workspace, save_workspace, window_size
 from .mask_dialog import open_mask
 from .project import Project, digest, event_offsets
@@ -2584,13 +2584,20 @@ class App(tk.Tk):
 
     def validate_saved_structure(self, entry, m, *, fresh=True):
         context = self.structure_context(m)
-        entry.validate_destination(context, m.info, self.render_sheets,
+        if context != entry.context:
+            if entry.context[0] == m.ref.key:
+                raise ValueError("Original structure map snapshot changed")
+            original = self.project.map(entry.context[0])
+            validate_cross_map(entry, original, m)
+        # Context substitution is local to this validation call; saved provenance
+        # is never rewritten. Exact atlas and chip checks still apply.
+        entry.validate_destination(entry.context, m.info, self.render_sheets,
                                    self.project.source, m.offsets)
         if fresh:
             assets = AssetSource(raw_dir=str(self.project.source))
             slots = {slot for _, plane in entry.brush.planes for slot, _ in plane.identities}
             sheets = {slot: tileset_sheet(assets, m.info, slot) for slot in slots}
-            entry.validate_destination(context, m.info, sheets, self.project.source, m.offsets)
+            entry.validate_destination(entry.context, m.info, sheets, self.project.source, m.offsets)
 
     def save_current_structure(self):
         try:
@@ -2625,7 +2632,7 @@ class App(tk.Tk):
         def preview(entry):
             if entry not in cache:
                 if not self.current:
-                    raise ValueError("Open the original map to preview structures")
+                    raise ValueError("Open a compatible map to preview structures")
                 self.validate_saved_structure(entry, self.current, fresh=False)
                 cache[entry] = ImageTk.PhotoImage(
                     structure_thumbnail(entry.brush, self.current.info, self.render_sheets), master=self)
@@ -2634,17 +2641,24 @@ class App(tk.Tk):
 
     def open_structure_library(self):
         if not self.current:
-            self.status.set("Open the original map first.")
+            self.status.set("Open a destination map first.")
             return
         try:
             entries = load_structures(structure_path(self.workspace_path, self.project.source))
-            entry = self.choose_structure(entries, "Choose saved structure — original map required")
+            entry = self.choose_structure(entries, "Choose saved structure — exact native compatibility required")
             if entry is None:
                 return
             m = self.project.map(self.current.ref.key)
             self.validate_saved_structure(entry, m)
+            destination = self.structure_context(m)
+            if destination != entry.context and not messagebox.askyesno(
+                    "Cross-map structure placement",
+                    "Native layer layout and atlas metadata match. Only tile words will be copied; "
+                    "events, runtime behavior and collision outcomes are not verified. "
+                    "Enable stamping on this destination map?", parent=self):
+                return
             self.tile_brush = entry.brush
-            self.layer_brush_source = entry.context
+            self.layer_brush_source = destination
             self.saved_structure = entry
             self.saved_brush = None
             self.brush_metadata = None
@@ -2716,7 +2730,7 @@ class App(tk.Tk):
                 return
             if messagebox.askyesno("Import structure collection",
                     f"Import {added} new structures and skip {skipped} identical entries?\n"
-                    "The original map/index snapshot is still required for placement.", parent=self):
+                    "Placement requires the original map snapshot and an exact compatible destination.", parent=self):
                 save_structures(path, merged, expected=entries)
                 self.status.set(f"Imported {added} structures; skipped {skipped} identical.")
         except (OSError, ValueError, KeyError, IndexError) as exc:

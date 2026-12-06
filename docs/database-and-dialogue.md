@@ -76,8 +76,11 @@ repeat restarts that window. General automatic binding, full transforms and nati
 
 Open **Database → Battles → Effects → Open effects workspace...** to inspect
 `btlefc_sp.dat` banks and records. Select a layer, channel and key to see
-frame, interpolation, loops and raw value bytes. The timeline displays the
-selected channel's keys. Channel identity follows the track's position in
+frame, interpolation, loops and raw value bytes. The timeline displays all channels of the selected layer on one shared native
+frame axis. Click a diamond to select its channel and key together. Disable
+**All channels in selected layer** to return to the single-channel view.
+The overview is bounded to 64 tracks and 4096 keys; oversized or malformed
+layers report a diagnostic. Channel identity follows the track's position in
 its layer, not the stored channel ID. The inspector does not simulate or
 render effect layers, infer spell associations or write archives.
 

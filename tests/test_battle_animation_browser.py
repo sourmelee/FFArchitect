@@ -5,7 +5,8 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from PIL import Image
 from ffd.effects.archive import AnmRecord
-from ffarchitect.battle_animation_browser import BattleArchive, sequence_keys, key_parts, render_key, BattleAnimationBrowser
+from ffarchitect.battle_animation_browser import BattleArchive, sequence_keys, key_parts, render_key, BattleAnimationBrowser, timeline_key, timeline_extent
+from ffd.effects.anime import AnimeData
 from ffarchitect.graphics import Graphics
 from ffarchitect.database import DatabaseBrowser, TABLE_GROUPS
 
@@ -51,6 +52,18 @@ class BattleAnimationBrowserTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             sequence_keys(r,0)
 
+    def test_native_timing_loop_and_final_hold(self):
+        r=AnmRecord(n_anims=1,bindings=[(0,0)],sprites=[[0,0,0,2,2]],
+                    anims=[[3,0,1,0]],loops=[[2,5,7]],keys=[[3,0,0],[3,0,0],[3,0,0]])
+        raw=r.build()
+        model=AnimeData(raw)
+        expected={0:(0,0),2:(0,2),3:(1,3),5:(0,2),7:(1,4),8:(2,8),20:(2,20)}
+        for tick,value in expected.items():
+            self.assertEqual(timeline_key(model,r,0,tick),value)
+        self.assertEqual(timeline_extent(r,0),9)
+        with self.assertRaises(ValueError):
+            timeline_key(model,r,0,-1)
+
     def test_gui_archive_navigation(self):
         import tkinter as tk
         try:
@@ -72,6 +85,20 @@ class BattleAnimationBrowserTests(unittest.TestCase):
             browser.show_key()
             self.assertIn("native top-left offset (4, 5)",browser.preview_note.get())
             self.assertIn("duration 6",browser.details.get("1.0","end"))
+            browser.seek(3)
+            self.assertEqual(browser.keys.curselection(),(1,))
+            self.assertIn("native loop frame 3",browser.frame_note.get())
+            browser.play()
+            self.assertIsNotNone(browser.play_job)
+            browser.pause()
+            self.assertIsNone(browser.play_job)
+            browser.play()
+            browser.select_bank()
+            self.assertIsNone(browser.play_job)
+            browser.play()
+            browser.destroy()
+            self.assertIsNone(browser.play_job)
+            browser=None
         finally:
             if browser is not None:
                 browser.destroy()
@@ -95,7 +122,7 @@ class BattleAnimationBrowserTests(unittest.TestCase):
             root.database_edit_windows=[]
             browser=DatabaseBrowser(root)
             self.assertEqual(tuple(browser.groups),("Characters","Equipment","Skills","Battles"))
-            for key in ("jobs","items","magic","monsters","formations","animations"):
+            for key in ("jobs","items","magic","monsters","formations","animations","effects"):
                 browser.select_section(key)
                 container,tabs=browser.groups[browser.section_groups[key]]
                 frame=browser.views[key]["frame"] if key in browser.views else browser.battle_tools[key]

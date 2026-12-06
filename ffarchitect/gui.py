@@ -1133,7 +1133,13 @@ class CommandDialog(tk.Toplevel):
                 raise ValueError("Selection or draft changed; reopen the sequence dialog")
             context, actors = self.sequence_context()
             before = tuple(self.packets[start:start+len(entry.steps)])
-            after = entry.replacements(before, context=context, actors=actors)
+            overrides = self.edit_sequence_parameters(entry, before, context, actors)
+            if overrides is None:
+                return
+            self.clipboard_packet()
+            if self.active_index != start or self.has_draft():
+                raise ValueError("Selection or draft changed; reopen the sequence dialog")
+            after = entry.replacements(before, context=context, actors=actors, overrides=overrides)
             changes = [(start+i, new, old) for i, (old, new) in enumerate(zip(before, after, strict=True))]
             changed = [(index, old, new) for index, new, old in changes if old != new]
             if not changed:
@@ -1155,7 +1161,7 @@ class CommandDialog(tk.Toplevel):
                 raise ValueError("Selection or draft changed; reopen the sequence dialog")
             checked_context, checked_actors = self.sequence_context()
             if checked_context != context or entry.replacements(before, context=checked_context,
-                                                                 actors=checked_actors) != after:
+                                                                 actors=checked_actors, overrides=overrides) != after:
                 raise ValueError("Sequence context changed; review again")
             applied = self.project.set_commands(self.key, self.event_index, changes,
                        expected_hash=context[1], expected_index_hash=context[2])
@@ -1170,6 +1176,105 @@ class CommandDialog(tk.Toplevel):
             self.choice_notes.set(f"Applied {len(applied)} command changes in one undo step.")
         except (OSError, ValueError, KeyError, IndexError) as exc:
             self.app.error(exc)
+
+    def edit_sequence_parameters(self, entry, packets, context, actors):
+        """Edit an application-local draft; never mutate the library entry."""
+        dialog = tk.Toplevel(self)
+        dialog.title("Sequence parameters")
+        dialog.transient(self)
+        dialog.geometry("760x540")
+        ttk.Label(dialog, text=f"{entry.category} / {entry.name} — adjust this application only.",
+                  wraplength=700).pack(anchor="w", padx=8, pady=6)
+        result = [None]
+        controls = {}
+        # Group substitution uses the originally captured ID, so repeated
+        # operations on one actor can be retargeted together.
+        captured = sorted({dict(step.operands)["Actor event ID"] for step in entry.steps
+                           if step.opcode in ACTOR_SIZES})
+        if captured:
+            group = ttk.LabelFrame(dialog, text="Replace all captured occurrences of an actor")
+            group.pack(fill="x", padx=8, pady=4)
+            old_actor = tk.StringVar(value=str(captured[0]))
+            new_actor = tk.StringVar(value=str(captured[0]))
+            ttk.Combobox(group, state="readonly", textvariable=old_actor,
+                         values=tuple(map(str,captured)), width=8).pack(side="left", padx=4)
+            ttk.Label(group, text="→").pack(side="left")
+            ttk.Combobox(group, state="readonly", textvariable=new_actor,
+                         values=tuple(map(str,sorted(actors))), width=8).pack(side="left", padx=4)
+            def substitute():
+                try:
+                    for i, values in entry.actor_substitution(int(old_actor.get()), int(new_actor.get()),
+                                                             actors=actors).items():
+                        for field, value in values.items():
+                            var, options = controls[i,field]
+                            var.set(next((key for key, number in options.items() if number == value), str(value)))
+                except (ValueError, KeyError) as exc:
+                    messagebox.showerror("Invalid actor substitution", str(exc), parent=dialog)
+            ttk.Button(group, text="Substitute", command=substitute).pack(side="left", padx=4)
+        frame = ttk.Frame(dialog)
+        frame.pack(fill="both", expand=True, padx=8)
+        canvas = tk.Canvas(frame, highlightthickness=0)
+        scroll = ttk.Scrollbar(frame, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+        contents = ttk.Frame(canvas)
+        window = canvas.create_window((0,0), window=contents, anchor="nw")
+        contents.bind("<Configure>", lambda _event: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.bind("<Configure>", lambda event: canvas.itemconfigure(window,width=event.width))
+        defaults = {}
+        for i, (step, packet) in enumerate(zip(entry.steps, packets, strict=True)):
+            fields = command_fields(packet)
+            values = step.draft(packet, context=context, actors=actors)
+            section = ttk.LabelFrame(contents, text=f"Step {i+1}: {name(packet)}")
+            section.pack(fill="x", padx=4, pady=4)
+            section.columnconfigure(1, weight=1)
+            for row, field in enumerate(fields):
+                ttk.Label(section, text=field.name).grid(row=row, column=0, sticky="w", padx=4, pady=2)
+                options = {}
+                if field.reference == "events":
+                    options = {str(ident): ident for ident in sorted(actors)}
+                elif field.choices:
+                    options = {f"{value}: {caption}": value for value,caption in field.choices}
+                initial = next((key for key, number in options.items() if number == values[field.name]),
+                               str(values[field.name]))
+                var = tk.StringVar(value=initial)
+                if options:
+                    widget = ttk.Combobox(section, textvariable=var, values=tuple(options), state="readonly")
+                else:
+                    widget = ttk.Spinbox(section, textvariable=var, from_=field.minimum, to=field.maximum)
+                widget.grid(row=row, column=1, sticky="ew", padx=4, pady=2)
+                controls[i,field.name] = (var,options)
+                defaults[i,field.name] = initial
+
+        def reset():
+            for key, (var, _options) in controls.items():
+                var.set(defaults[key])
+
+        def accept():
+            try:
+                overrides = {}
+                for (i, field), (var, options) in controls.items():
+                    value = choice_value(var.get(), options or None)
+                    if value != dict(entry.steps[i].operands)[field]:
+                        overrides.setdefault(i,{})[field] = value
+                entry.replacements(packets, context=context, actors=actors, overrides=overrides)
+            except (ValueError, KeyError, OverflowError) as exc:
+                messagebox.showerror("Invalid sequence parameters", str(exc), parent=dialog)
+                return
+            result[0] = overrides
+            dialog.destroy()
+
+        buttons = ttk.Frame(dialog)
+        buttons.pack(fill="x", padx=8, pady=6)
+        ttk.Button(buttons, text="Reset to saved values", command=reset).pack(side="left")
+        ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="right")
+        ttk.Button(buttons, text="Review changes", command=accept).pack(side="right", padx=4)
+        dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        dialog.grab_set()
+        self.wait_window(dialog)
+        return result[0]
 
     def confirm_sequence_changes(self, entry, lines):
         dialog = tk.Toplevel(self)

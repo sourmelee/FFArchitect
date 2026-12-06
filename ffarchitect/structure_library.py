@@ -108,11 +108,8 @@ def structure_path(workspace, source):
     return path
 
 
-def load_structures(path):
-    try:
-        raw = bounded_bytes(path, MAX_BYTES)
-    except FileNotFoundError:
-        return ()
+def read_structure_document(path):
+    raw = bounded_bytes(path, MAX_BYTES)
     data = json.loads(raw.decode("utf-8"), object_pairs_hook=no_duplicates)
     if (not isinstance(data, dict) or set(data) != {"format", "structures"}
             or data["format"] != FORMAT or not isinstance(data["structures"], list)
@@ -121,13 +118,80 @@ def load_structures(path):
     return validated(tuple(decode(e) for e in data["structures"]))
 
 
-def save_structures(path, entries, *, expected):
-    path = Path(path)
+def load_structures(path):
+    try:
+        return read_structure_document(path)
+    except FileNotFoundError:
+        return ()
+
+
+def structure_document(entries):
     entries = validated(tuple(entries))
     raw = (json.dumps({"format": FORMAT, "structures": [encode(e) for e in entries]},
                       ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     if len(raw) > MAX_BYTES:
         raise ValueError("Structure library exceeds size limit")
+    return raw
+
+
+def relabel_structure(entries, entry, name, category, *, duplicate=False):
+    if entry not in entries:
+        raise ValueError("Structure no longer exists; reopen the library")
+    updated = SavedStructure(text_field(name, 100, "name"),
+                             text_field(category, 60, "category"),
+                             entry.brush, entry.context, entry.metadata)
+    result = (*entries, updated) if duplicate else tuple(
+        updated if e == entry else e for e in entries)
+    return validated(result), updated
+
+
+def merge_structures(existing, incoming):
+    existing = validated(tuple(existing))
+    incoming = validated(tuple(incoming))
+    known = {(e.category.casefold(), e.name.casefold()): e for e in existing}
+    added, skipped = [], 0
+    for entry in incoming:
+        key = entry.category.casefold(), entry.name.casefold()
+        if key in known:
+            if known[key] != entry:
+                raise ValueError(f"Conflicting structure name: {entry.category} / {entry.name}")
+            skipped += 1
+        else:
+            added.append(entry)
+            known[key] = entry
+    merged = validated((*existing, *added))
+    structure_document(merged)
+    return merged, len(added), skipped
+
+
+def export_structures(path, entries, *, source, workspace):
+    """Atomically publish a new exchange file; never replace existing data."""
+    path = Path(path)
+    resolved = path.resolve()
+    source = Path(source).resolve()
+    checkout = Path(__file__).resolve().parents[1]
+    library = structure_path(workspace, source)
+    if (path.is_symlink() or resolved.suffix.lower() != ".ffstructure"
+            or resolved in (Path(workspace).resolve(), library)
+            or resolved == source or source in resolved.parents
+            or resolved == checkout or checkout in resolved.parents):
+        raise ValueError("Export a new .ffstructure file outside the source and editor checkout")
+    if not entries:
+        raise ValueError("Choose at least one structure to export")
+    raw = structure_document(entries)
+    fd, tmp = tempfile.mkstemp(prefix=".structure-export-", suffix=".tmp", dir=resolved.parent)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(raw)
+        os.link(tmp, resolved)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def save_structures(path, entries, *, expected):
+    path = Path(path)
+    raw = structure_document(entries)
     with library_write_lock(path, kind="Structure"):
         if load_structures(path) != expected:
             raise ValueError("Structure library changed; reopen it")

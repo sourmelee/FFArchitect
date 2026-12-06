@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from PIL import Image
 from ffd.effects.archive import AnmRecord
-from ffarchitect.battle_animation_browser import BattleArchive, sequence_keys, key_parts, render_key, BattleAnimationBrowser, timeline_key, timeline_extent
+from ffarchitect.battle_animation_browser import BattleArchive, sequence_keys, key_parts, render_key, BattleAnimationBrowser, timeline_key, timeline_extent, viewport_image, own_character_choices
 from ffd.effects.anime import AnimeData
 from ffarchitect.graphics import Graphics
 from ffarchitect.database import DatabaseBrowser, TABLE_GROUPS
@@ -52,6 +52,44 @@ class BattleAnimationBrowserTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             sequence_keys(r,0)
 
+    def test_multiple_slots_tint_and_stable_viewport(self):
+        r=AnmRecord(n_anims=1,bindings=[(0,0),(2,3)],
+                    sprites=[[0,0,0,2,2],[1,0,0,1,1]],
+                    anims=[[2,0,0,0]],keys=[[3,2,0],[3,1,2]],
+                    parts=[[0,-2,-1,0,0,0,b"\xff"*4,0.0],
+                           [1,2,1,0,0,0,bytes([255,0,128,255]),0.0],
+                           [0,4,5,0,0,0,b"\xff"*4,0.0]])
+        red=Image.new("RGBA",(2,2),(255,0,0,255))
+        white=Image.new("RGBA",(1,1),(255,255,255,255))
+        with self.assertRaisesRegex(ValueError,"Texture slot 1"):
+            render_key(Graphics(None),r,0,red)
+        image,origin=render_key(Graphics(None),r,0,{0:red,1:white})
+        self.assertEqual(origin,(-2,-1))
+        self.assertEqual(image.getpixel((4,2)),(255,128,0,255))
+        a,clipped=viewport_image(image,origin,1,width=20,height=20)
+        self.assertFalse(clipped)
+        self.assertEqual(a.getpixel((8,9)),(255,0,0,255))
+        image,origin=render_key(Graphics(None),r,1,{0:red})
+        b,clipped=viewport_image(image,origin,1,width=20,height=20)
+        self.assertFalse(clipped)
+        self.assertEqual(b.getpixel((14,15)),(255,0,0,255))
+        self.assertEqual(b.getpixel((8,9)),(0,0,0,0))
+        c,clipped=viewport_image(red,(-11,-10),1,width=20,height=20)
+        self.assertTrue(clipped)
+        self.assertEqual(c.getpixel((0,0)),(255,0,0,255))
+        self.assertEqual(c.getpixel((1,0)),(0,0,0,0))
+        d,clipped=viewport_image(red,(-1,-1),2,width=20,height=20)
+        self.assertFalse(clipped)
+        self.assertEqual(d.getbbox(),(8,8,12,12))
+
+    def test_character_binding_choices_match_own_record_only(self):
+        rows=[{"id":1,"name":"Sol","f186":13,"f187":0,"f189":0},
+              {"id":2,"name":"Guest","f186":2,"f187":1,"f189":4},
+              {"id":3,"f186":-1,"f187":0,"f189":0},
+              {"id":4}]
+        self.assertEqual(own_character_choices(rows,0),{"1: Sol — fldchr13_0":(13,0)})
+        self.assertEqual(own_character_choices(rows,4),{"2: Guest — fldchr2_1":(2,1)})
+
     def test_native_timing_loop_and_final_hold(self):
         r=AnmRecord(n_anims=1,bindings=[(0,0)],sprites=[[0,0,0,2,2]],
                     anims=[[3,0,1,0]],loops=[[2,5,7]],keys=[[3,0,0],[3,0,0],[3,0,0]])
@@ -73,7 +111,7 @@ class BattleAnimationBrowserTests(unittest.TestCase):
         root.withdraw()
         browser=None
         try:
-            assets=SimpleNamespace(get=lambda _:fixture(),image=lambda _:Image.new("RGBA",(2,2),"red"))
+            assets=SimpleNamespace(get=lambda name:fixture() if name=="btlanm_sp.dat" else None,image=lambda _:Image.new("RGBA",(2,2),"red"))
             app=SimpleNamespace(assets=assets,graphics=Graphics(assets),project=object())
             browser=BattleAnimationBrowser(root,app)
             browser.bank_value.set("1")
@@ -82,7 +120,8 @@ class BattleAnimationBrowserTests(unittest.TestCase):
             browser.keys.selection_clear(0,"end")
             browser.keys.selection_set(1)
             browser.sheet.set("mon1_0")
-            browser.show_key()
+            browser.bind_sheet()
+            self.assertEqual(browser.manual_bindings,{0:"mon1_0"})
             self.assertIn("native top-left offset (4, 5)",browser.preview_note.get())
             self.assertIn("duration 6",browser.details.get("1.0","end"))
             browser.seek(3)
@@ -95,6 +134,7 @@ class BattleAnimationBrowserTests(unittest.TestCase):
             browser.play()
             browser.select_bank()
             self.assertIsNone(browser.play_job)
+            self.assertEqual(browser.manual_bindings,{})
             browser.play()
             browser.destroy()
             self.assertIsNone(browser.play_job)

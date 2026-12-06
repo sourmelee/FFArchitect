@@ -6,6 +6,8 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- Five built-in quick behavior recipes for matching existing command sequences, with parameter review and atomic application.
+- Proposed standalone RPG creation pipeline and integrated playtest roadmap.
 - Editable sequence parameters, reset to saved values and grouped direct actor substitution, with strict operand and actor validation before final diff review and atomic application.
 - Named reusable 2–32 block command sequences, strict compatibility filtering, scrollable operand/warning review, atomic fixed-packet application and single-step undo/redo.
 - Map-bound direct actor command templates for speed, visibility, collision and offsets, with original map/index fingerprints, unique actor ID validation and backwards-readable library schemas.

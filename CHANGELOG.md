@@ -6,6 +6,7 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- Graphical formation member sheet thumbnails, fixed-scale native coordinate inspection, canvas/table selection and missing/offscreen member diagnostics.
 - Five built-in quick behavior recipes for matching existing command sequences, with parameter review and atomic application.
 - Proposed standalone RPG creation pipeline and integrated playtest roadmap.
 - Editable sequence parameters, reset to saved values and grouped direct actor substitution, with strict operand and actor validation before final diff review and atomic application.

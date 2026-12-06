@@ -4,6 +4,17 @@ Snapshot: 2026-12-05. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Sequence parameters: `CommandSequence.replacements` accepts temporary
+per-step numeric overrides, validates full operand schema and actor context,
+and preserves the stored preset. Group substitution affects all occurrences
+of a captured actor; both original and replacement IDs must be unique direct
+character events on the original map. GUI parameter dialog, reset, review and
+cancel, with final context revalidation and existing atomic history. Tests
+cover two synthetic actors, invalid overrides and preserved library state.
+Previous sequence CI 47587673498 passed 254 tests on both platforms. New
+parameter regressions pending CI. Next: reusable behavior presets and
+additional evidence-backed command types, then workspace QoL.
+
 Command sequences: separate bounded `command-sequences.json` library,
 128 presets/1 MiB/2–32 consecutive existing blocks. Reuse generic and
 map-bound actor template validation; no raw packets or structural edits.

@@ -4,6 +4,10 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-08
+
+P0 verified foundation (see `docs/milestone-plan.md`). Verification is local; hosted CI is not used.
+
 ### Added
 
 - Story-bank decode (`ffarchitect/story_banks.py`): retail writes to the story-bank and scenario variables (5:0, 5:3), per-map feasible and best-covering `form.bin` banks, and dormant encounter areas; shown in the formation References tab and the decode census.

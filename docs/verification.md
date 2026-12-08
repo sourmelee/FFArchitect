@@ -95,13 +95,14 @@ The probe does not itself rebuild OBBs or execute FFSeraph.
 
 ## Hosted CI status
 
-`.github/workflows/ci.yml` runs the synthetic suite on `ubuntu-latest` and
-`windows-latest`. Since run #184 (after #183 on 2026-12-06) GitHub has not
-started any job: each run ends in seconds with zero steps and the annotation
-"recent account payments have failed or your spending limit needs to be
-increased" (checked 2026-12-08 with `gh api .../check-runs/<id>/annotations`).
-This is an account billing block, not a test failure; Windows results are
-pending until it is cleared.
+Verification is local (owner decision 2026-12-08): run
+`python tools/run_ci_tests.py` (with `xvfb-run -a` on headless Linux), the
+gated retail suite and the oracle checks. `.github/workflows/ci.yml` still
+triggers on push, but GitHub does not start its jobs while the account has no
+Actions allowance (runs #184 onwards end in seconds with zero steps: a
+billing limit, not a test failure). Those red runs carry no information;
+disabling Actions in the repository settings silences them. Windows was last
+verified at 0.1.73.
 
 ## ARM oracle checks
 

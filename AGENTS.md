@@ -5,7 +5,7 @@
 - Preserve original assets and all supported project formats. Never overwrite original assets, OBBs or personal saves. No commercial assets, saves, captures, full traces, credentials, absolute local paths or generated builds in Git.
 - Keep experimental structural authoring separate from verified production operations. No unrestricted relocation or unsupported release authorization.
 - Distinguish structural verification, FFDeus original-engine observations, retail-device tests, FFLmod and FFSeraph observations. Passing process/tests are not passing gameplay checkpoints.
-- Prefer small coherent commits, pinned evidence and synthetic fixtures. Run Windows/Linux CI; do not claim local runtime verification when unavailable.
+- Prefer small coherent commits, pinned evidence and synthetic fixtures. Verify locally (`tools/run_ci_tests.py`, gated retail suite, oracle checks); hosted CI is not used by owner decision and must not be relied on. Do not claim verification on a platform you did not run.
 - Use main for reviewed coherent changes; do not force-push. Preserve interrupted work and check HEAD before writing; milestone branches may stage tests. Ask before merging pull requests or major architecture changes.
 - Read HANDOFF.md, docs/compatibility.md and docs/verification.md before changing authoring or verification. Document actual results and blockers after each milestone.
 
@@ -16,7 +16,7 @@ Read [the milestone plan](docs/milestone-plan.md) first: owner decisions, dual r
 Baseline: synthetic suite green on CPython 3.11 and 3.12 (Linux, xvfb);
 retail suite (`tests/test_retail.py`) green on the 1.1.9 and 1.2.0 extracts;
 ARM oracle checks (`tools/oracle_checks.py`) pass on both libraries. Windows
-and hosted CI remain unverified: hosted CI is blocked by GitHub billing (jobs not started; owner action), not by code. CI pins FFOracle 0.43.3 (`61fa5b2`).
+is unverified since 0.1.73; hosted CI is not used (owner decision 2026-12-08: work locally). CI pins FFOracle 0.43.3 (`61fa5b2`).
 
 The owner wants an RPG Maker-like editor and creator: battle formations,
 animations, effects, backgrounds and related tools in Database, with coherent

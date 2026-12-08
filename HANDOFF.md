@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-08. Version: **0.1.73** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-08. Version: **0.2.0** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 

@@ -6,6 +6,7 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- `tools/run_windows_tests.bat`: double-click Windows test run on the installed Python 3.11 and 3.12, logged to `local/windows-tests.log`.
 - M1 shell, first step: status-bar fields for map key, cell, active-layer tile word and event under the pointer, and the active target with its evidence label; RPG Maker 2003-style F5/F6/F7 layer modes (lower, upper, events) and Ctrl+1–3 zoom.
 
 ## [0.2.0] - 2026-12-08

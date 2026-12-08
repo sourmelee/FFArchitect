@@ -101,8 +101,15 @@ gated retail suite and the oracle checks. `.github/workflows/ci.yml` still
 triggers on push, but GitHub does not start its jobs while the account has no
 Actions allowance (runs #184 onwards end in seconds with zero steps: a
 billing limit, not a test failure). Those red runs carry no information;
-disabling Actions in the repository settings silences them. Windows was last
-verified at 0.1.73.
+disabling Actions in the repository settings silences them.
+
+**Windows:** `tools\run_windows_tests.bat` (double-click; it runs the suite on
+the installed Python 3.11 and 3.12 and writes `local\windows-tests.log`).
+2026-12-08 on Windows 11 build 26300: Python 3.11.9 (Tk 8.6, Pillow 10.4.0,
+NumPy 2.0.0) passed 324 tests, 2 skipped; Python 3.12 could not import NumPy
+(environment, not code). The known `<<ThemeChanged>>` Tk messages after window
+destruction still print. Screenshots of the editor on real 1.2.0 maps (Tk
+scaling 1.333, 96 DPI) matched the Linux rendering.
 
 ## ARM oracle checks
 

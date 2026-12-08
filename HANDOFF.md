@@ -4,6 +4,11 @@ Snapshot: 2026-12-08. Version: **0.2.0** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Windows (2026-12-08, owner's machine via `tools\run_windows_tests.bat`):
+324 tests pass on Python 3.11.9; Python 3.12 lacks NumPy. Editor screenshots
+on Windows match Linux; the Events panel's trigger field overflows the right
+dock at 1380 px (M1 dock work). `<<ThemeChanged>>` messages still print.
+
 Released 0.2.0 (P0 closed, owner decision: verify locally; hosted CI not
 used; the `v0.2.0` tag exists on the owner's disk but this session cannot
 push tags or workflow files). M1 step 1: status-bar fields and F5/F6/F7

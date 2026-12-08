@@ -16,7 +16,7 @@ Read [the milestone plan](docs/milestone-plan.md) first: owner decisions, dual r
 Baseline: synthetic suite green on CPython 3.11 and 3.12 (Linux, xvfb);
 retail suite (`tests/test_retail.py`) green on the 1.1.9 and 1.2.0 extracts;
 ARM oracle checks (`tools/oracle_checks.py`) pass on both libraries. Windows
-is unverified since 0.1.73; hosted CI is not used (owner decision 2026-12-08: work locally). CI pins FFOracle 0.43.3 (`61fa5b2`).
+passed 324 tests on Python 3.11.9 (2026-12-08; Python 3.12 there lacks NumPy); hosted CI is not used (owner decision 2026-12-08: work locally). CI pins FFOracle 0.43.3 (`61fa5b2`).
 
 The owner wants an RPG Maker-like editor and creator: battle formations,
 animations, effects, backgrounds and related tools in Database, with coherent

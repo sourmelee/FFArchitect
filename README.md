@@ -89,7 +89,7 @@ The project works with user-owned assets only; no commercial game data is suppli
 
 ## Development status
 
-Version **0.2.0** (2026-12-08) completes the P0 verified foundation of the [milestone plan](docs/milestone-plan.md). Verification is local: `python tools/run_ci_tests.py` passed **323 tests** on Linux with Python 3.11 and 3.12, and the gated retail suite passed on the Android 1.1.9 and 1.2.0 extracts. Windows was last verified at 0.1.73 (255 tests); hosted CI is not used. Windows Tk theme warnings remain; passing tests do not establish retail visual or device compatibility.
+Version **0.2.0** (2026-12-08) completes the P0 verified foundation of the [milestone plan](docs/milestone-plan.md). Verification is local: `python tools/run_ci_tests.py` passed **323 tests** on Linux with Python 3.11 and 3.12, and the gated retail suite passed on the Android 1.1.9 and 1.2.0 extracts. On Windows 11 (build 26300) the same 324 tests passed with Python 3.11.9 on 2026-12-08 (`tools\run_windows_tests.bat`); hosted CI is not used. Windows Tk theme warnings remain; passing tests do not establish retail visual or device compatibility.
 
 Next priorities include [graphical database tooling](docs/graphical-database-roadmap.md), broader context-aware command templates, broader structure compatibility research, further GUI improvements and evidence-gated structural authoring. Full map/event creation, palette animation, custom tileset metadata writing, standalone games and Android deployment are not current supported workflows.
 

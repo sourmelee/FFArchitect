@@ -156,7 +156,17 @@ def battle_refs(project, source):
     missing = index.missing_targets(known)
     packs = Counter(":".join(r.map_key.split(":")[:2]) for r in missing)
     unresolved = [r for r in index.references if r.kind == STORY and r.indirect]
-    return {"maps_scanned": index.maps_scanned, "map_failures": len(index.failures),
+    constraints = index.bank_constraints(catalogue)
+    statuses = Counter(c.status for c in constraints.values())
+    return {"scenario_writes": len(index.scenario_writes),
+            "scenario_writes_non_constant": sum(w.value is None for w in index.scenario_writes),
+            "scenario_values": sorted({w.value for w in index.scenario_writes if w.value is not None}),
+            "dormant_area_maps": len(index.dormant_maps),
+            "bank_constraints": dict(statuses),
+            "bank_misfits": [{"map": k, "status": c.status, "feasible": sorted(c.feasible),
+                              "best": list(c.best), "coverage": [c.best_coverage, len(c.formations)]}
+                             for k, c in sorted(constraints.items()) if not c.fits_pack_bank],
+            "maps_scanned": index.maps_scanned, "map_failures": len(index.failures),
             "story_calls": len({(r.map_key, r.event, r.block) for r in index.references if r.kind == STORY}),
             "unresolved_story_calls": [{"map": r.map_key, "event": r.event, "block": r.block}
                                        for r in unresolved],
@@ -198,7 +208,16 @@ def markdown(result):
               f"refused: {len(f['refused'])}.",
               f"- Story calls: {b['story_calls']}; unresolved: {len(b['unresolved_story_calls'])}.",
               f"- Candidate-bank mismatches: {b['candidate_bank_mismatches']} "
-              f"({', '.join(f'{k} {v}' for k, v in b['mismatches_by_pack'].items())}).", ""]
+              f"({', '.join(f'{k} {v}' for k, v in b['mismatches_by_pack'].items())}).",
+              f"- Scenario writes (variable 5:0/5:3): {b['scenario_writes']} "
+              f"({b['scenario_writes_non_constant']} non-constant), values {b['scenario_values']}.",
+              f"- Maps with dormant areas (encounter ratio 0): {b['dormant_area_maps']}.",
+              f"- Story-bank fit per map: {b['bank_constraints']}.", ""]
+    if b["bank_misfits"]:
+        lines += ["| Map | Status | Feasible banks | Best banks | Coverage |", "| --- | --- | --- | --- | --- |"]
+        lines += [f"| {m['map']} | {m['status']} | {m['feasible'] or '—'} | {m['best']} | "
+                  f"{m['coverage'][0]}/{m['coverage'][1]} |" for m in b["bank_misfits"]]
+        lines.append("")
     return "\n".join(lines)
 
 

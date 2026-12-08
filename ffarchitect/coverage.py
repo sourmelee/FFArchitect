@@ -73,7 +73,8 @@ FEATURES: tuple[Feature, ...] = (
             targets={"inspect": (Evidence("Corpus", (RETAIL_TEST + "test_battle_reference_census",),
                                           "374 of 421 story calls resolve to constant formations"),
                                  Evidence("Synthetic", ("tests/test_battle_calls.py",)))},
-            notes="114 references name formations outside the map's pack-group bank (story-bank decode pending)."),
+            notes="Bank = active scenario (variable 5:0); 929 of 946 constrained maps fit their pack group "
+                  "(story_banks, U3)."),
     Feature("formations", "Database", "Formation layout and patch preview", status="inspect-only",
             targets={"inspect": (Evidence("Oracle", ("oracle:load-formation",), "1,887/1,887 on both libraries"),
                                  Evidence("Corpus", (RETAIL_TEST + "test_every_formation_layout_and_unchanged_patch",)),

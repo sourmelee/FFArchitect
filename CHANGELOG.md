@@ -6,6 +6,7 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- Story-bank decode (`ffarchitect/story_banks.py`): retail writes to the story-bank and scenario variables (5:0, 5:3), per-map feasible and best-covering `form.bin` banks, and dormant encounter areas; shown in the formation References tab and the decode census.
 - `tools/decode_census.py`: per-release decode frontier (opcode/length variants without a full schema, unexposed database body bytes, `system_message` sections not consumed exactly, refused formations, unresolved story calls, bank mismatches) written to ignored `local/`.
 - Feature × target × evidence matrix (`ffarchitect/coverage.py`) rendered by `tools/coverage_report.py`; cited tests and oracle checks must exist and offered retail writes need Corpus evidence.
 - ARM oracle check `map-areas`: native LoadMapInfo encounter areas on every retail map compared with FFArchitect's (1,679/1,679 on both libraries).

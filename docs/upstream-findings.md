@@ -40,14 +40,35 @@ FFArchitect does not edit either repository on its own. Status: **proposed**,
   to every site that starts it (for example formation 158 → `0:5:2625`,
   `7:5:1105`, `8:3:1140`).
 
-## U3 Story bank is not always the map pack group (FFOracle) — open research
+## U3 Story bank follows the active scenario, not the map (FFOracle, FFSeraph) — decoded 2026-12-08, not yet sent
 
 - **Finding:** 114 encounter-area and story references name formation IDs
-  absent from the map's pack-group bank but present in other banks (packs
-  14:1, 9:4, 0:5, 14:2, 12:4, 7:2, 0:4, 3:1).
-- **Status:** W1 decode task (which story banks load each map). Until then,
-  FFArchitect labels the pack group as a *candidate* bank and reports
-  mismatches.
+  absent from the map's pack-group bank (packs 14:1, 9:4, 0:5, 14:2, 12:4,
+  7:2, 0:4, 3:1).
+- **Native chain (decompile, HIGH):** `LoadFormation` (c:103535) reads the
+  bank from GameClass+0x19fe0 = variable 5:0 (already in FFOracle's handover
+  contract). New: variable 5:3 is FieldClass+0xe464, the pending scenario.
+  `FieldClass::LoadData` (c:109620, and the reload path near c:110340) copies
+  it into 5:0 on map load when it differs from GameClass+0x19fe8, logging
+  "MoveScenario" and calling `GameClass::LoadStoryGameData`. `SetVariable`
+  (c:133839/133849), `SetReferenceVariable` (c:134936/134943) and the
+  `MoveScript` bulk path (c:141013/141024) write 5:0 and 5:3.
+- **Corpus (both releases, identical):** 400 retail writes to 5:0/5:3, all
+  constants (values 0, 2–12, 14, 15). Of 946 maps whose direct references
+  constrain the bank, 929 fit their pack group, 2 fit a scenario written in
+  the same pack, 9 fit only other banks and 6 fit no single bank (best banks
+  cover all but one or two formations; mostly pack 0:5). 43 maps carry areas
+  with encounter ratio 0, which common event 262 never rolls (MEDIUM: a script
+  could change the ratio).
+- **Consequence:** a map's battle bank is a property of progression; static
+  tools can only give feasible banks. A formation ID absent from the active
+  bank makes `LoadFormation` keep the previous script (handover contract).
+- **FFArchitect:** `ffarchitect/story_banks.py`; References tab and decode
+  census report per-map fit. **Proposed upstream:** FFOracle docs
+  (`battles.md`, discoveries) record the 5:3 → 5:0 MoveScenario path and the
+  dormant-area rule; FFSeraph should take the bank from its scenario register
+  (as its save contract already does) rather than from the map pack. Owner
+  approval needed per repository.
 
 ## U4 system_message.msd section 1 (FFOracle) — applied (0.43.2, `4eb50b7`)
 

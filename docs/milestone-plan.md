@@ -71,7 +71,10 @@ work variables 0–6 and call it. FFArchitect now resolves 374 of 421 driver
 calls to constant formations (see HANDOFF). Open follow-up: 114 references
 name formations absent from the map's pack-group bank but present in other
 banks, so the runtime story bank for some map packs differs from the pack
-group. Decoding which story banks load each map is the next W1 task.
+group. **Decoded the same day (U3):** the bank is the active scenario
+(variable 5:0, set from the pending scenario 5:3 on map load), so it follows
+progression; 929 of 946 constrained maps fit their pack group, 17 need a
+progression-chosen bank, and 43 maps' areas are dormant (ratio 0).
 
 ## 4. Standing workstreams
 

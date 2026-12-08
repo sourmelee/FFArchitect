@@ -15,9 +15,11 @@ Two encoded sources name a formation:
   Candidates come from ``battle_calls`` data-flow and may list several
   formations (weighted random battles).
 
-The formation bank is the map's pack group. FFArchitect already uses that
-as the *candidate* bank for Formation ID operands; it is labelled as a
-candidate here as well. Indirect operands are reported, never resolved.
+The formation bank is the active story (variable 5:0, see ``story_banks``),
+which follows the player's progression rather than the map. FFArchitect
+uses the map's pack group as the *candidate* bank and labels it so;
+``ReferenceIndex.bank_constraints`` reports per map whether that candidate
+holds every formation the map names. Indirect operands are reported, never resolved.
 Absence of a reference does not prove a formation is unused.
 """
 from __future__ import annotations
@@ -79,6 +81,13 @@ class ReferenceIndex:
     references: tuple[FormationReference, ...]
     maps_scanned: int
     failures: tuple[tuple[str, str], ...]
+    scenario_writes: tuple = ()      # story_banks.ScenarioWrite
+    dormant_maps: frozenset = frozenset()  # maps with areas but encounter ratio 0
+
+    def bank_constraints(self, catalogue) -> dict:
+        """Per-map story-bank constraints (see ``story_banks``)."""
+        from .story_banks import map_bank_constraints
+        return map_bank_constraints(self.references, catalogue, self.scenario_writes, self.dormant_maps)
 
     def for_formation(self, bank: int, ident: int) -> tuple[FormationReference, ...]:
         return tuple(r for r in self.references
@@ -183,9 +192,13 @@ def scan_formation_references(project, keys=None) -> ReferenceIndex:
     drivers = defaultdict(set)
     for key, bank, _info, event_map in decoded:
         drivers[bank] |= driver_ids(event_map)
-    references = []
+    from .story_banks import scenario_writes
+    references, writes, dormant = [], [], set()
     for key, bank, info, event_map in decoded:
         references.extend(area_references(key, bank, info))
         references.extend(command_references(key, bank, event_map))
         references.extend(story_references(key, bank, event_map, drivers[bank]))
-    return ReferenceIndex(tuple(references), len(decoded), tuple(failures))
+        writes.extend(scenario_writes(key, event_map))
+        if info.get("encount_areas") and info.get("encount_ratio") == 0:
+            dormant.add(key)
+    return ReferenceIndex(tuple(references), len(decoded), tuple(failures), tuple(writes), frozenset(dormant))

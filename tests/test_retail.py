@@ -44,7 +44,8 @@ from ffarchitect.project import Project
 
 SNAPSHOT = {"maps": 1679, "events": 18833, "packets": 166863, "opcodes": 88,
             "start_battle_packets": 15, "story_call_sites": 421, "resolved_call_sites": 374,
-            "encounter_areas": 8154, "formations": 1887}
+            "encounter_areas": 8154, "formations": 1887, "scenario_writes": 400, "dormant_area_maps": 43,
+            "bank_fit": {"pack bank": 929, "scenario write": 2, "other bank": 9, "no single bank": 6}}
 
 
 class _RetailRelease:
@@ -181,6 +182,14 @@ class _RetailRelease:
         self.assertTrue(all(len(ids) == 1 for ids in drivers.values()), drivers)
         # The prologue boss (formation 150) is started from map 0:0:300.
         self.assertIn(("0:0:300", 150), {(r.map_key, r.formation) for r in index.references if r.kind == STORY})
+        # Story bank = variable 5:0; retail writes it (and scenario 5:3) with constants only.
+        from ffd.formats.form_bin import parse_form_bin_android
+        catalogue = parse_form_bin_android((self.source / "form.bin").read_bytes())
+        self.assertEqual(len(index.scenario_writes), SNAPSHOT["scenario_writes"])
+        self.assertTrue(all(w.value is not None for w in index.scenario_writes))
+        self.assertEqual(len(index.dormant_maps), SNAPSHOT["dormant_area_maps"])
+        fit = Counter(c.status for c in index.bank_constraints(catalogue).values())
+        self.assertEqual(dict(fit), SNAPSHOT["bank_fit"])
 
     def test_noop_build_is_byte_identical(self):
         with tempfile.TemporaryDirectory(prefix="ffarchitect-retail-") as temp:

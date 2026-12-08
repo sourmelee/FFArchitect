@@ -4,6 +4,18 @@ Snapshot: 2026-12-08. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+P0 batch 4 (2026-12-08): story bank decoded (upstream finding U3). The
+`form.bin` bank is variable 5:0, set from the pending scenario 5:3 when a map
+loads ("MoveScenario", `FieldClass::LoadData`), so it follows progression,
+not the map. `ffarchitect/story_banks.py` lists the 400 constant retail
+writes to 5:0/5:3 and gives each map its feasible banks: 929 of 946
+constrained maps fit their pack group, 2 a scenario written in the pack, 9
+only other banks, 6 no single bank (pack 0:5 mostly); 43 maps have dormant
+areas (ratio 0). Shown in the formation References tab and the decode
+census; snapshot in `tests/test_retail.py`. Not yet sent upstream (owner
+approval). Remaining P0: integer map zoom with schematic minimap,
+Windows/CI.
+
 P0 batch 3 (2026-12-08): `tools/oracle_checks.py map-areas` passes on all
 1,679 maps for both libraries (1.1.9 `.so` with 1.1.9 data, 1.2.0 with 1.2.0),
 after FFArchitect adopted the engine's signed set ID and inclusive clamped
@@ -18,8 +30,7 @@ one; database bodies expose magic 16/54, abilities 8/24, commands 5/25, items
 7, 9, 12, 13 and 14 are open decode leads (details in the milestone plan,
 section 3). The coverage report flags two weak Corpus claims to strengthen:
 tile painting (no-op build only) and database fields (parse and bounds only).
-Synthetic suite: 311 tests, green on 3.11 and 3.12. Remaining P0: per-map
-story bank decode, integer map zoom with schematic minimap, Windows/CI.
+Synthetic suite: 311 tests, green on 3.11 and 3.12.
 
 P0 batch 2 (2026-12-08): FFOracle 0.43.2 and 0.43.3 applied the approved
 upstream findings U1, U2, U4, U5 and U6 (see `docs/upstream-findings.md`); CI

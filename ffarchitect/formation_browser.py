@@ -175,6 +175,7 @@ class FormationBrowser(tk.Toplevel):
             self.references.bind("<Double-Button-1>", lambda _event: self.open_reference())
         self.reference_rows = []
         self.reference_index = None
+        self.bank_constraints = {}
 
     def scan_references(self):
         from .encounter_references import scan_formation_references
@@ -197,6 +198,13 @@ class FormationBrowser(tk.Toplevel):
                   f"{len(index.indirect())} indirect operands unresolved")
         if missing:
             status += f"; {missing} name an absent candidate formation"
+        catalogue = {}
+        for group, ident, _ in self.catalogue.values():
+            catalogue.setdefault(group, set()).add(ident)
+        self.bank_constraints = index.bank_constraints(catalogue)
+        misfit = sum(not c.fits_pack_bank for c in self.bank_constraints.values())
+        if misfit:
+            status += f"; {misfit} map(s) fit another story bank better than their pack group"
         if index.failures:
             status += f"; {len(index.failures)} map(s) could not be read"
         self.reference_status.set(status + ".")
@@ -221,7 +229,15 @@ class FormationBrowser(tk.Toplevel):
             self.references.insert("", "end", iid=str(i), values=(ref.kind, name, ref.location))
         self.reference_rows = list(rows)
         indirect = len(self.reference_index.indirect(group))
-        note = f"{len(rows)} direct reference(s); bank = map pack group (candidate)."
+        note = (f"{len(rows)} direct reference(s). Bank = map pack group (candidate); the engine "
+                f"uses the active story, variable 5:0.")
+        constraints = getattr(self, "bank_constraints", {}) or {}
+        misfits = sorted({ref.map_key for ref in rows
+                          if ref.map_key in constraints and not constraints[ref.map_key].fits_pack_bank})
+        if misfits:
+            c = constraints[misfits[0]]
+            note += (f" {len(misfits)} of these maps name formations outside their pack bank "
+                     f"(e.g. {misfits[0]}: {c.status}; best banks {', '.join(map(str, c.best))}).")
         if indirect:
             note += f" {indirect} indirect Start battle operand(s) in bank {group} may also select it."
         if not rows:

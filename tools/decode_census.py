@@ -44,7 +44,7 @@ def event_ops(project):
     from ffarchitect import ffseraph_support
     from ffd.events.opcodes import EVENT_SCRIPT_OPCODES
     seraph = ffseraph_support.cached_scan()
-    variants = defaultdict(lambda: {"count": 0, "editable": 0, "described": 0})
+    variants = defaultdict(lambda: {"count": 0, "editable": 0, "described": 0, "covered": 0})
     data_of = {}
     for key in sorted(project.maps):
         m = project.map(key)
@@ -56,15 +56,17 @@ def event_ops(project):
                 entry = variants[(data[0], len(data))]
                 data_of.setdefault((data[0], len(data)), data)
                 entry["count"] += 1
-                if ec.command_fields(data):
-                    entry["editable"] += 1
+                editable = bool(ec.command_fields(data))
+                entry["editable"] += editable
                 if ec.operand_layout(data) is not None:
                     entry["described"] += 1
+                entry["covered"] += editable or ec.has_no_operands(data)
     rows = []
     for (op, length), entry in sorted(variants.items()):
         rows.append({"opcode": f"0x{op:02x}", "length": length, "count": entry["count"],
                      "editable_packets": entry["editable"],
                      "described_packets": entry["described"],
+                     "covered_packets": entry["covered"],
                      "ffseraph": seraph.status(op) if seraph else None,
                      "ffarchitect_label": ec.LABELS.get(op),
                      "fforacle_name": EVENT_SCRIPT_OPCODES.get(op, {}).get("name"),
@@ -79,8 +81,7 @@ def event_ops(project):
     described = sum(r["described_packets"] for r in rows)
     stops = sorted({r["opcode"] for r in rows if r["ffseraph"] == "stops"})
     return {"packets": total, "editable_packets": editable, "described_packets": described,
-            "covered_packets": sum(r["count"] for r in rows
-                                   if r["status"] in ("schema", "described, no operands")),
+            "covered_packets": sum(r["covered_packets"] for r in rows),
             "ffseraph_version": seraph.version if seraph else None,
             "ffseraph_stop_opcodes": stops,
             "ffseraph_stop_packets": sum(r["count"] for r in rows if r["ffseraph"] == "stops"),

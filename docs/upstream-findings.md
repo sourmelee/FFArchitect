@@ -96,6 +96,13 @@ Owner decision 2026-12-08: FFOracle hosts the byte-exact operand layouts
 ten operand-less commands. Found on the way: 0x69 WaitEntityAction has no
 operand (advisory fmt said `B`; all 6,366 retail packets are 1 byte).
 
+## U9 Tier B layouts and two decompile observations (FFOracle) — applied (0.43.5, `1273261`)
+
+Layouts for 0x04, 0x07, 0x08, 0x35, 0x36, 0x75, 0x66 and 0x68 (repeated
+command bytes) with indirect forms. MEDIUM until an ARM mutation check:
+0x66 byte 1 is never read although retail sets it to 0 or 1; 0x68 copies
+its commands into the 32-entry actor buffer without a bound.
+
 ## U8 FFSeraph capability manifest (FFSeraph) — approved, not yet implemented
 
 FFSeraph should emit a machine-readable list of the event opcodes (and

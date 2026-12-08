@@ -740,7 +740,21 @@ class ProjectTests(unittest.TestCase):
             packet = bytes.fromhex(raw)
             changed_packet = update_fields(packet, {field: value})
             validate_change(packet, changed_packet)
-        self.assertFalse(command_fields(bytes.fromhex("35 01 00 01")))
+        # Indirect forms (any non-zero byte 1) name a bank-2 work variable (FFOracle layouts, ARM flow).
+        self.assertEqual([f.name for f in command_fields(bytes.fromhex("35 01 00 01"))], ["Audio ID variable"])
+        self.assertEqual(update_fields(bytes.fromhex("36 01 00 05"), {"Audio ID variable": 31}),
+                         bytes.fromhex("36 01 00 1f"))
+        with self.assertRaises(ValueError):
+            update_fields(bytes.fromhex("75 01 00 05"), {"Audio ID variable": 32})
+        indirect_switch = bytes.fromhex("04 06 00 00 00 06 00 03")
+        self.assertEqual([f.name for f in command_fields(indirect_switch)],
+                         ["Switch number variable", "Switch action variable"])
+        self.assertEqual([f.name for f in command_fields(bytes.fromhex("04 02 00 03 00 0c 00 01"))],
+                         ["Switch number variable", "Switch action"])
+        self.assertFalse(command_fields(bytes.fromhex("04 01 00 03 00 0c 00 01")))   # bank variable
+        self.assertEqual([f.name for f in command_fields(bytes.fromhex("68 06 04 00 00"))], ["Actor event ID"])
+        self.assertEqual([f.name for f in command_fields(bytes.fromhex("68 0c 04 04 01 86"))],
+                         ["Actor event ID variable"])
         with self.assertRaises(ValueError):
             update_fields(bytes.fromhex("35 00 00 01"), {"Audio ID": 100})
         for switch in ("04 00 00 06 00 00 00 01", "04 00 00 03 ff ff 00 01",
@@ -1246,8 +1260,11 @@ class ProjectTests(unittest.TestCase):
         self.assertIn(("GameClass::AddItem", 5, -3), hooks)
         validate_change(packet, changed)
         self.assertEqual([f.name for f in command_fields(bytes.fromhex("08 01 00 01 00 02"))],
-                         ["Quantity change"])
-        self.assertFalse(command_fields(bytes.fromhex("08 03 00 01 00 02")))
+                         ["Item ID variable", "Quantity change"])
+        self.assertEqual([f.name for f in command_fields(bytes.fromhex("08 03 00 01 00 02"))],
+                         ["Item ID variable", "Quantity change variable"])
+        self.assertEqual([f.name for f in command_fields(bytes.fromhex("07 01 00 00 00 01"))],
+                         ["Money change variable"])
         for raw, excluded in (
             ("07 01 00 00 00 01", "Money change"),
             ("10 04 01 00 02", "Character ID"),
@@ -1518,7 +1535,8 @@ class ProjectTests(unittest.TestCase):
         flow_ops.run_flow_op(memory, edited, frame, hooks, event_index=lambda event: event + 1)
         self.assertEqual(frame[7:11], [1, 258, 11, 0])
         self.assertEqual(edited[1:3], call[1:3])
-        self.assertEqual({f.name for f in command_fields(bytes.fromhex("66 9a 03 00 01 00 00"))}, set())
+        self.assertEqual({f.name for f in command_fields(bytes.fromhex("66 9a 03 00 01 00 00"))},
+                         {"Called event ID variable", "Starting block variable"})
 
         gc = bytearray(party_data_ops.MEMORY + 20)
         command = bytes.fromhex("7b 80 00 00 0a")

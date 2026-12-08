@@ -6,6 +6,7 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- Event coverage, step B: indirect forms are editable. Operands that a command reads from a work variable (bank 2) appear as "… variable" fields (0–31) for Set switch (0x04, switch number and action), Change money (0x07), Change items (0x08), Play BGM/SE/jingle (0x35/0x36/0x75), Call event (0x66) and Start actor action (0x68 actor); 0x68 with no commands is editable too. Details name the operands read from variables, and the FFOracle layout summary shows bit masks and repeated items. The retail suite now requires every packet of an opcode with a schema to be editable (no partial schemas).
 - Event coverage, step A: commands FFOracle's operand layouts (`ffd.events.layouts`, FFOracle 0.43.4+) describe as operand-less are listed as "no operands" instead of read-only, and command details name the FFOracle layout and its evidence. A retail test requires every packet of a described opcode to match a layout.
 - FFSeraph stop markers (`ffarchitect/ffseraph_support.py`): a static scan of a local FFSeraph checkout (`FFSERAPH_DIR` or the sibling `FFSeraph` folder) classifies each opcode as handled, guarded or without a handler; the event list marks "stops FFSeraph" and details name the scanned version.
 - Decode census (schema `decode-census/2`): per-variant FFOracle-described packets, covered total and an FFSeraph column with the stop opcodes and packet count.

@@ -84,6 +84,7 @@ class _RetailRelease:
     def test_every_event_section_and_editable_packet_round_trips(self):
         events = packets = editable = 0
         opcodes = Counter()
+        editable_by_op = Counter()
         for map_key, (m, event_map) in self.event_maps().items():
             with self.subTest(map=map_key):
                 event_map.encode_unchanged()
@@ -96,6 +97,7 @@ class _RetailRelease:
                     fields = command_fields(data)
                     if fields:
                         editable += 1
+                        editable_by_op[data[0]] += 1
                         same = {field.name: field.read(data) for field in fields}
                         self.assertEqual(update_fields(data, same), data, (map_key, data.hex()))
                         validate_change(data, data)
@@ -105,6 +107,10 @@ class _RetailRelease:
         self.assertEqual(unnamed, [], "every retail opcode needs a name")
         self.assertEqual(opcodes[0x50], SNAPSHOT["start_battle_packets"])
         self.assertGreater(editable / packets, 0.73)
+        # Event coverage step B: an opcode with a schema accepts every retail packet of it.
+        partial = sorted(f"0x{op:02x}: {editable_by_op[op]}/{opcodes[op]}" for op in editable_by_op
+                         if editable_by_op[op] != opcodes[op])
+        self.assertEqual(partial, [], "retail packets refused by an opcode's schema")
 
     def test_every_packet_of_a_described_opcode_matches_its_layout(self):
         """FFOracle's byte-exact layouts must cover every retail packet of their opcodes."""

@@ -99,6 +99,11 @@ CATEGORIES = {
 }
 
 
+def work_variable(label: str, offset: int, size: int = 2) -> Field:
+    """An indirect operand: the index of a bank-2 work variable read instead of a constant."""
+    return Field(f"{label} variable", offset, size, 0, VARIABLE_COUNTS[2] - 1, signed=True)
+
+
 def command_fields(packet: bytes) -> tuple[Field, ...]:
     """Fields whose layout and safe edit boundary are known; never infer lengths from fmt."""
     if not packet:
@@ -139,17 +144,19 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
     if op == 0x34 and len(packet) == 5:
         return (Field("Wait for music fade", 2, 1, 0, 1, ((0, "Continue"), (1, "Wait"))),
                 Field("Music fade duration (frames)", 3, 2, 0, 32767, signed=True))
-    if op in (0x35, 0x36, 0x75) and len(packet) == 4 and packet[1] == 0:
+    if op in (0x35, 0x36, 0x75) and len(packet) == 4:
+        if packet[1]:                                    # any non-zero byte reads bank 2
+            return (work_variable("Audio ID", 2),)
         return (Field("Audio ID", 2, 2, 0, 99 if op == 0x35 else 32767, signed=True),)
-    if op == 0x07 and len(packet) == 6 and packet[1] == 0:
+    if op == 0x07 and len(packet) == 6:
+        if packet[1]:
+            return (work_variable("Money change", 2, 4),)
         return (Field("Money change", 2, 4, -2147483648, 2147483647, signed=True),)
     if op == 0x08 and len(packet) == 6:
-        fields = []
-        if not packet[1] & 1:
-            fields.append(Field("Item ID", 2, 2, 0, 639, signed=True, reference="items"))
-        if not packet[1] & 2:
-            fields.append(Field("Quantity change", 4, 2, -32768, 32767, signed=True))
-        return tuple(fields)
+        return (work_variable("Item ID", 2) if packet[1] & 1 else
+                Field("Item ID", 2, 2, 0, 639, signed=True, reference="items"),
+                work_variable("Quantity change", 4) if packet[1] & 2 else
+                Field("Quantity change", 4, 2, -32768, 32767, signed=True))
     if op == 0x09 and len(packet) == 8:
         fields = [Field("Force if normal equip fails", 1, 1, 0, 1,
                         ((0, "No"), (1, "Yes"))),
@@ -242,12 +249,10 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
     if op == 0x30 and len(packet) == 2:
         return (Field("Message skipping", 1, 1, 0, 1, ((0, "Off"), (1, "On"))),)
     if op == 0x66 and len(packet) == 7:
-        fields = []
-        if not packet[2] & 1:
-            fields.append(Field("Called event ID", 3, 2, 0, 32767, signed=True, reference="call_events"))
-        if not packet[2] & 2:
-            fields.append(Field("Starting block", 5, 2, 0, 32767, signed=True))
-        return tuple(fields)
+        return (work_variable("Called event ID", 3) if packet[2] & 1 else
+                Field("Called event ID", 3, 2, 0, 32767, signed=True, reference="call_events"),
+                work_variable("Starting block", 5) if packet[2] & 2 else
+                Field("Starting block", 5, 2, 0, 32767, signed=True))
     if op == 0x3c and len(packet) >= 3 and len(packet) == 3 + packet[2] * 4:
         return tuple(Field(f"Choice {i + 1} value", 3 + 4 * i, 2, -32768, 32767, signed=True)
                      for i in range(packet[2]))
@@ -319,16 +324,19 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
     if op in (0x22, 0x23) and len(packet) == 4:
         return (Field("Actor event ID", 1, 1, 0, 255, reference="events"),
                 Field("Pixel offset", 2, 2, -32768, 32767, signed=True))
-    if (op == 0x04 and len(packet) == 8 and packet[1] & 7 == 0
+    if (op == 0x04 and len(packet) == 8 and not packet[1] & 1      # bank is a constant
             and 0 <= int.from_bytes(packet[2:4], "big", signed=True) <= 5
-            and int.from_bytes(packet[4:6], "big", signed=True) >= 0
-            and int.from_bytes(packet[6:8], "big", signed=True) in (0, 1, 2)):
+            and (packet[1] & 2 or int.from_bytes(packet[4:6], "big", signed=True) >= 0)
+            and (packet[1] & 4 or int.from_bytes(packet[6:8], "big", signed=True) in (0, 1, 2))):
         bank = int.from_bytes(packet[2:4], "big", signed=True)
-        return (Field("Switch number", 4, 2, 0, FLAG_COUNTS[bank] - 1, signed=True),
+        return (work_variable("Switch number", 4) if packet[1] & 2 else
+                Field("Switch number", 4, 2, 0, FLAG_COUNTS[bank] - 1, signed=True),
+                work_variable("Switch action", 6) if packet[1] & 4 else
                 Field("Switch action", 6, 2, 0, 2, SWITCH, True))
-    if op == 0x68 and len(packet) >= 5 and 0 < packet[4] <= 32 and len(packet) == 5 + packet[4]:
+    if op == 0x68 and len(packet) >= 5 and packet[4] <= 32 and len(packet) == 5 + packet[4]:
         supported = {value for value, _ in WALK}
-        fields = [] if packet[3] & 4 else [Field("Actor event ID", 1, 1, 0, 255, reference="events")]
+        fields = [work_variable("Actor event ID", 1, 1) if packet[3] & 4 else
+                  Field("Actor event ID", 1, 1, 0, 255, reference="events")]
         fields.extend(Field(f"Movement step {i + 1}", 5 + i, 1, 0, 0x90, WALK)
                       for i in range(packet[4]) if packet[5 + i] in supported)
         return tuple(fields)
@@ -342,6 +350,15 @@ def category(packet: bytes) -> str:
 
 
 def description(packet: bytes) -> str:
+    detail = _description(packet)
+    indirect = indirect_operands(packet)
+    if indirect:
+        detail += ("\nRead from work variables (bank 2) at runtime: " + ", ".join(indirect) +
+                   ". Their fields hold the variable number, not the value.")
+    return detail
+
+
+def _description(packet: bytes) -> str:
     if not packet:
         return "Empty block. Read-only."
     info = EVENT_SCRIPT_OPCODES.get(packet[0])
@@ -404,9 +421,27 @@ def layout_summary(packet: bytes) -> str:
     evidence = ", ".join(variant.evidence)
     if not variant.fields:
         return f"No operands (FFOracle layout; evidence: {evidence})."
-    parts = [f"{f.name} @{f.offset}" + (f"/{f.size}" if f.size != 1 else "") +
-             (f" ({f.role})" if f.role != "value" else "") for f in variant.fields]
+
+    def part(f, offset):
+        where = f"@{offset}" + (f"/{f.size}" if f.size != 1 else "") + \
+                (f" bits 0x{f.bit_mask:02X}" if f.bit_mask else "")
+        return f"{f.name} {where}" + (f" ({f.role})" if f.role != "value" else "")
+    parts = [part(f, f.offset) for f in variant.fields]
+    repeat = getattr(variant, "repeat", None)
+    if repeat is not None:
+        count = packet[repeat.count_offset]
+        items = ", ".join(part(f, f.offset).replace(f"@{f.offset}", f"+{f.offset}", 1)
+                          for f in repeat.fields)
+        parts.append(f"{count} × [{items}] of {repeat.size} byte(s) from @{variant.length}")
     return f"Operand layout (FFOracle; evidence: {evidence}): " + "; ".join(parts) + "."
+
+
+def indirect_operands(packet: bytes) -> tuple[str, ...]:
+    """Names of operands this packet reads from bank-2 work variables (FFOracle layout)."""
+    variant = operand_layout(packet)
+    if variant is None:
+        return ()
+    return tuple(f.controls for f in variant.fields if f.role == "indirect" and f.read(packet))
 
 
 def name(packet: bytes) -> str:

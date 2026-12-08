@@ -114,8 +114,12 @@ def own_character_choices(rows, record_id):
 
 
 def viewport_image(image,origin,scale,width=320,height=220):
-    """Fixed origin and scale across keys, clipping without recentering."""
-    if scale not in (0.25,0.5,1,2,3,4):
+    """Fixed origin and integer scale across keys, clipping without recentering.
+
+    Only whole-number nearest-neighbour zoom is offered; fractional zoom-out
+    would drop or duplicate source pixels.
+    """
+    if scale not in (1,2,3,4):
         raise ValueError("Invalid preview scale")
     if not 1<=width<=1024 or not 1<=height<=1024:
         raise ValueError("Invalid preview dimensions")
@@ -281,7 +285,7 @@ class BattleAnimationBrowser(tk.Toplevel):
         self.character_box.pack(side="left",fill="x",expand=True,padx=4)
         self.character_box.bind("<<ComboboxSelected>>",self.bind_character)
         ttk.Label(choices,text="Zoom").pack(side="left")
-        zoom=ttk.Combobox(choices,textvariable=self.preview_scale,values=("0.25","0.5","1","2","3","4"),state="readonly",width=4)
+        zoom=ttk.Combobox(choices,textvariable=self.preview_scale,values=("1","2","3","4"),state="readonly",width=4)
         zoom.pack(side="left")
         zoom.bind("<<ComboboxSelected>>",lambda _:self.show_key())
         self.preview=tk.Canvas(right,width=320,height=220,background="#252a32",highlightthickness=0)
@@ -542,7 +546,7 @@ class BattleAnimationBrowser(tk.Toplevel):
                 sheets={slot:self.app.graphics.image(self.manual_bindings[slot])
                         for slot in used if slot in self.manual_bindings}
                 image,origin=render_key(self.app.graphics,self.record,index,sheets)
-                rendered,clipped=viewport_image(image,origin,float(self.preview_scale.get()))
+                rendered,clipped=viewport_image(image,origin,int(self.preview_scale.get()))
                 photo=ImageTk.PhotoImage(rendered,master=self)
                 self.preview.create_image(0,0,image=photo,anchor="nw")
                 self.preview.image=photo

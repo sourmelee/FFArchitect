@@ -3846,37 +3846,88 @@ class App(tk.Tk):
                 raise ValueError("The project changed since this report was generated. Run the check again.")
             if finding not in map_findings(self.project, finding["map"]):
                 raise ValueError("This finding is no longer current. Run the check again.")
-            key, event_index, block = finding["map"], finding["event_index"], finding["block_index"]
-            draft = self.rectangle_start is not None or self.event_form_draft()
-            if draft and not messagebox.askyesno(
-                    "Unapplied map or event changes",
-                    "Discard unapplied event properties or the in-progress rectangle and navigate?", parent=self):
-                return
-            if key not in self.map_keys:
-                self.filter.set("")
-            row = self.map_keys.index(key)
-            self.maps.selection_clear(0, "end")
-            self.maps.selection_set(row)
-            self.maps.see(row)
-            self.select_map(discard_confirmed=True)
-            if not self.current or self.current.ref.key != key:
-                return
-            if not 0 <= event_index < len(self.events):
-                raise ValueError("The event is no longer available. Run the check again.")
-            self.tabs.select(self.event_tab)
-            self.event_list.selection_clear(0, "end")
-            self.event_list.selection_set(event_index)
-            self.event_list.see(event_index)
-            self.show_event()
-            if block is not None:
-                if not 0 <= block < len(self.events[event_index]["scripts"]):
-                    raise ValueError("The command is no longer available. Run the check again.")
-                dialog = CommandDialog(self, event_index)
-                dialog.blocks.selection_set(block)
-                dialog.blocks.see(block)
-                dialog.show_block()
+            self.open_map_location(finding["map"], finding["event_index"], finding["block_index"],
+                                   stale="Run the check again.")
         except (OSError, ValueError, KeyError, IndexError) as exc:
             self.error(exc)
+
+    def open_map_location(self, key, event_index=None, block=None, cells=None, stale="Refresh and try again."):
+        """Open a map, then an event/command block or a highlighted cell rectangle.
+
+        Returns False if the user keeps an unapplied draft. Raises ValueError if
+        the target no longer exists.
+        """
+        draft = self.rectangle_start is not None or self.event_form_draft()
+        if draft and not messagebox.askyesno(
+                "Unapplied map or event changes",
+                "Discard unapplied event properties or the in-progress rectangle and navigate?", parent=self):
+            return False
+        if key not in self.map_keys:
+            self.filter.set("")
+            self.favorites_only.set(False)
+            self.fill_maps()
+        if key not in self.map_keys:
+            raise ValueError(f"Map {key} is not available. {stale}")
+        row = self.map_keys.index(key)
+        self.maps.selection_clear(0, "end")
+        self.maps.selection_set(row)
+        self.maps.see(row)
+        self.select_map(discard_confirmed=True)
+        if not self.current or self.current.ref.key != key:
+            return False
+        if cells is not None:
+            self.highlight_cells(*cells)
+        if event_index is None:
+            return True
+        if not 0 <= event_index < len(self.events):
+            raise ValueError(f"The event is no longer available. {stale}")
+        self.tabs.select(self.event_tab)
+        self.event_list.selection_clear(0, "end")
+        self.event_list.selection_set(event_index)
+        self.event_list.see(event_index)
+        self.show_event()
+        if block is not None:
+            if not 0 <= block < len(self.events[event_index]["scripts"]):
+                raise ValueError(f"The command is no longer available. {stale}")
+            dialog = CommandDialog(self, event_index)
+            dialog.blocks.selection_set(block)
+            dialog.blocks.see(block)
+            dialog.show_block()
+        return True
+
+    def highlight_cells(self, x, y, w, h):
+        """Outline and centre a map cell rectangle (cleared by the next render)."""
+        if not self.current:
+            return
+        px = self.tile_px
+        w, h = max(1, w), max(1, h)
+        self.canvas.delete("location-highlight")
+        self.canvas.create_rectangle(x * px, y * px, (x + w) * px, (y + h) * px, outline="#ffdb80",
+                                     width=3, dash=(6, 3), tags="location-highlight")
+        width, height = self.current.info["w"] * px, self.current.info["h"] * px
+        self.canvas.xview_moveto(max(0, ((x + w / 2) * px - self.canvas.winfo_width() / 2) / width))
+        self.canvas.yview_moveto(max(0, ((y + h / 2) * px - self.canvas.winfo_height() / 2) / height))
+
+    def open_formation_reference(self, report_project, ref):
+        """Navigate to a scanned formation reference after re-checking it."""
+        from .encounter_references import AREA, area_references, command_references
+        from .event_ir import decode_event_map
+        if self.project is not report_project:
+            raise ValueError("The project changed since the scan. Scan maps again.")
+        m = self.project.map(ref.map_key)
+        if ref.kind == AREA:
+            current = area_references(ref.map_key, m.ref.group, m.info)
+        else:
+            current = command_references(ref.map_key, m.ref.group,
+                                         decode_event_map(self.project.effective_events(m)))
+        if ref not in current:
+            raise ValueError("This reference is no longer current. Scan maps again.")
+        if ref.kind == AREA:
+            opened = self.open_map_location(ref.map_key, cells=ref.rect, stale="Scan maps again.")
+        else:
+            opened = self.open_map_location(ref.map_key, ref.event, ref.block, stale="Scan maps again.")
+        if opened:
+            self.lift()
 
     def build(self):
         if not self.project:

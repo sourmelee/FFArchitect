@@ -51,7 +51,7 @@ in memory, requires a complete exclusive record within its native bank,
 rejects shared offsets, and checks that FFOracle reparses the entire catalogue
 with only the intended member changes. It reports changed bytes and record
 boundaries. It never writes a file. No project edits, native writes or
-build changes are made. Choose **Background...** to select a source `btlbg<ID>_<variant>` image as a visual reference beneath the formation; Clear removes it. This is a session-only illustrative background, not the native camera or an inferred encounter association. Party previews and persistent authoring remain future milestones. Formation operand selection remains read-only.
+build changes are made. The **References** tab lists where the selected formation is named in map data. Choose **Scan maps** to read every indexed map's random-encounter areas (rate and cell rectangle) and the effective Start battle (0x50) commands, including staged project edits. The bank is the map's pack group, shown as a candidate association. Indirect Start battle operands are counted but not resolved, and references to formations absent from the catalogue or maps that cannot be read are reported. No reference does not mean the formation is unused, and the step-based area roll (common event 262) is not simulated. Double-click a row or choose **Open in map editor** to recheck it and open the event's command block or outline the area. Choose **Background...** to select a source `btlbg<ID>_<variant>` image as a visual reference beneath the formation; Clear removes it. This is a session-only illustrative background, not the native camera or an inferred encounter association. Party previews and persistent authoring remain future milestones. Formation operand selection remains read-only.
 
 ## Battle animations
 
@@ -64,7 +64,7 @@ Multiple slots can be assigned independently. **Browse...** opens the shared sea
 records, select a character to bind its native model/palette sheet to slot 0;
 this does not simulate job/status-dependent runtime model selection. Other
 bindings remain manual. The preview uses a fixed native origin, adjustable
-0.25×–4× zoom and explicit viewport clipping; it no longer fits each key
+whole-number 1×–4× zoom and explicit viewport clipping; it no longer fits each key
 independently. Stored ABGR color is multiplied per channel. Unsupported
 orientation/rotation and missing texture slots are reported explicitly. Use Play, Pause, Reset, step buttons or the timeline slider to sample the
 native key and loop model from FFOracle. The selectable preview tick rate

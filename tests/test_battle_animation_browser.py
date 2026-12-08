@@ -81,6 +81,9 @@ class BattleAnimationBrowserTests(unittest.TestCase):
         d,clipped=viewport_image(red,(-1,-1),2,width=20,height=20)
         self.assertFalse(clipped)
         self.assertEqual(d.getbbox(),(8,8,12,12))
+        for fractional in (0.25,0.5,1.5):
+            with self.assertRaises(ValueError):
+                viewport_image(red,(-1,-1),fractional,width=20,height=20)
 
     def test_character_binding_choices_match_own_record_only(self):
         rows=[{"id":1,"name":"Sol","f186":13,"f187":0,"f189":0},

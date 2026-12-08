@@ -19,7 +19,6 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, os.environ.get("FFORACLE_DIR", str(ROOT.parent / "Python")))
 
 from ffd.events.android import parse_android_event_pack
-from ffd.android_export.ffsmith_bake import _read_msg_bank
 from ffd.effects.archive import AnmRecord
 from ffd.field import dialog_ops, flow_ops, handover, party_data_ops, party_ops, progression_ops, scheduler, scheduler_ops, vm_ops, vm_vars
 from ffd.services.assets import AssetSource
@@ -40,8 +39,32 @@ from ffarchitect.event_references import event_call, incoming_local_branches, lo
 from ffarchitect.map_pack_ir import decode_map_pack
 
 
+def _read_msg_bank(files, bank, slot=2):
+    """Independent test reader for story ``msg{bank}.msd`` records.
+
+    Deliberately separate from ``ffarchitect.messages`` and from legacy
+    FFSmith-named FFOracle helpers. Layout: big-endian u16 record count, then
+    per record 12 slots (6 languages x text/speaker), each a big-endian u16
+    byte length, UTF-8 payload and NUL terminator. Trailing bytes are ignored.
+    Returns {record id: non-empty string in ``slot``}.
+    """
+    blob = files[f"msg{bank}.msd"]
+    count = int.from_bytes(blob[:2], "big")
+    pos, out = 2, {}
+    for ident in range(count):
+        for index in range(12):
+            length = int.from_bytes(blob[pos:pos + 2], "big")
+            end = pos + 2 + length
+            if pos + 2 > len(blob) or end >= len(blob) or blob[end] != 0:
+                raise ValueError(f"truncated or unterminated slot {ident}:{index}")
+            if index == slot and length:
+                out[ident] = blob[pos + 2:end].decode("utf-8")
+            pos = end + 1
+    return out
+
+
 def fixture(root: Path, width=2, height=2, tile_words=(1, 2, 3, 4), second_slot=False,
-            packets=None, extra_layers=()):
+            packets=None, extra_layers=(), areas=()):
     root.mkdir()
     header = bytearray(22)
     header[4:6] = width.to_bytes(2, "big")
@@ -51,7 +74,10 @@ def fixture(root: Path, width=2, height=2, tile_words=(1, 2, 3, 4), second_slot=
     cells = b"".join(tile.to_bytes(2, "little") for plane in (tile_words, *extra_layers) for tile in plane)
     spawn = bytes(6)
     slots = bytes([1, 0, 2 if second_slot else 255, 0])
-    tail = bytes(15)
+    # far/BG params, overhead threshold and three bools, then encounter areas:
+    # u8 count + (u16BE set ID, rate, x, y, w, h) each.
+    tail = bytes(14) + bytes([len(areas)]) + b"".join(
+        set_id.to_bytes(2, "big") + bytes([rate, x, y, w, h]) for set_id, rate, x, y, w, h in areas)
     event_header = bytearray(63)
     event_header[1] = 9
     event_header[4:6] = b"\x01\x01"
@@ -3073,7 +3099,17 @@ class EditorTests(unittest.TestCase):
              patch.object(app.context, "rows", side_effect=lambda key: {"jobs": [job], "commands": [command]}[key]):
             app.open_database()
             browser = app.database_window
-            self.assertEqual(len(browser.notebook.tabs()), 7)
+            groups = [browser.notebook.tab(tab, "text") for tab in browser.notebook.tabs()]
+            self.assertEqual(groups, ["Characters", "Equipment", "Skills", "Battles"])
+            sections = {group: [tabs.tab(tab, "text") for tab in tabs.tabs()]
+                        for group, (_container, tabs) in browser.groups.items()}
+            self.assertEqual(sections["Characters"], ["Characters", "Jobs"])
+            self.assertEqual(sections["Equipment"], ["Items and equipment"])
+            self.assertEqual(sections["Skills"], ["Magic", "Abilities", "Commands"])
+            self.assertEqual(sections["Battles"], ["Monsters", "Formations", "Animations",
+                                                   "Effects", "Backgrounds", "Textures"])
+            self.assertEqual(set(browser.views), {"characters", "jobs", "items", "magic",
+                                                  "abilities", "commands", "monsters"})
             chars = browser.views["characters"]
             self.assertEqual(chars["rows"].get(0), "0: Hero")
             chars["search"].set("friend")

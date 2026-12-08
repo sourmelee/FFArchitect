@@ -6,6 +6,9 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- Read-only formation References tab: explicit map scan of random-encounter areas and effective Start battle (0x50) operands, candidate-bank labelling, unresolved indirect operand counts, absent-target and per-map failure reporting, and stale-checked navigation to the event block or highlighted area.
+- Shared map location navigation for diagnostics findings and formation references.
+- Integer pixel-scaling regression tests and synthetic encounter-area map fixtures.
 - Shared-axis multi-channel effect timeline, bounded scrollable overview and cross-track key selection.
 - Targeted noninteractive test discovery/execution and Codex continuation instructions with explicit verification and authority boundaries.
 - Searchable source image catalogue, paged thumbnail selection, illustrative formation background previews and animation texture browsing; dedicated Database/Battles Backgrounds and Textures entries.
@@ -36,11 +39,16 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Changed
 
+- Pixel-art previews (database, gallery, formation sheets and backgrounds) use whole-number nearest-neighbour scaling only; oversized images are shown at 1× and clipped instead of shrunk.
+- Battle animation preview zoom is limited to 1–4×.
+- Formation browser members and references share a tabbed panel; preview and draft controls are reserved at the bottom; default window height 740.
 - Restructured the README into a concise feature and documentation hub.
 - Centralized Tk root teardown and canceled pending tile animation and terrain overlay callbacks; added a teardown regression.
 
 ### Fixed
 
+- Database grouping test asserted the pre-grouping flat tab count; it now checks the group and section structure.
+- Tests no longer import the legacy FFSmith-named FFOracle message helper; an independent story-message reader is used.
 - Serialized brush library writes using a cross-platform OS-locked sidecar, preventing lost updates between cooperating writers.
 - Bound saved brush fingerprints to used native slot mappings, including word zero, and validated freshly read atlas graphics at placement.
 

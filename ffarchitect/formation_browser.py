@@ -51,7 +51,7 @@ class FormationBrowser(tk.Toplevel):
         self.background_photo = None
         self.title("Battle formation browser")
         self.transient(parent)
-        self.geometry("1000x680")
+        self.geometry("1000x740")
         self.minsize(650, 420)
         self.rows = {}
         try:
@@ -110,23 +110,32 @@ class FormationBrowser(tk.Toplevel):
         self.layout_members = []
         self.thumbnail_cache = {}
         self.sheet_cache = {}
-        self.members = ttk.Treeview(right, columns=("enemy", "xy", "flags"), show="headings", height=7)
+        self.detail_tabs = ttk.Notebook(right)
+        self.detail_tabs.pack(fill="both", expand=True)
+        members_tab = ttk.Frame(self.detail_tabs)
+        self.detail_tabs.add(members_tab, text="Members")
+        self.members = ttk.Treeview(members_tab, columns=("enemy", "xy", "flags"), show="headings", height=5)
         for k, title, size in (("enemy", "Enemy [ID]", 210), ("xy", "Native X,Y", 100), ("flags", "Flags", 65)):
             self.members.heading(k, text=title)
             self.members.column(k, width=size)
         self.members.pack(fill="both", expand=True)
-        self.sheet = ttk.Label(right, compound="left", wraplength=400)
+        self.build_references_tab()
+        # Reserve the footer before the expanding notebook so short windows
+        # clip the tables, not the member preview or draft controls.
+        footer = ttk.Frame(right)
+        footer.pack(side="bottom", fill="x", before=self.detail_tabs)
+        self.sheet = ttk.Label(footer, compound="left", wraplength=400)
         self.sheet.pack(fill="x", pady=4)
         self.members.bind("<<TreeviewSelect>>", self.member_preview)
         if not select:
-            draft_controls = ttk.Frame(right)
+            draft_controls = ttk.Frame(footer)
             draft_controls.pack(fill="x",pady=4)
             for title, action in (("Start draft",self.start_draft),("Edit member...",self.edit_member),
                                   ("Undo",self.undo_draft),("Redo",self.redo_draft),
                                   ("Validate",self.validate_draft_preview),("Discard",self.discard_draft)):
                 ttk.Button(draft_controls,text=title,command=action).pack(side="left",padx=2)
             self.draft_note = tk.StringVar(value="Inspection only. Start a temporary draft to edit members.")
-            ttk.Label(right,textvariable=self.draft_note,wraplength=480).pack(anchor="w")
+            ttk.Label(footer,textvariable=self.draft_note,wraplength=480).pack(anchor="w")
         buttons = ttk.Frame(outer)
         buttons.pack(fill="x")
         ttk.Button(buttons, text="Close" if not select else "Cancel", command=self.close).pack(side="right")
@@ -142,6 +151,96 @@ class FormationBrowser(tk.Toplevel):
         self.bind("<Escape>", lambda _: self.close())
         self.refresh(current)
         search.focus_set()
+
+    def build_references_tab(self):
+        """Encoded map references; scanning is explicit because it reads every map."""
+        tab = ttk.Frame(self.detail_tabs, padding=4)
+        self.detail_tabs.add(tab, text="References")
+        bar = ttk.Frame(tab)
+        bar.pack(fill="x")
+        ttk.Button(bar, text="Scan maps", command=self.scan_references).pack(side="left")
+        if not self.select_mode:
+            ttk.Button(bar, text="Open in map editor", command=self.open_reference).pack(side="left", padx=4)
+        self.reference_status = tk.StringVar(
+            value="Not scanned. Reads every indexed map's header and effective events.")
+        ttk.Label(bar, textvariable=self.reference_status, wraplength=380).pack(side="left", padx=6)
+        self.reference_note = tk.StringVar(value="")
+        ttk.Label(tab, textvariable=self.reference_note, wraplength=560).pack(anchor="w")
+        self.references = ttk.Treeview(tab, columns=("kind", "map", "where"), show="headings", height=4)
+        for k, title, size in (("kind", "Source", 105), ("map", "Map", 170), ("where", "Location", 260)):
+            self.references.heading(k, text=title)
+            self.references.column(k, width=size)
+        self.references.pack(fill="both", expand=True, pady=4)
+        if not self.select_mode:
+            self.references.bind("<Double-Button-1>", lambda _event: self.open_reference())
+        self.reference_rows = []
+        self.reference_index = None
+
+    def scan_references(self):
+        from .encounter_references import scan_formation_references
+        try:
+            if self.app.project is not self.project:
+                raise ValueError("Project changed; reopen the formation browser")
+            self.configure(cursor="watch")
+            self.update_idletasks()
+            index = scan_formation_references(self.project)
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.reference_status.set(f"Scan failed: {exc}")
+            return
+        finally:
+            if self.winfo_exists():
+                self.configure(cursor="")
+        self.reference_index = index
+        known = {(group, ident) for group, ident, _ in self.catalogue.values()}
+        missing = len(index.missing_targets(known))
+        status = (f"{len(index.references)} encoded references in {index.maps_scanned} maps; "
+                  f"{len(index.indirect())} indirect operands unresolved")
+        if missing:
+            status += f"; {missing} name an absent candidate formation"
+        if index.failures:
+            status += f"; {len(index.failures)} map(s) could not be read"
+        self.reference_status.set(status + ".")
+        self.show_references()
+
+    def show_references(self):
+        from .catalogs import map_label
+        from .encounter_references import AREA
+        self.references.delete(*self.references.get_children())
+        self.reference_rows = []
+        label = self.selected()
+        if self.reference_index is None or not label:
+            self.reference_note.set("")
+            return
+        group, ident, _ = self.catalogue[label]
+        rows = self.reference_index.for_formation(group, ident)
+        for i, ref in enumerate(rows):
+            try:
+                name = map_label(self.app, ref.map_key)
+            except (AttributeError, KeyError):
+                name = ref.map_key
+            self.references.insert("", "end", iid=str(i), values=(ref.kind, name, ref.location))
+        self.reference_rows = list(rows)
+        indirect = len(self.reference_index.indirect(group))
+        note = f"{len(rows)} direct reference(s); bank = map pack group (candidate)."
+        if indirect:
+            note += f" {indirect} indirect Start battle operand(s) in bank {group} may also select it."
+        if not rows:
+            note += " None found; this does not prove the formation is unused."
+        if any(ref.kind == AREA for ref in rows):
+            note += " Area picks are rolled by common event 262 (not simulated)."
+        self.reference_note.set(note)
+
+    def open_reference(self):
+        selection = self.references.selection()
+        if not selection or not self.reference_rows:
+            return
+        ref = self.reference_rows[int(selection[0])]
+        try:
+            if self.app.project is not self.project:
+                raise ValueError("Project changed; reopen the formation browser")
+            self.app.open_formation_reference(self.project, ref)
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            messagebox.showerror("Formation reference", str(exc), parent=self)
 
     def selected(self):
         indices = self.listbox.curselection()
@@ -175,6 +274,7 @@ class FormationBrowser(tk.Toplevel):
         self.sheet.configure(image="", text="")
         self.sheet.image = None
         label = self.selected()
+        self.show_references()
         if self.select_mode:
             self.accept_button.configure(state="normal" if label else "disabled")
         if not label:
@@ -217,9 +317,12 @@ class FormationBrowser(tk.Toplevel):
             image=self.app.graphics.image(stem)
             if image.width*image.height>16*1024*1024:
                 raise ValueError("Background exceeds preview bounds")
-            photo=ImageTk.PhotoImage(fit_image(image,420,230),master=self)
+            shown=fit_image(image,420,230,anchor="center")
+            photo=ImageTk.PhotoImage(shown,master=self)
             self.background_stem,self.background_photo=stem,photo
-            self.background_note.set(f"Reference: {stem}")
+            view=("1× centre-clipped" if shown.info["ffarchitect_clipped"]
+                  else f"{shown.info['ffarchitect_scale']}×")
+            self.background_note.set(f"Reference: {stem} ({view})")
             self.draw_layout()
         except (OSError,ValueError,KeyError,IndexError,tk.TclError) as exc:
             self.background_note.set(f"Background unavailable: {exc}")

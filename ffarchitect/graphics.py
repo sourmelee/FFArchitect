@@ -243,9 +243,39 @@ def event_frame_geometry(image, header, tile_px):
     return (left, top), (max(1, right - left), max(1, bottom - top))
 
 
-def fit_image(image, width, height, upscale=True):
-    ratio = min(width / image.width, height / image.height)
+def integer_scale(image, width, height, upscale=True):
+    """Largest whole-number factor at which ``image`` fits the box (minimum 1)."""
+    if width < 1 or height < 1 or image.width < 1 or image.height < 1:
+        raise ValueError("Invalid preview dimensions")
     if not upscale:
-        ratio = min(1, ratio)
-    size = (max(1, round(image.width * ratio)), max(1, round(image.height * ratio)))
-    return image.resize(size, Image.Resampling.NEAREST)
+        return 1
+    return max(1, min(width // image.width, height // image.height))
+
+
+def fit_image(image, width, height, upscale=True, anchor="nw"):
+    """Present pixel art at an integer nearest-neighbour scale only.
+
+    Never resamples by a fractional ratio. Images that fit are enlarged by
+    the largest whole factor (when ``upscale``); images larger than the box
+    stay at 1x and are clipped to it from the top-left (``anchor="nw"``,
+    keeping the first sheet frame visible) or the centre (``"center"``).
+    ``info["ffarchitect_scale"]`` and ``info["ffarchitect_clipped"]`` on the
+    result let callers report what is shown.
+    """
+    if anchor not in ("nw", "center"):
+        raise ValueError("Invalid preview anchor")
+    factor = integer_scale(image, width, height, upscale)
+    result = image
+    if factor > 1:
+        result = image.resize((image.width * factor, image.height * factor), Image.Resampling.NEAREST)
+    clipped = result.width > width or result.height > height
+    if clipped:
+        w, h = min(width, result.width), min(height, result.height)
+        left = (result.width - w) // 2 if anchor == "center" else 0
+        top = (result.height - h) // 2 if anchor == "center" else 0
+        result = result.crop((left, top, left + w, top + h))
+    elif result is image:
+        result = image.copy()
+    result.info["ffarchitect_scale"] = factor
+    result.info["ffarchitect_clipped"] = clipped
+    return result

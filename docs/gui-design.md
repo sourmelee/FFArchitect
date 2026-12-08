@@ -76,6 +76,10 @@ v0.1.68 exposes base chip properties and per-cell flag overrides without mutatin
 
 v0.1.69 adds read-only selected-layer overlays for map-only cardinal passage, native chip battle-background categories and effect flags. Use the flag_b effect plane after optional flag_a attributes. Preserve unresolved values and distinguish static map passage from runtime actor/motor/event collision.
 
+## Pixel-art scaling
+
+Owner rule: pixel art is presented only at whole-number nearest-neighbour scales. Never resample by a fractional ratio to fit a box. Show it at 1× and clip it instead, and say so. `graphics.fit_image` enforces this for previews and records `ffarchitect_scale`/`ffarchitect_clipped` in the image info. Map zoom-out levels, the minimap and brush thumbnails still downscale and await an owner decision.
+
 ## Current follow-ups
 
 - v0.1.70–0.1.72: immutable tile snapshots, dirty animation chunks and incremental overlay refresh; no weakened source validation.

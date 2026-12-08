@@ -1,8 +1,49 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-05. Version: **0.1.73** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-08. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
+
+Local baseline restored (2026-12-08, Linux only): working tree at 02d153c
+plus this batch, pinned FFOracle ff04415a, Pillow 10.4.0, numpy 2.0.0,
+under xvfb. Before fixes: 279 tests, 1 failure: a stale assertion expecting
+7 flat Database tabs after grouping into Characters/Equipment/Skills/Battles.
+After this batch: **292 tests, 0 failures, 0 skips, 0 Tk callback errors** on
+CPython 3.11.15 and 3.12. Windows not run locally; hosted CI still
+unverified. A compileall-only job failing with no logs or steps suggests the
+job never started (account/billing/Actions setting), not code.
+
+Audit of post-baseline work: the `form.bin` record/table model in
+formation_layout.py matches FFOracle's LoadFormation-derived decoder and is
+stricter in the right places; Quick Behavior fade directions match the 0x2a
+schema; animation playback timers cancel on destroy and project change.
+Fixed: tests imported a legacy FFOracle helper
+`ffd.android_export.ffsmith_bake._read_msg_bank`. It is replaced with an
+independent test reader for the story `.msd` layout (u16BE count; 12 u16BE
+length-prefixed NUL-terminated UTF-8 slots). No FFSmith-named import remains.
+Note for FFOracle (not edited): `ffd/text/parser.parse_msd` assumes u8
+length prefixes and does not read story `.msd` correctly.
+
+Pixel-art presentation is now integer nearest-neighbour only (owner rule).
+`fit_image` previously resampled by fractional ratios. It now enlarges by
+the largest whole factor and otherwise shows 1× clipped (top-left for
+sheets, centre for backgrounds), recording scale/clipping in `info`.
+The battle animation preview offers 1–4× only. Not changed, pending an
+owner decision: map zoom 8/16 px (½, ¼ decimation), the minimap and brush or
+structure thumbnails, which still downscale.
+
+Encounter cross-references (read-only): Formations workspace gains a
+References tab. **Scan maps** reads every indexed map's random-encounter
+areas (FFOracle LoadMapInfo tail: set ID, rate, rectangle) and effective
+`0x50` Start battle operands. It lists direct references for the selected
+formation, counts unresolved indirect operands per bank, flags references to
+absent formations and collects per-map read failures instead of aborting.
+Bank = map pack group, labelled as a candidate. Absence is not proof of
+non-use; common event 262's area roll is not simulated. **Open in map editor**
+rechecks the reference against current effective data, then opens the
+event/command block or outlines the area. Shared `open_map_location` is
+also used by diagnostics findings. Window 1000×740; draft controls are
+reserved before the expanding notebook so they stay visible.
 
 Final pre-Codex milestone (2026-12-06): Effects workspace now has a shared
 native frame axis across channels in the selected layer, a scrollable

@@ -19,6 +19,11 @@ paths, private traces, generated builds or saves in commits.
 
 ## P0: recover verified development baseline
 
+**Status 2026-12-08:** local Linux baseline restored. 292 tests pass on
+CPython 3.11.15 and 3.12 against the pinned FFOracle under xvfb, with no Tk
+callback errors. The single pre-existing failure was a stale test. Steps 3
+(Windows desktop run) and 5 (hosted CI) remain open; details in HANDOFF.md.
+
 Last confirmed green: CI run [47589398690](https://github.com/sourmelee/FFArchitect/actions/runs/47589398690),
 255 tests per platform at the parameterized command-sequence milestone. Later
 Quick Behavior and graphical database changes have not been independently tested.

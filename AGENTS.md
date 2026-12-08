@@ -15,8 +15,10 @@ Read [the Codex continuation plan](docs/codex-handoff.md) first. Restore a
 verified local baseline before expanding unverified native editors. Hosted
 CI has reported failure with missing logs, step summaries and artifacts,
 including the independent syntax-only workflow. Do not assume infrastructure
-is the only cause. Last confirmed baseline: 255 tests on each platform
-(run 47589398690); subsequent commits are not verified.
+is the only cause. Last hosted baseline: 255 tests on each platform
+(run 47589398690). Local Linux baseline 2026-12-08: 292 tests green on
+CPython 3.11 and 3.12 under xvfb (see HANDOFF.md); Windows and hosted CI
+remain unverified.
 
 The owner wants battle formations, animations, effects, backgrounds and
 related tools in Database, with coherent RPG Maker-inspired navigation.

@@ -102,6 +102,18 @@ mask byte that selects this is protected, so an edit never turns a constant
 into a variable or back. Covered: switches (0x04), money (0x07), items
 (0x08), BGM/SE/jingle (0x35/0x36/0x75), event calls (0x66) and the actor of
 Start actor action (0x68). Other unsupported layouts remain read-only.
+
+**Actor commands.** Set actor position (0x20) edits the actor and the
+layer, X, Y and facing the command sets (unset values keep the actor's
+current ones; X and Y are clamped to the map by the game; the height byte is
+protected because the original never applies it). Change actor graphic
+(0x5A) edits the image values in mode 0, or the source character, party
+slot or actor in modes 1–3. Change actor properties (0x7A) edits the values
+of the flags the command already changes and the optional bytes it already
+carries; which flags and bytes are present is protected because it sets the
+packet length. Picking a 0x20/0x5A actor that is not a character event on
+this map (or the player, 0) asks for confirmation: the original does not
+check it, and a missing actor crashes the game.
 Command count, order, packet lengths and unlisted bytes are preserved;
 even supported changes can alter or break story progression.
 Undo/Redo operates per pencil tile, entire fill or rectangle, event move,

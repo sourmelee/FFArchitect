@@ -182,3 +182,31 @@ def branch_findings(packets, index: int, packet: bytes) -> tuple[Finding, ...]:
 def introduced_branch_findings(packets, index: int, before: bytes, after: bytes) -> tuple[Finding, ...]:
     existing = {finding.message for finding in branch_findings(packets, index, before)}
     return tuple(f for f in branch_findings(packets, index, after) if f.message not in existing)
+
+
+# Commands whose actor GetCharaOfEventID returns unchecked (null dereference when absent).
+UNCHECKED_ACTOR_OPS = {0x20: ("Actor event ID",), 0x5a: ("Actor event ID", "Source actor event ID")}
+
+
+def actor_findings(before: bytes, after: bytes, actors) -> tuple[Finding, ...]:
+    """Warn when a changed direct actor is not a character event of this map.
+
+    ``actors``: character event IDs of the map (the player, ID 0, is added).
+    The original does not check these actors; a missing one crashes the game.
+    Common events run on whichever map is loaded, so an empty set skips the check.
+    """
+    from .event_commands import command_fields
+
+    names = UNCHECKED_ACTOR_OPS.get(after[0] if after else -1, ())
+    if not actors or not names:
+        return ()
+    known = set(actors) | {0}
+    findings = []
+    for field in command_fields(after):
+        if field.name in names and field.read(after) != field.read(before) and field.read(after) not in known:
+            findings.append(Finding(
+                "event.actor.unchecked", "warning",
+                f"{field.name} {field.read(after)} is not a character event on this map. The original "
+                "does not check it: if no actor has this ID when the command runs, the game crashes.",
+                "libjniproxy.so MoveScript cases 0x20/0x5a (GetCharaOfEventID result not null-checked)"))
+    return tuple(findings)

@@ -80,7 +80,17 @@ LABELS = {
     0x67: "Wait for button press",
     0x7b: "Change Recollect memory", 0x3c: "Choose an option",
     0x3d: "Conditional branch", 0x50: "Start battle",
+    0x3f: "Jump to block", 0x40: "Jump to a random block",
+    0x20: "Set actor position", 0x5a: "Change actor graphic", 0x7a: "Change actor properties",
 }
+
+# Chara flag bits (FieldClass chara +0x48) whose meaning is recorded in FFOracle
+# (events.md: 0x400 visible via op 0x21, 0x2 animation via the 0x68 command table).
+CHARA_FLAG_NAMES = {1: "animate", 10: "visible"}
+# Optional bytes of op 0x7a in bit order; labels after the look direction follow
+# FFSeraph's actor fields (MEDIUM), the look direction uses SetCharaLookDir.
+ACTOR_PROPERTY_FIELDS = ("Pattern", "Speed", "Frequency", "Look direction",
+                         "Animation speed", "Draw bias", "Animation type", "Alpha")
 
 CATEGORIES = {
     "Messages": (0x00, 0x01, 0x30, 0x31, 0x3b, 0x3c, 0x52, 0x6c, 0x76, 0x77, 0x78, 0x79),
@@ -245,6 +255,53 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
             fields.append(Field("Memory counter", 2, 1, 0, 4))
         if not packet[1] & 8:
             fields.append(Field("Memory value or change", 3, 2, -32768, 32767, signed=True))
+        return tuple(fields)
+    if op == 0x20 and len(packet) == 9:
+        # Byte 1: which values are set (clear = keep current); byte 2: indirect bits.
+        # Height (bit 4 / byte 8) only reaches the script work area and stays protected.
+        actor = (work_variable("Actor event ID", 3, 1) if packet[2] & 1 else
+                 Field("Actor event ID", 3, 1, 0, 255, reference="events"))
+        fields = [actor]
+        for bit, (label, offset, maximum, choices) in enumerate((
+                ("Layer", 4, 255, ()), ("X coordinate", 5, 255, ()),
+                ("Y coordinate", 6, 255, ()), ("Facing", 7, 3, DIRECTIONS))):
+            if packet[1] & (1 << bit):
+                fields.append(work_variable(label, offset, 1) if packet[2] & (2 << bit) else
+                              Field(label, offset, 1, 0, maximum, choices))
+        return tuple(fields)
+    if op == 0x5a and len(packet) == 9 and packet[1] <= 3:
+        actor = (work_variable("Actor event ID", 4, 1) if packet[3] & 1 else
+                 Field("Actor event ID", 4, 1, 0, 255, reference="events"))
+        fields = [actor]
+        if packet[1] == 0:
+            values = (("Image word 0", 5), ("Image ID", 6), ("Image variant", 7), ("Animation type", 8))
+            for bit, (label, offset) in enumerate(values):
+                if packet[2] & (1 << bit):
+                    fields.append(work_variable(label, offset, 1) if packet[3] & (2 << bit) else
+                                  Field(label, offset, 1, 0, 255))
+        else:
+            label, maximum, reference = {1: ("Source character ID", 23, "characters"),
+                                         2: ("Source party slot", 7, ""),
+                                         3: ("Source actor event ID", 255, "events")}[packet[1]]
+            fields.append(work_variable(label, 5, 1) if packet[3] & 2 else
+                          Field(label, 5, 1, 0, maximum, reference=reference))
+        return tuple(fields)
+    if op == 0x7a and len(packet) >= 7 and len(packet) == 7 + bin(packet[6]).count("1"):
+        fields = [work_variable("Actor event ID", 2, 1) if packet[1] & 1 else
+                  Field("Actor event ID", 2, 1, 0, 255, reference="events")]
+        descriptor = int.from_bytes(packet[3:7], "big")
+        for i in range(11):                       # only flags the command already changes
+            if descriptor >> (8 + i) & 1:
+                bit = 19 + i
+                name = CHARA_FLAG_NAMES.get(i, "")
+                fields.append(Field(f"Flag 0x{1 << i:03X}" + (f" ({name})" if name else ""),
+                                    6 - bit // 8, 1, 0, 1, ((0, "Clear"), (1, "Set")),
+                                    bit_mask=1 << (bit % 8)))
+        at = 7
+        for i, label in enumerate(ACTOR_PROPERTY_FIELDS):
+            if packet[6] >> i & 1:
+                fields.append(Field(label, at, 1, 0, 255))
+                at += 1
         return tuple(fields)
     if op == 0x3f and len(packet) == 3:
         return (Field("Destination block", 1, 2, 0, 32767, signed=True, reference="block"),)

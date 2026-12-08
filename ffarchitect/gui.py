@@ -51,8 +51,8 @@ from .structure_library import (SavedStructure, structure_path, load_structures,
 from .preferences import Workspace, default_path, load_workspace, save_workspace, window_size
 from .mask_dialog import open_mask
 from .project import Project, digest, event_offsets
-from .validation import (all_map_findings, edited_map_findings, introduced_branch_findings,
-                         introduced_command_findings, map_findings)
+from .validation import (UNCHECKED_ACTOR_OPS, actor_findings, all_map_findings, edited_map_findings,
+                         introduced_branch_findings, introduced_command_findings, map_findings)
 
 
 TRIGGER_LABELS = {
@@ -1501,6 +1501,8 @@ class CommandDialog(tk.Toplevel):
                 return
             warnings = (introduced_command_findings(old, new)
                         + introduced_branch_findings(self.packets, index, old, new))
+            if new and new[0] in UNCHECKED_ACTOR_OPS:
+                warnings += actor_findings(old, new, actor_context(self.project, self.key)[1])
             if warnings and not messagebox.askyesno(
                     "Potential event problem",
                     "\n\n".join(f.message for f in warnings) + "\n\nApply this change anyway?",

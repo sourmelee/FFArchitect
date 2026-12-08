@@ -72,6 +72,12 @@ FEATURES: tuple[Feature, ...] = (
                 "tests/test_flow_view.py::test_end_of_script_and_draft_preview_edges"))),
             notes="Destinations 0..block count (count = end of script); self-Jump refused; "
                   "loops without a known exit warn (FFOracle events.md, Event scheduler)."),
+    Feature("event-layouts", "Events", "Every retail command named byte for byte (FFOracle layouts)",
+            status="inspect-only",
+            targets={"inspect": (Evidence("Corpus", (
+                RETAIL_TEST + "test_every_packet_of_a_described_opcode_matches_its_layout",),
+                "166,863 / 166,863 packets on 1.2.0 (FFOracle 0.43.12)"),)},
+            notes="Bytes marked unread come from the decompile; the ARM mutation pass is step F."),
     Feature("start-battle", "Events", "Start battle (0x50) command fields", operation="fixed_event_fields",
             targets=_both(Evidence("Oracle", ("oracle:encount-trailing-byte",),
                                    "23-byte packet; last byte never read"), _round_trip)),

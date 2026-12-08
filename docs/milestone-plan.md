@@ -123,7 +123,7 @@ Baseline (1.2.0): 166,863 packets, 73.7% with an FFArchitect schema. After step 
 | C | Jump / RandomJump block targets: edit, validate, graph preview | 5,847 | **Done**: destinations 0..block count (count ends the script), self-Jump refused, loop-without-exit warning, draft preview in the branch graph; FFOracle 0.43.6 layouts |
 | — | FFOracle schema infrastructure: variants, mode/indirect/block/unread roles | — | In `layouts.py`; extend as B–D need |
 | D | ~30 remaining opcodes, top 11 first (0x20, 0x7a, 0x2f, 0x5a, 0x27, 0x25, 0x01, 0x96, 0x02, 0x64, 0x2c), then the tail | 21,367 | **Done** (2026-12-08): actor commands 0x20, 0x5a, 0x7a (11,438 packets; FFOracle 0.43.7 adds `Optional` bytes) map/screen commands 0x02, 0x2f, 0x27, 0x43, 0x64 (5,344; FFOracle 0.43.8) fifteen dialog/menu/state commands (FFOracle 0.43.9) and 0x28, 0x2e, 0x61, 0x72, 0x79 plus indirect 0x41/0x55 (FFOracle 0.43.10), then 0x25, 0x01, 0x96, 0x2c, 0x4f (FFOracle 0.43.11) |
-| E | Port FFArchitect's existing operand schemas into FFOracle layouts so every byte (not only edited ones) is named in one place | ~123,000 | Planned |
+| E | Port FFArchitect's existing operand schemas into FFOracle layouts so every byte (not only edited ones) is named in one place | 82,287 | **Done** (2026-12-08): FFOracle 0.43.12 has a layout for all 88 retail opcodes; all 166,863 retail packets of 1.2.0 match one (retail test). FFArchitect still edits through its own schemas; generating them from the layouts is optional follow-up |
 | F | ARM-oracle pass: run each handler with synthetic operands; raise evidence from corpus to arm | all | Planned |
 | G | FFOracle advisory `fmt` corrections found on the way (0x69 done; 0x2f, 0x27, 0x3a, 0x16, 0x79 pending) | — | Ongoing |
 

@@ -126,6 +126,13 @@ class _RetailRelease:
                     if data and data[0] in described and _oracle_layouts.layout_for(data) is None:
                         misses[(f"0x{data[0]:02x}", len(data))] += 1
         self.assertEqual(dict(misses), {}, "retail packets outside FFOracle's layout variants")
+        from ffd import __version__ as oracle_version
+        if tuple(int(part) for part in oracle_version.split(".")[:3]) >= (0, 43, 12):
+            # Since FFOracle 0.43.12 every retail opcode has a layout (event coverage step E).
+            opcodes = {packet.data[0] for _, event_map in self.event_maps().values()
+                       for event in event_map.events for packet in event.packets if packet.data}
+            self.assertEqual(sorted(f"0x{op:02x}" for op in opcodes - described), [],
+                             "retail opcodes without an FFOracle layout")
 
     def test_story_messages_parse(self):
         banks = [path for path in self.source.iterdir()

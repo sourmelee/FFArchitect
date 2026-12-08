@@ -7,9 +7,33 @@ from tkinter import ttk
 THEMES = ("Light", "Dark", "Classic")
 
 
+GUARD = """
+if {[info procs ::ttk::ThemeChanged] ne "" && [info procs ::ttk::FFArchitectThemeChanged] eq ""} {
+    rename ::ttk::ThemeChanged ::ttk::FFArchitectThemeChanged
+    proc ::ttk::ThemeChanged {} { catch {::ttk::FFArchitectThemeChanged} }
+}
+"""
+
+
+def guard_theme_changed(root):
+    """Make Tk's idle <<ThemeChanged>> broadcast tolerate a destroyed application.
+
+    On Windows the native theme can schedule ``ttk::ThemeChanged`` while the
+    editor or a test window is being torn down; the broadcast then fails with
+    "application has been destroyed" and prints a background error. Wrapping
+    the procedure in ``catch`` only affects that broadcast. Idempotent.
+    """
+    try:
+        root.tk.eval("package require Ttk")
+        root.tk.eval(GUARD)
+    except tk.TclError:
+        pass
+
+
 def apply_theme(root, name):
     if name not in THEMES:
         raise ValueError("Unknown editor theme")
+    guard_theme_changed(root)
     style = ttk.Style(root)
     available = style.theme_names()
     preferred = "classic" if name == "Classic" else "clam"

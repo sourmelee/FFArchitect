@@ -37,7 +37,7 @@ from .tile_animation import TileAnimationPreview
 from .chip_properties import ChipInspector, inspect_chip
 from .terrain_overlay import TerrainOverlay, MODES
 from .annotation_gui import edit_annotation, browse_annotations
-from .themes import apply_theme, THEMES
+from .themes import apply_theme, guard_theme_changed, THEMES
 from .map_overview import MapOverview
 from .map_surface import ChunkedSurface, ZOOM_FACTORS
 from .map_tree import MapTree
@@ -1494,6 +1494,7 @@ class CommandDialog(tk.Toplevel):
 class App(tk.Tk):
     def __init__(self, workspace_path=None):
         super().__init__()
+        guard_theme_changed(self)
         self.workspace_path = Path(workspace_path) if workspace_path is not None else default_path()
         workspace, self.workspace_warning = load_workspace(self.workspace_path)
         self.title(f"FFArchitect {__version__} - prototype")

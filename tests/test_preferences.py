@@ -151,3 +151,22 @@ class LayoutPreferenceTests(unittest.TestCase):
             finally:
                 app.update_idletasks()
                 app.destroy()
+
+
+class ThemeGuardTests(unittest.TestCase):
+    def test_theme_changed_broadcast_errors_are_contained(self):
+        from ffarchitect.themes import guard_theme_changed
+        try:
+            root = tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(str(exc))
+        try:
+            root.withdraw()
+            guard_theme_changed(root)
+            guard_theme_changed(root)                            # idempotent
+            self.assertIn("catch", root.tk.eval("info body ::ttk::ThemeChanged"))
+            # Simulate the Windows teardown failure inside the original broadcast.
+            root.tk.eval('proc ::ttk::FFArchitectThemeChanged {} { error "application has been destroyed" }')
+            root.tk.eval("::ttk::ThemeChanged")                  # must not raise
+        finally:
+            root.destroy()

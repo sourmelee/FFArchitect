@@ -16,7 +16,7 @@ Read [the milestone plan](docs/milestone-plan.md) first: owner decisions, dual r
 Baseline: synthetic suite green on CPython 3.11 and 3.12 (Linux, xvfb);
 retail suite (`tests/test_retail.py`) green on the 1.1.9 and 1.2.0 extracts;
 ARM oracle checks (`tools/oracle_checks.py`) pass on both libraries. Windows
-and hosted CI remain unverified. CI pins FFOracle 0.43.3 (`61fa5b2`).
+and hosted CI remain unverified: hosted CI is blocked by GitHub billing (jobs not started; owner action), not by code. CI pins FFOracle 0.43.3 (`61fa5b2`).
 
 The owner wants an RPG Maker-like editor and creator: battle formations,
 animations, effects, backgrounds and related tools in Database, with coherent

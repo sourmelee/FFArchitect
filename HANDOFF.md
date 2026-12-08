@@ -4,6 +4,14 @@ Snapshot: 2026-12-08. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+P0 batch 6 (2026-12-08): hosted CI diagnosed with `gh`. All runs since #184
+fail in 3–4 s with no steps on both OS jobs; the check-run annotation says the
+job was not started because recent account payments failed or the spending
+limit needs raising (last green run #183, 2026-12-06). Owner action in GitHub
+Billing & plans; nothing to fix in the workflow. Windows has not been run
+locally (the remote VM is Linux); the CI matrix covers it once billing is
+restored.
+
 P0 batch 5 (2026-12-08): integer map zoom and overview. Zoom is 1×/2×/3× of
 the native tile (`ChunkedSurface` in `ffarchitect/map_surface.py`: 16 × 16-tile
 chunks for the visible area, LRU beyond a 40-megapixel budget; tile animation

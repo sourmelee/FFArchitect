@@ -155,7 +155,7 @@ FFArchitect makes FFSeraph stoppers cheaper to reproduce and fix:
 
 | Item | Acceptance gate |
 | --- | --- |
-| Windows test run and hosted CI diagnosis | Full suite green on Windows; CI cause identified (Actions or billing settings vs code) |
+| Windows test run and hosted CI diagnosis | **Cause identified 2026-12-08: billing, not code.** Every run since #184 fails in 3–4 s with zero steps on both `ubuntu-latest` and `windows-latest`; GitHub's annotation: the job was not started because recent account payments failed or the spending limit must be raised (last green run #183, 2026-12-06). Owner action: Billing & plans. Windows suite then runs in CI |
 | Register 1.2.0 as a supported release | **Done 2026-12-08**: the only delta is one staff-credits string in `system_message.msd` section 1; full operation set; OBB repack accepts either release's OBB and refuses mixed releases |
 | Retail test harness | **Done 2026-12-08** (`tests/test_retail.py`): every map's event section and every editable packet round-trip; every opcode named; database tables in bounds; every formation layout and unchanged patch; battle-reference snapshot; no-op build byte-identical; on both releases |
 | Oracle harness | **Done 2026-12-08** (`tools/oracle_checks.py`): `ScriptEncount` padding byte, `LoadFormation` on all 1,887 formations, and `LoadMapInfo` encounter areas on all 1,679 maps agree with FFArchitect on both `.so` (each with its own release's data) |

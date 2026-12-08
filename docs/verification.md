@@ -93,6 +93,16 @@ run directory private. FFDeus executes original ARM64 instructions in a
 reconstructed environment; it is not an unmodified retail Android device.
 The probe does not itself rebuild OBBs or execute FFSeraph.
 
+## Hosted CI status
+
+`.github/workflows/ci.yml` runs the synthetic suite on `ubuntu-latest` and
+`windows-latest`. Since run #184 (after #183 on 2026-12-06) GitHub has not
+started any job: each run ends in seconds with zero steps and the annotation
+"recent account payments have failed or your spending limit needs to be
+increased" (checked 2026-12-08 with `gh api .../check-runs/<id>/annotations`).
+This is an account billing block, not a test failure; Windows results are
+pending until it is cleared.
+
 ## ARM oracle checks
 
 `tools/oracle_checks.py` runs FFOracle's Unicorn harnesses against the user's

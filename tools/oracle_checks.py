@@ -20,6 +20,13 @@ encount-trailing-byte
     packet plus a random trailing byte, and requires identical BattleClass words,
     party placement, work area, hook calls and no NULL accesses. Also runs the
     exact retail packet shape (all operands indirect, variables 0..6).
+
+load-formation
+    Runs native ``BattleClass::LoadFormation`` on every formation of the user's
+    ``form.bin`` (``--form``, or ``form.bin`` in ``$FFARCHITECT_RETAIL_120`` /
+    ``_119``) and compares the loaded members (enemy ID, X, Y, flags) and battle
+    script with the bytes at the offsets ``ffarchitect.formation_layout`` would
+    edit. Formations whose layout FFArchitect refuses are counted separately.
 """
 from __future__ import annotations
 
@@ -83,7 +90,58 @@ def check_encount_trailing_byte(so_path, n=200, seed=1):
             "failures": failures, "passed": passed}
 
 
-CHECKS = {"encount-trailing-byte": check_encount_trailing_byte}
+def _retail_form(form=None):
+    if form:
+        return Path(form)
+    for variable in ("FFARCHITECT_RETAIL_120", "FFARCHITECT_RETAIL_119"):
+        if os.environ.get(variable):
+            return Path(os.environ[variable]) / "form.bin"
+    raise ValueError("pass --form or set FFARCHITECT_RETAIL_120/_119")
+
+
+def check_load_formation(so_path, n=None, seed=None, form=None, banks=None):
+    import struct
+    import handover_oracle as HO
+    from ffd.formats.form_bin import parse_form_bin_android
+    sys.path.insert(0, str(ROOT))
+    from ffarchitect.formation_layout import record_layout
+    path = _retail_form(form)
+    raw = path.read_bytes()
+    catalogue = parse_form_bin_android(raw)
+    oracle = HO.HandoverOracle(so_path)
+    matched, refused, failures = 0, [], []
+    for bank, records in sorted(catalogue.items()):
+        if banks is not None and bank not in banks:
+            continue
+        for ident in sorted(records):
+            oracle.setup(4)
+            image = oracle.alloc(len(raw) + 16)
+            oracle.write(image, raw)
+            oracle.w32(oracle.A + 0x19fe0, bank)
+            oracle.retval["_ZN13BufferControl3GetEv"] = image
+            oracle.w64(oracle.BC + 0x8bb8, 0)
+            oracle.call("_ZN11BattleClass13LoadFormationEi", oracle.BC, ident)
+            count = oracle.r32(oracle.BC + 0x6cec)
+            native = ([tuple(oracle.r32(oracle.BC + 0x6cf0 + 0x10 * i + 4 * j, True) for j in range(4))
+                       for i in range(count)], oracle.r32(oracle.BC + 0x8bc0, True))
+            try:
+                layout = record_layout(raw, bank, ident)
+            except ValueError as exc:
+                refused.append({"bank": bank, "formation": ident, "reason": str(exc)})
+                continue
+            members = [struct.unpack(">hhhB", raw[pos:pos + 7]) for pos in layout.member_offsets]
+            script = struct.unpack(">h", raw[layout.start + 1:layout.start + 3])[0]
+            if (members[:8], script) == (native[0], native[1]):
+                matched += 1
+            else:
+                failures.append({"bank": bank, "formation": ident})
+    total = matched + len(refused) + len(failures)
+    return {"check": "load-formation", "so_sha256": _sha(so_path), "form_sha256": _sha(path),
+            "cases": total, "matched": matched, "refused": refused, "failures": failures,
+            "passed": not failures and matched > 0}
+
+
+CHECKS = {"encount-trailing-byte": check_encount_trailing_byte, "load-formation": check_load_formation}
 
 
 def main(argv=None):
@@ -92,6 +150,8 @@ def main(argv=None):
     ap.add_argument("--check", choices=sorted(CHECKS), action="append")
     ap.add_argument("--n", type=int, default=200)
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--form", help="retail form.bin for load-formation")
+    ap.add_argument("--banks", help="comma-separated banks for load-formation (default all)")
     ap.add_argument("--json", help="write results here (keep it under ignored local/)")
     ap.add_argument("--list", action="store_true")
     args = ap.parse_args(argv)
@@ -104,10 +164,15 @@ def main(argv=None):
     results = []
     for so in paths:
         for name in args.check or sorted(CHECKS):
-            result = CHECKS[name](so, n=args.n, seed=args.seed)
+            if name == "load-formation":
+                banks = {int(b) for b in args.banks.split(",")} if args.banks else None
+                result = CHECKS[name](so, form=args.form, banks=banks)
+            else:
+                result = CHECKS[name](so, n=args.n, seed=args.seed)
             results.append(result)
             print(f"{name} so={result['so_sha256'][:16]} cases={result['cases']} "
                   f"control-sensitive={result.get('control_sensitive_cases', '-')} "
+                  f"refused={len(result.get('refused', ()))} "
                   f"failures={len(result['failures'])} -> {'PASS' if result['passed'] else 'FAIL'}")
     if args.json:
         Path(args.json).parent.mkdir(parents=True, exist_ok=True)

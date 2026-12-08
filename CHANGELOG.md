@@ -4,6 +4,10 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+### Added
+
+- M1 shell, first step: status-bar fields for map key, cell, active-layer tile word and event under the pointer, and the active target with its evidence label; RPG Maker 2003-style F5/F6/F7 layer modes (lower, upper, events) and Ctrl+1–3 zoom.
+
 ## [0.2.0] - 2026-12-08
 
 P0 verified foundation (see `docs/milestone-plan.md`). Verification is local; hosted CI is not used.

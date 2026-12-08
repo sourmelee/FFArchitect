@@ -4,6 +4,12 @@ Snapshot: 2026-12-08. Version: **0.2.0** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Released 0.2.0 (P0 closed, owner decision: verify locally; hosted CI not
+used; the `v0.2.0` tag exists on the owner's disk but this session cannot
+push tags or workflow files). M1 step 1: status-bar fields and F5/F6/F7
+layer modes, Ctrl+1–3 zoom (`describe_cell`, `update_target_info`,
+`set_layer_mode` in `gui.py`).
+
 P0 batch 6 (2026-12-08): hosted CI diagnosed with `gh`. All runs since #184
 fail in 3–4 s with no steps on both OS jobs; the check-run annotation says the
 job was not started because recent account payments failed or the spending

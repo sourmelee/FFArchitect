@@ -128,3 +128,42 @@ class NativePaletteTests(unittest.TestCase):
             finally:
                 app.update_idletasks()
                 app.destroy()
+
+
+class ShellStatusTests(unittest.TestCase):
+    def test_status_fields_layer_modes_and_zoom_shortcuts(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "source"
+            fixture(source)
+            Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
+            try:
+                app = App()
+            except tk.TclError as exc:
+                self.skipTest(str(exc))
+            try:
+                app.withdraw()
+                app.set_project(Project(source))
+                app.maps.selection_set(0)
+                app.select_map()
+                app.update_idletasks()
+                key = app.current.ref.key
+                text = app.describe_cell(0, 0)
+                self.assertTrue(text.startswith(f"{key} · cell 0, 0 · L0 word 0x"), text)
+                self.assertEqual(app.target_info.get(), "Inspect only (source not verified for writing)")
+                with patch.object(app, "active_target", return_value="retail-1.2.0"):
+                    app.update_target_info()
+                    self.assertEqual(app.target_info.get(),
+                                     "Target retail-1.2.0 \u00b7 Paint tiles and layers in place: Corpus")
+                    app.set_layer_mode("event")
+                    self.assertEqual(app.tabs.select(), str(app.event_tab))
+                    self.assertEqual(app.target_info.get(),
+                                     "Target retail-1.2.0 \u00b7 Edit command fields in place: Corpus")
+                app.set_layer_mode("lower")
+                self.assertEqual((app.tabs.select(), app.layer.get()), (str(app.palette_tab), "0"))
+                app.set_zoom(2)
+                self.assertEqual((app.zoom_factor, app.tile_px), (2, 32))
+                app.leave_map()
+                self.assertEqual(app.cell_info.get(), "")
+            finally:
+                app.update_idletasks()
+                app.destroy()

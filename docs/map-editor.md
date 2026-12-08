@@ -21,6 +21,14 @@ Use the mouse wheel to scroll vertically and Shift+wheel to scroll
 horizontally. The status bar shows the tile under the pointer. Every map opens
 at every zoom: the canvas composes 16 × 16-tile chunks only for the part in
 view, so even the 255 × 250 world maps open in well under a second.
+**Shortcuts (RPG Maker 2003 style):** F5 selects the lower layer (layer 0),
+F6 steps through the upper layers, F7 switches to event editing, and
+Ctrl+1 / Ctrl+2 / Ctrl+3 set the zoom. The status bar shows the map key, the
+cell under the pointer, the active layer's tile word (slot and tile) and any
+event there, plus the active target (`retail-1.1.9`, `retail-1.2.0` or
+inspect-only) with the strongest evidence label of the current editing mode
+(from the coverage matrix in `ffarchitect/coverage.py`).
+
 The tile palette shows each tile at its native size (32 px for retail
 tilesets) in a 16 × 16 grid; scroll it with the wheel or its scrollbar.
 

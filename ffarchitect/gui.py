@@ -1556,6 +1556,8 @@ class App(tk.Tk):
         self.tile_px = 16 * workspace.zoom          # replaced by native size x factor on render
         self.zoom = tk.StringVar(value=f"{workspace.zoom}\u00d7")
         self.cursor = tk.StringVar(value="")
+        self.cell_info = tk.StringVar(value="")       # map, cell, tile word, event under the pointer
+        self.target_info = tk.StringVar(value="")     # active target and evidence label
         self.events = []
         self.shown_event_index = None
         self.map_names = {}
@@ -1636,6 +1638,12 @@ class App(tk.Tk):
         self.bind("<Control-c>", lambda _: self._history_shortcut(self.copy_tile_selection))
         self.bind("<Control-v>", lambda _: self._history_shortcut(self.activate_stamp))
         self.bind("<Escape>", self.escape_rectangle)
+        # RPG Maker 2003-style layer modes and zoom shortcuts.
+        self.bind("<F5>", lambda _: self._shortcut(lambda: self.set_layer_mode("lower")))
+        self.bind("<F6>", lambda _: self._shortcut(lambda: self.set_layer_mode("upper")))
+        self.bind("<F7>", lambda _: self._shortcut(lambda: self.set_layer_mode("event")))
+        for factor in ZOOM_FACTORS:
+            self.bind(f"<Control-Key-{factor}>", lambda _, f=factor: self._shortcut(lambda: self.set_zoom(f)))
         bar = ttk.Frame(self, padding=4)
         self.toolbar = bar
         bar.pack(fill="x")
@@ -1650,7 +1658,8 @@ class App(tk.Tk):
         footer.pack(side="bottom", fill="x")
         ttk.Label(footer, textvariable=self.status).pack(side="left")
         ttk.Label(footer, textvariable=self.compatibility_status).pack(side="left", padx=12)
-        ttk.Label(footer, textvariable=self.cursor).pack(side="right")
+        ttk.Label(footer, textvariable=self.target_info).pack(side="right", padx=(12, 0))
+        ttk.Label(footer, textvariable=self.cell_info).pack(side="right")
         panes = ttk.Panedwindow(self, orient="horizontal")
         self.workspace_panes = panes
         panes.pack(fill="both", expand=True)
@@ -2298,6 +2307,7 @@ class App(tk.Tk):
             self.load_events()
             name = annotation_name(self.project, "map:" + m.ref.key, self.map_names.get(m.ref.key, "Unnamed map"))
             self.status.set(f"{name} [{m.ref.key}] - {m.info['w']} x {m.info['h']} tiles")
+            self.update_target_info()
             if record_history and previous_key and previous_key != m.ref.key:
                 self.map_back.append(previous_key)
                 self.map_back = self.map_back[-100:]
@@ -2645,6 +2655,7 @@ class App(tk.Tk):
 
     def leave_map(self, _event=None):
         self.cursor.set("")
+        self.cell_info.set("")
         self.canvas.delete("stamp-footprint")
 
     def canvas_motion(self, event):
@@ -2654,6 +2665,7 @@ class App(tk.Tk):
         x, y = self.coords(event)
         if 0 <= x < self.current.info["w"] and 0 <= y < self.current.info["h"]:
             self.cursor.set(f"Tile {x}, {y}")
+            self.cell_info.set(self.describe_cell(x, y))
             if (self.tile_tool.get() == "Stamp" and self.tile_brush is not None
                     and self.tabs.select() == str(self.palette_tab)):
                 brush = self.tile_brush
@@ -2680,6 +2692,77 @@ class App(tk.Tk):
     def scroll_map_horizontal(self, event):
         self.canvas.xview_scroll(-3 if event.delta > 0 else 3, "units")
         return "break"
+
+    # -- status bar and layer modes (M1 shell) --------------------------------
+    def describe_cell(self, x, y):
+        """Status-bar text: map key, cell, tile word of the active layer, event."""
+        m = self.current
+        parts = [m.ref.key, f"cell {x}, {y}"]
+        if self.layer.get():
+            layer = int(self.layer.get())
+            try:
+                word = self.project.effective_tile(m, layer, x, y)
+                parts.append(f"L{layer} word 0x{word:04X} (slot {word >> 8}, tile {word & 255})")
+            except (IndexError, KeyError, ValueError):
+                pass
+        from .battle_calls import event_id
+        for index, event in enumerate(self.events):
+            h = event.get("header") if isinstance(event, dict) else None
+            if h and h[2] <= x < h[2] + max(1, h[4]) and h[3] <= y < h[3] + max(1, h[5]):
+                parts.append(f"event {event_id(h)} (#{index})")
+                break
+        return " \u00b7 ".join(parts)
+
+    def active_target(self):
+        """Target label of the open project (milestone plan section 2)."""
+        android = getattr(self.project, "android", None) if self.project else None
+        release = getattr(android, "release_id", None) or ""
+        if not getattr(android, "writable", False):
+            return "inspect"
+        return "retail-1.2.0" if "1.2.0" in release else "retail-1.1.9" if "1.1.9" in release else "inspect"
+
+    def update_target_info(self):
+        from .coverage import FEATURES
+        if not self.project:
+            self.target_info.set("")
+            return
+        target = self.active_target()
+        if target == "inspect":
+            self.target_info.set("Inspect only (source not verified for writing)")
+            return
+        key = "event-fields" if self.tabs.select() == str(self.event_tab) else "map-tiles"
+        feature = next(f for f in FEATURES if f.key == key)
+        labels = feature.labels(target)
+        best = next((label for label in ("Oracle", "Runtime", "Corpus", "Synthetic") if label in labels),
+                    "unverified")
+        self.target_info.set(f"Target {target} \u00b7 {feature.title}: {best}")
+
+    def set_layer_mode(self, mode):
+        """F5 lower layer, F6 next upper layer (cycles), F7 events."""
+        if not self.current:
+            return
+        if mode == "event":
+            self.tabs.select(self.event_tab)
+            self.change_tab()
+            return
+        layers = [i for i, offset in enumerate(self.current.offsets) if offset is not None]
+        if not layers:
+            return
+        if mode == "lower":
+            choice = layers[0]
+        else:
+            upper = [i for i in layers if i > 0] or layers
+            current = int(self.layer.get()) if self.layer.get() else -1
+            choice = next((i for i in upper if i > current), upper[0])
+        self.tabs.select(self.palette_tab)
+        self.change_tab()
+        self.layer.set(str(choice))
+        self.layer_selected()
+        self.status.set(f"Layer {choice} ({'lower' if choice == layers[0] else 'upper'})")
+
+    def set_zoom(self, factor):
+        self.zoom.set(f"{factor}\u00d7")
+        self.change_zoom()
 
     def change_zoom(self, _event=None):
         self.cancel_rectangle()
@@ -3355,6 +3438,7 @@ class App(tk.Tk):
         self.canvas.delete("stamp-footprint")
         self.clear_tile_selection()
         self.draw_event_markers()
+        self.update_target_info()
 
     def canvas_pick(self, event):
         if self.tabs.select() == str(self.palette_tab):

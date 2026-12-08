@@ -165,6 +165,12 @@ FFArchitect makes FFSeraph stoppers cheaper to reproduce and fix:
 
 ### M1 Presentation shell
 
+Status 2026-12-08: started after 0.2.0. Done: status-bar fields (map key, cell,
+tile word, event, target and evidence label); F5/F6/F7 layer modes and
+Ctrl+1–3 zoom. Next: icon toolbar, dock layout, non-modal workspaces,
+first-run setup, configurable shortcuts.
+
+
 Single main window in the RPG Maker 2003/MZ layout:
 
 - Menu bar and an icon toolbar: project, undo/redo, layer mode

@@ -1686,6 +1686,8 @@ class App(tk.Tk):
         panes.add(left_dock, weight=1)
         panes.add(center, weight=5)
         panes.add(right, weight=2)
+        if self.layout == "rpgmaker":
+            self.after_idle(self.apply_layout_sashes)
         ttk.Label(left, text="Maps - search name or bank:pack:map").pack(anchor="w")
         self.filter = tk.StringVar()
         entry = ttk.Entry(left, textvariable=self.filter)
@@ -1736,7 +1738,7 @@ class App(tk.Tk):
         self.slots.bind("<<ComboboxSelected>>", lambda _: self.show_palette())
         ttk.Label(controls, text="Zoom").pack(side="left", padx=(8, 0))
         zoom = ttk.Combobox(controls, textvariable=self.zoom, values=tuple(f"{f}\u00d7" for f in ZOOM_FACTORS),
-                            width=4, state="readonly")
+                            width=5, state="readonly")
         zoom.pack(side="left", padx=4)
         zoom.bind("<<ComboboxSelected>>", self.change_zoom)
         frame = ttk.Frame(center)
@@ -2170,6 +2172,20 @@ class App(tk.Tk):
                          layout=self.layout_choice.get(),
                          zoom=self.zoom_factor, width=width if width >= 320 else previous.width,
                          height=height if height >= 240 else previous.height)
+
+    LEFT_DOCK_PX, RIGHT_DOCK_PX = 540, 380
+
+    def apply_layout_sashes(self):
+        """RPG Maker layout: fixed docks, the map takes the remaining width."""
+        panes = self.workspace_panes
+        width = panes.winfo_width()
+        if width < 2:                      # not mapped yet (withdrawn or still starting)
+            return
+        try:
+            panes.sashpos(0, self.LEFT_DOCK_PX)
+            panes.sashpos(1, max(self.LEFT_DOCK_PX + 200, width - self.RIGHT_DOCK_PX))
+        except tk.TclError:
+            pass
 
     def change_layout(self):
         """Save the chosen layout; it is applied the next time FFArchitect starts."""

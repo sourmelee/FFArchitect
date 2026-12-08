@@ -134,6 +134,15 @@ class LayoutPreferenceTests(unittest.TestCase):
                 from types import SimpleNamespace
                 app.choose_tile(SimpleNamespace(x=20, y=4))
                 self.assertEqual(app.selected_tile, 1)
+                app.deiconify()
+                app.geometry("1600x900")
+                app.update()
+                app.apply_layout_sashes()
+                app.update()
+                width = app.workspace_panes.winfo_width()
+                if width > 1000:                                  # window manager honoured the size
+                    self.assertEqual(app.workspace_panes.sashpos(0), app.LEFT_DOCK_PX)
+                    self.assertEqual(app.workspace_panes.sashpos(1), width - app.RIGHT_DOCK_PX)
                 app.layout_choice.set("classic")
                 app.change_layout()
                 self.assertEqual(load_workspace(root / "workspace.json")[0].layout, "classic")

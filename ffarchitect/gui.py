@@ -1594,6 +1594,8 @@ class App(tk.Tk):
         self.slot.trace_add("write", lambda *_: self.cancel_palette_drag())
         self.tile_tool.trace_add("write", lambda *_: self.canvas.delete("stamp-footprint"))
         self.protocol("WM_DELETE_WINDOW", self.close)
+        self.welcome_frame = None
+        self.show_welcome()
 
     def _ui(self):
         menu = tk.Menu(self)
@@ -2102,6 +2104,8 @@ class App(tk.Tk):
         self.saved_database_edits = copy.deepcopy(project.database_edits)
         self.saved_message_edits = copy.deepcopy(project.message_edits)
         self.saved_annotations = copy.deepcopy(project.annotations)
+        self.hide_welcome()
+        self.log_source(project)
         self.assets, self.context = assets, context
         self.graphics = Graphics(assets)
         self.map_names, self.character_names = map_labels, character_names
@@ -2862,10 +2866,7 @@ class App(tk.Tk):
     def active_target(self):
         """Target label of the open project (milestone plan section 2)."""
         android = getattr(self.project, "android", None) if self.project else None
-        release = getattr(android, "release_id", None) or ""
-        if not getattr(android, "writable", False):
-            return "inspect"
-        return "retail-1.2.0" if "1.2.0" in release else "retail-1.1.9" if "1.1.9" in release else "inspect"
+        return self.active_target_for(android)
 
     def update_target_info(self):
         from .coverage import FEATURES
@@ -4021,6 +4022,59 @@ class App(tk.Tk):
                 MessageDialog(self, *selected)
         except (OSError, ValueError, KeyError) as exc:
             self.error(exc)
+
+    WELCOME_STEPS = (
+        "Open the folder you extracted from the game's main.obb (the raw files). "
+        "FFArchitect fingerprints it: the Android 1.1.9 and 1.2.0 cores enable in-place editing; "
+        "any other folder opens read-only.",
+        "Targets: retail-1.1.9 and retail-1.2.0 allow length-preserving edits the original game "
+        "can load; FFSeraph will allow structural creation (planned); inspect is read-only. "
+        "The status bar shows the active target and the evidence behind the current tool.",
+        "Your files are never modified. Edits live in an FFArchitect project file, and builds "
+        "write a new folder (or a new main.obb) at a location you choose.",
+    )
+
+    def show_welcome(self):
+        """Start panel on the empty map canvas (shown whenever no project is open)."""
+        if self.project is not None or self.welcome_frame is not None:
+            return
+        frame = ttk.Frame(self.canvas, padding=16)
+        from tkinter import font as tkfont
+        heading = tkfont.nametofont("TkDefaultFont").copy()
+        heading.configure(size=max(12, abs(int(heading.cget("size"))) + 4), weight="bold")
+        self.welcome_font = heading
+        ttk.Label(frame, text="Welcome to FFArchitect", font=heading).pack(anchor="w")
+        for number, text in enumerate(self.WELCOME_STEPS, 1):
+            ttk.Label(frame, text=f"{number}. {text}", wraplength=520, justify="left").pack(anchor="w", pady=4)
+        buttons = ttk.Frame(frame)
+        buttons.pack(anchor="w", pady=(8, 0))
+        ttk.Button(buttons, text="Open extracted Android folder...", command=self.open_folder).pack(side="left")
+        ttk.Button(buttons, text="Open project...", command=self.open_project).pack(side="left", padx=8)
+        self.welcome_frame = frame
+        self.canvas.create_window(16, 16, window=frame, anchor="nw", tags="welcome")
+
+    def hide_welcome(self):
+        if self.welcome_frame is not None:
+            self.canvas.delete("welcome")
+            self.welcome_frame.destroy()
+            self.welcome_frame = None
+
+    def log_source(self, project):
+        """Record the release detection and resulting target in the Output panel."""
+        android = project.android
+        if android.writable:
+            self.output.add("info", f"Source matched {android.release_id}: target {self.active_target_for(android)}, "
+                                    "in-place editing of fixed fields")
+        else:
+            self.output.add("warning", f"Source not recognised as a supported Android release "
+                                       f"({android.reason}); inspect only")
+
+    @staticmethod
+    def active_target_for(android):
+        release = getattr(android, "release_id", None) or ""
+        if not getattr(android, "writable", False):
+            return "inspect"
+        return "retail-1.2.0" if "1.2.0" in release else "retail-1.1.9" if "1.1.9" in release else "inspect"
 
     def tool_window(self, key):
         """The open single-instance tool window for ``key``, or None."""

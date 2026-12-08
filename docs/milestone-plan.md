@@ -171,8 +171,9 @@ Ctrl+1–3 zoom; Windows suite green on 3.11/3.12; RPG Maker layout (palette
 docked left), owner-approved from Windows screenshots and now the default
 (Classic stays selectable); original-icon toolbar; Output panel; Windows `<<ThemeChanged>>` guard (owner
 to confirm). Single-instance non-modal tool windows (Database was
-already; Messages, tile properties, reports now). Next: first-run setup,
-configurable shortcuts, inspector polish. Windows test runs are done by the owner (`tools\\run_windows_tests.bat`).
+already; Messages, tile properties, reports now). Welcome panel and logged
+release detection (first-run setup; no paths stored). Next: configurable
+shortcuts, inspector polish; then the M1 gate (owner Windows run). Windows test runs are done by the owner (`tools\\run_windows_tests.bat`).
 
 
 Single main window in the RPG Maker 2003/MZ layout:

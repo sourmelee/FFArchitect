@@ -7,7 +7,7 @@
 - Python 3.11 or 3.12 with Tkinter available.
 - Pillow and NumPy, plus the dependencies of the matching FFOracle checkout.
 - A legitimately obtained, extracted Final Fantasy Dimensions Android asset folder. Game assets, APKs and OBBs are not supplied by this project.
-- FFOracle, pinned by [CI](../.github/workflows/ci.yml) to commit [`ff04415`](https://github.com/sourmelee/ffl-ffd-analysis/commit/ff04415abef8d0cd50208be531abe894d65d6db9).
+- FFOracle at the revision pinned in [the workflow](../.github/workflows/ci.yml) (0.43.3, [`61fa5b2`](https://github.com/sourmelee/ffl-ffd-analysis/commit/61fa5b257fdc1376dac4cfeeac59e8ab57205c6b)) or later.
 
 The launcher expects a sibling checkout named `Python` or the explicit `FFORACLE_DIR` environment variable. The directory must contain `ffd/__init__.py`. Do not assume the latest upstream revision is compatible.
 
@@ -39,8 +39,10 @@ Install any additional dependencies required by the chosen FFOracle revision. On
 
 ## First session
 
-1. Open the extracted Android asset folder using **File → Open extracted folder...**. Look for `mpkh*.dat`, `mpk*.dat` and decoded `mc*.png` or raw image `.dat` files.
-2. Check the compatibility banner. Matching the reviewed 103 core assets permits the supported fixed-field operations; character fields require the separate matching character file. Other sources remain inspection-only. See [compatibility](compatibility.md).
+While no project is open, the map area shows a welcome panel that summarises these steps and the targets.
+
+1. Open the extracted Android asset folder using **File → Open extracted folder...** (or the welcome panel's button). Look for `mpkh*.dat`, `mpk*.dat` and decoded `mc*.png` or raw image `.dat` files.
+2. Check the compatibility banner and the Output panel, which records the detected release and target. Matching the reviewed 103 core assets permits the supported fixed-field operations; character fields require the separate matching character file. Other sources remain inspection-only. See [compatibility](compatibility.md).
 3. Select a map by name or full bank:pack:map identity. Use the Tiles tab to inspect layers or the Events tab to inspect existing events.
 4. If authorized, change a supported field, undo/redo it, then save a project **outside the original assets**.
 5. Build to a new folder. Review the report and compare the copied result before attempting further testing.
@@ -92,6 +94,8 @@ Choose Light, Dark or Classic through View → Theme; the choice is remembered i
 | Ctrl+S | Save project |
 | Ctrl+Z / Ctrl+Y | Undo / redo; text-entry controls retain their own history |
 | Ctrl+C / Ctrl+V | Copy map selection / return to Stamp mode |
+| F5 / F6 / F7 | Lower layer / next upper layer / events |
+| Ctrl+1 / Ctrl+2 / Ctrl+3 | Zoom 1× / 2× / 3× |
 | Escape | Cancel rectangle or selection |
 | Middle drag | Pan map |
 | Mouse wheel / Shift+wheel | Vertical / horizontal map scrolling |

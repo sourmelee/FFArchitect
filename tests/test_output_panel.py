@@ -1,5 +1,6 @@
 import tempfile
 import tkinter as tk
+import tkinter.ttk
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -140,6 +141,42 @@ class ToolWindowTests(unittest.TestCase):
                     app.open_chip_inspector(word=2)
                     self.assertFalse(first.winfo_exists())
                     self.assertIsNotNone(app.tool_window("chip"))
+            finally:
+                app.update_idletasks()
+                app.destroy()
+
+
+class WelcomeTests(unittest.TestCase):
+    def test_welcome_panel_until_a_source_opens_and_detection_logged(self):
+        from PIL import Image
+        from test_project import fixture
+        from ffarchitect.gui import App
+        from ffarchitect.preferences import Workspace, save_workspace
+        from ffarchitect.project import Project
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "source"
+            fixture(source)
+            Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
+            save_workspace(root / "w.json", Workspace())
+            try:
+                app = App(workspace_path=root / "w.json")
+            except tk.TclError as exc:
+                self.skipTest(str(exc))
+            try:
+                app.withdraw()
+                self.assertTrue(app.canvas.find_withtag("welcome"))
+                self.assertTrue(app.welcome_frame.winfo_exists())
+                labels = [w.cget("text") for w in app.welcome_frame.winfo_children() if isinstance(w, tk.ttk.Label)]
+                self.assertTrue(any("Targets: retail-1.1.9" in text for text in labels))
+                app.set_project(Project(source))
+                self.assertIsNone(app.welcome_frame)
+                self.assertFalse(app.canvas.find_withtag("welcome"))
+                kind, message = app.output.entries[-1] if app.output.entries[-1][0] == "warning" else \
+                    next(e for e in reversed(app.output.entries) if "Source" in e[1])
+                self.assertEqual(kind, "warning")              # the synthetic fixture is not a retail release
+                self.assertIn("inspect only", message)
+                self.assertEqual(app.active_target(), "inspect")
             finally:
                 app.update_idletasks()
                 app.destroy()

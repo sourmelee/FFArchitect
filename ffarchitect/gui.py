@@ -1551,6 +1551,7 @@ class App(tk.Tk):
         self.show_output = tk.BooleanVar(value=workspace.show_output)
         self.theme_choice = tk.StringVar(value=workspace.theme)
         self.layout_choice = tk.StringVar(value=workspace.layout)
+        self.tool_windows = {}      # single-instance, non-modal tool windows (M1)
         self.event_x = tk.StringVar()
         self.event_y = tk.StringVar()
         self.trigger_choice = tk.StringVar()
@@ -3754,11 +3755,9 @@ class App(tk.Tk):
             if word is None:
                 word = self.selected_word()
             inspection = inspect_chip(self, word, cell)
-            window = ChipInspector(self, inspection, self.render_sheets.get(inspection.slot),
-                                   self.assets.get("field_constant.dat"))
-            window.wait_visibility()
-            window.grab_set()
-            self.wait_window(window)
+            # Read-only: non-modal, and a new inspection replaces the previous window.
+            self.keep_tool_window("chip", ChipInspector(self, inspection, self.render_sheets.get(inspection.slot),
+                                                        self.assets.get("field_constant.dat")))
         except (OSError, ValueError, KeyError, IndexError) as exc:
             self.error(exc)
 
@@ -4023,11 +4022,39 @@ class App(tk.Tk):
         except (OSError, ValueError, KeyError) as exc:
             self.error(exc)
 
+    def tool_window(self, key):
+        """The open single-instance tool window for ``key``, or None."""
+        window = self.tool_windows.get(key)
+        try:
+            return window if window is not None and window.winfo_exists() else None
+        except tk.TclError:
+            return None
+
+    def keep_tool_window(self, key, window):
+        """Register ``window`` as the one ``key`` window, closing a previous read-only one."""
+        previous = self.tool_window(key)
+        if previous is not None and previous is not window:
+            previous.destroy()
+        self.tool_windows[key] = window
+        return window
+
+    def raise_tool_window(self, key):
+        window = self.tool_window(key)
+        if window is None:
+            return None
+        window.deiconify()
+        window.lift()
+        window.focus_force()
+        return window
+
     def open_messages(self):
         if not self.project:
             messagebox.showinfo("FFArchitect", "Open an extracted folder or project first.", parent=self)
             return
-        MessageDialog(self, self.current.ref.group if self.current else 0)
+        # One message editor from the toolbar/menu; links from commands may open more.
+        if self.raise_tool_window("messages") is not None:
+            return
+        self.keep_tool_window("messages", MessageDialog(self, self.current.ref.group if self.current else 0))
 
     def open_appearance(self):
         if self.current and self.event_list.curselection():
@@ -4054,7 +4081,7 @@ class App(tk.Tk):
             return
         try:
             results = compare_android_sources(self.project.source, Path(path))
-            window = tk.Toplevel(self)
+            window = self.keep_tool_window("asset-compare", tk.Toplevel(self))
             window.title("Android asset fingerprint comparison")
             window.geometry("760x500")
             ttk.Label(window, text="Compares map indexes, map packs, boot data and story/system messages by "
@@ -4086,7 +4113,7 @@ class App(tk.Tk):
             return
         try:
             findings = all_map_findings(self.project) if all_maps else edited_map_findings(self.project)
-            window = tk.Toplevel(self)
+            window = self.keep_tool_window("diagnostics", tk.Toplevel(self))
             window.title("All-map diagnostics" if all_maps else "Edited map diagnostics")
             window.geometry("720x450")
             ttk.Label(window, text=f"Known command hazards and selected FFSeraph differences in {scope}. "

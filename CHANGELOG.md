@@ -7,6 +7,7 @@ All notable changes are recorded using Keep a Changelog categories.
 ### Added
 
 - `tools/run_windows_tests.bat`: double-click Windows test run on the installed Python 3.11 and 3.12, logged to `local/windows-tests.log`.
+- Single-instance, non-modal tool windows: the toolbar/menu message editor is reused (command links may still open more), the read-only tile-properties inspector no longer blocks the editor and a new inspection replaces it, and re-running map diagnostics or the asset comparison replaces the previous report window.
 - Output panel under the map (View → Output panel, saved in the workspace): a timestamped session log of status messages and errors (errors still show their dialog), capped at 500 lines.
 - Windows: Tk's `<<ThemeChanged>>` broadcast is wrapped so window teardown no longer prints "application has been destroyed" background errors (pending confirmation on the owner's Windows run).
 - RPG Maker icon toolbar (`ffarchitect/icons.py`, original 16 px icons at whole-number scale, with tooltips): file, undo/redo, F5–F7 layer modes, map tools, zoom, Database, Messages, build and FFSeraph preview; layer, tool and zoom buttons show the current state.

@@ -2,7 +2,7 @@
 
 [Documentation home](README.md) · [Architecture](architecture.md) · [GUI design](gui-design.md)
 
-This is a priority guide, not a release schedule or percentage-complete estimate. Scope is limited to Android assets and FFSeraph as the reconstructed runtime target.
+This is a priority guide, not a release schedule or percentage-complete estimate. Scope: Android retail releases 1.1.9 and 1.2.0, and FFSeraph as the reconstructed runtime target.
 
 ## Current baseline
 
@@ -21,29 +21,23 @@ This is a priority guide, not a release schedule or percentage-complete estimate
 | Projects | Source-bound save, copied folder/OBB builds | Matched asset profile only |
 | Verification | Bounded original-engine tile/event experiments and event-free map preview | Not full-story/device compatibility |
 
-## Near-term
+## Plan
 
-1. Extend editor-only templates to additional evidence-backed references, broader reusable sequence support and additional evidence-backed behavior presets; retain fixed-layout validation.
-2. Expand cross-map structure compatibility only with evidence for native layer roles and attribute/effect plane semantics. See also the [ecosystem reuse plan](ecosystem-reuse.md).
-3. GUI polish: remaining Windows Tk theme warnings, keyboard workflows and workspace layout preferences.
-4. Performance: benchmark large retail maps, dense animated water, indoor candles and repeated brush stamping; use measurements before optimizing.
-5. Verify representative retail gate placement and native animation behavior with user-owned assets.
+The current milestone plan, owner decisions, target/evidence labels and
+acceptance gates are in the [milestone plan](milestone-plan.md):
 
-## Evidence-gated milestones
+| Step | Focus |
+| --- | --- |
+| P0 | Verified foundation: Windows/CI, Android 1.2.0 as a second release, retail and ARM-oracle verification, decode census, integer scaling everywhere |
+| M1 | RPG Maker 2003/MZ-style presentation shell |
+| M2 | FFSeraph playtest loop and headless snapshot checks |
+| M3 | RPG Maker-style event editor |
+| M4 | RPG Maker 2003-style database tabs |
+| M5 | FFSeraph-mode creation (dual target) |
 
-- Native tileset/collision metadata editing and custom animation authoring.
-- Structural map and event creation, command insertion and deletion, branch relocation and source-preserving pack/index rebuilding.
-- Integrate experimental dialogue authoring after resource limits, token semantics and runtime bank selection are verified.
-- Broaden release/profile support only after operation-specific byte and runtime evidence.
-- Validate a small authored quest end-to-end in FFSeraph, then extend original-engine verification when meaningful.
-
-Optional docking, custom shortcuts, toolbar customization, audio browsing, dependency analysis and full playtesting are design targets, not shipped features. Standalone games, Android deployment and dual-runtime compatibility are not current supported workflows.
+Standing workstreams: decode frontier, knowledge flow to FFOracle and
+FFSeraph, FFSeraph unblocking, verification infrastructure.
 
 Track concrete implementation changes in [CHANGELOG](../CHANGELOG.md); preserve evidence in [HANDOFF](../HANDOFF.md) and the compatibility/verification guides.
 
-See the [standalone RPG roadmap](standalone-rpg-roadmap.md) for the proposed long-term integrated playtest and original-game pipeline.
-
-## Graphical database tooling
-
-Prioritize a graphical formation workspace, then battle animation and effect
-inspectors, followed by verified editing. See [graphical database roadmap](graphical-database-roadmap.md).
+See the [standalone RPG roadmap](standalone-rpg-roadmap.md) for the long-term original-game pipeline and the [graphical database roadmap](graphical-database-roadmap.md) for battle tooling detail.

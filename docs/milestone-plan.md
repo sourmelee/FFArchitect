@@ -1,0 +1,273 @@
+# FFArchitect milestone plan
+
+[Documentation home](README.md) · [Roadmap](roadmap.md) · [Compatibility](compatibility.md) · [Verification](verification.md)
+
+Plan date: 2026-12-08. Baseline: `main` at d42ba81 (292 tests green on Linux,
+CPython 3.11 and 3.12). This plan supersedes the near-term priorities in
+[codex-handoff.md](codex-handoff.md) and the near-term list in the previous
+roadmap. The [standalone RPG roadmap](standalone-rpg-roadmap.md) remains the
+long-term vision; milestone M5 below is its first concrete step.
+
+## 1. Owner decisions (2026-12-08)
+
+| Topic | Decision |
+| --- | --- |
+| Product | RPG Maker-like editor **and creator** with as many RPG Maker features as the evidence allows |
+| UX reference | RPG Maker 2003 data model and layout, RPG Maker MZ-level polish |
+| Targets | **Dual target.** Retail-safe mode stays strict; FFSeraph mode may create maps, events, commands and records. Every feature is labelled by the target it is verified for |
+| Retail releases | Android **1.1.9** (existing) and **1.2.0** (to be added as a second supported release) |
+| Verification | Local retail tests gated by environment variables; ARM oracle checks through FFOracle against the user's own `libjniproxy.so`; a generated per-feature coverage report kept out of Git |
+| Pixel art | Integer nearest-neighbour **everywhere**, including map zoom, the minimap and thumbnails |
+| Upstream | FFOracle and FFSeraph changes are asked for case by case. Knowledge gained here is packaged for both |
+| Commits | Straight to `main`, small coherent commits |
+| Order | P0, then M1 shell, M2 playtest, M3 events, M4 database, M5 creation (rationale in section 7) |
+
+## 2. Target and evidence labels
+
+Every editor operation carries one target label and one evidence label,
+shown in the UI and in the coverage report.
+
+| Target label | Meaning |
+| --- | --- |
+| `retail-1.1.9`, `retail-1.2.0` | In-place, length-preserving writes on a fingerprinted release; output must stay loadable by the original engine |
+| `ffseraph` | Structural or extended data written only to FFSeraph-target builds; never included in a retail export |
+| `inspect` | Read-only |
+
+| Evidence label | Required proof |
+| --- | --- |
+| **Oracle** | The operation's native consumer was run on the ARM oracle against `libjniproxy.so` and agrees with FFArchitect's model |
+| **Corpus** | Every retail instance (all maps, records or files) parses, round-trips byte-identically and reparses after a representative edit |
+| **Runtime** | Exercised in FFSeraph playtest or FFDeus with a recorded checkpoint |
+| **Synthetic** | Unit tests on constructed fixtures only |
+
+A retail write requires at least Corpus evidence. A feature is called
+"verified" only with Oracle or Runtime evidence.
+
+## 3. Baseline census (Android 1.2.0, 2026-12-08)
+
+Measured with FFArchitect's own decoder over the extracted 1.2.0 assets:
+
+| Measure | Value |
+| --- | --- |
+| Maps / events / command packets | 1,679 / 18,833 / 166,863 (no read failures) |
+| Distinct event opcodes in retail use | 88 |
+| Opcodes with an FFArchitect label | 46 (74.3% of packets); the remaining 42 are named through FFOracle's opcode database, so all 88 have a display name |
+| Packets with an editable operand schema | 73.7% |
+| Opcodes with no FFArchitect operand schema | 46, led by 0x57 (8,970), 0x69 (6,366), 0x3f (5,728), 0x7a (4,688), 0x20 (4,457), 0x2f (2,617), 0x5a (2,333) |
+| Labelled but no schema | 0x02 Show map name (583), 0x30 message skipping (94), 0x41 Transfer to map (12-byte form, 15), 0x50 Start battle (23-byte form, 15; resolved 2026-12-08) |
+| Partial schemas (some length variants) | 0x68, 0x66, 0x04, 0x36, 0x35, 0x08, 0x75, 0x07 |
+| 1.1.9 → 1.2.0 core asset delta | 102 of 103 identical; only `system_message.msd` differs |
+
+FFOracle's opcode database already names and, for most entries, ARM-cites
+every opcode FFArchitect lacks a schema for, so most of the gap is
+integration rather than new reverse engineering.
+
+**Resolved 2026-12-08 (W1):** every retail Start battle packet is 23 bytes;
+the last byte is never read (decompile; ARM oracle on the 1.1.9 and 1.2.0
+`.so`). Each story bank has one battle-driver common event; story events set
+work variables 0–6 and call it. FFArchitect now resolves 374 of 421 driver
+calls to constant formations (see HANDOFF). Open follow-up: 114 references
+name formations absent from the map's pack-group bank but present in other
+banks, so the runtime story bank for some map packs differs from the pack
+group. Decoding which story banks load each map is the next W1 task.
+
+## 4. Standing workstreams
+
+These run alongside every milestone.
+
+### W1 Decode frontier
+
+FFArchitect is the corpus-wide detector of what nobody can decode yet.
+
+1. A census tool (`tools/decode_census.py`) lists, per release, every
+   opcode, length variant, database field and file region FFArchitect
+   cannot name, give a schema for or validate. Its output goes to ignored
+   `local/`, not Git.
+2. Each finding becomes a decode task:
+   - check FFOracle's opcode database, format docs and vectors;
+   - if absent or contradicted, read the native consumer (for event ops,
+     `FieldClass::MoveScript` and the op handler) and run it on the ARM
+     oracle with synthetic operands;
+   - record the result with a HIGH/MEDIUM/LOW confidence label and citations.
+3. The result lands in FFArchitect as a schema plus tests (synthetic always,
+   corpus or oracle where possible), and is packaged for FFOracle (W2).
+4. Unknown fields remain visible as `unknown_NN` with a "decode" action in
+   the UI. Nothing is silently hidden or guessed.
+
+Field-event and battle data are both in scope: event opcodes, `bsc.dat`
+battle scripts, `btlanm`/`btlefc` unknown fields, monster body bytes still
+open, and map header bytes.
+
+### W2 Knowledge flow to FFOracle and FFSeraph
+
+Each decode produces an upstream package, applied only with owner approval
+per case:
+
+- **FFOracle:** an opcode database entry or `docs/formats/*.md` section with
+  confidence and citation, a discoveries-log row, and ARM acceptance vectors.
+- **FFSeraph:** a short request note when runtime behaviour is affected,
+  naming the opcode or field, the retail sites that use it and the oracle
+  vectors.
+
+FFArchitect keeps its own schema in sync with the accepted upstream version
+and never forks semantics silently.
+
+### W3 FFSeraph unblocking
+
+FFArchitect makes FFSeraph stoppers cheaper to reproduce and fix:
+
+1. **Find every use** of an opcode, operand value, formation, battle script,
+   effect, animation, message or map, across all retail maps and common
+   events, with jump-to navigation. This extends the formation References
+   scan.
+2. **Playtest at the site:** launch FFSeraph at the map and cell of a found
+   use (`--map`/`--spawn`), using FFSeraph's existing CLI.
+3. **Minimal reproduction builds** (`ffseraph` target): a copied build with a
+   single test room whose event triggers the failing case, for example
+   starting Formation 158 directly.
+4. **Capability diff:** compare FFArchitect's decoded corpus against FFSeraph's
+   implemented operations to list every retail site FFSeraph would stop at.
+   This needs a machine-readable capability list from FFSeraph; request it
+   per case.
+5. **Checkpoint fixtures** (evidence-gated): FFSeraph and Android 1.1.9/1.2.0
+   share native saves, so a save inspector and editor built on FFOracle's
+   `saves.md` can place a party, flags and position directly before a
+   stopper.
+
+### W4 Verification infrastructure
+
+- `FFARCHITECT_RETAIL_119`, `FFARCHITECT_RETAIL_120`: extracted asset
+  folders. Retail tests skip in CI and when the variables are unset.
+- `FFARCHITECT_LIBJNIPROXY`: path to the user's `libjniproxy.so` for oracle
+  tests (requires `unicorn` and `pyelftools`, local only).
+- `tools/coverage_report.py`: feature × target × evidence matrix written to
+  `local/`.
+- Retail assets, the `.so`, traces and reports never enter Git.
+
+## 5. Milestones
+
+### P0 Verified foundation
+
+| Item | Acceptance gate |
+| --- | --- |
+| Windows test run and hosted CI diagnosis | Full suite green on Windows; CI cause identified (Actions or billing settings vs code) |
+| Register 1.2.0 as a supported release | **Done 2026-12-08**: the only delta is one staff-credits string in `system_message.msd` section 1; full operation set; OBB repack accepts either release's OBB and refuses mixed releases |
+| Retail test harness | **Done 2026-12-08** (`tests/test_retail.py`): every map's event section and every editable packet round-trip; every opcode named; database tables in bounds; every formation layout and unchanged patch; battle-reference snapshot; no-op build byte-identical; on both releases |
+| Oracle harness | Started 2026-12-08 (`tools/oracle_checks.py`, `ScriptEncount` on both `.so`). Remaining: `LoadFormation` on all formations vs `formation_layout`, `LoadMapInfo` encounter areas |
+| 23-byte Start battle | **Done 2026-12-08**: oracle-verified padding byte; schema, References scan and story-battle resolution cover all 0x50 packets |
+| Decode census and coverage report | Both tools run on 1.1.9 and 1.2.0; results kept local |
+| Integer scaling everywhere | Map zoom offers whole multiples of the native 32-px tile only (1×, 2×, 3×), with viewport-chunked rendering so large maps stay usable at 1×. The minimap and thumbnails show a 1× region with panning. Proposed alternative for the minimap: a schematic one-pixel-per-cell passage/terrain map, which is a data view rather than scaled pixel art (owner to confirm) |
+
+### M1 Presentation shell
+
+Single main window in the RPG Maker 2003/MZ layout:
+
+- Menu bar and an icon toolbar: project, undo/redo, layer mode
+  (lower/upper/event), drawing tools, zoom, Database, Resources, Playtest.
+  Icons are original; no RPG Maker assets.
+- Left dock: tile palette above the map tree. Centre: map. Right or
+  bottom dock: inspector and an Output/Diagnostics panel.
+- Status bar: map key, cell, tile word, event ID, active target and
+  evidence label.
+- Configurable RPG Maker-style function-key layer switching and shortcuts.
+- Database, formation and animation workspaces become single-instance,
+  non-modal windows; no modal dead-ends.
+- First-run setup: choose source folder, detect release, explain targets.
+- Fix the Windows Tk theme warnings; high-DPI scaling at integer factors.
+
+Gate: all existing tests pass in the shell; new shell tests; owner reviews
+screenshots on Windows before the old layout is removed.
+
+### M2 Playtest loop
+
+- Settings for the FFSeraph executable and version check (a handshake is
+  requested per case if FFSeraph lacks one).
+- **Playtest:** build to a temporary folder, launch FFSeraph at the current
+  map and cursor cell, stream its output to the Output panel, stop button.
+- **Headless check:** `--snapshot` after N ticks, shown beside the editor
+  render with a difference overlay.
+- Retail export for both fingerprinted releases.
+
+Gate: reproducible launch and stop on Windows; FFSeraph load failures are
+reported, not swallowed; anything FFSeraph lacks (for example loading a
+loose build folder) is raised with the owner before work around it.
+
+### M3 Event editor (RPG Maker style)
+
+- FFD's event header (appearance, trigger, movement, appear conditions)
+  shown as an RPG Maker event page with a Conditions panel. The UI does not
+  claim multiple pages where FFD has one.
+- Indented, coloured command list (◆ style) with If/Else/End, choice and
+  jump structure from verified branch operands; collapsible blocks.
+- Event-command palette in categorised tabs like RPG Maker 2003. Retail
+  mode: compatible in-place replacement only. FFSeraph mode: insert,
+  delete and reorder with branch and call relocation.
+- Move-route editor for movement and actor ops.
+- Common events browser, including the encounter driver (common event 262).
+- Switch, variable, message and formation "find usages" across the corpus.
+
+Gate: all 88 retail opcodes named; at least 95% of retail packets with an
+operand schema; every newly editable op has Oracle evidence; every retail
+edit is Corpus-verified.
+
+### M4 Database (RPG Maker 2003 tabs)
+
+| RPG Maker tab | FFD data |
+| --- | --- |
+| Actors | Characters (`chara_set.dat`) |
+| Classes | Jobs, job progression |
+| Skills | Magic, abilities, commands |
+| Items / Weapons / Armor | Items and equipment, split where fields support it |
+| Enemies | Monsters, including body fields, drops and steal |
+| Troops | Formations: members, battle script, encounter references, preview with background and party |
+| Battle animations | `btlanm_sp.dat` workspace |
+| Effects | `btlefc_sp.dat` workspace |
+| Tilesets | Chip properties and animation metadata |
+| Common events | Common event list (shared with M3) |
+| Terms / System | `system_message.msd` names and terms |
+| Shops, Encounters | Shop tables; map encounter areas and rates |
+
+Every decoded field is shown with a label and confidence; unknown bytes are
+`unknown_NN` with a decode action (W1). Retail writes are length-preserving.
+
+Gate: per-table Corpus evidence; Oracle evidence for each editable field's
+consumer; writes reparse the full table.
+
+### M5 FFSeraph-mode creation
+
+- FFSeraph-target projects: create and resize maps, insert and delete events
+  and commands with reference relocation, add database records and messages.
+- First vertical slice from the standalone roadmap: two maps, an NPC with a
+  gate, one dialogue, one battle, a transition, save and load.
+- Retail exports refuse FFSeraph-only content with an explicit report.
+
+Gate: the slice playtests end to end in FFSeraph; any FFSeraph support it
+needs has been agreed with the owner per case.
+
+### Later
+
+Resource manager (PNG import to native sheets under the integer rule),
+audio browser for the OGG banks, runtime debugger hooks (with FFSeraph
+agreement), packaging.
+
+## 6. Boundaries
+
+- Original assets, OBBs, `libjniproxy.so`, saves, traces and generated
+  builds are never committed; local evidence lives in ignored `local/`.
+- FFSmith is never an authority, dependency or reference.
+- FFOracle and FFSeraph are changed only with owner approval per case.
+- No RPG Maker assets, icons or names are copied; only layout and workflow
+  conventions are borrowed.
+- Synthetic tests alone never justify a "verified" label.
+
+## 7. Order rationale
+
+1. **P0 first:** new features must not be built on unverified ones, and the
+   1.2.0 registration and oracle harness are prerequisites for every gate.
+2. **Shell before features:** every later feature lands in the shell;
+   building events or database first would mean rehousing their dialogs.
+3. **Playtest early:** it is cheap because FFSeraph's flags exist, and it
+   makes every later milestone testable end to end.
+4. **Events, then database:** the event editor is the largest daily-use gain
+   and its opcode coverage directly feeds W1 and W3.
+5. **Creation last:** it depends on all of the above plus FFSeraph support.

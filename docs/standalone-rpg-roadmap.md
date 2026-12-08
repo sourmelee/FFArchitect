@@ -2,7 +2,7 @@
 
 [Documentation home](README.md) · [Roadmap](roadmap.md) · [Ecosystem reuse](ecosystem-reuse.md)
 
-This is a proposed long-term goal, not a supported current workflow. Preserve
+This is a proposed long-term goal, not a supported current workflow. Milestone M5 of the [milestone plan](milestone-plan.md) is its first concrete step. Preserve
 the original Final Fantasy Dimensions faithfully while establishing a separate
 authoring and runtime contract for original, independently distributable games.
 

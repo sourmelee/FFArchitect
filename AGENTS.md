@@ -9,9 +9,9 @@
 - Use main for reviewed coherent changes; do not force-push. Preserve interrupted work and check HEAD before writing; milestone branches may stage tests. Ask before merging pull requests or major architecture changes.
 - Read HANDOFF.md, docs/compatibility.md and docs/verification.md before changing authoring or verification. Document actual results and blockers after each milestone.
 
-## Current priority — Codex handoff (2026-12-06)
+## Current priority (2026-12-08)
 
-Read [the Codex continuation plan](docs/codex-handoff.md) first. Restore a
+Read [the milestone plan](docs/milestone-plan.md) first: owner decisions, dual retail/FFSeraph targets, evidence labels and the P0 to M5 order. FFOracle and FFSeraph changes need owner approval per case. Earlier context: [the Codex continuation plan](docs/codex-handoff.md). Restore a
 verified local baseline before expanding unverified native editors. Hosted
 CI has reported failure with missing logs, step summaries and artifacts,
 including the independent syntax-only workflow. Do not assume infrastructure

@@ -4,6 +4,8 @@
 
 ## Read this first
 
+**Superseded 2026-12-08** for priorities by the [milestone plan](milestone-plan.md). The authority boundaries below still apply.
+
 The owner wants development on FFArchitect main, with small coherent commits,
 a traditional RPG Maker-inspired editor and battle tools inside Database.
 FFOracle is the pinned native evidence authority; FFSeraph is the reconstructed

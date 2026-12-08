@@ -100,3 +100,32 @@ class MoreStateCommandTests(unittest.TestCase):
         self.assertEqual(names("61 0c 02"), ["Connection value A", "Connection value B"])
         with self.assertRaises(ValueError):
             update_fields(bytes.fromhex("79 09 00 2d"), {"Character ID": 24})   # unchecked by the original
+
+
+class EffectCaptionShopTests(unittest.TestCase):
+    def test_effect_sides_follow_their_mode(self):
+        coords = "25 07 48 01 03 00 02 01 40 00 96 02 00 00 00 00 05"
+        self.assertEqual(names(coords)[5:], ["Source X", "Source Y", "Target X", "Target Y",
+                                             "Wait for the effect", "Release automatically"])
+        actors = "25 07 48 01 03 00 00 00 05 00 00 00 00 07 00 00 04"
+        self.assertEqual(names(actors)[5:], ["Source actor event ID", "Target actor event ID",
+                                             "Wait for the effect", "Release automatically"])
+        self.assertNotIn("Wait for the effect", names("25 07 48 01 03 00 02 01 40 00 96 02 00 00 00 00 00"))
+        packet = bytes.fromhex(coords)
+        self.assertEqual(update_fields(packet, {"Wait for the effect": 0})[16], 0x04)
+
+    def test_caption_filter_and_shake(self):
+        caption = "01 00 04 00 3c 00 b4 00 00 02 00 fa 00 86 01 40 01 80 00 ff ff ff 1c 22 2a"
+        self.assertEqual(len(names(caption)), 17)
+        self.assertEqual(names("96 02 00 00 00 cc 3f 4c cc cd 00 00 00 1e 00 00 00 ff 3f 00 00 00"),
+                         ["Filter", "Red", "Green", "Blue", "Alpha"])               # strength stays protected
+        shake = "2c 01 00 00 1e 02 00 04 03 00 04 01 07 02 05 06"
+        self.assertEqual(names(shake)[-2:], ["Listed actor 1", "Listed actor 2"])
+        self.assertEqual(names("2c 01 00 00 1e 02 00 04 03 00 04 01 07 02 05"), [])  # count says 2
+
+    def test_shop_entries_follow_type_and_count(self):
+        packet = bytes([0x4f, 0, 0, 11, 0, 0, 0, 47, 1, 2]) + bytes.fromhex("0001 0002") + bytes(124)
+        self.assertEqual(names(packet.hex()), ["Title message ID", "Entries (rest cleared)", "Item 1", "Item 2"])
+        magic = bytes([0x4f, 1]) + packet[2:]
+        self.assertEqual([f.reference for f in command_fields(magic)][-1], "magic")
+        self.assertEqual(update_fields(packet, {"Item 2": 300})[12:14], bytes.fromhex("012c"))

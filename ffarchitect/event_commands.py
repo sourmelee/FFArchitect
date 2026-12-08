@@ -91,6 +91,8 @@ LABELS = {
     0xa1: "Remove screen button", 0x16: "Open party menu",
     0x28: "Pause or resume palette changes", 0x2e: "Set tile animation speed", 0x61: "Set connection",
     0x72: "Zoom map", 0x79: "Set character name",
+    0x25: "Show effect", 0x01: "Show caption", 0x96: "Set screen filter", 0x2c: "Shake screen",
+    0x4f: "Open shop",
 }
 
 # Op 0x64: selector bit i picks this flag of FC+0xdc28 (FFOracle, ARM); the value
@@ -406,6 +408,52 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
     if op == 0x79 and len(packet) == 4:
         return (Field("Character ID", 1, 1, 0, 23, reference="characters"),
                 Field("Name message ID", 2, 2, -32768, 32767, signed=True))
+    if op == 0x25 and len(packet) == 17:
+        fields = [Field("Effect bank", 1, 1, 0, 255), Field("Effect entry", 2, 1, 0, 255),
+                  Field("Observe ID", 3, 1, 0, 255), Field("Draw order", 4, 1, 0, 255),
+                  Field("Variant", 5, 1, 0, 255)]
+        for side, mode_offset in (("Source", 6), ("Target", 11)):
+            if packet[mode_offset] == 0:          # the side follows an actor; its Y word is ignored
+                fields.append(Field(f"{side} actor event ID", mode_offset + 1, 2, 0, 255,
+                                    signed=True, reference="events"))
+            else:
+                fields += [Field(f"{side} X", mode_offset + 1, 2, -32768, 32767, signed=True),
+                           Field(f"{side} Y", mode_offset + 3, 2, -32768, 32767, signed=True)]
+        if packet[16] & 0x0C:                     # otherwise AddEffect keeps only flag 1
+            fields += [Field("Wait for the effect", 16, 1, 0, 1, YES_NO, bit_mask=0x01),
+                       Field("Release automatically", 16, 1, 0, 1, YES_NO, bit_mask=0x02)]
+        return tuple(fields)
+    if op == 0x01 and len(packet) == 25:
+        word = lambda label, offset, low=-32768: Field(label, offset, 2, low, 32767, signed=True)
+        return (word("Caption message ID", 1), word("Fade-in frames", 3, 0),
+                word("Shown frames (0 = until a key)", 5, 0),
+                Field("Caption mode", 7, 1, 0, 255), Field("Alignment", 8, 1, 0, 255),
+                Field("Line spacing", 9, 1, 0, 255),
+                word("X", 10), word("Y", 12), word("Width", 14, 0), word("Height", 16, 0),
+                Field("Wait for the caption", 18, 1, 0, 1, YES_NO),
+                *(Field(f"Colour {which} {channel}", offset, 1, 0, 255)
+                  for which, base in (("A", 19), ("B", 22))
+                  for offset, channel in zip(range(base, base + 3), ("red", "green", "blue"))))
+    if op == 0x96 and len(packet) == 22:
+        return (Field("Filter", 1, 1, 0, 2, ((0, "Off"), (1, "Side curtains"), (2, "Vignette"))),
+                Field("Red", 2, 1, 0, 255), Field("Green", 3, 1, 0, 255), Field("Blue", 4, 1, 0, 255),
+                Field("Alpha", 5, 1, 0, 255))
+    if op == 0x2c and len(packet) >= 14 and len(packet) == 14 + packet[13]:
+        word = lambda label, offset: Field(label, offset, 2, 0, 32767, signed=True)
+        return (Field("Shake state", 1, 1, 0, 2, ((0, "Rising"), (1, "Steady"), (2, "Decaying"))),
+                Field("Wave", 2, 1, 0, 3, ((0, "Triangle"), (1, "Sine"), (2, "Parabola"), (3, "Random"))),
+                word("Duration (frames)", 3),
+                Field("Amplitude X", 5, 1, 0, 255), word("Period X", 6),
+                Field("Amplitude Y", 8, 1, 0, 255), word("Period Y", 9),
+                Field("Wait for the shake", 11, 1, 0, 1, YES_NO),
+                *(Field(f"Listed actor {i + 1}", 14 + i, 1, 0, 255, reference="events")
+                  for i in range(packet[13])))
+    if op == 0x4f and len(packet) == 138 and packet[1] in (0, 1):
+        reference, maximum = ("items", 639) if packet[1] == 0 else ("magic", 255)
+        return (Field("Title message ID", 2, 2, -32768, 32767, signed=True),
+                Field("Entries (rest cleared)", 9, 1, 0, 64),
+                *(Field(f"{'Item' if packet[1] == 0 else 'Spell'} {k + 1}", 10 + 2 * k, 2, 0, maximum,
+                        signed=True, reference=reference) for k in range(min(packet[9], 64))))
     if op == 0x30 and len(packet) in (2, 3):          # retail: 3 bytes, byte 2 never read
         return (Field("Message skipping", 1, 1, 0, 1, ((0, "Off"), (1, "On"))),)
     if op == 0x66 and len(packet) == 7:

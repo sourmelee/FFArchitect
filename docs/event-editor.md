@@ -123,6 +123,17 @@ map asks for confirmation because the original does not clip it. Change
 palette (0x27), Tilt camera (0x43) and Change map options (0x64, the value
 of each option the command already selects; 0x100 is the camera clamp) are
 editable in place.
+
+**Effects, captions, filters, shakes and shops.** Show effect (0x25) edits
+the effect, its draw order and variant, and each side's actor (a mode of 0)
+or position; its wait and auto-release flags are offered only when the
+placement bits keep them (otherwise the game keeps only "wait"). Show
+caption (0x01) edits the message, timing, box, alignment, spacing, wait and
+both colours. Set screen filter (0x96) edits kind and colour (strength is a
+float and stays protected). Shake screen (0x2C) edits its state, wave,
+duration, amplitudes, periods, wait and listed actors. Open shop (0x4F)
+edits the title, the entry count (later slots are cleared by the game) and
+the item or spell IDs; the shop type stays protected.
 Command count, order, packet lengths and unlisted bytes are preserved;
 even supported changes can alter or break story progression.
 Undo/Redo operates per pencil tile, entire fill or rectangle, event move,

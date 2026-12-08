@@ -20,7 +20,7 @@ from .android_versions import compare_android_sources
 from .database import DatabaseBrowser, bind_form_scroll, choice_value, named_choices
 from .event_commands import CATEGORIES, COMPARISONS, category, command_fields, description, has_no_operands, layout_summary, name, update_fields, clipboard_operands
 from .ffseraph_support import describe as seraph_describe, stops as seraph_stops
-from .event_references import event_call, incoming_local_branches, local_branch_references
+from .event_references import block_choices, event_call, incoming_local_branches, local_branch_references
 from .command_templates import (CommandTemplate, template_path, load_templates, save_templates,
     ALL_SIZES, ACTOR_SIZES, actor_context)
 from .command_sequences import CommandSequence, MAX_STEPS, sequence_path, load_sequences, save_sequences
@@ -51,7 +51,8 @@ from .structure_library import (SavedStructure, structure_path, load_structures,
 from .preferences import Workspace, default_path, load_workspace, save_workspace, window_size
 from .mask_dialog import open_mask
 from .project import Project, digest, event_offsets
-from .validation import all_map_findings, edited_map_findings, introduced_command_findings, map_findings
+from .validation import (all_map_findings, edited_map_findings, introduced_branch_findings,
+                         introduced_command_findings, map_findings)
 
 
 TRIGGER_LABELS = {
@@ -865,6 +866,8 @@ class CommandDialog(tk.Toplevel):
                 try:
                     if field.reference == "events":
                         options = self.actor_choices
+                    elif field.reference == "block":
+                        options = block_choices(self.packets)
                     elif field.reference == "call_events":
                         options = self.call_event_choices
                     elif field.reference == "maps":
@@ -1345,9 +1348,24 @@ class CommandDialog(tk.Toplevel):
         if self.app.project is not self.project:
             self.app.error(ValueError("Project changed; reopen the command editor"))
             return
-        selected = choose_flow_block(self, self.packets, self.active_index)
-        if selected is not None:
+        packets, preview = list(self.packets), None
+        if self.active_index is not None and self.has_draft():
+            # Graph preview of the unapplied draft: only branch operands can differ.
+            try:
+                values = {field: choice_value(var.get(), options)
+                          for field, (var, options) in self.variables.items()}
+                draft = update_fields(self.packets[self.active_index], values)
+            except (ValueError, KeyError, OverflowError) as exc:
+                self.app.error(exc)
+                return
+            if draft != packets[self.active_index]:
+                preview = (self.active_index, packets[self.active_index])
+                packets[self.active_index] = draft
+        selected = choose_flow_block(self, packets, self.active_index, preview=preview)
+        if selected is not None and preview is None:
             self.go_to_block(selected)
+        elif selected is not None:
+            self.choice_notes.set(f"Preview only: block {selected}. Apply or discard the draft to navigate.")
 
     def search_commands(self):
         if self.app.project is not self.project:
@@ -1481,7 +1499,8 @@ class CommandDialog(tk.Toplevel):
             new = update_fields(old, values)
             if new == old:
                 return
-            warnings = introduced_command_findings(old, new)
+            warnings = (introduced_command_findings(old, new)
+                        + introduced_branch_findings(self.packets, index, old, new))
             if warnings and not messagebox.askyesno(
                     "Potential event problem",
                     "\n\n".join(f.message for f in warnings) + "\n\nApply this change anyway?",

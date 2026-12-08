@@ -148,3 +148,37 @@ def all_map_findings(project) -> list[dict]:
 def map_findings(project, key: str) -> list[dict]:
     """Inspect one indexed map, including applied edits."""
     return _map_findings(project, (key,))
+
+
+# Commands that can leave a loop or hand control back to the scheduler: waits,
+# dialogs and menus, calls, the end, conditions, battle and map transfer
+# (FFOracle docs/formats/events.md "Event scheduler", "Flow, wait and audio ops").
+LOOP_EXITS = frozenset({0x00, 0x01, 0x2a, 0x2b, 0x2c, 0x32, 0x34, 0x3b, 0x3c, 0x3d, 0x41, 0x50,
+                        0x55, 0x57, 0x66, 0x67, 0x69, 0x6c, 0xaa})
+
+
+def branch_findings(packets, index: int, packet: bytes) -> tuple[Finding, ...]:
+    """Warnings for the local branches of ``packet`` placed at ``index`` in ``packets``."""
+    from .event_references import local_branch_references
+
+    evidence = "FFOracle docs/formats/events.md, Event scheduler (a script runs until it waits)"
+    findings = []
+    for ref in local_branch_references(packet) if packet and packet[0] in (0x3f, 0x40) else ():
+        target = ref.destination_block
+        if target == index:
+            findings.append(Finding("event.branch.self", "warning",
+                                    f"The {ref.kind} returns to its own block; it repeats without waiting "
+                                    "whenever it is taken.", evidence))
+        elif 0 <= target < index:
+            body = list(packets[target:index])
+            if not any(p and p[0] in LOOP_EXITS for p in body):
+                findings.append(Finding("event.branch.loop_without_exit", "warning",
+                                        f"The {ref.kind} loops back to block {target}, and no command in "
+                                        f"blocks {target}–{index - 1} is known to wait, call, end or branch: "
+                                        "the field can freeze.", evidence))
+    return tuple(findings)
+
+
+def introduced_branch_findings(packets, index: int, before: bytes, after: bytes) -> tuple[Finding, ...]:
+    existing = {finding.message for finding in branch_findings(packets, index, before)}
+    return tuple(f for f in branch_findings(packets, index, after) if f.message not in existing)

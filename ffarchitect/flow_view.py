@@ -18,13 +18,26 @@ class Edge:
     kind: str
     offset: int
     valid: bool
+    ends: bool = False           # destination == block count: the script ends
 
 
 def explicit_edges(packets):
+    """Explicit branch edges; a destination equal to the block count ends the script."""
     return tuple(Edge(i, ref.destination_block, ref.kind, ref.operand_offset,
-                      0 <= ref.destination_block < len(packets))
+                      0 <= ref.destination_block <= len(packets),
+                      ref.destination_block == len(packets))
                  for i, packet in enumerate(packets)
                  for ref in local_branch_references(packet))
+
+
+def changed_edges(packets, preview):
+    """(removed, added) edges of the previewed block: ``preview`` = (index, original packet)."""
+    if preview is None:
+        return (), ()
+    index, original = preview
+    before = [e for e in explicit_edges([*packets[:index], original, *packets[index + 1:]]) if e.source == index]
+    after = [e for e in explicit_edges(packets) if e.source == index]
+    return (tuple(e for e in before if e not in after), tuple(e for e in after if e not in before))
 
 
 def call_summary(packet):
@@ -38,9 +51,11 @@ def call_summary(packet):
 
 
 class FlowDialog(tk.Toplevel):
-    def __init__(self, parent, packets, current=None):
+    def __init__(self, parent, packets, current=None, preview=None):
         super().__init__(parent)
-        self.title("Event references — explicit branches")
+        self.preview = preview
+        self.removed, self.added = changed_edges(tuple(packets), preview)
+        self.title("Branch preview — draft not applied" if preview else "Event references — explicit branches")
         self.transient(parent)
         self.geometry("1040x720")
         self.minsize(650, 400)
@@ -54,6 +69,12 @@ class FlowDialog(tk.Toplevel):
         ttk.Label(outer, text="Explicit encoded local branches only. Vertical order is packet order, "
                   "not a sequential execution edge. Calls and implicit/unknown paths are unresolved.",
                   wraplength=950).pack(anchor="w")
+        if preview:
+            change = "; ".join([f"was → {e.destination}" for e in self.removed] +
+                               [f"now → {'end' if e.ends else e.destination}" for e in self.added])
+            ttk.Label(outer, text=f"Preview of block {preview[0]}'s unapplied draft ({change or 'no branch change'}). "
+                      "Green: new destination · grey dashed: previous destination.",
+                      wraplength=950).pack(anchor="w")
         nav = ttk.Frame(outer)
         nav.pack(fill="x", pady=6)
         self.prev = ttk.Button(nav, text="← Previous", command=lambda: self.move_page(-1))
@@ -99,7 +120,8 @@ class FlowDialog(tk.Toplevel):
         ttk.Button(right, text="Locate selected reference", command=self.follow_reference).pack(anchor="w", pady=4)
         bottom = ttk.Frame(outer)
         bottom.pack(fill="x", pady=4)
-        ttk.Label(bottom, text="Blue: forward · Amber: backward/self · Red: outside range · Dashed: another page").pack(side="left")
+        ttk.Label(bottom, text="Blue: forward · Amber: backward/self · Violet: ends the script · "
+                  "Red: outside range · Dashed: another page").pack(side="left")
         ttk.Button(bottom, text="Close", command=self.destroy).pack(side="right")
         self.open_button = ttk.Button(bottom, text="Open selected command", command=self.accept, state="disabled")
         self.open_button.pack(side="right", padx=5)
@@ -146,15 +168,33 @@ class FlowDialog(tk.Toplevel):
         self.prev.configure(state="normal" if self.page else "disabled")
         self.next.configure(state="normal" if self.page+1 < pages else "disabled")
         self.status.configure(text=f"{len(self.packets)} blocks · {len(self.edges)} explicit references · "
+                              f"{sum(e.ends for e in self.edges)} end the script · "
                               f"{sum(not e.valid for e in self.edges)} out-of-range destinations")
         self.canvas.configure(scrollregion=(0, 0, 680, max(100, (end-start)*52+32)))
         self.canvas.yview_moveto(0)
         # One lane per visible edge modulo a fixed lane budget; the details
         # table retains all references even when diagram lines overlap.
-        for n, edge in enumerate(e for e in self.edges if start <= e.source < end):
+        visible = [e for e in self.edges if start <= e.source < end]
+        visible += [e for e in self.removed if start <= e.source < end]
+        for n, edge in enumerate(visible):
             sy = (edge.source-start)*52+34
             lane = 365 + (n % 8)*18
-            color = "#ef7777" if not edge.valid else "#f2bc68" if edge.destination <= edge.source else "#82c7ee"
+            if edge in self.removed:
+                dash_color = "#8a8f98"
+                if edge.valid and not edge.ends and start <= edge.destination < end:
+                    dy = (edge.destination-start)*52+34
+                    self.canvas.create_line(330,sy,lane,sy,lane,dy,330,dy,fill=dash_color,width=2,
+                                            dash=(3,3),arrow="last")
+                else:
+                    self.canvas.create_line(330,sy,lane,sy,fill=dash_color,width=2,dash=(3,3),arrow="last")
+                    self.canvas.create_text(lane+5,sy,text=f"was → {edge.destination}",anchor="w",fill=dash_color)
+                continue
+            color = ("#7fd88f" if edge in self.added else "#ef7777" if not edge.valid
+                     else "#b7a3e8" if edge.ends else "#f2bc68" if edge.destination <= edge.source else "#82c7ee")
+            if edge.ends:
+                self.canvas.create_line(330,sy,lane,sy, fill=color,width=2,arrow="last")
+                self.canvas.create_text(lane+5,sy,text="→ end",anchor="w",fill=color)
+                continue
             if edge.valid and start <= edge.destination < end:
                 dy = (edge.destination-start)*52+34
                 if edge.source == edge.destination:
@@ -199,12 +239,12 @@ class FlowDialog(tk.Toplevel):
         for e in self.edges:
             rows = []
             if e.source == index:
-                rows.append(("Outgoing", e.destination, e.kind, e.valid))
-            if e.valid and e.destination == index:
+                rows.append(("Outgoing", "end" if e.ends else e.destination, e.kind, e.valid))
+            if e.valid and not e.ends and e.destination == index:
                 rows.append(("Incoming", e.source, e.kind, True))
             for direction, target, kind, valid in rows:
                 iid = self.refs.insert("", "end", values=(direction, target, kind + ("" if valid else " (invalid)")))
-                if valid:
+                if valid and target != "end":
                     self.ref_targets[iid] = target
 
     def follow_reference(self, _event=None):
@@ -222,8 +262,8 @@ class FlowDialog(tk.Toplevel):
             self.destroy()
 
 
-def choose_flow_block(parent, packets, current=None):
-    dialog = FlowDialog(parent, packets, current)
+def choose_flow_block(parent, packets, current=None, preview=None):
+    dialog = FlowDialog(parent, packets, current, preview=preview)
     previous = parent.grab_current()
     dialog.wait_visibility()
     dialog.grab_set()

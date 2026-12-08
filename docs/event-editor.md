@@ -73,7 +73,16 @@ source bank, while actual destination selection still depends on runtime
 state. Some variable destinations and arithmetic operations can be edited.
 Conditional comparison operators and literal operands, message choice
 values, status masks and direct battle setup parameters are also adjustable;
-existing branch destinations are preserved.
+condition, choice and cancel branch destinations are preserved.
+
+**Jump and RandomJump destinations** are editable: pick an existing block
+or **End of script** (the block count; the original ends the script for any
+destination at or past it). A changed destination must lie in that range,
+and a Jump to its own block is refused because the original runs commands
+until one waits, so it would freeze the field. A RandomJump choice that
+returns to its own block, or a backward jump over blocks with no command
+known to wait, call, end or branch, asks for confirmation. Original
+destinations are never rejected, even when out of range.
 The status-mask **Choose...** button selects named effects and preserves
 unlisted bits. A negative event status mask is sign-extended by the game,
 so its high bit affects status bits above the 16 shown.
@@ -87,7 +96,12 @@ a starting block; the destination is not validated against runtime state.
 Recollect memory counters, message skipping and forced equipment changes
 are also adjustable where their operands are direct.
 Use the mouse wheel or keyboard focus to navigate long edit forms.
-Indirect operands and other unsupported layouts remain read-only.
+Operands a command reads from a work variable (bank 2) appear as
+**"… variable"** fields (0–31) holding the variable number; the mode or
+mask byte that selects this is protected, so an edit never turns a constant
+into a variable or back. Covered: switches (0x04), money (0x07), items
+(0x08), BGM/SE/jingle (0x35/0x36/0x75), event calls (0x66) and the actor of
+Start actor action (0x68). Other unsupported layouts remain read-only.
 Command count, order, packet lengths and unlisted bytes are preserved;
 even supported changes can alter or break story progression.
 Undo/Redo operates per pencil tile, entire fill or rectangle, event move,
@@ -126,8 +140,11 @@ Forward, backward/self and out-of-range branches are distinguished;
 references to another page are shown as labeled stubs. Select a block
 to inspect incoming/outgoing references and raw bytes, locate a valid
 reference or open its command using existing guarded navigation. Event
-calls show encoded operands, not resolved runtime targets. The graph
-is paginated (24 blocks per page) and read-only; it is not a full CFG,
+calls show encoded operands, not resolved runtime targets. Jumps that end
+the script are drawn violet as "→ end". With an unapplied destination draft
+in the command window, **Branch graph** opens a preview: the new destination
+in green, the previous one grey and dashed; nothing is applied from it. The
+graph is paginated (24 blocks per page) and read-only; it is not a full CFG,
 reachability proof, or safe structural relocation analysis.
 
 ## Global dialogue and event command search

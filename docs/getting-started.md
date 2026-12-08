@@ -7,7 +7,7 @@
 - Python 3.11 or 3.12 with Tkinter available.
 - Pillow and NumPy, plus the dependencies of the matching FFOracle checkout.
 - A legitimately obtained, extracted Final Fantasy Dimensions Android asset folder. Game assets, APKs and OBBs are not supplied by this project.
-- FFOracle 0.43.5 ([`1273261`](https://github.com/sourmelee/ffl-ffd-analysis/commit/1273261)) or later for event operand layouts; 0.43.3 (the revision pinned in [the workflow](../.github/workflows/ci.yml)) still runs, without them.
+- FFOracle 0.43.6 ([`816f0fb`](https://github.com/sourmelee/ffl-ffd-analysis/commit/816f0fb)) or later for event operand layouts; 0.43.3 (the revision pinned in [the workflow](../.github/workflows/ci.yml)) still runs, without them.
 - Optional: an FFSeraph checkout beside FFArchitect (or `FFSERAPH_DIR`) to mark commands FFSeraph cannot run.
 
 The launcher expects a sibling checkout named `Python` or the explicit `FFORACLE_DIR` environment variable. The directory must contain `ffd/__init__.py`. Do not assume the latest upstream revision is compatible.

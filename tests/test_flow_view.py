@@ -1,7 +1,7 @@
 import unittest
 
 from test_project import fixture
-from ffarchitect.flow_view import explicit_edges, call_summary, FlowDialog
+from ffarchitect.flow_view import changed_edges, explicit_edges, call_summary, FlowDialog
 
 
 class FlowViewTests(unittest.TestCase):
@@ -15,6 +15,33 @@ class FlowViewTests(unittest.TestCase):
         self.assertIn("start block bank-2 variable 4", call_summary(packets[4]))
         self.assertIn("unresolved", call_summary(packets[4]))
         self.assertEqual(call_summary(b"\x66"), "Unrecognized call layout")
+
+    def test_end_of_script_and_draft_preview_edges(self):
+        packets = [b"\x3f\x00\x02", b"\x57"]
+        edge = explicit_edges(packets)[0]
+        self.assertTrue(edge.valid and edge.ends)
+        draft = [b"\x3f\x00\x01", b"\x57"]
+        removed, added = changed_edges(draft, (0, packets[0]))
+        self.assertEqual([(e.destination, e.ends) for e in removed], [(2, True)])
+        self.assertEqual([e.destination for e in added], [1])
+        self.assertEqual(changed_edges(draft, None), ((), ()))
+
+    def test_preview_dialog_draws_previous_destination(self):
+        import tkinter as tk
+        try:
+            root = tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(str(exc))
+        self.addCleanup(root.destroy)
+        root.withdraw()
+        dialog = FlowDialog(root, [b"\x3f\x00\x01", b"\x57"], 0, preview=(0, b"\x3f\x00\x02"))
+        try:
+            self.assertIn("draft not applied", dialog.title())
+            texts = [dialog.canvas.itemcget(i, "text") for i in dialog.canvas.find_all()
+                     if dialog.canvas.type(i) == "text"]
+            self.assertIn("was → 2", texts)
+        finally:
+            dialog.destroy()
 
     def test_paginated_navigation_and_selection(self):
         import tkinter as tk

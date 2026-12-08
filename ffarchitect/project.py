@@ -22,7 +22,7 @@ from .database_edits import DatabaseEdits
 from .android_versions import assess_android
 from .annotations import EMPTY, validate_annotation, load_annotations
 from .appearance import validate_appearance
-from .event_commands import validate_change
+from .event_commands import validate_block_targets, validate_change
 from .event_ir import decode_event_map
 from .map_pack_ir import checked_index
 from .messages import MessageEdits
@@ -487,6 +487,7 @@ class Project(DatabaseEdits, MessageEdits):
             pos, length = offsets[block_index]
             original = m.raw[pos:pos + length]
             validate_change(original, packet)
+            validate_block_targets(original, packet, block_index, len(offsets))
             address = f"{event_index}:{block_index}"
             current = bytes.fromhex(commands[address]) if address in commands else original
             if expected_current is not None and current != expected_current:

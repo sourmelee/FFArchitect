@@ -120,3 +120,12 @@ def reference_census(project) -> dict:
             "This is not a compatibility or relocation-safety assessment.",
         ],
     }
+
+
+def block_choices(packets, describe=None) -> dict[str, int]:
+    """Destination labels for a local branch: every block plus the end of the script."""
+    if describe is None:
+        from .event_commands import name as describe
+    choices = {f"{i}: {describe(packet)}": i for i, packet in enumerate(packets)}
+    choices[f"{len(packets)}: End of script"] = len(packets)
+    return choices

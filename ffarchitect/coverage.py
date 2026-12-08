@@ -65,6 +65,13 @@ FEATURES: tuple[Feature, ...] = (
             targets=_both(_round_trip, Evidence("Synthetic", ("tests/test_command_templates.py",)))),
     Feature("event-packets", "Events", "Replace same-length command packets", operation="fixed_event_packets",
             targets=_both(_round_trip, Evidence("Synthetic", ("tests/test_command_sequences.py",)))),
+    Feature("event-branches", "Events", "Jump and RandomJump destinations with graph preview",
+            operation="fixed_event_fields",
+            targets=_both(_round_trip, Evidence("Synthetic", (
+                "tests/test_project.py::test_branch_destinations_are_validated_against_the_event",
+                "tests/test_flow_view.py::test_end_of_script_and_draft_preview_edges"))),
+            notes="Destinations 0..block count (count = end of script); self-Jump refused; "
+                  "loops without a known exit warn (FFOracle events.md, Event scheduler)."),
     Feature("start-battle", "Events", "Start battle (0x50) command fields", operation="fixed_event_fields",
             targets=_both(Evidence("Oracle", ("oracle:encount-trailing-byte",),
                                    "23-byte packet; last byte never read"), _round_trip)),

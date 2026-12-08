@@ -246,6 +246,11 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
         if not packet[1] & 8:
             fields.append(Field("Memory value or change", 3, 2, -32768, 32767, signed=True))
         return tuple(fields)
+    if op == 0x3f and len(packet) == 3:
+        return (Field("Destination block", 1, 2, 0, 32767, signed=True, reference="block"),)
+    if op == 0x40 and len(packet) >= 4 and len(packet) == 2 + 2 * packet[1]:
+        return tuple(Field(f"Choice {i + 1} destination block", 2 + 2 * i, 2, 0, 32767,
+                           signed=True, reference="block") for i in range(packet[1]))
     if op == 0x30 and len(packet) == 2:
         return (Field("Message skipping", 1, 1, 0, 1, ((0, "Off"), (1, "On"))),)
     if op == 0x66 and len(packet) == 7:
@@ -485,6 +490,27 @@ def validate_change(original: bytes, replacement: bytes) -> None:
     values = {field.name: field.read(replacement) for field in fields}
     if update_fields(original, values) != replacement:
         raise ValueError("Unsupported command or protected command bytes")
+
+
+def validate_block_targets(original: bytes, replacement: bytes, block_index: int, block_count: int) -> None:
+    """Check changed local branch destinations against the event's block count.
+
+    ``MoveEventScript`` ends the script for a line at or past the block count
+    and indexes the command table with a negative line (out of bounds), so a
+    changed destination must be 0..block_count (block_count = end of script).
+    Retail uses 0..block_count only (1.2.0: 128 Jumps end the script). A Jump
+    to its own block never yields and freezes the field, so it is refused.
+    """
+    for field in command_fields(original):
+        if field.reference != "block":
+            continue
+        value = field.read(replacement)
+        if value == field.read(original):
+            continue
+        if not 0 <= value <= block_count:
+            raise ValueError(f"{field.name} must be a block 0–{block_count - 1} or {block_count} (end of script)")
+        if original[0] == 0x3f and value == block_index:
+            raise ValueError("A Jump to its own block repeats forever without waiting and freezes the field")
 
 
 def clipboard_operands(source: bytes, destination: bytes) -> dict[str, int]:

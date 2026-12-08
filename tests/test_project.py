@@ -1525,6 +1525,34 @@ class ProjectTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             update_fields(side, {"Item bag": 3})
 
+    def test_branch_destinations_are_validated_against_the_event(self):
+        packets = [bytes.fromhex("3f 00 02"), bytes.fromhex("40 02 00 00 00 02"),
+                   bytes.fromhex("57"), bytes.fromhex("3f 00 09")]
+        source = self.root / "branch-targets"
+        fixture(source, packets=packets)
+        project = Project(source)
+        key = "0:0:7"
+        self.assertEqual([f.name for f in command_fields(packets[1])],
+                         ["Choice 1 destination block", "Choice 2 destination block"])
+        self.assertFalse(command_fields(bytes.fromhex("40 00")))          # n = 0 reads past the packet
+        project.set_command(key, 0, 0, bytes.fromhex("3f 00 04"))            # 4 = end of script
+        project.set_command(key, 0, 0, bytes.fromhex("3f 00 03"))
+        for bad, message in (("3f 00 05", "end of script"), ("3f ff ff", "Invalid value"),
+                             ("3f 00 00", "freezes")):
+            with self.assertRaisesRegex(ValueError, message):
+                project.set_command(key, 0, 0, bytes.fromhex(bad))
+        project.set_command(key, 0, 1, bytes.fromhex("40 02 00 01 00 04"))  # random self-choice: warning only
+        # An original out-of-range destination is preserved, not rejected.
+        project.set_command(key, 0, 3, bytes.fromhex("3f 00 09"))
+        from ffarchitect.validation import branch_findings, introduced_branch_findings
+        loop = [bytes.fromhex("36 00 00 01"), bytes.fromhex("3f 00 00")]
+        self.assertEqual([f.code for f in branch_findings(loop, 1, loop[1])], ["event.branch.loop_without_exit"])
+        waiting = [bytes.fromhex("32 00 01"), bytes.fromhex("3f 00 00")]
+        self.assertEqual(branch_findings(waiting, 1, waiting[1]), ())
+        self.assertEqual([f.code for f in introduced_branch_findings(packets, 1, packets[1],
+                                                                     bytes.fromhex("40 02 00 01 00 02"))],
+                         ["event.branch.self"])
+
     def test_call_memory_and_message_skip_controls(self):
         memory = vm_vars.FieldMem()
         frame = [0] * 17
@@ -2185,9 +2213,10 @@ class EditorTests(unittest.TestCase):
         self.assertIn("inspection only", str(error.call_args.args[0]))
         choose.assert_not_called()
 
-    def test_command_dialog_shows_read_only_branch_destinations(self):
+    def test_command_dialog_edits_jump_destinations(self):
         source = self.root / "branch-dialog"
-        fixture(source, packets=[bytes.fromhex("3f 00 02")])
+        fixture(source, packets=[bytes.fromhex("3f 00 02"), bytes.fromhex("57"),
+                                 bytes.fromhex("2b 00 00 00 01")])
         Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
         app = self.app
         app.set_project(Project(source))
@@ -2199,7 +2228,13 @@ class EditorTests(unittest.TestCase):
             dialog.blocks.selection_set(0)
             dialog.show_block()
             self.assertIn("jump → block 2", dialog.details.get("1.0", "end"))
-            self.assertEqual(str(dialog.apply_button["state"]), "disabled")
+            self.assertEqual(str(dialog.apply_button["state"]), "normal")
+            var, options = dialog.variables["Destination block"]
+            self.assertEqual(options["3: End of script"], 3)
+            self.assertIn("1: Script End", options)
+            var.set("1: Script End")
+            dialog.apply()
+            self.assertEqual(dialog.packets[0], bytes.fromhex("3f 00 01"))
         finally:
             dialog.destroy()
 

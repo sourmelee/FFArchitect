@@ -4,6 +4,17 @@ Snapshot: 2026-12-08. Version: **0.2.0** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+M1 status (2026-12-08, end of day): shell features done on main through
+`29a6876`: status-bar cell/target fields, F5–F7 and Ctrl+1–3, RPG Maker
+layout (default) with docked palette and fixed dock widths, original-icon
+toolbar, Output panel, single-instance non-modal tool windows (Messages,
+tile properties, reports), welcome panel with logged release detection,
+configurable shortcuts (workspace overrides), Windows `<<ThemeChanged>>`
+guard. Linux: 341 tests on 3.11 and 3.12. **Gate pending:** the owner runs
+`tools\run_windows_tests.bat` (expects 341 tests OK on both Pythons and no
+ThemeChanged messages) and reviews the shell; then ask before the 0.3.0
+(minor) bump, and start M2 (playtest loop).
+
 M1 step 2 (2026-12-08): owner approved the RPG Maker layout from Windows
 screenshots; it is now the default (`Workspace.layout`, missing field reads
 as rpgmaker). Icon toolbar: `icons.py` (original primitives, whole-number

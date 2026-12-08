@@ -57,10 +57,10 @@ def event_ops(project):
                 data_of.setdefault((data[0], len(data)), data)
                 entry["count"] += 1
                 editable = bool(ec.command_fields(data))
+                described = ec.operand_layout(data) is not None
                 entry["editable"] += editable
-                if ec.operand_layout(data) is not None:
-                    entry["described"] += 1
-                entry["covered"] += editable or ec.has_no_operands(data)
+                entry["described"] += described
+                entry["covered"] += editable or described
     rows = []
     for (op, length), entry in sorted(variants.items()):
         rows.append({"opcode": f"0x{op:02x}", "length": length, "count": entry["count"],
@@ -74,6 +74,7 @@ def event_ops(project):
                                 "partial schema" if entry["editable"] else
                                 "described, no operands" if entry["described"] == entry["count"]
                                 and ec.has_no_operands(data_of[(op, length)]) else
+                                "described, nothing editable" if entry["described"] == entry["count"] else
                                 "named, no schema" if EVENT_SCRIPT_OPCODES.get(op) or op in ec.LABELS
                                 else "unknown")})
     total = sum(r["count"] for r in rows)
@@ -198,8 +199,8 @@ def markdown(result):
     lines = [f"# Decode census — {result['android_release']} ({result['generated']})", "",
              f"Event packets: {ev['packets']:,}; with an FFArchitect schema: {ev['editable_packets']:,} "
              f"({100 * ev['editable_packets'] / max(1, ev['packets']):.1f}%); opcodes: {ev['opcodes']}.",
-             f"Described byte-exact by FFOracle layouts: {ev['described_packets']:,}; covered (schema or "
-             f"no-operand layout): {ev['covered_packets']:,} "
+             f"Described byte-exact by FFOracle layouts: {ev['described_packets']:,}; covered (FFArchitect "
+             f"schema or FFOracle layout): {ev['covered_packets']:,} "
              f"({100 * ev['covered_packets'] / max(1, ev['packets']):.1f}%).",
              (f"FFSeraph {ev['ffseraph_version']} (source scan) has no handler for "
               f"{', '.join(ev['ffseraph_stop_opcodes']) or 'none'} ({ev['ffseraph_stop_packets']:,} packets)."
@@ -208,7 +209,8 @@ def markdown(result):
              "| Opcode | Length | Count | Editable | Described | FFOracle name | Status | FFSeraph |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
     for row in sorted(ev["variants"], key=lambda r: -r["count"]):
-        if row["status"] not in ("schema", "described, no operands") or row["ffseraph"] == "stops":
+        if (row["status"] not in ("schema", "described, no operands", "described, nothing editable")
+                or row["ffseraph"] == "stops"):
             lines.append(f"| {row['opcode']} | {row['length']} | {row['count']} | {row['editable_packets']} | "
                          f"{row['described_packets']} | {row['fforacle_name'] or '—'} | {row['status']} | "
                          f"{row['ffseraph'] or '—'} |")

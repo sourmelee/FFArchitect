@@ -6,6 +6,7 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- Event coverage, step D (dialog, menu and state commands): Remove effect (0x26), map values (0x39/0x3A), dungeon values (0x5E, with work variables), Name input (0x6C), fog colour (0x6E), app flags (0x70, eleven bits), encounter effect (0x74), help dialog (0x76), text-box and message waits (0x77/0x78) and screen buttons (0xA0/0xA1) are editable. The decode census counts a packet as covered when FFArchitect can edit it or FFOracle names every byte.
 - Event coverage, step D (map and screen commands): Show map name (0x02: show the current name or set an ID first), Fill map rectangle (0x2F: size, layer, position and value, or their work variables; a rectangle past the map edge asks for confirmation because the original does not clip it), Change palette (0x27), Tilt camera (0x43) and Change map options (0x64: the on/off value of each option the command already selects). Work-variable fields now list bank-2 variables with their annotations.
 - Event coverage, step D (actor commands): Set actor position (0x20: actor, and the layer, X, Y and facing the command sets; height stays protected because the original ignores it), Change actor graphic (0x5A: actor plus the image values in mode 0, or the source character, party slot or actor in modes 1–3) and Change actor properties (0x7A: actor, the values of the flags the command already changes, and its optional pattern, speed, frequency, look direction, animation speed, draw bias, animation type and alpha bytes). Indirect operands use work-variable fields. Choosing a 0x20/0x5A actor that is not a character event on the map asks for confirmation, because the original does not check it and crashes.
 - Event coverage, step C: Jump (0x3F) and RandomJump (0x40) destinations are editable, chosen from the event's blocks or "End of script". Changed destinations must be 0 to the block count (the count ends the script, as `MoveEventScript` does); a Jump to its own block is refused because it never yields, and a backward loop with no command known to wait, call, end or branch asks for confirmation. Branch graph… on an unapplied draft opens a preview with the new destination in green and the previous one dashed; jumps that end the script are drawn as "→ end" instead of out-of-range.
@@ -22,6 +23,10 @@ All notable changes are recorded using Keep a Changelog categories.
 - RPG Maker icon toolbar (`ffarchitect/icons.py`, original 16 px icons at whole-number scale, with tooltips): file, undo/redo, F5–F7 layer modes, map tools, zoom, Database, Messages, build and FFSeraph preview; layer, tool and zoom buttons show the current state.
 - RPG Maker layout (View → Layout, applied at startup; the default since owner review 2026-12-08): the tile palette docks at the top of a left pane above the map browser and overview; Classic remains selectable. Workspace files written before the `layout` field still load.
 - M1 shell, first step: status-bar fields for map key, cell, active-layer tile word and event under the pointer, and the active target with its evidence label; RPG Maker 2003-style F5/F6/F7 layer modes (lower, upper, events) and Ctrl+1–3 zoom.
+
+### Fixed
+
+- Set message skipping (0x30) and Set map value 1 (0x3A) accept the retail 3-byte packets (the last byte is never read); the old 2-byte schema matched no retail packet.
 
 ## [0.2.0] - 2026-12-08
 

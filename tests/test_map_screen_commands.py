@@ -55,3 +55,32 @@ class MapScreenCommandTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StateCommandTests(unittest.TestCase):
+    def test_small_dialog_menu_and_state_commands(self):
+        self.assertEqual(names("26 03"), ["Effect observe ID"])
+        self.assertEqual(names("a1 01"), ["Button ID"])
+        self.assertEqual(names("78 01"), ["Wait mode"])
+        self.assertEqual(names("3a 04 00"), ["Map value"])             # retail length 3
+        self.assertEqual(names("30 01 00"), ["Message skipping"])
+        self.assertEqual(names("16 01"), [])                           # byte 1 never read
+        self.assertEqual(names("6e ff 58 81 79"), ["Red", "Green", "Blue"])
+        self.assertEqual(names("74 02 00 3c"), ["Encounter effect"])
+        self.assertEqual(len(names("a0 01 01 01 e8 01 b4 00 06 00 60 00 28 01 00")), 9)
+        self.assertEqual(len(names("6c 06 00 41 06 16 00")), 4)
+        self.assertEqual(names("76 00 09 00"), ["Help dialog flag", "Help dialog parameter A",
+                                                 "Help dialog parameter B"])
+
+    def test_dungeon_values_follow_the_indirect_mask(self):
+        self.assertEqual(names("5e 00 00 01 00 00 00 0c 00 0d"),
+                         ["Dungeon value A", "Dungeon value D", "Dungeon value B", "Dungeon value C"])
+        self.assertEqual(names("5e 05 00 01 00 00 00 0c 00 0d"),
+                         ["Dungeon value A variable", "Dungeon value D", "Dungeon value B variable",
+                          "Dungeon value C"])
+
+    def test_app_flags_are_limited_to_eleven_bits(self):
+        packet = bytes.fromhex("70 04 00 04 00")
+        self.assertEqual(update_fields(packet, {"App flag values": 0}), bytes.fromhex("70 00 00 04 00"))
+        with self.assertRaises(ValueError):
+            update_fields(packet, {"App flags to change": 0x800})

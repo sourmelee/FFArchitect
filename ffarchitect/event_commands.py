@@ -84,6 +84,11 @@ LABELS = {
     0x20: "Set actor position", 0x5a: "Change actor graphic", 0x7a: "Change actor properties",
     0x2f: "Fill map rectangle", 0x27: "Change palette", 0x43: "Tilt camera",
     0x64: "Change map options",
+    0x26: "Remove effect", 0x39: "Set map value 8", 0x3a: "Set map value 1",
+    0x5e: "Set dungeon values", 0x6c: "Name input", 0x6e: "Set fog colour",
+    0x70: "Change app flags", 0x74: "Set encounter effect", 0x76: "Show help dialog",
+    0x77: "Open text box", 0x78: "Wait for message", 0xa0: "Add screen button",
+    0xa1: "Remove screen button", 0x16: "Open party menu",
 }
 
 # Op 0x64: selector bit i picks this flag of FC+0xdc28 (FFOracle, ARM); the value
@@ -352,7 +357,39 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
     if op == 0x40 and len(packet) >= 4 and len(packet) == 2 + 2 * packet[1]:
         return tuple(Field(f"Choice {i + 1} destination block", 2 + 2 * i, 2, 0, 32767,
                            signed=True, reference="block") for i in range(packet[1]))
-    if op == 0x30 and len(packet) == 2:
+    if op in (0x26, 0xa1) and len(packet) == 2:
+        return (Field("Effect observe ID" if op == 0x26 else "Button ID", 1, 1, 0, 255),)
+    if op in (0x77, 0x78) and len(packet) == 2:
+        return (Field("Wait mode", 1, 1, 0, 255, ((0, "Normal"), (1, "Alternate (kind 0x17)"))),)
+    if op in (0x39, 0x3a) and len(packet) in (2, 3):     # retail: 3 bytes, byte 2 never read
+        return (Field("Map value", 1, 1, 0, 255),)
+    if op == 0x5e and len(packet) == 10:
+        return tuple(work_variable(label, offset) if packet[1] & (1 << i) else
+                     Field(label, offset, 2, -32768, 32767, signed=True)
+                     for i, (label, offset) in enumerate((("Dungeon value A", 2), ("Dungeon value D", 4),
+                                                          ("Dungeon value B", 6), ("Dungeon value C", 8))))
+    if op == 0x6c and len(packet) == 7:
+        return (Field("Name input parameter A", 1, 2, -32768, 32767, signed=True),
+                Field("Name input parameter B", 3, 2, -32768, 32767, signed=True),
+                Field("Name input parameter C", 5, 1, 0, 255), Field("Name input parameter D", 6, 1, 0, 255))
+    if op == 0x6e and len(packet) == 5:
+        return (Field("Red", 2, 1, 0, 255), Field("Green", 3, 1, 0, 255), Field("Blue", 4, 1, 0, 255))
+    if op == 0x70 and len(packet) == 5:
+        bits = tuple(f"App flag {i}" for i in range(11))
+        return (Field("App flag values", 1, 2, 0, 0x7FF, signed=True, bit_labels=bits),
+                Field("App flags to change", 3, 2, 0, 0x7FF, signed=True, bit_labels=bits))
+    if op == 0x74 and len(packet) == 4:
+        return (Field("Encounter effect", 1, 1, 0, 3),)
+    if op == 0x76 and len(packet) == 4:
+        return (Field("Help dialog flag", 1, 1, 0, 1, YES_NO), Field("Help dialog parameter A", 2, 1, 0, 255),
+                Field("Help dialog parameter B", 3, 1, 0, 255))
+    if op == 0xa0 and len(packet) == 15:
+        return (Field("Button ID", 1, 1, 0, 255), Field("Message bank", 2, 1, 0, 255),
+                Field("Message ID", 3, 2, -32768, 32767, signed=True),
+                Field("X", 5, 2, -32768, 32767, signed=True), Field("Y", 7, 2, -32768, 32767, signed=True),
+                Field("Width", 9, 2, 0, 32767, signed=True), Field("Height", 11, 2, 0, 32767, signed=True),
+                Field("Button flag A", 13, 1, 0, 1, YES_NO), Field("Button flag B", 14, 1, 0, 1, YES_NO))
+    if op == 0x30 and len(packet) in (2, 3):          # retail: 3 bytes, byte 2 never read
         return (Field("Message skipping", 1, 1, 0, 1, ((0, "Off"), (1, "On"))),)
     if op == 0x66 and len(packet) == 7:
         return (work_variable("Called event ID", 3) if packet[2] & 1 else

@@ -11,9 +11,10 @@ uploads into realized chunks only). Measured on the 1.2.0 extract: World of
 Dusk (255 × 250) opens in 0.36–0.49 s at 1× and 0.38 s at 3×, peak RSS
 99–141 MB. The overview is the game's own minimap (FFOracle `minimap_pixels`,
 ARM) or, on maps without minimap classes, a layer-0 passage schematic;
-eyeballed on 0:0:2, 11:1:1, 0:0:200 and 0:5:2625. Still downscaling (next): tile
-palette, brush/structure thumbnails, chip-properties and destination-picker
-previews. Terrain overlay remains one image (unavailable above 16 MP).
+eyeballed on 0:0:2, 11:1:1, 0:0:200 and 0:5:2625. Same day: native-size
+scrolling tile palette, `fit_image` brush/structure thumbnails, whole-factor
+chip preview, 1× chunked destination picker; no downscaling resize remains
+for retail art. Terrain overlay remains one image (unavailable above 16 MP).
 
 P0 batch 4 (2026-12-08): story bank decoded (upstream finding U3). The
 `form.bin` bank is variable 5:0, set from the pending scenario 5:3 when a map

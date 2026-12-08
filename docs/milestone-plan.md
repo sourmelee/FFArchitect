@@ -161,7 +161,7 @@ FFArchitect makes FFSeraph stoppers cheaper to reproduce and fix:
 | Oracle harness | **Done 2026-12-08** (`tools/oracle_checks.py`): `ScriptEncount` padding byte, `LoadFormation` on all 1,887 formations, and `LoadMapInfo` encounter areas on all 1,679 maps agree with FFArchitect on both `.so` (each with its own release's data) |
 | 23-byte Start battle | **Done 2026-12-08**: oracle-verified padding byte; schema, References scan and story-battle resolution cover all 0x50 packets |
 | Decode census and coverage report | **Done 2026-12-08**: `tools/decode_census.py` ran on both releases (identical frontier apart from section 1's size); `tools/coverage_report.py` renders `ffarchitect/coverage.py` with 0 proof problems. Results in ignored `local/` |
-| Integer scaling everywhere | **Map zoom and overview done 2026-12-08**: 1×/2×/3× of the native tile, viewport-chunked (`map_surface.py`; world maps open in about 0.4 s at 1×); overview = the game's own minimap (FFOracle `minimap_pixels`) or a layer-0 passage schematic. Remaining: tile palette (32 px tiles at 16 px), brush/structure thumbnails, chip-properties preview, destination-picker preview |
+| Integer scaling everywhere | **Map zoom and overview done 2026-12-08**: 1×/2×/3× of the native tile, viewport-chunked (`map_surface.py`; world maps open in about 0.4 s at 1×); overview = the game's own minimap (FFOracle `minimap_pixels`) or a layer-0 passage schematic. **Palette, thumbnails, chip-properties and destination previews done the same day**: no fractional or downscaling resize remains for retail art |
 
 ### M1 Presentation shell
 

@@ -47,10 +47,13 @@ class DestinationTests(unittest.TestCase):
                 app.set_project(Project(source))
                 app.maps.selection_set(0)
                 app.select_map()
-                image, px = preview_map(app.project, app.assets, app.current)
+                preview = preview_map(app.project, app.assets, app.current)
+                image, px = preview.image(), preview.px
+                self.assertEqual(px, 16)                        # native fixture tiles, 1x
                 self.assertEqual(image.getpixel((0,0)), (255,0,0,255))
                 self.assertEqual(image.size, (2*px,2*px))
-                picker = CoordinatePicker(app,image,px,"Test")
+                picker = CoordinatePicker(app,preview,"Test")
+                self.assertTrue(picker.surface.chunks)
                 picker.mark(1,0)
                 picker.mark(2,0)
                 picker.accept()

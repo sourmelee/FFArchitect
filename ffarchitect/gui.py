@@ -1809,10 +1809,20 @@ class App(tk.Tk):
         ttk.Label(tools, textvariable=self.overlay_note, wraplength=320).pack(anchor="w", padx=4)
         ttk.Label(palette, text="Drag Select, Ctrl+C to copy, Ctrl+V to activate Stamp, then click to paste. Right-click picks a tile; Escape cancels selection.",
                   wraplength=320).pack(anchor="w")
-        self.palette_canvas = tk.Canvas(palette, width=256, height=256, background="#111")
-        self.palette_canvas.pack(anchor="nw")
+        # Tiles at native size (whole-number scale only); scroll for the rest.
+        self.palette_cell = 16
+        palette_frame = ttk.Frame(palette)
+        palette_frame.pack(anchor="nw")
+        self.palette_canvas = tk.Canvas(palette_frame, width=256, height=256, background="#111",
+                                        highlightthickness=0, scrollregion=(0, 0, 256, 256))
+        palette_scroll = ttk.Scrollbar(palette_frame, orient="vertical", command=self.palette_canvas.yview)
+        self.palette_canvas.configure(yscrollcommand=palette_scroll.set)
+        self.palette_canvas.grid(row=0, column=0, sticky="nw")
+        palette_scroll.grid(row=0, column=1, sticky="ns")
+        self.palette_canvas.bind("<MouseWheel>", lambda e: (self.palette_canvas.yview_scroll(
+            -2 if e.delta > 0 else 2, "units"), "break")[1])
         ttk.Checkbutton(palette, text="Drag a rectangular palette brush", variable=self.palette_brush_mode,
-                        command=self.cancel_palette_drag).pack(anchor="w", before=self.palette_canvas)
+                        command=self.cancel_palette_drag).pack(anchor="w", before=palette_frame)
         self.palette_canvas.bind("<Button-1>", self.palette_press)
         self.palette_canvas.bind("<B1-Motion>", self.palette_motion)
         self.palette_canvas.bind("<ButtonRelease-1>", self.palette_release)
@@ -2339,18 +2349,33 @@ class App(tk.Tk):
                 return
             image, tile_size = sheet
             columns = image.width // tile_size
-            palette = Image.new("RGBA", (256, 256), (0, 0, 0, 255))
+            cell = self.palette_cell = tile_size          # native size: no resampling
+            palette = Image.new("RGBA", (16 * cell, 16 * cell), (0, 0, 0, 255))
             for tile in range(256):
                 x, y = tile % columns * tile_size, tile // columns * tile_size
                 if y + tile_size <= image.height:
-                    part = image.crop((x, y, x + tile_size, y + tile_size)).resize((16, 16), Image.Resampling.NEAREST)
-                    palette.alpha_composite(part, ((tile % 16) * 16, (tile // 16) * 16))
+                    part = image.crop((x, y, x + tile_size, y + tile_size))
+                    palette.alpha_composite(part, ((tile % 16) * cell, (tile // 16) * cell))
             self.palette_photo = ImageTk.PhotoImage(palette, master=self.palette_canvas)
+            self.palette_canvas.configure(width=16 * cell, height=min(16 * cell, 256),
+                                          scrollregion=(0, 0, 16 * cell, 16 * cell))
             self.palette_canvas.create_image(0, 0, image=self.palette_photo, anchor="nw")
             self.mark_animated_palette()
             self.highlight_tile()
         except (OSError, ValueError) as exc:
             self.error(exc)
+
+    def palette_cell_at(self, event):
+        """Palette (column, row) under the pointer, or None outside the 16 x 16 grid."""
+        cell = self.palette_cell
+        x = int(self.palette_canvas.canvasx(event.x)) // cell
+        y = int(self.palette_canvas.canvasy(event.y)) // cell
+        return (x, y) if 0 <= x < 16 and 0 <= y < 16 else None
+
+    def palette_clamped(self, event):
+        cell = self.palette_cell
+        return (max(0, min(15, int(self.palette_canvas.canvasx(event.x)) // cell)),
+                max(0, min(15, int(self.palette_canvas.canvasy(event.y)) // cell)))
 
     def cancel_palette_drag(self):
         self.palette_drag = None
@@ -2361,18 +2386,19 @@ class App(tk.Tk):
             self.choose_tile(event)
             return
         self.cancel_palette_drag()
-        if self.current and 0 <= event.x < 256 and 0 <= event.y < 256:
-            self.palette_drag = (self.current.ref.key, self.slot.get(),
-                                 (event.x // 16, event.y // 16))
+        position = self.palette_cell_at(event)
+        if self.current and position is not None:
+            self.palette_drag = (self.current.ref.key, self.slot.get(), position)
             self.palette_motion(event)
 
     def palette_motion(self, event):
         if self.palette_drag is None:
             return
         _, _, start = self.palette_drag
-        x0, y0, x1, y1 = palette_rectangle(start, (event.x // 16, event.y // 16))
+        x0, y0, x1, y1 = palette_rectangle(start, self.palette_clamped(event))
+        c = self.palette_cell
         self.palette_canvas.delete("palette-brush-preview")
-        self.palette_canvas.create_rectangle(x0*16, y0*16, (x1+1)*16-1, (y1+1)*16-1,
+        self.palette_canvas.create_rectangle(x0*c, y0*c, (x1+1)*c-1, (y1+1)*c-1,
                                              outline="#66e5ff", width=2,
                                              tags="palette-brush-preview")
 
@@ -2384,7 +2410,7 @@ class App(tk.Tk):
         if not self.current or key != self.current.ref.key or slot != self.slot.get():
             return
         try:
-            bounds = palette_rectangle(start, (event.x // 16, event.y // 16))
+            bounds = palette_rectangle(start, self.palette_clamped(event))
             brush = palette_brush(int(slot), bounds, self.current.info, self.render_sheets)
             self.tile_brush = brush
             self.layer_brush_source = None
@@ -2395,9 +2421,10 @@ class App(tk.Tk):
             self.error(exc)
 
     def choose_tile(self, event):
-        if 0 <= event.x < 256 and 0 <= event.y < 256:
+        position = self.palette_cell_at(event)
+        if position is not None:
             self.cancel_rectangle()
-            self.selected_tile = (event.y // 16) * 16 + event.x // 16
+            self.selected_tile = position[1] * 16 + position[0]
             self.tile_number.set(str(self.selected_tile))
             self.highlight_tile()
 
@@ -2419,8 +2446,9 @@ class App(tk.Tk):
         slot = int(self.slot.get())
         for word in self.tile_animation.animations:
             if word >> 8 == slot:
-                x,y = (word&15)*16, ((word&255)>>4)*16
-                self.palette_canvas.create_oval(x+9,y+2,x+14,y+7,fill="#66e5ff",outline="#18252e",tags="animated-chip")
+                c = self.palette_cell
+                x,y = (word&15)*c, ((word&255)>>4)*c
+                self.palette_canvas.create_oval(x+c-7,y+2,x+c-2,y+7,fill="#66e5ff",outline="#18252e",tags="animated-chip")
         self.palette_canvas.tag_raise("tile-highlight")
 
     def toggle_tile_animation(self):
@@ -2432,8 +2460,9 @@ class App(tk.Tk):
 
     def highlight_tile(self):
         self.palette_canvas.delete("tile-highlight")
-        x, y = self.selected_tile % 16 * 16, self.selected_tile // 16 * 16
-        self.palette_canvas.create_rectangle(x, y, x + 15, y + 15, outline="yellow", width=2, tags="tile-highlight")
+        c = self.palette_cell
+        x, y = self.selected_tile % 16 * c, self.selected_tile // 16 * c
+        self.palette_canvas.create_rectangle(x, y, x + c - 1, y + c - 1, outline="yellow", width=2, tags="tile-highlight")
         word = (int(self.slot.get()) << 8) | self.selected_tile
         animation = self.tile_animation.animations.get(word)
         note = f" · {animation.count} frames, {animation.mode}, {animation.delay} ticks/step" if animation else ""

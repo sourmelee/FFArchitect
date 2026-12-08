@@ -51,13 +51,17 @@ class BrushLibraryTests(unittest.TestCase):
         self.assertEqual(image.getpixel((58,30)),(0,0,255,255))
         self.assertEqual(image.getpixel((30,58))[:3] in ((119,119,119),(170,170,170)),True)
         self.assertEqual(image.getpixel((58,58)),(255,0,0,255))
-        self.assertEqual(image.getpixel((0,0))[3],0)
+        self.assertEqual(image.info["ffarchitect_scale"],3)       # 2x2 tiles of 16 px -> 3x fills 96
+        self.assertFalse(image.info["ffarchitect_clipped"])
         changed=dict(self.sheets)
         changed[0]=(Image.new("RGBA",(256,256),"green"),16)
         with self.assertRaises(ValueError):
             brush_thumbnail(self.entry.brush,self.info,changed)
         long=TileBrush.capture(4096,1,[1]*4096,self.info,self.sheets)
-        self.assertEqual(brush_thumbnail(long,self.info,self.sheets).size,(96,96))
+        wide=brush_thumbnail(long,self.info,self.sheets)
+        self.assertEqual(wide.size,(96,96))
+        self.assertEqual((wide.info["ffarchitect_scale"],wide.info["ffarchitect_clipped"]),(1,True))
+        self.assertEqual(wide.getpixel((48,0))[3],0)              # 1x strip, centred vertically
 
     def test_exchange_roundtrip_merge_and_no_clobber(self):
         workspace=self.root/"config"/"workspace.json"

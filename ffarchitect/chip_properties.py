@@ -131,7 +131,8 @@ class ChipInspector(tk.Toplevel):
             cols=atlas.width//size
             if cols and (i.tile//cols+1)*size<=atlas.height:
                 x,y=i.tile%cols*size,i.tile//cols*size
-                image=atlas.crop((x,y,x+size,y+size)).resize((80,80),Image.Resampling.NEAREST)
+                factor=max(1,80//size)          # whole-number scale only (32 px chips: 2x)
+                image=atlas.crop((x,y,x+size,y+size)).resize((size*factor,size*factor),Image.Resampling.NEAREST)
                 self.photo=ImageTk.PhotoImage(image,master=self)
                 ttk.Label(f,image=self.photo).pack(anchor="w",pady=4)
         if i.slot==0 and i.tile==0:

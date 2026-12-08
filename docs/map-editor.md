@@ -21,6 +21,8 @@ Use the mouse wheel to scroll vertically and Shift+wheel to scroll
 horizontally. The status bar shows the tile under the pointer. Every map opens
 at every zoom: the canvas composes 16 × 16-tile chunks only for the part in
 view, so even the 255 × 250 world maps open in well under a second.
+The tile palette shows each tile at its native size (32 px for retail
+tilesets) in a 16 × 16 grid; scroll it with the wheel or its scrollbar.
 
 ## Grouped map explorer
 

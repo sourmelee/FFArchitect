@@ -94,3 +94,37 @@ class OverviewTests(unittest.TestCase):
             finally:
                 app.update_idletasks()
                 app.destroy()
+
+
+class NativePaletteTests(unittest.TestCase):
+    def test_retail_sized_sheet_palette_is_native_and_scrolls(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "source"
+            fixture(source)
+            sheet = Image.new("RGBA", (512, 512), "black")
+            sheet.paste((10, 20, 30, 255), (32, 0, 64, 32))          # tile 1
+            sheet.paste((40, 50, 60, 255), (0, 256, 32, 288))        # tile 128
+            sheet.save(source / "mc1_0.png")
+            try:
+                app = App()
+            except tk.TclError as exc:
+                self.skipTest(str(exc))
+            try:
+                app.withdraw()
+                app.set_project(Project(source))
+                app.maps.selection_set(0)
+                app.select_map()
+                app.update_idletasks()
+                self.assertEqual((app.palette_cell, app.tile_px), (32, 32))
+                self.assertEqual((app.palette_photo.width(), app.palette_photo.height()), (512, 512))
+                self.assertEqual(tuple(app.tk.call(str(app.palette_photo), "get", 40, 8)), (10, 20, 30))
+                app.choose_tile(SimpleNamespace(x=40, y=8))
+                self.assertEqual(app.selected_tile, 1)
+                app.palette_canvas.yview_moveto(0.5)                 # rows 8.. at the top
+                app.update_idletasks()
+                app.choose_tile(SimpleNamespace(x=8, y=8))
+                self.assertEqual(app.selected_tile, 128)
+                self.assertEqual(app.palette_cell_at(SimpleNamespace(x=600, y=8)), None)
+            finally:
+                app.update_idletasks()
+                app.destroy()

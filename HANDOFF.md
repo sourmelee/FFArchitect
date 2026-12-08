@@ -4,6 +4,16 @@ Snapshot: 2026-12-08. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+P0 batch 2 (2026-12-08): FFOracle 0.43.2 and 0.43.3 applied the approved
+upstream findings U1, U2, U4, U5 and U6 (see `docs/upstream-findings.md`); CI
+pins `61fa5b2`. OBB builds now use `repack_obb`, so a no-op rebuild of either
+release's OBB is byte-identical. `tools/oracle_checks.py load-formation`: native
+LoadFormation equals FFArchitect's formation byte model on all 1,887 retail
+formations (1.1.9 and 1.2.0 libraries). `tools/battle_sites.py` produced the
+FFSeraph intake table (`ffseraph` `6f1b4fd`). Remaining P0: LoadMapInfo oracle
+check, decode census and coverage report, per-map story bank decode, integer
+map zoom with schematic minimap, Windows/CI verification.
+
 P0 batch 1 of the [milestone plan](docs/milestone-plan.md) (2026-12-08):
 
 - **Start battle decode (W1).** Every retail `0x50` packet is 23 bytes (15

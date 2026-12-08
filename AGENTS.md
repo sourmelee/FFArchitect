@@ -11,28 +11,23 @@
 
 ## Current priority (2026-12-08)
 
-Read [the milestone plan](docs/milestone-plan.md) first: owner decisions, dual retail/FFSeraph targets, evidence labels and the P0 to M5 order. FFOracle and FFSeraph changes need owner approval per case. Earlier context: [the Codex continuation plan](docs/codex-handoff.md). Restore a
-verified local baseline before expanding unverified native editors. Hosted
-CI has reported failure with missing logs, step summaries and artifacts,
-including the independent syntax-only workflow. Do not assume infrastructure
-is the only cause. Last hosted baseline: 255 tests on each platform
-(run 47589398690). Local Linux baseline 2026-12-08: 292 tests green on
-CPython 3.11 and 3.12 under xvfb (see HANDOFF.md); Windows and hosted CI
-remain unverified.
+Read [the milestone plan](docs/milestone-plan.md) first: owner decisions, dual retail/FFSeraph targets, evidence labels and the P0 to M5 order. FFOracle and FFSeraph changes need owner approval per case and are tracked in [upstream findings](docs/upstream-findings.md). Earlier context: [the Codex continuation plan](docs/codex-handoff.md).
 
-The owner wants battle formations, animations, effects, backgrounds and
-related tools in Database, with coherent RPG Maker-inspired navigation.
-Keep FFOracle's pinned native evidence and FFSeraph's runtime distinct.
-FFSmith is a discontinued prototype pending a ground-up remake; never use
-it as authority, dependency or reference implementation. Audit any legacy
-FFSmith-named helpers in FFOracle without assuming their equivalence to the
-discontinued project; replace unsupported reliance using verified evidence.
+Baseline: synthetic suite green on CPython 3.11 and 3.12 (Linux, xvfb);
+retail suite (`tests/test_retail.py`) green on the 1.1.9 and 1.2.0 extracts;
+ARM oracle checks (`tools/oracle_checks.py`) pass on both libraries. Windows
+and hosted CI remain unverified. CI pins FFOracle 0.43.3 (`61fa5b2`).
 
-Current milestone: read-only graphical database tools, temporary formation
-drafts and in-memory validation, multi-channel effect timeline, targeted
-test runner. No native formation or animation writes, no upstream edits.
-Original-engine verification and integrated FFSeraph playtest remain
-long-term gates; do not silently broaden compatibility or release claims.
+The owner wants an RPG Maker-like editor and creator: battle formations,
+animations, effects, backgrounds and related tools in Database, with coherent
+RPG Maker 2003-style navigation and MZ-level polish. Keep FFOracle's pinned
+native evidence and FFSeraph's runtime distinct. FFSmith is a discontinued
+prototype; never use it as authority, dependency or reference implementation.
+Pixel art is shown at integer nearest-neighbour scales only.
+
+Retail writes stay in-place and length-preserving on fingerprinted releases;
+structural creation belongs to the FFSeraph target (M5). No native formation
+or animation writes yet. Do not silently broaden compatibility or release claims.
 
 ## GUI design
 

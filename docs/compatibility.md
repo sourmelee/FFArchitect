@@ -49,9 +49,10 @@ which FFOracle's parser and FFArchitect neither read nor edit (HIGH).
 same operations as 1.1.9. The 1.2.0 version code is not recorded because no
 1.2.0 manifest was available. OBB repacking accepts either release's OBB;
 the payload check refuses a 1.1.9 OBB with 1.2.0 assets and vice versa.
-A no-op 1.2.0 repack keeps all 2,533 payloads byte-identical and in order,
-but the container is 9,163 bytes larger than the original (existing FFOracle
-repacker behaviour, as for 1.1.9; device impact unverified).
+Since FFOracle 0.43.3, OBB builds use the layout-preserving `repack_obb`: a
+no-op rebuild of either release's OBB is byte-identical to the original
+(earlier builds kept every payload but laid out one chunk per file, 9,163
+bytes larger). Device behaviour of edited OBBs remains unverified.
 
 `chara_set.dat` was absent from the original 103-file gate. On 2026-12-05
 the raw OBB entry and both local raw and proper extractions matched SHA-256

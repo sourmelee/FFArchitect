@@ -93,10 +93,24 @@ run directory private. FFDeus executes original ARM64 instructions in a
 reconstructed environment; it is not an unmodified retail Android device.
 The probe does not itself rebuild OBBs or execute FFSeraph.
 
+## ARM oracle checks
+
+`tools/oracle_checks.py` runs FFOracle's Unicorn harnesses against the user's
+own `libjniproxy.so` (`pip install unicorn pyelftools`; nothing is exported):
+
+| Check | Native routine | Result 2026-12-08 (1.1.9 `4c6dec4c…` and 1.2.0 `d344f67e…`) |
+| --- | --- | --- |
+| `encount-trailing-byte` | `FieldClass::ScriptEncount` | 23-byte retail packet's last byte never read; negative control observable |
+| `load-formation` | `BattleClass::LoadFormation` | all 1,887 retail formations: members and battle script equal the bytes at `formation_layout` offsets; none refused |
+
+These are Oracle evidence for the formation byte model and the Start battle
+schema, not runtime or device verification.
+
 ## OBB build
 
 `architect.py --build-obb` accepts only the documented original OBB
-fingerprint and a source folder whose selected core matches that OBB.
+fingerprints (Android 1.1.9 or 1.2.0) and a source folder whose selected
+core matches that OBB.
 An optional saved project is loaded and built into a private temporary copy;
 the builder validates its generated manifest, source and output hashes,
 checks the complete copied folder for undeclared changes, and substitutes
@@ -104,14 +118,16 @@ only supported changed payloads. Story `.msd` names map to the original
 `.dat` entries without conversion. The original source and archive remain
 untouched.
 
-The FFOracle packer reconstructs the container, while an independent
-range-checked file-table reader verifies every raw output payload, including
-unchanged entries. Unsupported names, duplicate names, compressed entries,
+FFOracle's `repack_obb` (0.43.3+) keeps the original container layout —
+chunks, `FFDL` prefixes, padding, header word and trailing bytes — and moves
+only replaced payloads, while an independent range-checked file-table reader
+verifies every raw output payload, including unchanged entries. A build with
+no changed payloads must reproduce the original OBB byte for byte (checked;
+retail: `tests/test_retail.py` with `FFARCHITECT_RETAIL_OBB_119`/`_120`). Unsupported names, duplicate names, compressed entries,
 unknown changed files and mismatches fail closed. The new directory is
 published without replacement and contains `main.obb`, an OBB report and,
 for project builds, the exact source build manifest. The report identifies
-hashes and does **not** claim runtime or device verification. Container bytes
-need not match the original. Memory use is substantial because FFOracle's
+hashes and does **not** claim runtime or device verification. Memory use is substantial because FFOracle's
 packer and extractor work in memory. The builder does not install an app.
 
 ## Bounded tile checkpoint

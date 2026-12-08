@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from test_project import fixture, message_fixture
-from ffd.containers.obb import dict_to_obb, load_obb_as_dict
+from ffd.containers.obb import dict_to_obb, load_obb_as_dict, repack_obb
 from ffarchitect.android_versions import AndroidAssessment, CORE_OPERATIONS, CHARACTER_OPERATION
 from ffarchitect.obb_build import build_obb, _inventory
 from ffarchitect.project import Project
@@ -63,6 +63,8 @@ class ObbBuildTests(unittest.TestCase):
         self.assertEqual(report["entry_count"], len(self.payloads))
         self.assertEqual(report["changed_files"], [])
         self.assertEqual(load_obb_as_dict(unchanged / "main.obb", mode="raw"), self.payloads)
+        self.assertEqual((unchanged / "main.obb").read_bytes(), original)
+        self.assertEqual(report["output_obb_sha256"], report["original_obb_sha256"])
         project = self.project()
         changed = self.root / "changed"
         report = build_obb(original=self.archive, source=self.source, destination=changed, project=project)
@@ -133,15 +135,14 @@ class ObbBuildTests(unittest.TestCase):
 
     def test_output_payload_verification_failure_never_publishes(self):
         output = self.root / "output"
-        original_pack = dict_to_obb
-        def corrupt(files, path):
-            original_pack(files, path)
+        def corrupt(original, replacements, path):
+            repack_obb(original, replacements, path)
             with path.open("r+b") as stream:
                 stream.seek(-1, 2)
                 byte = stream.read(1)
                 stream.seek(-1, 2)
                 stream.write(bytes([byte[0] ^ 1]))
-        with patch("ffarchitect.obb_build.dict_to_obb", side_effect=corrupt):
+        with patch("ffarchitect.obb_build.repack_obb", side_effect=corrupt):
             with self.assertRaisesRegex(ValueError, "payload verification"):
                 build_obb(original=self.archive, source=self.source, destination=output)
         self.assertFalse(output.exists())
@@ -149,10 +150,10 @@ class ObbBuildTests(unittest.TestCase):
     def test_source_change_during_repacking_never_publishes(self):
         project = self.project()
         output = self.root / "output"
-        def mutate(files, path):
-            dict_to_obb(files, path)
+        def mutate(original, replacements, path):
+            repack_obb(original, replacements, path)
             (self.source / "other.dat").write_bytes(b"changed while building")
-        with patch("ffarchitect.obb_build.dict_to_obb", side_effect=mutate):
+        with patch("ffarchitect.obb_build.repack_obb", side_effect=mutate):
             with self.assertRaisesRegex(ValueError, "Source folder changed"):
                 build_obb(original=self.archive, source=self.source, destination=output, project=project)
         self.assertFalse(output.exists())

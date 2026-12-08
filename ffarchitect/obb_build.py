@@ -10,7 +10,7 @@ import struct
 import tempfile
 from pathlib import Path
 
-from ffd.containers.obb import dict_to_obb, load_obb_as_dict
+from ffd.containers.obb import load_obb_as_dict, repack_obb
 
 from .android_versions import ANDROID_119_OBB_SHA256, AUTHORIZED_OBB_SHA256, assess_android, _comparison_files
 from .project import Project, publish_directory
@@ -200,6 +200,7 @@ def _build_obb(*, original: Path, source: Path, destination: Path,
         raise ValueError("Source does not match original OBB: chara_set.dat")
 
     changed = []
+    replacements = {}
     manifest_hash = None
     manifest_bytes = None
     source_snapshot = None
@@ -254,6 +255,7 @@ def _build_obb(*, original: Path, source: Path, destination: Path,
             if _hash(data) != output_hash:
                 raise ValueError(f"Built file changed during verification: {name}")
             payloads[archive_name] = data
+            replacements[archive_name] = data
             changed.append({"file": name, "archive_entry": archive_name,
                             "source_sha256": source_hash, "output_sha256": output_hash})
         if set(declared) - set(source_files):
@@ -265,8 +267,11 @@ def _build_obb(*, original: Path, source: Path, destination: Path,
         stage = Path(temp) / "output"
         stage.mkdir()
         output = stage / "main.obb"
-        dict_to_obb(payloads, output)
+        # Preserve the original container layout; only replaced payloads move.
+        repack_obb(original, replacements, output)
         _verify_payloads(output, payloads)
+        if not replacements and _file_hash(output) != original_hash:
+            raise ValueError("Unchanged rebuild is not byte-identical to the original OBB")
         if assess_android(source) != assessment or _file_hash(original) != original_hash:
             raise ValueError("Source or original OBB changed during rebuilding")
         if source_snapshot is not None:
@@ -281,6 +286,7 @@ def _build_obb(*, original: Path, source: Path, destination: Path,
                   "build_manifest_sha256": manifest_hash, "project_sha256": project_hash,
                   "entry_count": len(payloads),
                   "changed_files": changed, "structural_verification": "all payloads independently re-extracted",
+                  "container_layout": "original chunk layout preserved (FFOracle repack_obb)",
                   "original_engine_verification": "not performed",
                   "retail_device_verification": "not performed", "ffseraph_verification": "not performed"}
         (stage / "ffarchitect-obb-report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

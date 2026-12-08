@@ -5,6 +5,11 @@ Set one or both of:
     FFARCHITECT_RETAIL_119=<extracted Android 1.1.9 OBB folder>
     FFARCHITECT_RETAIL_120=<extracted Android 1.2.0 OBB folder>
 
+and, for the OBB rebuild check, the matching original OBB files:
+
+    FFARCHITECT_RETAIL_OBB_119=<1.1.9 main.obb>
+    FFARCHITECT_RETAIL_OBB_120=<1.2.0 main.obb>
+
 Nothing from the retail data is written into the repository; builds go to a
 temporary directory. Snapshot counts below were measured on 2026-12-08 and are
 identical for both releases (their map packs, boot data and story messages are
@@ -44,6 +49,7 @@ SNAPSHOT = {"maps": 1679, "events": 18833, "packets": 166863, "opcodes": 88,
 
 class _RetailRelease:
     variable = ""
+    obb_variable = ""
     release_id = ""
     _cache: dict = {}
 
@@ -188,13 +194,28 @@ class _RetailRelease:
             self.assertEqual((mismatch, errors), ([], []))
 
 
+    def test_noop_obb_rebuild_is_byte_identical(self):
+        from ffarchitect.obb_build import build_obb
+        original = os.environ.get(self.obb_variable)
+        if not original:
+            self.skipTest(f"{self.obb_variable} is not set")
+        with tempfile.TemporaryDirectory(prefix="ffarchitect-retail-obb-") as temp:
+            destination = Path(temp) / "obb"
+            report = build_obb(original=Path(original), source=self.source, destination=destination)
+            self.assertEqual(report["changed_files"], [])
+            self.assertEqual(report["output_obb_sha256"], report["original_obb_sha256"])
+            self.assertTrue(filecmp.cmp(original, destination / "main.obb", shallow=False))
+
+
 class Retail119Tests(_RetailRelease, unittest.TestCase):
     variable = "FFARCHITECT_RETAIL_119"
+    obb_variable = "FFARCHITECT_RETAIL_OBB_119"
     release_id = "android-1.1.9-119-ffdeus-core"
 
 
 class Retail120Tests(_RetailRelease, unittest.TestCase):
     variable = "FFARCHITECT_RETAIL_120"
+    obb_variable = "FFARCHITECT_RETAIL_OBB_120"
     release_id = "android-1.2.0-core"
 
 

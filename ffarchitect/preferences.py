@@ -23,6 +23,7 @@ class Workspace:
     show_event_sprites: bool = True
     show_toolbar: bool = True
     layout: str = "rpgmaker"    # rpgmaker | classic (applied at startup; owner default 2026-12-08)
+    show_output: bool = True
     zoom: int = 1             # whole-number factor of the native tile size
     width: int = 1380
     height: int = 850
@@ -31,7 +32,7 @@ class Workspace:
 LEGACY_ZOOM_PX = (8, 16, 32)
 LAYOUTS = ("classic", "rpgmaker")
 # Fields added after format 1 shipped; files written before them stay valid.
-ADDED_FIELDS = {"layout": "rpgmaker"}
+ADDED_FIELDS = {"layout": "rpgmaker", "show_output": True}
 
 
 def default_path():
@@ -56,7 +57,7 @@ def validate(data):
         raise ValueError("Invalid workspace layout")
     if data["format"] != FORMAT or data["theme"] not in THEMES:
         raise ValueError("Unsupported workspace preference version or theme")
-    for key in ("grouped_maps", "show_overview", "show_grid", "show_event_sprites", "show_toolbar"):
+    for key in ("grouped_maps", "show_overview", "show_grid", "show_event_sprites", "show_toolbar", "show_output"):
         if type(data[key]) is not bool:
             raise ValueError(f"Invalid workspace setting: {key}")
     if type(data["zoom"]) is not int or data["zoom"] not in (1, 2, 3, *LEGACY_ZOOM_PX):

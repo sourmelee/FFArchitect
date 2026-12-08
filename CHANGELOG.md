@@ -7,6 +7,8 @@ All notable changes are recorded using Keep a Changelog categories.
 ### Added
 
 - `tools/run_windows_tests.bat`: double-click Windows test run on the installed Python 3.11 and 3.12, logged to `local/windows-tests.log`.
+- Output panel under the map (View → Output panel, saved in the workspace): a timestamped session log of status messages and errors (errors still show their dialog), capped at 500 lines.
+- Windows: Tk's `<<ThemeChanged>>` broadcast is wrapped so window teardown no longer prints "application has been destroyed" background errors (pending confirmation on the owner's Windows run).
 - RPG Maker icon toolbar (`ffarchitect/icons.py`, original 16 px icons at whole-number scale, with tooltips): file, undo/redo, F5–F7 layer modes, map tools, zoom, Database, Messages, build and FFSeraph preview; layer, tool and zoom buttons show the current state.
 - RPG Maker layout (View → Layout, applied at startup; the default since owner review 2026-12-08): the tile palette docks at the top of a left pane above the map browser and overview; Classic remains selectable. Workspace files written before the `layout` field still load.
 - M1 shell, first step: status-bar fields for map key, cell, active-layer tile word and event under the pointer, and the active target with its evidence label; RPG Maker 2003-style F5/F6/F7 layer modes (lower, upper, events) and Ctrl+1–3 zoom.

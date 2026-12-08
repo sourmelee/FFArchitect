@@ -36,6 +36,10 @@ build and FFSeraph preview (hover for names and shortcuts). **View → Layout �
 Classic** restores the palette inside the Tiles tab and the text toolbar
 (applied when FFArchitect next starts).
 
+The **Output** panel under the map keeps a timestamped log of status messages
+and errors for the session; hide it from **View → Output panel** and drag the
+sash to resize it.
+
 The tile palette shows each tile at its native size (32 px for retail
 tilesets) in a 16 × 16 grid; scroll it with the wheel or its scrollbar.
 

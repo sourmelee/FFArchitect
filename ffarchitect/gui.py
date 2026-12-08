@@ -40,6 +40,7 @@ from .annotation_gui import edit_annotation, browse_annotations
 from .themes import apply_theme, guard_theme_changed, THEMES
 from .map_overview import MapOverview
 from .map_surface import ChunkedSurface, ZOOM_FACTORS
+from .output_panel import OutputPanel
 from .map_tree import MapTree
 from .tile_brush import TileBrush, LayerBrush, MAX_BRUSH_CELLS, palette_rectangle, palette_brush
 from .brush_library import SavedBrush, metadata_identity, library_path, load_library, save_library, relabel_brush, read_brush_document, merge_brushes, export_brushes
@@ -1547,6 +1548,7 @@ class App(tk.Tk):
         self.show_overview = tk.BooleanVar(value=workspace.show_overview)
         self.grouped_maps = tk.BooleanVar(value=workspace.grouped_maps)
         self.show_toolbar = tk.BooleanVar(value=workspace.show_toolbar)
+        self.show_output = tk.BooleanVar(value=workspace.show_output)
         self.theme_choice = tk.StringVar(value=workspace.theme)
         self.layout_choice = tk.StringVar(value=workspace.layout)
         self.event_x = tk.StringVar()
@@ -1626,6 +1628,7 @@ class App(tk.Tk):
         view_menu.add_checkbutton(label="Map overview", variable=self.show_overview, command=self.toggle_overview)
         view_menu.add_checkbutton(label="Grouped map explorer", variable=self.grouped_maps, command=self.toggle_map_view)
         view_menu.add_checkbutton(label="Toolbar", variable=self.show_toolbar, command=self.toggle_toolbar)
+        view_menu.add_checkbutton(label="Output panel", variable=self.show_output, command=self.toggle_output)
         layout_menu = tk.Menu(view_menu, tearoff=False)
         for value, label in (("classic", "Classic (palette in the Tiles tab)"),
                              ("rpgmaker", "RPG Maker (palette docked left)")):
@@ -1731,7 +1734,16 @@ class App(tk.Tk):
         self.tree_hint = ttk.Label(self.map_view_container, text="Double-click or Enter to open", wraplength=200)
         self.overview = MapOverview(left, self)
         self.overview.pack(side="bottom", fill="x", pady=4)
-        controls = ttk.Frame(center)
+        # Map above, Output panel below (M1 shell).
+        self.center_split = ttk.Panedwindow(center, orient="vertical")
+        self.center_split.pack(fill="both", expand=True)
+        map_area = ttk.Frame(self.center_split)
+        self.center_split.add(map_area, weight=5)
+        self.output = OutputPanel(self.center_split)
+        if self.show_output.get():
+            self.center_split.add(self.output, weight=1)
+        self.status.trace_add("write", lambda *_: self.output.add("info", self.status.get()))
+        controls = ttk.Frame(map_area)
         controls.pack(fill="x")
         ttk.Label(controls, text="Layer").pack(side="left")
         self.layers = ttk.Combobox(controls, textvariable=self.layer, width=5, state="readonly")
@@ -1749,7 +1761,7 @@ class App(tk.Tk):
                             width=5, state="readonly")
         zoom.pack(side="left", padx=4)
         zoom.bind("<<ComboboxSelected>>", self.change_zoom)
-        frame = ttk.Frame(center)
+        frame = ttk.Frame(map_area)
         frame.pack(fill="both", expand=True)
         self.canvas = tk.Canvas(frame, background="#252525")
         ys = ttk.Scrollbar(frame, orient="vertical", command=self.canvas.yview)
@@ -1915,7 +1927,16 @@ class App(tk.Tk):
         widget.config(state="disabled")
 
     def error(self, exc):
+        self.output.add("error", str(exc))
         messagebox.showerror("FFArchitect", str(exc), parent=self)
+
+    def toggle_output(self):
+        panes = self.center_split.panes()
+        shown = str(self.output) in [str(p) for p in panes]
+        if self.show_output.get() and not shown:
+            self.center_split.add(self.output, weight=1)
+        elif not self.show_output.get() and shown:
+            self.center_split.forget(self.output)
 
     def _shortcut(self, command):
         command()
@@ -2177,7 +2198,7 @@ class App(tk.Tk):
         return Workspace(theme=self.theme_choice.get(), grouped_maps=self.grouped_maps.get(),
                          show_overview=self.show_overview.get(), show_grid=self.show_grid.get(),
                          show_event_sprites=self.show_event_sprites.get(), show_toolbar=self.show_toolbar.get(),
-                         layout=self.layout_choice.get(),
+                         layout=self.layout_choice.get(), show_output=self.show_output.get(),
                          zoom=self.zoom_factor, width=width if width >= 320 else previous.width,
                          height=height if height >= 240 else previous.height)
 
@@ -2295,6 +2316,8 @@ class App(tk.Tk):
         self.show_event_sprites.set(defaults.show_event_sprites)
         self.show_toolbar.set(defaults.show_toolbar)
         self.layout_choice.set(defaults.layout)
+        self.show_output.set(defaults.show_output)
+        self.toggle_output()
         self.zoom.set(f"{defaults.zoom}\u00d7")
         self.change_zoom()
         self.toggle_map_view()

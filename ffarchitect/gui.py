@@ -1687,7 +1687,9 @@ class App(tk.Tk):
         panes.add(center, weight=5)
         panes.add(right, weight=2)
         if self.layout == "rpgmaker":
-            self.after_idle(self.apply_layout_sashes)
+            # Apply the dock widths once the panes have a real size.
+            self._sashes_applied = False
+            panes.bind("<Configure>", self._first_pane_size, add="+")
         ttk.Label(left, text="Maps - search name or bank:pack:map").pack(anchor="w")
         self.filter = tk.StringVar()
         entry = ttk.Entry(left, textvariable=self.filter)
@@ -2174,6 +2176,11 @@ class App(tk.Tk):
                          height=height if height >= 240 else previous.height)
 
     LEFT_DOCK_PX, RIGHT_DOCK_PX = 540, 380
+
+    def _first_pane_size(self, event):
+        if not self._sashes_applied and event.width > self.LEFT_DOCK_PX + self.RIGHT_DOCK_PX:
+            self._sashes_applied = True
+            self.after_idle(self.apply_layout_sashes)
 
     def apply_layout_sashes(self):
         """RPG Maker layout: fixed docks, the map takes the remaining width."""

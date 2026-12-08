@@ -1,0 +1,57 @@
+"""Tier D map and screen commands: 0x02, 0x2f, 0x27, 0x43, 0x64."""
+import unittest
+
+from ffarchitect.event_commands import command_fields, update_fields, validate_change
+from ffarchitect.validation import rectangle_findings
+
+
+def names(hexstr):
+    return [f.name for f in command_fields(bytes.fromhex(hexstr))]
+
+
+class MapScreenCommandTests(unittest.TestCase):
+    def test_map_name_mode_and_id(self):
+        packet = bytes.fromhex("02 00 00 00")
+        changed = update_fields(packet, {"Map name": 1, "Map name ID (used when set)": 18})
+        self.assertEqual(changed, bytes.fromhex("02 01 00 12"))
+        validate_change(packet, changed)
+        self.assertEqual(names("02 05 00 12"), [])                 # other non-zero bytes stay read-only
+
+    def test_fill_rectangle_fields_and_variables(self):
+        self.assertEqual(names("2f 01 01 00 00 00 01 00 05 00 0a 00 03"),
+                         ["Width", "Height", "Layer", "X coordinate", "Y coordinate", "Tile or attribute value"])
+        self.assertEqual(names("2f 01 01 00 0e 00 01 00 05 00 0a 00 03"),
+                         ["Width", "Height", "Layer", "X coordinate variable", "Y coordinate variable",
+                          "Tile or attribute value variable"])
+        packet = bytes.fromhex("2f 01 01 01 00 00 01 00 05 00 0a 00 03")
+        changed = update_fields(packet, {"Width": 3, "Layer": 4})
+        self.assertEqual(changed, bytes.fromhex("2f 03 01 01 00 00 04 00 05 00 0a 00 03"))   # byte 3 kept
+        with self.assertRaises(ValueError):
+            update_fields(packet, {"Layer": 6})
+
+    def test_rectangle_outside_the_map_warns(self):
+        before = bytes.fromhex("2f 01 01 00 00 00 01 00 05 00 0a 00 03")
+        wide = update_fields(before, {"Width": 20})
+        self.assertEqual([f.code for f in rectangle_findings(before, wide, 24, 24)], ["event.fill_rect.outside_map"])
+        self.assertEqual(rectangle_findings(before, wide, 32, 32), ())
+        self.assertEqual(rectangle_findings(before, before, 4, 4), ())             # unchanged original kept
+        indirect = bytes.fromhex("2f 01 01 00 02 00 01 00 05 00 0a 00 03")
+        self.assertEqual(rectangle_findings(indirect, update_fields(indirect, {"Width": 40}), 24, 24), ())
+
+    def test_palette_and_tilt(self):
+        self.assertEqual(len(names("27 06 80 80 80 00 06 01 01 01 01 00")), 10)
+        with self.assertRaises(ValueError):
+            update_fields(bytes.fromhex("27 06 80 80 80 00 06 01 01 01 01 00"), {"Mode (palette table index)": 7})
+        self.assertEqual(names("43 28 00 1e 01"), ["Angle", "Frames", "Wait for the tilt"])
+
+    def test_map_options_edit_selected_flags_only(self):
+        self.assertEqual(names("64 00 20 01 00"), ["Map option 0x100 (camera clamp)"])
+        packet = bytes.fromhex("64 02 51 22 04")
+        self.assertEqual(names(packet.hex()), ["Map option 0x4", "Map option 0x800", "Map option 0x200",
+                                               "Map option 0x2000"])
+        changed = update_fields(packet, {"Map option 0x4": 0, "Map option 0x800": 1})
+        self.assertEqual(changed, bytes.fromhex("64 02 51 2a 00"))
+
+
+if __name__ == "__main__":
+    unittest.main()

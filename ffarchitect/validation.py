@@ -210,3 +210,27 @@ def actor_findings(before: bytes, after: bytes, actors) -> tuple[Finding, ...]:
                 "does not check it: if no actor has this ID when the command runs, the game crashes.",
                 "libjniproxy.so MoveScript cases 0x20/0x5a (GetCharaOfEventID result not null-checked)"))
     return tuple(findings)
+
+
+COMMON_EVENT_MAP = 10000          # the common-event pool (FFOracle events.md)
+
+
+def rectangle_findings(before: bytes, after: bytes, width: int, height: int) -> tuple[Finding, ...]:
+    """Fill map rectangle (0x2f): the original does not clip the rectangle to the map."""
+    from .event_commands import command_fields
+
+    if not after or after[0] != 0x2f or len(after) != 13:
+        return ()
+    values = {f.name: f.read(after) for f in command_fields(after)}
+    if values == {f.name: f.read(before) for f in command_fields(before)}:
+        return ()
+    needed = ("Width", "Height", "X coordinate", "Y coordinate")
+    if not all(name in values for name in needed):
+        return ()                      # a variable position is only known at runtime
+    if (values["X coordinate"] + values["Width"] <= width
+            and values["Y coordinate"] + values["Height"] <= height):
+        return ()
+    return (Finding("event.fill_rect.outside_map", "warning",
+                    f"The rectangle reaches past this map ({width}×{height}). The original does not clip "
+                    "it and writes outside the layer, corrupting other map data.",
+                    "libjniproxy.so MoveScript case 0x2f (no bounds check)"),)

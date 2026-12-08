@@ -82,7 +82,15 @@ LABELS = {
     0x3d: "Conditional branch", 0x50: "Start battle",
     0x3f: "Jump to block", 0x40: "Jump to a random block",
     0x20: "Set actor position", 0x5a: "Change actor graphic", 0x7a: "Change actor properties",
+    0x2f: "Fill map rectangle", 0x27: "Change palette", 0x43: "Tilt camera",
+    0x64: "Change map options",
 }
+
+# Op 0x64: selector bit i picks this flag of FC+0xdc28 (FFOracle, ARM); the value
+# word holds the flag bit itself.
+MAP_OPTION_FLAGS = (0x4, 0x10, 0x40, 0x20, 0x800, 0x100, 0x200, 0x80, 0x1000, 0x2000)
+MAP_OPTION_NAMES = {0x100: "camera clamp"}
+YES_NO = ((0, "No"), (1, "Yes"))
 
 # Chara flag bits (FieldClass chara +0x48) whose meaning is recorded in FFOracle
 # (events.md: 0x400 visible via op 0x21, 0x2 animation via the 0x68 command table).
@@ -111,7 +119,8 @@ CATEGORIES = {
 
 def work_variable(label: str, offset: int, size: int = 2) -> Field:
     """An indirect operand: the index of a bank-2 work variable read instead of a constant."""
-    return Field(f"{label} variable", offset, size, 0, VARIABLE_COUNTS[2] - 1, signed=True)
+    return Field(f"{label} variable", offset, size, 0, VARIABLE_COUNTS[2] - 1, signed=True,
+                 reference="work_variable")
 
 
 def command_fields(packet: bytes) -> tuple[Field, ...]:
@@ -121,8 +130,11 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
     op = packet[0]
     if (op == 0x00 and len(packet) == 8) or (op == 0x3b and len(packet) == 6):
         return (Field("Message ID (signed)", 1, 2, -32768, 32767, signed=True),)
-    if op == 0x02 and len(packet) == 4 and packet[1]:
-        return (Field("Map name ID", 2, 2, 0, 32767, signed=True),)
+    if op == 0x02 and len(packet) == 4 and packet[1] in (0, 1):
+        # Byte 1 = 0 shows the current name and never reads the ID (every retail use).
+        return (Field("Map name", 1, 1, 0, 1, ((0, "Show the current name"),
+                                               (1, "Set the name ID, then show it"))),
+                Field("Map name ID (used when set)", 2, 2, 0, 32767, signed=True))
     if op == 0x06 and len(packet) == 9:
         fields = [Field("Timer mode", 1, 1, 0, 2, ((0, "Set and start"), (1, "Stop"), (2, "Resume"))),
                   Field("Show timer", 2, 1, 0, 1, ((0, "Hidden"), (1, "Visible"))),
@@ -302,6 +314,38 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
             if packet[6] >> i & 1:
                 fields.append(Field(label, at, 1, 0, 255))
                 at += 1
+        return tuple(fields)
+    if op == 0x2f and len(packet) == 13:
+        fields = [Field("Width", 1, 1, 0, 255), Field("Height", 2, 1, 0, 255)]
+        layers = tuple((n, f"Layer {n} tiles") for n in range(3)) + \
+            tuple((n, f"Layer {n - 3} attributes") for n in range(3, 6))
+        for bit, (label, offset, maximum, choices, minimum) in enumerate((
+                ("Layer", 5, 5, layers, 0), ("X coordinate", 7, 255, (), 0),
+                ("Y coordinate", 9, 255, (), 0), ("Tile or attribute value", 11, 32767, (), -32768))):
+            fields.append(work_variable(label, offset) if packet[4] & (1 << bit) else
+                          Field(label, offset, 2, minimum, maximum, choices, True))
+        return tuple(fields)
+    if op == 0x27 and len(packet) == 12:
+        return (Field("Mode (palette table index)", 1, 1, 0, 6),
+                Field("Red", 2, 1, 0, 255), Field("Green", 3, 1, 0, 255), Field("Blue", 4, 1, 0, 255),
+                Field("Frames", 5, 2, 0, 32767, signed=True),
+                Field("Legs (0 = repeat forever)", 7, 1, 0, 255),
+                Field("Target", 8, 1, 0, 1, ((0, "Selected graphics"), (1, "One actor"))),
+                Field("Selection mask or actor event ID", 9, 1, 0, 255),
+                Field("Wait for the change", 10, 1, 0, 1, YES_NO),
+                Field("From the current palette", 11, 1, 0, 1, YES_NO))
+    if op == 0x43 and len(packet) == 5:
+        return (Field("Angle", 1, 1, 0, 255), Field("Frames", 2, 2, 0, 32767, signed=True),
+                Field("Wait for the tilt", 4, 1, 0, 1, YES_NO))
+    if op == 0x64 and len(packet) == 5:
+        selectors = int.from_bytes(packet[1:3], "big")
+        fields = []
+        for i, flag in enumerate(MAP_OPTION_FLAGS):
+            if selectors >> i & 1:
+                bit = flag.bit_length() - 1
+                name = MAP_OPTION_NAMES.get(flag, "")
+                fields.append(Field(f"Map option 0x{flag:X}" + (f" ({name})" if name else ""),
+                                    4 - bit // 8, 1, 0, 1, ((0, "Off"), (1, "On")), bit_mask=1 << (bit % 8)))
         return tuple(fields)
     if op == 0x3f and len(packet) == 3:
         return (Field("Destination block", 1, 2, 0, 32767, signed=True, reference="block"),)

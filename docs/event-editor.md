@@ -114,6 +114,15 @@ carries; which flags and bytes are present is protected because it sets the
 packet length. Picking a 0x20/0x5A actor that is not a character event on
 this map (or the player, 0) asks for confirmation: the original does not
 check it, and a missing actor crashes the game.
+
+**Map and screen commands.** Show map name (0x02) shows the current name or
+sets a name ID first (every retail use only shows it). Fill map rectangle
+(0x2F) edits size, layer (0–2 tiles, 3–5 attributes of layer n − 3),
+position and value, or their work variables; a rectangle reaching past the
+map asks for confirmation because the original does not clip it. Change
+palette (0x27), Tilt camera (0x43) and Change map options (0x64, the value
+of each option the command already selects; 0x100 is the camera clamp) are
+editable in place.
 Command count, order, packet lengths and unlisted bytes are preserved;
 even supported changes can alter or break story progression.
 Undo/Redo operates per pencil tile, entire fill or rectangle, event move,

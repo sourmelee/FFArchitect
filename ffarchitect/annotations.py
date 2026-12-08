@@ -83,6 +83,8 @@ def bank_number_choices(project, kind, bank):
 
 def command_number_choices(project, packet, field):
     """Only direct operands whose bank is encoded and understood."""
+    if field.reference == "work_variable":           # indirect operand: a bank-2 variable number
+        return bank_number_choices(project, "variable", 2)
     if field.name == "Switch number" and len(packet) == 8 and packet[0] == 0x04:
         return bank_number_choices(project, "switch", int.from_bytes(packet[2:4], "big", signed=True))
     if field.name == "Destination variable":

@@ -28,6 +28,12 @@ load-formation
     script with the bytes at the offsets ``ffarchitect.formation_layout`` would
     edit. Formations whose layout FFArchitect refuses are counted separately.
 
+event-layouts
+    Runs FFOracle's ``tools/layout_oracle.py`` (0.43.13+) on every operand-layout
+    variant FFArchitect consumes: native ``MoveScript`` on random packets; bytes
+    marked unread are never loaded, unread or ignored bytes and bits change
+    nothing, every named field is loaded, and a control mutation is observable.
+
 map-areas
     Runs native ``FieldClass::LoadMapInfo`` (with ``LoadEncountData``) on every
     retail map header of ``--source`` (or ``$FFARCHITECT_RETAIL_120``/``_119``)
@@ -190,8 +196,23 @@ def check_map_areas(so_path, n=None, seed=None, source=None, start=0, count=None
             "passed": not failures and matched > 0}
 
 
+def check_event_layouts(so_path, n=30, seed=1):
+    """Every FFOracle event-layout variant under native MoveScript (FFOracle ``layout_oracle``)."""
+    import layout_oracle as LO
+    from ffd.events.layouts import LAYOUTS
+    oracle = LO.LayoutOracle(so_path)
+    results = [LO.check_variant(oracle, opcode, index, variant, n, seed * 1000 + opcode * 10 + index)
+               for opcode, layout in sorted(LAYOUTS.items()) for index, variant in enumerate(layout.variants)]
+    failures = [r for r in results if not r["ok"]]
+    return {"check": "event-layouts", "so_sha256": _sha(so_path), "cases": sum(r["cases"] for r in results),
+            "variants": len(results), "control_sensitive_cases": sum(r["control_sensitive"] for r in results),
+            "failures": [{k: r[k] for k in ("opcode", "variant", "loaded", "changed", "never_loaded",
+                                             "inconclusive")} for r in failures],
+            "passed": bool(results) and not failures}
+
+
 CHECKS = {"encount-trailing-byte": check_encount_trailing_byte, "load-formation": check_load_formation,
-          "map-areas": check_map_areas}
+          "map-areas": check_map_areas, "event-layouts": check_event_layouts}
 
 
 def main(argv=None):
@@ -222,6 +243,8 @@ def main(argv=None):
             elif name == "load-formation":
                 banks = {int(b) for b in args.banks.split(",")} if args.banks else None
                 result = CHECKS[name](so, form=args.form, banks=banks)
+            elif name == "event-layouts":
+                result = CHECKS[name](so, n=min(args.n, 30), seed=args.seed)
             else:
                 result = CHECKS[name](so, n=args.n, seed=args.seed)
             results.append(result)

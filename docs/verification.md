@@ -121,6 +121,7 @@ own `libjniproxy.so` (`pip install unicorn pyelftools`; nothing is exported):
 | `encount-trailing-byte` | `FieldClass::ScriptEncount` | 23-byte retail packet's last byte never read; negative control observable |
 | `load-formation` | `BattleClass::LoadFormation` | all 1,887 retail formations: members and battle script equal the bytes at `formation_layout` offsets; none refused |
 | `map-areas` | `FieldClass::LoadMapInfo` | all 1,679 maps per release (each library with its own release's data): native encounter set ID, rate and covered cells equal FFArchitect's (signed set ID, inclusive rectangle clamped to the map); 0 failures |
+| `event-layouts` | `FieldClass::MoveScript` | every FFOracle operand-layout variant (98), 30 random packets each: bytes marked unread are never loaded, unread or ignored bytes and bits change nothing, every named field is loaded, a control mutation is observable; 98/98 on 1.1.9 and 1.2.0 (2026-12-08, about 40 s per library) |
 
 These are Oracle evidence for the formation byte model, the Start battle
 schema and encounter-area display, not runtime or device verification.

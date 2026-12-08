@@ -335,7 +335,8 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
                           Field(label, offset, 2, minimum, maximum, choices, True))
         return tuple(fields)
     if op == 0x27 and len(packet) == 12:
-        return (Field("Mode (palette table index)", 1, 1, 0, 6),
+        modes = getattr(_oracle_layouts, "PALETTE_MODES", ()) if _oracle_layouts else ()
+        return (Field("Colour mode", 1, 1, 0, 6, modes),
                 Field("Red", 2, 1, 0, 255), Field("Green", 3, 1, 0, 255), Field("Blue", 4, 1, 0, 255),
                 Field("Frames", 5, 2, 0, 32767, signed=True),
                 Field("Legs (0 = repeat forever)", 7, 1, 0, 255),

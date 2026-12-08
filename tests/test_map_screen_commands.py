@@ -41,7 +41,7 @@ class MapScreenCommandTests(unittest.TestCase):
     def test_palette_and_tilt(self):
         self.assertEqual(len(names("27 06 80 80 80 00 06 01 01 01 01 00")), 10)
         with self.assertRaises(ValueError):
-            update_fields(bytes.fromhex("27 06 80 80 80 00 06 01 01 01 01 00"), {"Mode (palette table index)": 7})
+            update_fields(bytes.fromhex("27 06 80 80 80 00 06 01 01 01 01 00"), {"Colour mode": 7})
         self.assertEqual(names("43 28 00 1e 01"), ["Angle", "Frames", "Wait for the tilt"])
 
     def test_map_options_edit_selected_flags_only(self):

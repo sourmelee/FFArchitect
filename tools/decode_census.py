@@ -12,7 +12,7 @@ Sections
 event_ops        every opcode and length variant in retail use: count, FFArchitect
                  label, FFOracle name, whether FFArchitect has an operand schema,
                  whether FFOracle's byte-exact layout describes it, and whether
-                 FFSeraph (source scan of a local checkout) handles the opcode
+                 FFSeraph handles the opcode (manifest, else source scan)
 database_bytes   per boot_data table: body size and which body bytes FFArchitect
                  exposes as fields (the rest are decode targets)
 system_message   per TOC section: FFOracle parser name (if any) and whether a
@@ -84,6 +84,7 @@ def event_ops(project):
     return {"packets": total, "editable_packets": editable, "described_packets": described,
             "covered_packets": sum(r["covered_packets"] for r in rows),
             "ffseraph_version": seraph.version if seraph else None,
+            "ffseraph_source": seraph.source if seraph else None,
             "ffseraph_stop_opcodes": stops,
             "ffseraph_stop_packets": sum(r["count"] for r in rows if r["ffseraph"] == "stops"),
             "opcodes": len({r["opcode"] for r in rows}), "variants": rows}
@@ -202,7 +203,7 @@ def markdown(result):
              f"Described byte-exact by FFOracle layouts: {ev['described_packets']:,}; covered (FFArchitect "
              f"schema or FFOracle layout): {ev['covered_packets']:,} "
              f"({100 * ev['covered_packets'] / max(1, ev['packets']):.1f}%).",
-             (f"FFSeraph {ev['ffseraph_version']} (source scan) has no handler for "
+             (f"FFSeraph {ev['ffseraph_version']} ({ev.get('ffseraph_source') or 'source scan'}) has no handler for "
               f"{', '.join(ev['ffseraph_stop_opcodes']) or 'none'} ({ev['ffseraph_stop_packets']:,} packets)."
               if ev["ffseraph_version"] else "FFSeraph checkout not found; stop column empty."), "",
              "## Event opcodes not fully covered", "",

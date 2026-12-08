@@ -103,7 +103,7 @@ command bytes) with indirect forms. MEDIUM until an ARM mutation check:
 0x66 byte 1 is never read although retail sets it to 0 or 1; 0x68 copies
 its commands into the 32-entry actor buffer without a bound.
 
-## U8 FFSeraph capability manifest (FFSeraph) — approved, not yet implemented
+## U8 FFSeraph capability manifest (FFSeraph) — applied (`1ba793e`, `ffseraph --field-capabilities`; FFArchitect prefers it over the source scan)
 
 FFSeraph should emit a machine-readable list of the event opcodes (and
 variants) its field interpreter handles, so FFArchitect stops reading its

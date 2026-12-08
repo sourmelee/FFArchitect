@@ -1,4 +1,5 @@
 """FFOracle operand layouts and the FFSeraph opcode scan, as FFArchitect consumes them."""
+import json
 import os
 import tempfile
 import unittest
@@ -67,6 +68,28 @@ class FFSeraphScanTests(unittest.TestCase):
             (root / "CMakeLists.txt").write_text("project(FFSeraph VERSION 1.2.3 LANGUAGES CXX)\n",
                                                  encoding="utf-8")
             self.assertEqual(fs.scan(root).version, "1.2.3")
+
+    def test_manifest_from_a_file_replaces_the_scan(self):
+        data = {"schema": "ffseraph.field-capabilities/1", "ffseraph": "0.1.307",
+                "handled": ["0x57", "0x50"], "unimplemented": ["0x40"], "notes": {}}
+        table = fs.parse_manifest(data)
+        self.assertEqual((table.source, table.status(0x57), table.status(0x40)),
+                         ("manifest", fs.IMPLEMENTED, fs.STOPS))
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "caps.json"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            old = os.environ.get("FFSERAPH_CAPABILITIES")
+            os.environ["FFSERAPH_CAPABILITIES"] = str(path)
+            try:
+                self.assertEqual(fs.manifest().source, "manifest")
+                self.assertIn("(manifest)", fs.describe(0x40, fs.manifest()))
+            finally:
+                if old is None:
+                    del os.environ["FFSERAPH_CAPABILITIES"]
+                else:
+                    os.environ["FFSERAPH_CAPABILITIES"] = old
+        with self.assertRaises(ValueError):
+            fs.parse_manifest({"schema": "other"})
 
     @unittest.skipUnless(os.environ.get("FFSERAPH_DIR"), "FFSERAPH_DIR not set")
     def test_local_checkout_scans(self):

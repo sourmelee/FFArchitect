@@ -9,15 +9,19 @@ or the sibling ``FFSeraph`` folder) and classifies each opcode:
                    play (a missing map, a call-depth bound): it may stop FFSeraph;
 * ``stops``        no case: FFSeraph throws "Unimplemented field opcode".
 
-This is a static reading of FFSeraph's source, not a runtime observation; the
-owner asked FFSeraph to emit its own capability manifest, which will replace
-this scan when available. Results are labelled with the scanned version.
+Since FFSeraph 1ba793e, ``ffseraph --field-capabilities`` prints a manifest
+probed from ``FieldMachine::step`` itself. :func:`cached_scan` prefers it — a
+JSON file named by ``FFSERAPH_CAPABILITIES``, or the output of an ``ffseraph``
+executable (``FFSERAPH_EXE`` or a build folder of the checkout) — and falls back
+to the static source scan. Results name their source and FFSeraph version.
 """
 from __future__ import annotations
 
 import functools
+import json
 import os
 import re
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -26,11 +30,15 @@ SWITCH_END = 'default:throw Unsupported("Unimplemented field opcode'
 RETAIN_GUARD = re.compile(r"if\s*\(\s*retain\w+\s*\)\s*throw\s+Unsupported\((?:[^;]|;(?!\s*\n))*?\);")
 
 
+MANIFEST_SCHEMA = "ffseraph.field-capabilities/1"
+
+
 @dataclass(frozen=True)
 class SupportTable:
     version: str
     implemented: frozenset
     conditional: frozenset
+    source: str = "source scan"
 
     def status(self, opcode: int) -> str:
         if opcode in self.conditional:
@@ -89,13 +97,54 @@ def scan(checkout: Path | None = None) -> SupportTable | None:
     return parse_runtime(runtime.read_text(encoding="utf-8", errors="replace"), version)
 
 
+def parse_manifest(data: dict) -> SupportTable:
+    """A :class:`SupportTable` from ``ffseraph --field-capabilities`` JSON."""
+    if data.get("schema") != MANIFEST_SCHEMA:
+        raise ValueError("Not an FFSeraph field-capabilities manifest")
+    handled = frozenset(int(code, 16) for code in data["handled"])
+    return SupportTable(str(data.get("ffseraph", "unknown")), handled, frozenset(), "manifest")
+
+
+def find_executable(checkout: Path | None = None) -> Path | None:
+    """``FFSERAPH_EXE``, or an ``ffseraph`` command-line build inside the checkout."""
+    override = os.environ.get("FFSERAPH_EXE")
+    if override:
+        return Path(override) if Path(override).is_file() else None
+    root = Path(checkout) if checkout is not None else default_checkout()
+    for pattern in ("build*/ffseraph.exe", "build*/*/ffseraph.exe", "build*/ffseraph", "build*/*/ffseraph"):
+        for candidate in sorted(root.glob(pattern)):
+            if candidate.is_file():
+                return candidate
+    return None
+
+
+def manifest(checkout: Path | None = None) -> SupportTable | None:
+    """The FFSeraph manifest from ``FFSERAPH_CAPABILITIES`` or an executable, or None."""
+    path = os.environ.get("FFSERAPH_CAPABILITIES")
+    try:
+        if path:
+            return parse_manifest(json.loads(Path(path).read_text(encoding="utf-8")))
+        exe = find_executable(checkout)
+        if exe is None:
+            return None
+        run = subprocess.run([str(exe), "--field-capabilities"], capture_output=True, text=True, timeout=30)
+        if run.returncode != 0:
+            return None                 # an older build without the flag
+        return parse_manifest(json.loads(run.stdout))
+    except (OSError, ValueError, KeyError, subprocess.TimeoutExpired):
+        return None
+
+
 STATUS_TEXT = {IMPLEMENTED: "handled", CONDITIONAL: "handled; can stop on a runtime guard",
                STOPS: "stops FFSeraph (no handler)"}
 
 
 @functools.lru_cache(maxsize=1)
 def cached_scan() -> SupportTable | None:
-    """``scan()`` of the default checkout, computed once per process."""
+    """FFSeraph's manifest when available, else ``scan()`` of the default checkout (once)."""
+    table = manifest()
+    if table is not None:
+        return table
     try:
         return scan()
     except (OSError, ValueError):
@@ -107,7 +156,7 @@ def describe(opcode: int, table: SupportTable | None = None) -> str:
     table = table if table is not None else cached_scan()
     if table is None:
         return ""
-    return f"FFSeraph {table.version} (source scan): {STATUS_TEXT[table.status(opcode)]}."
+    return f"FFSeraph {table.version} ({table.source}): {STATUS_TEXT[table.status(opcode)]}."
 
 
 def stops(opcode: int, table: SupportTable | None = None) -> bool:

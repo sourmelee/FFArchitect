@@ -4,6 +4,19 @@ Snapshot: 2026-12-08. Version: **0.2.0** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+Event coverage (2026-12-08, owner request "bring event coverage to 100%"):
+steps A–G of `docs/milestone-plan.md` (W1, "Event coverage to 100%") are done.
+All 166,863 retail event packets of 1.1.9 and 1.2.0 match an FFOracle
+byte-exact layout (FFOracle 0.43.14, `ffd/events/layouts.py`); 150,520 (90.2%)
+are editable, the other 16,343 have no operand to change. Jump/RandomJump
+destinations are editable with validation and a draft preview in the branch
+graph. ARM check `tools/oracle_checks.py --check event-layouts`: 98/98 variants
+on both libraries. FFSeraph stop markers come from `ffseraph --field-capabilities`
+(FFSeraph 1ba793e) or a source scan: nine retail opcodes stop FFSeraph (248
+packets). Linux: 368 tests on 3.11 and 3.12; the Windows run is still pending.
+The CI workflow still pins FFOracle 0.43.3 (the session cannot push workflow
+files); newer layout features skip there.
+
 M1 status (2026-12-08, end of day): shell features done on main through
 `29a6876`: status-bar cell/target fields, F5–F7 and Ctrl+1–3, RPG Maker
 layout (default) with docked palette and fixed dock widths, original-icon

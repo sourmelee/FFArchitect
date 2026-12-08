@@ -1547,6 +1547,7 @@ class App(tk.Tk):
         self.grouped_maps = tk.BooleanVar(value=workspace.grouped_maps)
         self.show_toolbar = tk.BooleanVar(value=workspace.show_toolbar)
         self.theme_choice = tk.StringVar(value=workspace.theme)
+        self.layout_choice = tk.StringVar(value=workspace.layout)
         self.event_x = tk.StringVar()
         self.event_y = tk.StringVar()
         self.trigger_choice = tk.StringVar()
@@ -1624,6 +1625,12 @@ class App(tk.Tk):
         view_menu.add_checkbutton(label="Map overview", variable=self.show_overview, command=self.toggle_overview)
         view_menu.add_checkbutton(label="Grouped map explorer", variable=self.grouped_maps, command=self.toggle_map_view)
         view_menu.add_checkbutton(label="Toolbar", variable=self.show_toolbar, command=self.toggle_toolbar)
+        layout_menu = tk.Menu(view_menu, tearoff=False)
+        for value, label in (("classic", "Classic (palette in the Tiles tab)"),
+                             ("rpgmaker", "RPG Maker (palette docked left)")):
+            layout_menu.add_radiobutton(label=label, variable=self.layout_choice, value=value,
+                                        command=self.change_layout)
+        view_menu.add_cascade(label="Layout", menu=layout_menu)
         view_menu.add_command(label="Names and notes...", command=lambda: browse_annotations(self) if self.project else None)
         view_menu.add_command(label="Search all story dialogue...", command=self.open_dialogue_search)
         view_menu.add_separator()
@@ -1663,10 +1670,20 @@ class App(tk.Tk):
         panes = ttk.Panedwindow(self, orient="horizontal")
         self.workspace_panes = panes
         panes.pack(fill="both", expand=True)
-        left = ttk.Frame(panes, width=220)
+        self.layout = self.layout_choice.get()
+        self.palette_dock = None
+        if self.layout == "rpgmaker":
+            # RPG Maker-style left dock: tile palette above the map browser.
+            left_dock = ttk.Panedwindow(panes, orient="vertical", width=540)
+            self.palette_dock = ttk.LabelFrame(left_dock, text="Tile palette", padding=2)
+            left = ttk.Frame(left_dock)
+            left_dock.add(self.palette_dock, weight=1)
+            left_dock.add(left, weight=1)
+        else:
+            left_dock = left = ttk.Frame(panes, width=220)
         center = ttk.Frame(panes)
         right = ttk.Frame(panes, width=380)
-        panes.add(left, weight=1)
+        panes.add(left_dock, weight=1)
         panes.add(center, weight=5)
         panes.add(right, weight=2)
         ttk.Label(left, text="Maps - search name or bank:pack:map").pack(anchor="w")
@@ -1816,11 +1833,12 @@ class App(tk.Tk):
         overlay_select.pack(side="left")
         overlay_select.bind("<<ComboboxSelected>>", lambda _: self.terrain_overlay.refresh())
         ttk.Label(tools, textvariable=self.overlay_note, wraplength=320).pack(anchor="w", padx=4)
-        ttk.Label(palette, text="Drag Select, Ctrl+C to copy, Ctrl+V to activate Stamp, then click to paste. Right-click picks a tile; Escape cancels selection.",
-                  wraplength=320).pack(anchor="w")
+        palette_home = self.palette_dock or palette
+        ttk.Label(palette_home, text="Drag Select, Ctrl+C to copy, Ctrl+V to activate Stamp, then click to paste. Right-click picks a tile; Escape cancels selection.",
+                  wraplength=520 if self.palette_dock else 320).pack(anchor="w")
         # Tiles at native size (whole-number scale only); scroll for the rest.
         self.palette_cell = 16
-        palette_frame = ttk.Frame(palette)
+        palette_frame = ttk.Frame(palette_home)
         palette_frame.pack(anchor="nw")
         self.palette_canvas = tk.Canvas(palette_frame, width=256, height=256, background="#111",
                                         highlightthickness=0, scrollregion=(0, 0, 256, 256))
@@ -1830,7 +1848,7 @@ class App(tk.Tk):
         palette_scroll.grid(row=0, column=1, sticky="ns")
         self.palette_canvas.bind("<MouseWheel>", lambda e: (self.palette_canvas.yview_scroll(
             -2 if e.delta > 0 else 2, "units"), "break")[1])
-        ttk.Checkbutton(palette, text="Drag a rectangular palette brush", variable=self.palette_brush_mode,
+        ttk.Checkbutton(palette_home, text="Drag a rectangular palette brush", variable=self.palette_brush_mode,
                         command=self.cancel_palette_drag).pack(anchor="w", before=palette_frame)
         self.palette_canvas.bind("<Button-1>", self.palette_press)
         self.palette_canvas.bind("<B1-Motion>", self.palette_motion)
@@ -2149,8 +2167,21 @@ class App(tk.Tk):
         return Workspace(theme=self.theme_choice.get(), grouped_maps=self.grouped_maps.get(),
                          show_overview=self.show_overview.get(), show_grid=self.show_grid.get(),
                          show_event_sprites=self.show_event_sprites.get(), show_toolbar=self.show_toolbar.get(),
+                         layout=self.layout_choice.get(),
                          zoom=self.zoom_factor, width=width if width >= 320 else previous.width,
                          height=height if height >= 240 else previous.height)
+
+    def change_layout(self):
+        """Save the chosen layout; it is applied the next time FFArchitect starts."""
+        try:
+            save_workspace(self.workspace_path, self.workspace_settings())
+        except (OSError, ValueError) as exc:
+            self.error(exc)
+            return
+        if self.layout_choice.get() == self.layout:
+            self.status.set("Layout unchanged")
+        else:
+            self.status.set("Layout saved; restart FFArchitect to apply it")
 
     def save_workspace_now(self):
         try:
@@ -2173,6 +2204,7 @@ class App(tk.Tk):
         self.show_grid.set(defaults.show_grid)
         self.show_event_sprites.set(defaults.show_event_sprites)
         self.show_toolbar.set(defaults.show_toolbar)
+        self.layout_choice.set(defaults.layout)
         self.zoom.set(f"{defaults.zoom}\u00d7")
         self.change_zoom()
         self.toggle_map_view()

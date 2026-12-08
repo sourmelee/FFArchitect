@@ -29,6 +29,10 @@ event there, plus the active target (`retail-1.1.9`, `retail-1.2.0` or
 inspect-only) with the strongest evidence label of the current editing mode
 (from the coverage matrix in `ffarchitect/coverage.py`).
 
+**View → Layout → RPG Maker** docks the tile palette at the top of the left
+pane, above the map browser, as in RPG Maker 2003 (applied when FFArchitect
+next starts; Classic keeps it in the Tiles tab).
+
 The tile palette shows each tile at its native size (32 px for retail
 tilesets) in a 16 × 16 grid; scroll it with the wheel or its scrollbar.
 

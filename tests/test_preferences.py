@@ -92,3 +92,52 @@ class WorkspaceTests(unittest.TestCase):
             finally:
                 app.update_idletasks()
                 app.destroy()
+
+
+class LayoutPreferenceTests(unittest.TestCase):
+    def test_files_without_layout_load_and_invalid_layout_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "workspace.json"
+            save_workspace(path, Workspace(layout="rpgmaker"))
+            self.assertEqual(load_workspace(path)[0].layout, "rpgmaker")
+            data = json.loads(path.read_text(encoding="utf-8"))
+            del data["layout"]                                   # written before the field existed
+            path.write_text(json.dumps(data), encoding="utf-8")
+            self.assertEqual(load_workspace(path), (Workspace(), None))
+            data["layout"] = "tabs"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            self.assertIsNotNone(load_workspace(path)[1])
+
+    def test_rpgmaker_layout_docks_palette_left_and_paints(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "source"
+            fixture(source)
+            from PIL import Image
+            Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
+            save_workspace(root / "workspace.json", Workspace(layout="rpgmaker"))
+            try:
+                app = App(workspace_path=root / "workspace.json")
+            except tk.TclError as exc:
+                self.skipTest(str(exc))
+            try:
+                app.withdraw()
+                from ffarchitect.project import Project
+                app.set_project(Project(source))
+                app.maps.selection_set(0)
+                app.select_map()
+                app.update_idletasks()
+                self.assertIsNotNone(app.palette_dock)
+                self.assertTrue(str(app.palette_canvas).startswith(str(app.palette_dock)))
+                self.assertFalse(str(app.palette_canvas).startswith(str(app.palette_tab)))
+                self.assertEqual(app.palette_photo.width(), 256)
+                from types import SimpleNamespace
+                app.choose_tile(SimpleNamespace(x=20, y=4))
+                self.assertEqual(app.selected_tile, 1)
+                app.layout_choice.set("classic")
+                app.change_layout()
+                self.assertEqual(load_workspace(root / "workspace.json")[0].layout, "classic")
+                self.assertIn("restart", app.status.get())
+            finally:
+                app.update_idletasks()
+                app.destroy()

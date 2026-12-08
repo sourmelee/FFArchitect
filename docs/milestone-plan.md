@@ -155,7 +155,7 @@ FFArchitect makes FFSeraph stoppers cheaper to reproduce and fix:
 
 | Item | Acceptance gate |
 | --- | --- |
-| Windows test run and hosted CI diagnosis | **Owner decision 2026-12-08: verify locally, hosted CI not used; P0 closed at 0.2.0; Windows suite then passed locally on Python 3.11.9 (324 tests).** Cause of the hosted failures: billing, not code. Every run since #184 fails in 3–4 s with zero steps on both `ubuntu-latest` and `windows-latest`; GitHub's annotation: the job was not started because recent account payments failed or the spending limit must be raised (last green run #183, 2026-12-06). Owner action: Billing & plans. Windows suite then runs in CI |
+| Windows test run and hosted CI diagnosis | **Owner decision 2026-12-08: verify locally, hosted CI not used; P0 closed at 0.2.0; Windows suite then passed locally on Python 3.11.9 and 3.12.0 (324 tests each).** Cause of the hosted failures: billing, not code. Every run since #184 fails in 3–4 s with zero steps on both `ubuntu-latest` and `windows-latest`; GitHub's annotation: the job was not started because recent account payments failed or the spending limit must be raised (last green run #183, 2026-12-06). Owner action: Billing & plans. Windows suite then runs in CI |
 | Register 1.2.0 as a supported release | **Done 2026-12-08**: the only delta is one staff-credits string in `system_message.msd` section 1; full operation set; OBB repack accepts either release's OBB and refuses mixed releases |
 | Retail test harness | **Done 2026-12-08** (`tests/test_retail.py`): every map's event section and every editable packet round-trip; every opcode named; database tables in bounds; every formation layout and unchanged patch; battle-reference snapshot; no-op build byte-identical; on both releases |
 | Oracle harness | **Done 2026-12-08** (`tools/oracle_checks.py`): `ScriptEncount` padding byte, `LoadFormation` on all 1,887 formations, and `LoadMapInfo` encounter areas on all 1,679 maps agree with FFArchitect on both `.so` (each with its own release's data) |
@@ -167,8 +167,9 @@ FFArchitect makes FFSeraph stoppers cheaper to reproduce and fix:
 
 Status 2026-12-08: started after 0.2.0. Done: status-bar fields (map key, cell,
 tile word, event, target and evidence label); F5/F6/F7 layer modes and
-Ctrl+1–3 zoom. Next: icon toolbar, dock layout, non-modal workspaces,
-first-run setup, configurable shortcuts.
+Ctrl+1–3 zoom; Windows suite green on 3.11/3.12; opt-in RPG Maker layout
+(palette docked left; View → Layout). Next: icon toolbar, inspector/output
+dock, non-modal workspaces, first-run setup, configurable shortcuts.
 
 
 Single main window in the RPG Maker 2003/MZ layout:

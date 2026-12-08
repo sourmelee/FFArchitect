@@ -84,3 +84,19 @@ class StateCommandTests(unittest.TestCase):
         self.assertEqual(update_fields(packet, {"App flag values": 0}), bytes.fromhex("70 00 00 04 00"))
         with self.assertRaises(ValueError):
             update_fields(packet, {"App flags to change": 0x800})
+
+
+class MoreStateCommandTests(unittest.TestCase):
+    def test_transfer_with_every_operand_indirect_is_editable(self):
+        self.assertEqual(names("41 1f 00 00 00 01 00 02 00 03 00 04"),
+                         ["Map ID variable", "Layer variable", "X coordinate variable", "Y coordinate variable",
+                          "Facing variable"])
+
+    def test_palette_pause_tile_speed_zoom_and_names(self):
+        self.assertEqual(names("28 01 07"), ["Target", "Selection mask or actor event ID"])
+        packet = bytes.fromhex("2e 00 fe 80 01 00")
+        self.assertEqual(update_fields(packet, {"X step": -1}), bytes.fromhex("2e 00 ff 80 01 00"))
+        self.assertEqual(names("72 40 00 00 00"), ["Zoom", "Frames", "Wait for the zoom"])
+        self.assertEqual(names("61 0c 02"), ["Connection value A", "Connection value B"])
+        with self.assertRaises(ValueError):
+            update_fields(bytes.fromhex("79 09 00 2d"), {"Character ID": 24})   # unchecked by the original

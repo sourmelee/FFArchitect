@@ -89,6 +89,8 @@ LABELS = {
     0x70: "Change app flags", 0x74: "Set encounter effect", 0x76: "Show help dialog",
     0x77: "Open text box", 0x78: "Wait for message", 0xa0: "Add screen button",
     0xa1: "Remove screen button", 0x16: "Open party menu",
+    0x28: "Pause or resume palette changes", 0x2e: "Set tile animation speed", 0x61: "Set connection",
+    0x72: "Zoom map", 0x79: "Set character name",
 }
 
 # Op 0x64: selector bit i picks this flag of FC+0xdc28 (FFOracle, ARM); the value
@@ -389,6 +391,21 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
                 Field("X", 5, 2, -32768, 32767, signed=True), Field("Y", 7, 2, -32768, 32767, signed=True),
                 Field("Width", 9, 2, 0, 32767, signed=True), Field("Height", 11, 2, 0, 32767, signed=True),
                 Field("Button flag A", 13, 1, 0, 1, YES_NO), Field("Button flag B", 14, 1, 0, 1, YES_NO))
+    if op == 0x28 and len(packet) == 3:
+        return (Field("Target", 1, 1, 0, 1, ((0, "Selected graphics"), (1, "One actor"))),
+                Field("Selection mask or actor event ID", 2, 1, 0, 255))
+    if op == 0x2e and len(packet) == 6:
+        return (Field("Tile animation", 1, 1, 0, 255),
+                Field("X step", 2, 1, -128, 127, signed=True), Field("X step fraction (/256)", 3, 1, 0, 255),
+                Field("Y step", 4, 1, -128, 127, signed=True), Field("Y step fraction (/256)", 5, 1, 0, 255))
+    if op == 0x61 and len(packet) == 3:
+        return (Field("Connection value A", 1, 1, 0, 255), Field("Connection value B", 2, 1, 0, 255))
+    if op == 0x72 and len(packet) == 5:
+        return (Field("Zoom", 1, 1, 0, 255), Field("Frames", 2, 2, 0, 32767, signed=True),
+                Field("Wait for the zoom", 4, 1, 0, 1, YES_NO))
+    if op == 0x79 and len(packet) == 4:
+        return (Field("Character ID", 1, 1, 0, 23, reference="characters"),
+                Field("Name message ID", 2, 2, -32768, 32767, signed=True))
     if op == 0x30 and len(packet) in (2, 3):          # retail: 3 bytes, byte 2 never read
         return (Field("Message skipping", 1, 1, 0, 1, ((0, "Off"), (1, "On"))),)
     if op == 0x66 and len(packet) == 7:
@@ -451,9 +468,10 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
     if op in (0x41, 0x55) and len(packet) == 12:
         labels = ("Map ID", "Layer", "X coordinate", "Y coordinate", "Facing")
         maxima = (32767, 255, 1023, 1023, 3)
-        return tuple(Field(label, 2 + i * 2, 2, 0, maxima[i],
+        return tuple(work_variable(label, 2 + i * 2) if packet[1] & (1 << i) else
+                     Field(label, 2 + i * 2, 2, 0, maxima[i],
                            DIRECTIONS if i == 4 else (), True, reference="maps" if i == 0 else "")
-                     for i, label in enumerate(labels) if not packet[1] & (1 << i))
+                     for i, label in enumerate(labels))
     if op == 0x1f and len(packet) == 3:
         speed = tuple((n, f"Speed {n}") for n in range(8)) + ((255, "Reset"),)
         return (Field("Actor event ID", 1, 1, 0, 255, reference="events"),

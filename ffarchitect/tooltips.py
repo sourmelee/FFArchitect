@@ -37,7 +37,8 @@ class Tooltip:
         self.window = tk.Toplevel(self.widget)
         self.window.wm_overrideredirect(True)
         self.window.wm_geometry(f"+{x}+{y}")
-        tk.Label(self.window, text=self.text, background="#ffffe0", foreground="#000000",
+        text = self.text() if callable(self.text) else self.text
+        tk.Label(self.window, text=text, background="#ffffe0", foreground="#000000",
                  relief="solid", borderwidth=1, padx=4, pady=1).pack()
 
     def hide(self, _event=None):

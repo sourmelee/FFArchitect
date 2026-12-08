@@ -1552,6 +1552,7 @@ class App(tk.Tk):
         self.theme_choice = tk.StringVar(value=workspace.theme)
         self.layout_choice = tk.StringVar(value=workspace.layout)
         self.tool_windows = {}      # single-instance, non-modal tool windows (M1)
+        self.shortcut_overrides = dict(workspace.shortcuts)
         self.event_x = tk.StringVar()
         self.event_y = tk.StringVar()
         self.trigger_choice = tk.StringVar()
@@ -1601,15 +1602,20 @@ class App(tk.Tk):
         menu = tk.Menu(self)
         file_menu = tk.Menu(menu, tearoff=False)
         file_menu.add_command(label="Open extracted folder...", command=self.open_folder)
-        file_menu.add_command(label="Open project...", command=self.open_project, accelerator="Ctrl+O")
-        file_menu.add_command(label="Save project", command=self.save_project, accelerator="Ctrl+S")
+        self.menu_shortcuts = []    # (menu, label, action): accelerators follow the keymap
+        file_menu.add_command(label="Open project...", command=self.open_project)
+        self.menu_shortcuts.append((file_menu, "Open project...", "open_project"))
+        file_menu.add_command(label="Save project", command=self.save_project)
+        self.menu_shortcuts.append((file_menu, "Save project", "save_project"))
         file_menu.add_command(label="Save project as...", command=lambda: self.save_project(save_as=True))
         file_menu.add_separator()
         file_menu.add_command(label="Exit", command=self.close)
         menu.add_cascade(label="File", menu=file_menu)
         edit_menu = tk.Menu(menu, tearoff=False)
-        edit_menu.add_command(label="Undo", command=self.undo, accelerator="Ctrl+Z")
-        edit_menu.add_command(label="Redo", command=self.redo, accelerator="Ctrl+Y")
+        edit_menu.add_command(label="Undo", command=self.undo)
+        self.menu_shortcuts.append((edit_menu, "Undo", "undo"))
+        edit_menu.add_command(label="Redo", command=self.redo)
+        self.menu_shortcuts.append((edit_menu, "Redo", "redo"))
         edit_menu.add_separator()
         edit_menu.add_command(label="Check edited maps...", command=self.check_edits)
         edit_menu.add_command(label="Check all map events...", command=self.check_all_maps)
@@ -1632,6 +1638,7 @@ class App(tk.Tk):
         view_menu.add_checkbutton(label="Grouped map explorer", variable=self.grouped_maps, command=self.toggle_map_view)
         view_menu.add_checkbutton(label="Toolbar", variable=self.show_toolbar, command=self.toggle_toolbar)
         view_menu.add_checkbutton(label="Output panel", variable=self.show_output, command=self.toggle_output)
+        view_menu.add_command(label="Keyboard shortcuts...", command=self.open_shortcuts)
         layout_menu = tk.Menu(view_menu, tearoff=False)
         for value, label in (("classic", "Classic (palette in the Tiles tab)"),
                              ("rpgmaker", "RPG Maker (palette docked left)")):
@@ -1645,19 +1652,9 @@ class App(tk.Tk):
         view_menu.add_command(label="Reset workspace settings...", command=self.reset_workspace)
         menu.add_cascade(label="View", menu=view_menu)
         self.config(menu=menu)
-        self.bind("<Control-o>", lambda _: self._shortcut(self.open_project))
-        self.bind("<Control-s>", lambda _: self._shortcut(self.save_project))
-        self.bind("<Control-z>", lambda _: self._history_shortcut(self.undo))
-        self.bind("<Control-y>", lambda _: self._history_shortcut(self.redo))
-        self.bind("<Control-c>", lambda _: self._history_shortcut(self.copy_tile_selection))
-        self.bind("<Control-v>", lambda _: self._history_shortcut(self.activate_stamp))
         self.bind("<Escape>", self.escape_rectangle)
-        # RPG Maker 2003-style layer modes and zoom shortcuts.
-        self.bind("<F5>", lambda _: self._shortcut(lambda: self.set_layer_mode("lower")))
-        self.bind("<F6>", lambda _: self._shortcut(lambda: self.set_layer_mode("upper")))
-        self.bind("<F7>", lambda _: self._shortcut(lambda: self.set_layer_mode("event")))
-        for factor in ZOOM_FACTORS:
-            self.bind(f"<Control-Key-{factor}>", lambda _, f=factor: self._shortcut(lambda: self.set_zoom(f)))
+        self.bound_shortcuts = []
+        self.bind_shortcuts()
         bar = ttk.Frame(self, padding=4)
         self.toolbar = bar
         bar.pack(fill="x")
@@ -1941,6 +1938,36 @@ class App(tk.Tk):
         elif not self.show_output.get() and shown:
             self.center_split.forget(self.output)
 
+    def shortcut_commands(self):
+        return {
+            "open_project": self.open_project, "save_project": self.save_project,
+            "undo": self.undo, "redo": self.redo,
+            "copy_selection": self.copy_tile_selection, "activate_stamp": self.activate_stamp,
+            "layer_lower": lambda: self.set_layer_mode("lower"),
+            "layer_upper": lambda: self.set_layer_mode("upper"),
+            "layer_event": lambda: self.set_layer_mode("event"),
+            **{f"zoom_{f}": (lambda f=f: self.set_zoom(f)) for f in ZOOM_FACTORS},
+        }
+
+    def bind_shortcuts(self):
+        """(Re)bind the keymap: RPG Maker-style defaults plus workspace overrides."""
+        from .shortcuts import ACTIONS, merged
+        for sequence in self.bound_shortcuts:
+            self.unbind(sequence)
+        self.bound_shortcuts = []
+        commands = self.shortcut_commands()
+        for action, sequence in merged(self.shortcut_overrides).items():
+            command = commands[action]
+            handler = self._history_shortcut if ACTIONS[action][2] == "history" else self._shortcut
+            self.bind(sequence, lambda _event, c=command, h=handler: h(c))
+            self.bound_shortcuts.append(sequence)
+        for menu, label, action in getattr(self, "menu_shortcuts", ()):
+            menu.entryconfigure(menu.index(label), accelerator=self.shortcut_label(action))
+
+    def shortcut_label(self, action):
+        from .shortcuts import display, merged
+        return display(merged(self.shortcut_overrides)[action])
+
     def _shortcut(self, command):
         command()
         return "break"
@@ -2204,6 +2231,7 @@ class App(tk.Tk):
                          show_overview=self.show_overview.get(), show_grid=self.show_grid.get(),
                          show_event_sprites=self.show_event_sprites.get(), show_toolbar=self.show_toolbar.get(),
                          layout=self.layout_choice.get(), show_output=self.show_output.get(),
+                         shortcuts=dict(self.shortcut_overrides),
                          zoom=self.zoom_factor, width=width if width >= 320 else previous.width,
                          height=height if height >= 240 else previous.height)
 
@@ -2211,19 +2239,28 @@ class App(tk.Tk):
 
     TOOLBAR = (
         (("open_folder", "Open extracted Android folder", "open_folder"),
-         ("open_project", "Open project (Ctrl+O)", "open_project"),
-         ("save", "Save project (Ctrl+S)", "save_project")),
-        (("undo", "Undo (Ctrl+Z)", "undo"), ("redo", "Redo (Ctrl+Y)", "redo")),
-        ("layer", (("layer_lower", "Lower layer (F5)", "lower"), ("layer_upper", "Upper layers (F6)", "upper"),
-                   ("layer_event", "Events (F7)", "event"))),
+         ("open_project", "Open project", "open_project"),
+         ("save", "Save project", "save_project")),
+        (("undo", "Undo", "undo"), ("redo", "Redo", "redo")),
+        ("layer", (("layer_lower", "Lower layer", "lower"), ("layer_upper", "Upper layers", "upper"),
+                   ("layer_event", "Events", "event"))),
         ("tool", (("pencil", "Pencil", "Pencil"), ("rectangle", "Rectangle", "Rectangle"),
-                  ("fill", "Fill connected area", "Fill"), ("select", "Select (then Ctrl+C)", "Select"),
-                  ("stamp", "Stamp (Ctrl+V)", "Stamp"), ("inspect", "Inspect map cell (read only)", "Inspect"))),
-        ("zoom", (("zoom_1", "Zoom 1\u00d7 (Ctrl+1)", 1), ("zoom_2", "Zoom 2\u00d7 (Ctrl+2)", 2),
-                  ("zoom_3", "Zoom 3\u00d7 (Ctrl+3)", 3))),
+                  ("fill", "Fill connected area", "Fill"), ("select", "Select (then copy)", "Select"),
+                  ("stamp", "Stamp", "Stamp"), ("inspect", "Inspect map cell (read only)", "Inspect"))),
+        ("zoom", (("zoom_1", "Zoom 1\u00d7", 1), ("zoom_2", "Zoom 2\u00d7", 2),
+                  ("zoom_3", "Zoom 3\u00d7", 3))),
         (("database", "Database", "open_database"), ("messages", "Messages", "open_messages")),
         (("build", "Build folder", "build"), ("playtest", "Preview in FFSeraph", "preview")),
     )
+
+    TOOLBAR_ACTIONS = {"open_project": "open_project", "save": "save_project", "undo": "undo", "redo": "redo",
+                       "layer_lower": "layer_lower", "layer_upper": "layer_upper", "layer_event": "layer_event",
+                       "select": "copy_selection", "stamp": "activate_stamp",
+                       "zoom_1": "zoom_1", "zoom_2": "zoom_2", "zoom_3": "zoom_3"}
+
+    def toolbar_tip(self, name, tip):
+        action = self.TOOLBAR_ACTIONS.get(name)
+        return (lambda: f"{tip} ({self.shortcut_label(action)})") if action else tip
 
     def build_icon_toolbar(self, bar):
         """RPG Maker-style icon toolbar (original 16 px icons, whole-number scale)."""
@@ -2255,14 +2292,14 @@ class App(tk.Tk):
                                                  value=f"{value}\u00d7", style="Toolbutton",
                                                  command=self.change_zoom)
                     widget.pack(side="left", padx=1)
-                    Tooltip(widget, tip)
+                    Tooltip(widget, self.toolbar_tip(name, tip))
                     self.toolbar_buttons[name] = widget
             else:
                 for name, tip, method in group:
                     widget = ttk.Button(bar, image=image(name), style="Toolbutton",
                                         command=lambda m=method: getattr(self, m)())
                     widget.pack(side="left", padx=1)
-                    Tooltip(widget, tip)
+                    Tooltip(widget, self.toolbar_tip(name, tip))
                     self.toolbar_buttons[name] = widget
 
     def toolbar_tool_chosen(self):
@@ -2299,6 +2336,20 @@ class App(tk.Tk):
         else:
             self.status.set("Layout saved; restart FFArchitect to apply it")
 
+    def save_workspace_quietly(self):
+        """Persist workspace settings, reporting a failure in the Output panel only."""
+        try:
+            save_workspace(self.workspace_path, self.workspace_settings())
+            return True
+        except (OSError, ValueError) as exc:
+            self.output.add("error", f"Workspace settings not saved: {exc}")
+            return False
+
+    def open_shortcuts(self):
+        from .shortcut_dialog import ShortcutDialog
+        if self.raise_tool_window("shortcuts") is None:
+            self.keep_tool_window("shortcuts", ShortcutDialog(self))
+
     def save_workspace_now(self):
         try:
             save_workspace(self.workspace_path, self.workspace_settings())
@@ -2323,6 +2374,8 @@ class App(tk.Tk):
         self.layout_choice.set(defaults.layout)
         self.show_output.set(defaults.show_output)
         self.toggle_output()
+        self.shortcut_overrides = {}
+        self.bind_shortcuts()
         self.zoom.set(f"{defaults.zoom}\u00d7")
         self.change_zoom()
         self.toggle_map_view()

@@ -172,8 +172,9 @@ docked left), owner-approved from Windows screenshots and now the default
 (Classic stays selectable); original-icon toolbar; Output panel; Windows `<<ThemeChanged>>` guard (owner
 to confirm). Single-instance non-modal tool windows (Database was
 already; Messages, tile properties, reports now). Welcome panel and logged
-release detection (first-run setup; no paths stored). Next: configurable
-shortcuts, inspector polish; then the M1 gate (owner Windows run). Windows test runs are done by the owner (`tools\\run_windows_tests.bat`).
+release detection (first-run setup; no paths stored). Configurable shortcuts.
+Remaining: inspector polish; then the M1 gate (owner Windows run of
+`tools\\run_windows_tests.bat`, ThemeChanged guard confirmation). Windows test runs are done by the owner (`tools\\run_windows_tests.bat`).
 
 
 Single main window in the RPG Maker 2003/MZ layout:

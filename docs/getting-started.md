@@ -95,6 +95,7 @@ Choose Light, Dark or Classic through View → Theme; the choice is remembered i
 | Ctrl+Z / Ctrl+Y | Undo / redo; text-entry controls retain their own history |
 | Ctrl+C / Ctrl+V | Copy map selection / return to Stamp mode |
 | F5 / F6 / F7 | Lower layer / next upper layer / events |
+| View → Keyboard shortcuts… | Change any shortcut in this table above Escape (saved in the workspace) |
 | Ctrl+1 / Ctrl+2 / Ctrl+3 | Zoom 1× / 2× / 3× |
 | Escape | Cancel rectangle or selection |
 | Middle drag | Pan map |

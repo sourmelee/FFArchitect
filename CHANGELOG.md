@@ -7,6 +7,7 @@ All notable changes are recorded using Keep a Changelog categories.
 ### Added
 
 - `tools/run_windows_tests.bat`: double-click Windows test run on the installed Python 3.11 and 3.12, logged to `local/windows-tests.log`.
+- Configurable keyboard shortcuts (View → Keyboard shortcuts…): press a new key for any action, with validation (function keys alone, otherwise Ctrl/Alt/Shift combinations), conflict refusal, per-action and full reset; overrides are saved in the workspace and menu accelerators and toolbar tooltips follow the keymap.
 - Welcome panel on the empty map canvas whenever no project is open: how to open an extracted folder or project, what the retail/FFSeraph/inspect targets mean, and that sources are never modified. The release detection and resulting target are logged to the Output panel when a source opens.
 - Single-instance, non-modal tool windows: the toolbar/menu message editor is reused (command links may still open more), the read-only tile-properties inspector no longer blocks the editor and a new inspection replaces it, and re-running map diagnostics or the asset comparison replaces the previous report window.
 - Output panel under the map (View → Output panel, saved in the workspace): a timestamped session log of status messages and errors (errors still show their dialog), capped at 500 lines.

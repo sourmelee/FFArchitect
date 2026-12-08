@@ -112,12 +112,13 @@ live in FFOracle (`ffd/events/layouts.py`, 0.43.4+) and FFArchitect consumes
 them; FFSeraph stoppers are marked from a static scan of its source and
 FFSeraph is asked to emit a capability manifest.
 
-Baseline (1.2.0): 166,863 packets, 73.7% with an FFArchitect schema. Path:
+Baseline (1.2.0): 166,863 packets, 73.7% with an FFArchitect schema. After step A
+(census 2026-12-08, identical on 1.1.9): 139,265 covered (83.5%). Path:
 
 | Step | Scope | Packets | State |
 | --- | --- | --- | --- |
 | A | Operand-less commands (0x57, 0x69, 0x31, 0x38, 0x37, 0x42, 0xAA, 0x54, 0x51, 0x6F) | 16,309 | **Done**: FFOracle 0.43.4 layouts; shown as "no operands"; retail test requires every packet to match |
-| B | Packets of schema'd opcodes that the schema refuses (other lengths/modes) | 384 | Next |
+| B | Packets of schema'd opcodes that the schema refuses (0x35 114, 0x04 103, 0x08 53, 0x07 37, 0x36 32, 0x66 15, 0x75 15, 0x68 8) | 377 | Next |
 | C | Jump / RandomJump block targets: edit, validate, graph preview | 5,847 | Planned |
 | — | FFOracle schema infrastructure: variants, mode/indirect/block/unread roles | — | In `layouts.py`; extend as B–D need |
 | D | ~30 remaining opcodes, top 11 first (0x20, 0x7a, 0x2f, 0x5a, 0x27, 0x25, 0x01, 0x96, 0x02, 0x64, 0x2c), then the tail | 21,367 | Planned |
@@ -127,7 +128,7 @@ Baseline (1.2.0): 166,863 packets, 73.7% with an FFArchitect schema. Path:
 
 FFSeraph stoppers (`ffarchitect/ffseraph_support.py`, static scan of
 `src/field_runtime.cpp`, FFSeraph 0.1.307): no handler for 0x0d, 0x14, 0x16,
-0x28, 0x40, 0x54, 0x55, 0x6f and 0xaa; 0x39/0x3a (map not loaded) and 0x66
+0x28, 0x40, 0x54, 0x55, 0x6f and 0xaa (248 retail packets); 0x39/0x3a (map not loaded) and 0x66
 (call depth over 256) can throw on runtime guards. Throws behind FFSeraph's
 `retain*Boundary` debug flags are not counted. The event list marks
 "stops FFSeraph" and the command details name the scanned version; the decode

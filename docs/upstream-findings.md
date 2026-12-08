@@ -101,8 +101,9 @@ operand (advisory fmt said `B`; all 6,366 retail packets are 1 byte).
 FFSeraph should emit a machine-readable list of the event opcodes (and
 variants) its field interpreter handles, so FFArchitect stops reading its
 source. Until then FFArchitect's static scan reports (0.1.307): no handler
-for 0x0d, 0x14, 0x16, 0x28, 0x40, 0x54, 0x55, 0x6f, 0xaa (238 packets in
-1.2.0, to be confirmed by the census); 0x39/0x3a/0x66 throw only on runtime guards.
+for 0x0d, 0x14, 0x16, 0x28, 0x40, 0x54, 0x55, 0x6f, 0xaa (248 packets in
+1.2.0 per the decode census: 0x40 119, 0x16 34, 0xaa 30, 0x28 24, 0x54 16,
+0x55 11, 0x0d 9, 0x14 4, 0x6f 1); 0x39/0x3a/0x66 throw only on runtime guards.
 
 ## U6 OBB repack is payload-exact, not byte-exact (FFOracle) — applied (0.43.3, `fd694b9`; FFArchitect builds use it)
 

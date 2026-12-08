@@ -4,6 +4,13 @@ Snapshot: 2026-12-08. Version: **0.2.0** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+M1 step 2 (2026-12-08): owner approved the RPG Maker layout from Windows
+screenshots; it is now the default (`Workspace.layout`, missing field reads
+as rpgmaker). Icon toolbar: `icons.py` (original primitives, whole-number
+`ui_scale`), `tooltips.py`, `App.build_icon_toolbar`. Owner preference: they
+run Windows tests themselves; do not take control of their computer unless
+absolutely necessary.
+
 Windows (2026-12-08, owner's machine via `tools\run_windows_tests.bat`):
 324 tests pass on Python 3.11.9 and 3.12.0. Editor screenshots
 on Windows match Linux; the Events panel's trigger field overflows the right

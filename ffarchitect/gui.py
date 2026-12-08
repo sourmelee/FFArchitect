@@ -1654,13 +1654,18 @@ class App(tk.Tk):
         bar = ttk.Frame(self, padding=4)
         self.toolbar = bar
         bar.pack(fill="x")
-        for label, fn in (("Open folder", self.open_folder), ("Open project", self.open_project),
-                          ("Save project", self.save_project), ("Undo", self.undo), ("Redo", self.redo),
-                          ("Database...", self.open_database),
-                          ("Messages...", self.open_messages),
-                          ("Build folder", self.build),
-                          ("Preview in FFSeraph", self.preview)):
-            ttk.Button(bar, text=label, command=fn).pack(side="left", padx=2)
+        self.layer_mode = tk.StringVar(value="lower")
+        self.toolbar_icons = []
+        if self.layout_choice.get() == "rpgmaker":
+            self.build_icon_toolbar(bar)
+        else:
+            for label, fn in (("Open folder", self.open_folder), ("Open project", self.open_project),
+                              ("Save project", self.save_project), ("Undo", self.undo), ("Redo", self.redo),
+                              ("Database...", self.open_database),
+                              ("Messages...", self.open_messages),
+                              ("Build folder", self.build),
+                              ("Preview in FFSeraph", self.preview)):
+                ttk.Button(bar, text=label, command=fn).pack(side="left", padx=2)
         footer = ttk.Frame(self, padding=4)
         footer.pack(side="bottom", fill="x")
         ttk.Label(footer, textvariable=self.status).pack(side="left")
@@ -2176,6 +2181,67 @@ class App(tk.Tk):
                          height=height if height >= 240 else previous.height)
 
     LEFT_DOCK_PX, RIGHT_DOCK_PX = 540, 380
+
+    TOOLBAR = (
+        (("open_folder", "Open extracted Android folder", "open_folder"),
+         ("open_project", "Open project (Ctrl+O)", "open_project"),
+         ("save", "Save project (Ctrl+S)", "save_project")),
+        (("undo", "Undo (Ctrl+Z)", "undo"), ("redo", "Redo (Ctrl+Y)", "redo")),
+        ("layer", (("layer_lower", "Lower layer (F5)", "lower"), ("layer_upper", "Upper layers (F6)", "upper"),
+                   ("layer_event", "Events (F7)", "event"))),
+        ("tool", (("pencil", "Pencil", "Pencil"), ("rectangle", "Rectangle", "Rectangle"),
+                  ("fill", "Fill connected area", "Fill"), ("select", "Select (then Ctrl+C)", "Select"),
+                  ("stamp", "Stamp (Ctrl+V)", "Stamp"), ("inspect", "Inspect map cell (read only)", "Inspect"))),
+        ("zoom", (("zoom_1", "Zoom 1\u00d7 (Ctrl+1)", 1), ("zoom_2", "Zoom 2\u00d7 (Ctrl+2)", 2),
+                  ("zoom_3", "Zoom 3\u00d7 (Ctrl+3)", 3))),
+        (("database", "Database", "open_database"), ("messages", "Messages", "open_messages")),
+        (("build", "Build folder", "build"), ("playtest", "Preview in FFSeraph", "preview")),
+    )
+
+    def build_icon_toolbar(self, bar):
+        """RPG Maker-style icon toolbar (original 16 px icons, whole-number scale)."""
+        from .icons import icon, ui_scale
+        from .tooltips import Tooltip
+        scale = ui_scale(float(self.tk.call("tk", "scaling")))
+        self.toolbar_buttons = {}
+
+        def image(name):
+            photo = ImageTk.PhotoImage(icon(name, scale), master=bar)
+            self.toolbar_icons.append(photo)
+            return photo
+
+        for index, group in enumerate(self.TOOLBAR):
+            if index:
+                ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=4)
+            if isinstance(group[0], str):
+                kind, items = group
+                for name, tip, value in items:
+                    if kind == "layer":
+                        widget = ttk.Radiobutton(bar, image=image(name), variable=self.layer_mode, value=value,
+                                                 style="Toolbutton",
+                                                 command=lambda v=value: self.set_layer_mode(v))
+                    elif kind == "tool":
+                        widget = ttk.Radiobutton(bar, image=image(name), variable=self.tile_tool, value=value,
+                                                 style="Toolbutton", command=self.toolbar_tool_chosen)
+                    else:
+                        widget = ttk.Radiobutton(bar, image=image(name), variable=self.zoom,
+                                                 value=f"{value}\u00d7", style="Toolbutton",
+                                                 command=self.change_zoom)
+                    widget.pack(side="left", padx=1)
+                    Tooltip(widget, tip)
+                    self.toolbar_buttons[name] = widget
+            else:
+                for name, tip, method in group:
+                    widget = ttk.Button(bar, image=image(name), style="Toolbutton",
+                                        command=lambda m=method: getattr(self, m)())
+                    widget.pack(side="left", padx=1)
+                    Tooltip(widget, tip)
+                    self.toolbar_buttons[name] = widget
+
+    def toolbar_tool_chosen(self):
+        """A map tool picked on the toolbar implies tile editing."""
+        if self.current and self.tabs.select() != str(self.palette_tab):
+            self.set_layer_mode("lower" if self.layer_mode.get() == "event" else self.layer_mode.get())
 
     def _first_pane_size(self, event):
         if not self._sashes_applied and event.width > self.LEFT_DOCK_PX + self.RIGHT_DOCK_PX:
@@ -2796,6 +2862,7 @@ class App(tk.Tk):
         """F5 lower layer, F6 next upper layer (cycles), F7 events."""
         if not self.current:
             return
+        self.layer_mode.set(mode)
         if mode == "event":
             self.tabs.select(self.event_tab)
             self.change_tab()
@@ -3494,6 +3561,10 @@ class App(tk.Tk):
         self.clear_tile_selection()
         self.draw_event_markers()
         self.update_target_info()
+        if self.tabs.select() == str(self.event_tab):
+            self.layer_mode.set("event")
+        elif self.layer_mode.get() == "event":
+            self.layer_mode.set("upper" if self.layer.get() not in ("", "0") else "lower")
 
     def canvas_pick(self, event):
         if self.tabs.select() == str(self.palette_tab):

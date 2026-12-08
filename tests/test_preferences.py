@@ -98,8 +98,9 @@ class LayoutPreferenceTests(unittest.TestCase):
     def test_files_without_layout_load_and_invalid_layout_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "workspace.json"
-            save_workspace(path, Workspace(layout="rpgmaker"))
-            self.assertEqual(load_workspace(path)[0].layout, "rpgmaker")
+            save_workspace(path, Workspace(layout="classic"))
+            self.assertEqual(load_workspace(path)[0].layout, "classic")
+            self.assertEqual(Workspace().layout, "rpgmaker")
             data = json.loads(path.read_text(encoding="utf-8"))
             del data["layout"]                                   # written before the field existed
             path.write_text(json.dumps(data), encoding="utf-8")

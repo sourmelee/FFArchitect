@@ -167,9 +167,11 @@ FFArchitect makes FFSeraph stoppers cheaper to reproduce and fix:
 
 Status 2026-12-08: started after 0.2.0. Done: status-bar fields (map key, cell,
 tile word, event, target and evidence label); F5/F6/F7 layer modes and
-Ctrl+1–3 zoom; Windows suite green on 3.11/3.12; opt-in RPG Maker layout
-(palette docked left; View → Layout). Next: icon toolbar, inspector/output
-dock, non-modal workspaces, first-run setup, configurable shortcuts.
+Ctrl+1–3 zoom; Windows suite green on 3.11/3.12; RPG Maker layout (palette
+docked left), owner-approved from Windows screenshots and now the default
+(Classic stays selectable); original-icon toolbar. Next: inspector/output
+dock, non-modal workspaces, first-run setup, configurable shortcuts, theme
+warnings. Windows test runs are done by the owner (`tools\\run_windows_tests.bat`).
 
 
 Single main window in the RPG Maker 2003/MZ layout:

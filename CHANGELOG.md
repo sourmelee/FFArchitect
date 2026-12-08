@@ -6,6 +6,9 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- Event coverage, step A: commands FFOracle's operand layouts (`ffd.events.layouts`, FFOracle 0.43.4+) describe as operand-less are listed as "no operands" instead of read-only, and command details name the FFOracle layout and its evidence. A retail test requires every packet of a described opcode to match a layout.
+- FFSeraph stop markers (`ffarchitect/ffseraph_support.py`): a static scan of a local FFSeraph checkout (`FFSERAPH_DIR` or the sibling `FFSeraph` folder) classifies each opcode as handled, guarded or without a handler; the event list marks "stops FFSeraph" and details name the scanned version.
+- Decode census (schema `decode-census/2`): per-variant FFOracle-described packets, covered total and an FFSeraph column with the stop opcodes and packet count.
 - `tools/run_windows_tests.bat`: double-click Windows test run on the installed Python 3.11 and 3.12, logged to `local/windows-tests.log`.
 - Configurable keyboard shortcuts (View → Keyboard shortcuts…): press a new key for any action, with validation (function keys alone, otherwise Ctrl/Alt/Shift combinations), conflict refusal, per-action and full reset; overrides are saved in the workspace and menu accelerators and toolbar tooltips follow the keymap.
 - Welcome panel on the empty map canvas whenever no project is open: how to open an extracted folder or project, what the retail/FFSeraph/inspect targets mean, and that sources are never modified. The release detection and resulting target are logged to the Output panel when a source opens.

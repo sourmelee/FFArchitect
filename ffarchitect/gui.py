@@ -18,7 +18,8 @@ from ffd.text.system_message import parse_system_message_msd
 from . import __version__
 from .android_versions import compare_android_sources
 from .database import DatabaseBrowser, bind_form_scroll, choice_value, named_choices
-from .event_commands import CATEGORIES, COMPARISONS, category, command_fields, description, name, update_fields, clipboard_operands
+from .event_commands import CATEGORIES, COMPARISONS, category, command_fields, description, has_no_operands, layout_summary, name, update_fields, clipboard_operands
+from .ffseraph_support import describe as seraph_describe, stops as seraph_stops
 from .event_references import event_call, incoming_local_branches, local_branch_references
 from .command_templates import (CommandTemplate, template_path, load_templates, save_templates,
     ALL_SIZES, ACTOR_SIZES, actor_context)
@@ -740,7 +741,10 @@ class CommandDialog(tk.Toplevel):
         self.blocks.delete(0, "end")
         for i in self.indices:
             packet = self.packets[i]
-            state = "editable" if command_fields(packet) else "read-only"
+            state = ("editable" if command_fields(packet) else
+                     "no operands" if has_no_operands(packet) else "read-only")
+            if packet and seraph_stops(packet[0]):
+                state += ", stops FFSeraph"
             self.blocks.insert("end", f"Block {i}: {name(packet)} [{state}]")
         self.show_block()
         return True
@@ -783,8 +787,11 @@ class CommandDialog(tk.Toplevel):
         details = (f"Block {index} | {name(packet)} | {category(packet)}\n"
                    f"Raw ({len(packet)} bytes): {packet.hex(' ') or '(empty)'}\n"
                    f"{description(packet)}\n"
+                   + "".join(line + "\n" for line in (layout_summary(packet),
+                                                     seraph_describe(packet[0]) if packet else "") if line)
                    + ("Only listed operands can be changed; all other bytes are preserved."
-                      if fields else "Read-only: unsupported layout, opcode, or operands."))
+                      if fields else "Nothing to edit: the command has no operands."
+                      if has_no_operands(packet) else "Read-only: unsupported layout, opcode, or operands."))
         refs = local_branch_references(packet)
         if refs:
             details += "\nKnown local destinations: " + ", ".join(

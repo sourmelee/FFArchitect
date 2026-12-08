@@ -5,6 +5,11 @@ import re
 from ffd.events.opcodes import EVENT_SCRIPT_OPCODES
 from ffd.constants import STATUSES
 
+try:                                  # FFOracle 0.43.4+: byte-exact operand layouts
+    from ffd.events import layouts as _oracle_layouts
+except ImportError:                   # older FFOracle: no layout spec, nothing described
+    _oracle_layouts = None
+
 
 @dataclass(frozen=True)
 class Field:
@@ -376,6 +381,32 @@ def description(packet: bytes) -> str:
         detail = ("Screen flash color and duration. Each duration unit lasts two frames. "
                   "A zero duration does not produce a flash-end trigger and can block the event.")
     return detail
+
+
+def operand_layout(packet: bytes):
+    """FFOracle's byte-exact layout variant for ``packet`` (``ffd.events.layouts``), or None."""
+    if not packet or _oracle_layouts is None:
+        return None
+    return _oracle_layouts.layout_for(packet)
+
+
+def has_no_operands(packet: bytes) -> bool:
+    """True when FFOracle's layout says the command reads no operand bytes."""
+    variant = operand_layout(packet)
+    return variant is not None and not variant.fields
+
+
+def layout_summary(packet: bytes) -> str:
+    """One line naming the FFOracle operand layout, or '' when none is recorded."""
+    variant = operand_layout(packet)
+    if variant is None:
+        return ""
+    evidence = ", ".join(variant.evidence)
+    if not variant.fields:
+        return f"No operands (FFOracle layout; evidence: {evidence})."
+    parts = [f"{f.name} @{f.offset}" + (f"/{f.size}" if f.size != 1 else "") +
+             (f" ({f.role})" if f.role != "value" else "") for f in variant.fields]
+    return f"Operand layout (FFOracle; evidence: {evidence}): " + "; ".join(parts) + "."
 
 
 def name(packet: bytes) -> str:

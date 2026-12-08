@@ -103,6 +103,37 @@ Field-event and battle data are both in scope: event opcodes, `bsc.dat`
 battle scripts, `btlanm`/`btlefc` unknown fields, monster body bytes still
 open, and map header bytes.
 
+#### Event coverage to 100% (owner request 2026-12-08)
+
+Owner decisions: the bar is **every operand byte named and every retail packet
+round-tripping** (ARM oracle as a second pass); Jump/RandomJump targets become
+editable with validation and a graph preview; the authoritative byte layouts
+live in FFOracle (`ffd/events/layouts.py`, 0.43.4+) and FFArchitect consumes
+them; FFSeraph stoppers are marked from a static scan of its source and
+FFSeraph is asked to emit a capability manifest.
+
+Baseline (1.2.0): 166,863 packets, 73.7% with an FFArchitect schema. Path:
+
+| Step | Scope | Packets | State |
+| --- | --- | --- | --- |
+| A | Operand-less commands (0x57, 0x69, 0x31, 0x38, 0x37, 0x42, 0xAA, 0x54, 0x51, 0x6F) | 16,309 | **Done**: FFOracle 0.43.4 layouts; shown as "no operands"; retail test requires every packet to match |
+| B | Packets of schema'd opcodes that the schema refuses (other lengths/modes) | 384 | Next |
+| C | Jump / RandomJump block targets: edit, validate, graph preview | 5,847 | Planned |
+| — | FFOracle schema infrastructure: variants, mode/indirect/block/unread roles | — | In `layouts.py`; extend as B–D need |
+| D | ~30 remaining opcodes, top 11 first (0x20, 0x7a, 0x2f, 0x5a, 0x27, 0x25, 0x01, 0x96, 0x02, 0x64, 0x2c), then the tail | 21,367 | Planned |
+| E | Port FFArchitect's existing operand schemas into FFOracle layouts so every byte (not only edited ones) is named in one place | ~123,000 | Planned |
+| F | ARM-oracle pass: run each handler with synthetic operands; raise evidence from corpus to arm | all | Planned |
+| G | FFOracle advisory `fmt` corrections found on the way (0x69 done; 0x2f, 0x27, 0x3a, 0x16, 0x79 pending) | — | Ongoing |
+
+FFSeraph stoppers (`ffarchitect/ffseraph_support.py`, static scan of
+`src/field_runtime.cpp`, FFSeraph 0.1.307): no handler for 0x0d, 0x14, 0x16,
+0x28, 0x40, 0x54, 0x55, 0x6f and 0xaa; 0x39/0x3a (map not loaded) and 0x66
+(call depth over 256) can throw on runtime guards. Throws behind FFSeraph's
+`retain*Boundary` debug flags are not counted. The event list marks
+"stops FFSeraph" and the command details name the scanned version; the decode
+census adds an FFSeraph column. The capability manifest (approved) will replace
+the scan; implementing the missing handlers in FFSeraph needs approval per case.
+
 ### W2 Knowledge flow to FFOracle and FFSeraph
 
 Each decode produces an upstream package, applied only with owner approval

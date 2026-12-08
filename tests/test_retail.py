@@ -106,6 +106,21 @@ class _RetailRelease:
         self.assertEqual(opcodes[0x50], SNAPSHOT["start_battle_packets"])
         self.assertGreater(editable / packets, 0.73)
 
+    def test_every_packet_of_a_described_opcode_matches_its_layout(self):
+        """FFOracle's byte-exact layouts must cover every retail packet of their opcodes."""
+        from ffarchitect.event_commands import _oracle_layouts
+        if _oracle_layouts is None:
+            self.skipTest("FFOracle without ffd.events.layouts")
+        described = set(_oracle_layouts.LAYOUTS)
+        misses = Counter()
+        for map_key, (m, event_map) in self.event_maps().items():
+            for event in event_map.events:
+                for packet in event.packets:
+                    data = packet.data
+                    if data and data[0] in described and _oracle_layouts.layout_for(data) is None:
+                        misses[(f"0x{data[0]:02x}", len(data))] += 1
+        self.assertEqual(dict(misses), {}, "retail packets outside FFOracle's layout variants")
+
     def test_story_messages_parse(self):
         banks = [path for path in self.source.iterdir()
                  if path.name.lower().startswith("msg") and path.suffix.lower() in (".msd", ".dat")

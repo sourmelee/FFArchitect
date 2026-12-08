@@ -1,0 +1,80 @@
+"""FFOracle operand layouts and the FFSeraph opcode scan, as FFArchitect consumes them."""
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from ffarchitect import ffseraph_support as fs
+from ffarchitect.event_commands import command_fields, has_no_operands, layout_summary, operand_layout
+
+SYNTHETIC_RUNTIME = """
+void FieldMachine::step() {
+    if(bad) throw Unsupported("Unimplemented field opcode");
+    switch(opcode) {
+    case 0x57: { state.done=true; break; }
+    case 0x31:
+    case 0x38: { sound(0); break; }
+    case 0x3a: { if(!state.map)throw Unsupported("Map environment update requires loaded map metadata"); break; }
+    case 0x2b: {
+        if(retainFlashBoundary) throw Unsupported("legacy flash boundary");
+        flash(); break; }
+    default:throw Unsupported("Unimplemented field opcode " + hex(opcode));
+    }
+}
+"""
+
+
+class OracleLayoutTests(unittest.TestCase):
+    def test_tier_a_commands_are_described_without_operands(self):
+        for opcode in (0x57, 0x69, 0x31, 0x38, 0x37, 0x42, 0xAA, 0x54, 0x51, 0x6F):
+            packet = bytes([opcode])
+            self.assertIsNotNone(operand_layout(packet), hex(opcode))
+            self.assertTrue(has_no_operands(packet))
+            self.assertFalse(command_fields(packet))
+            self.assertIn("No operands", layout_summary(packet))
+
+    def test_wrong_length_and_unlisted_opcodes_are_not_described(self):
+        self.assertIsNone(operand_layout(b"\x69\x00"))      # 0x69 has no operand byte
+        self.assertIsNone(operand_layout(b""))
+        self.assertFalse(has_no_operands(b"\x57\x00"))
+        self.assertEqual(layout_summary(b"\x57\x00"), "")
+
+
+class FFSeraphScanTests(unittest.TestCase):
+    def test_synthetic_switch_classifies_cases(self):
+        table = fs.parse_runtime(SYNTHETIC_RUNTIME, "9.9.9")
+        self.assertEqual(table.status(0x57), fs.IMPLEMENTED)
+        self.assertEqual(table.status(0x31), fs.IMPLEMENTED)      # grouped label shares the body
+        self.assertEqual(table.status(0x38), fs.IMPLEMENTED)
+        self.assertEqual(table.status(0x3A), fs.CONDITIONAL)      # runtime guard in normal play
+        self.assertEqual(table.status(0x2B), fs.IMPLEMENTED)      # debug-flag throw does not count
+        self.assertEqual(table.status(0x40), fs.STOPS)
+        self.assertTrue(fs.stops(0x40, table))
+        self.assertIn("9.9.9", fs.describe(0x40, table))
+        self.assertIn("no handler", fs.describe(0x40, table))
+
+    def test_missing_switch_is_an_error_and_missing_checkout_is_none(self):
+        with self.assertRaises(ValueError):
+            fs.parse_runtime("int main() {}")
+        with tempfile.TemporaryDirectory() as empty:
+            self.assertIsNone(fs.scan(Path(empty)))
+
+    def test_checkout_version_comes_from_cmake(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "src").mkdir()
+            (root / "src" / "field_runtime.cpp").write_text(SYNTHETIC_RUNTIME, encoding="utf-8")
+            (root / "CMakeLists.txt").write_text("project(FFSeraph VERSION 1.2.3 LANGUAGES CXX)\n",
+                                                 encoding="utf-8")
+            self.assertEqual(fs.scan(root).version, "1.2.3")
+
+    @unittest.skipUnless(os.environ.get("FFSERAPH_DIR"), "FFSERAPH_DIR not set")
+    def test_local_checkout_scans(self):
+        table = fs.scan(Path(os.environ["FFSERAPH_DIR"]))
+        self.assertIsNotNone(table)
+        self.assertEqual(table.status(0x57), fs.IMPLEMENTED)    # every build ends scripts
+        self.assertEqual(table.status(0x50), fs.IMPLEMENTED)    # start battle
+
+
+if __name__ == "__main__":
+    unittest.main()

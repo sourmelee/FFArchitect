@@ -10,7 +10,9 @@ game is copied: the output holds counts, IDs, opcode numbers and byte offsets.
 Sections
 --------
 event_ops        every opcode and length variant in retail use: count, FFArchitect
-                 label, FFOracle name, whether FFArchitect has an operand schema
+                 label, FFOracle name, whether FFArchitect has an operand schema,
+                 whether FFOracle's byte-exact layout describes it, and whether
+                 FFSeraph (source scan of a local checkout) handles the opcode
 database_bytes   per boot_data table: body size and which body bytes FFArchitect
                  exposes as fields (the rest are decode targets)
 system_message   per TOC section: FFOracle parser name (if any) and whether a
@@ -33,14 +35,17 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(os.environ.get("FFORACLE_DIR", ROOT.parent / "Python")).resolve()))
 
-SCHEMA = "ffarchitect.decode-census/1"
+SCHEMA = "ffarchitect.decode-census/2"
 
 
 def event_ops(project):
     from ffarchitect import event_commands as ec
     from ffarchitect.event_ir import decode_event_map
+    from ffarchitect import ffseraph_support
     from ffd.events.opcodes import EVENT_SCRIPT_OPCODES
-    variants = defaultdict(lambda: {"count": 0, "editable": 0})
+    seraph = ffseraph_support.cached_scan()
+    variants = defaultdict(lambda: {"count": 0, "editable": 0, "described": 0})
+    data_of = {}
     for key in sorted(project.maps):
         m = project.map(key)
         for event in decode_event_map(project.effective_events(m)).events:
@@ -49,22 +54,36 @@ def event_ops(project):
                 if not data:
                     continue
                 entry = variants[(data[0], len(data))]
+                data_of.setdefault((data[0], len(data)), data)
                 entry["count"] += 1
                 if ec.command_fields(data):
                     entry["editable"] += 1
+                if ec.operand_layout(data) is not None:
+                    entry["described"] += 1
     rows = []
     for (op, length), entry in sorted(variants.items()):
         rows.append({"opcode": f"0x{op:02x}", "length": length, "count": entry["count"],
                      "editable_packets": entry["editable"],
+                     "described_packets": entry["described"],
+                     "ffseraph": seraph.status(op) if seraph else None,
                      "ffarchitect_label": ec.LABELS.get(op),
                      "fforacle_name": EVENT_SCRIPT_OPCODES.get(op, {}).get("name"),
                      "status": ("schema" if entry["editable"] == entry["count"] else
                                 "partial schema" if entry["editable"] else
+                                "described, no operands" if entry["described"] == entry["count"]
+                                and ec.has_no_operands(data_of[(op, length)]) else
                                 "named, no schema" if EVENT_SCRIPT_OPCODES.get(op) or op in ec.LABELS
                                 else "unknown")})
     total = sum(r["count"] for r in rows)
     editable = sum(r["editable_packets"] for r in rows)
-    return {"packets": total, "editable_packets": editable,
+    described = sum(r["described_packets"] for r in rows)
+    stops = sorted({r["opcode"] for r in rows if r["ffseraph"] == "stops"})
+    return {"packets": total, "editable_packets": editable, "described_packets": described,
+            "covered_packets": sum(r["count"] for r in rows
+                                   if r["status"] in ("schema", "described, no operands")),
+            "ffseraph_version": seraph.version if seraph else None,
+            "ffseraph_stop_opcodes": stops,
+            "ffseraph_stop_packets": sum(r["count"] for r in rows if r["ffseraph"] == "stops"),
             "opcodes": len({r["opcode"] for r in rows}), "variants": rows}
 
 
@@ -177,13 +196,21 @@ def markdown(result):
     ev = result["event_ops"]
     lines = [f"# Decode census — {result['android_release']} ({result['generated']})", "",
              f"Event packets: {ev['packets']:,}; with an FFArchitect schema: {ev['editable_packets']:,} "
-             f"({100 * ev['editable_packets'] / max(1, ev['packets']):.1f}%); opcodes: {ev['opcodes']}.", "",
-             "## Event opcodes without a full schema", "",
-             "| Opcode | Length | Count | Editable | FFOracle name | Status |", "| --- | --- | --- | --- | --- | --- |"]
+             f"({100 * ev['editable_packets'] / max(1, ev['packets']):.1f}%); opcodes: {ev['opcodes']}.",
+             f"Described byte-exact by FFOracle layouts: {ev['described_packets']:,}; covered (schema or "
+             f"no-operand layout): {ev['covered_packets']:,} "
+             f"({100 * ev['covered_packets'] / max(1, ev['packets']):.1f}%).",
+             (f"FFSeraph {ev['ffseraph_version']} (source scan) has no handler for "
+              f"{', '.join(ev['ffseraph_stop_opcodes']) or 'none'} ({ev['ffseraph_stop_packets']:,} packets)."
+              if ev["ffseraph_version"] else "FFSeraph checkout not found; stop column empty."), "",
+             "## Event opcodes not fully covered", "",
+             "| Opcode | Length | Count | Editable | Described | FFOracle name | Status | FFSeraph |",
+             "| --- | --- | --- | --- | --- | --- | --- | --- |"]
     for row in sorted(ev["variants"], key=lambda r: -r["count"]):
-        if row["status"] != "schema":
+        if row["status"] not in ("schema", "described, no operands") or row["ffseraph"] == "stops":
             lines.append(f"| {row['opcode']} | {row['length']} | {row['count']} | {row['editable_packets']} | "
-                         f"{row['fforacle_name'] or '—'} | {row['status']} |")
+                         f"{row['described_packets']} | {row['fforacle_name'] or '—'} | {row['status']} | "
+                         f"{row['ffseraph'] or '—'} |")
     lines += ["", "## Database body bytes not exposed as fields", "",
               "| Table | Records | Body | Exposed | Unexposed offsets |", "| --- | --- | --- | --- | --- |"]
     for row in result["database_bytes"]:

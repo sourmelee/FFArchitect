@@ -3923,7 +3923,9 @@ class App(tk.Tk):
         if ref not in current:
             raise ValueError("This reference is no longer current. Scan maps again.")
         if ref.kind == AREA:
-            opened = self.open_map_location(ref.map_key, cells=ref.rect, stale="Scan maps again.")
+            x1, y1, x2, y2 = ref.cells
+            opened = self.open_map_location(ref.map_key, cells=(x1, y1, x2 - x1 + 1, y2 - y1 + 1),
+                                            stale="Scan maps again.")
         else:
             opened = self.open_map_location(ref.map_key, ref.event, ref.block, stale="Scan maps again.")
         if opened:

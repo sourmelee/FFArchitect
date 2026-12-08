@@ -53,7 +53,22 @@ class ReferenceModelTests(unittest.TestCase):
         self.assertEqual((ref.kind, ref.bank, ref.formation, ref.rate, ref.rect, ref.area),
                          (AREA, 0, 5, 40, (1, 2, 3, 4), 0))
         self.assertIn("rate 40", ref.location)
+        self.assertEqual(ref.cells, (1, 2, 3, 5))                 # inclusive x2 = x+w-1
         self.assertEqual(area_references("0:0:7", 0, {}), [])
+
+    def test_area_cells_follow_load_encount_data(self):
+        # FFOracle map_header (ARM): x1 = min(x, W-1), x2 = min(max(x1+w-1, 0), W-1).
+        info = {"w": 10, "h": 8, "encount_areas": [
+            {"set_id": 5, "rate": 1, "x": 0, "y": 0, "w": 10, "h": 8},     # whole map
+            {"set_id": 6, "rate": 1, "x": 8, "y": 6, "w": 9, "h": 9},      # overhangs: clamped
+            {"set_id": 7, "rate": 1, "x": 12, "y": 2, "w": 0, "h": 1},     # off-map, zero width
+            {"set_id": 0xfffe, "rate": 1, "x": 0, "y": 0, "w": 1, "h": 1}]}  # signed set ID
+        refs = area_references("0:0:7", 0, info)
+        self.assertEqual([r.cells for r in refs], [(0, 0, 9, 7), (8, 6, 9, 7), (9, 2, 8, 2), (0, 0, 0, 0)])
+        self.assertEqual(refs[3].formation, -2)
+        self.assertNotIn("clamped", refs[0].location)
+        self.assertIn("clamped by the engine", refs[1].location)
+        self.assertIn("cells 8,6–9,7", refs[1].location)
 
     def test_scan_finds_areas_direct_and_indirect_commands(self):
         source = self.root / "source"

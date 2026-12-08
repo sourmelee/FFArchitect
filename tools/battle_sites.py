@@ -55,7 +55,7 @@ def build(source: Path, include_areas: bool = False) -> dict:
             if not include_areas:
                 continue
             site = {"kind": "area", "map": ref.map_key, "area": ref.area, "rate": ref.rate,
-                    "rect": list(ref.rect)}
+                    "rect": list(ref.rect), "cells": list(ref.cells)}
         else:
             site = {"kind": "story", "map": ref.map_key, "event": ref.event, "block": ref.block,
                     "alternatives": ref.alternatives, "partial": ref.partial}

@@ -4,7 +4,9 @@ Two encoded sources name a formation:
 
 * random-encounter areas in the map header tail, decoded by FFOracle's
   ``parse_android_map_engine`` (``LoadMapInfo``/``LoadEncountData``:
-  u16BE encounter-set ID, rate, rectangle); the per-step roll that picks an
+  s16BE encounter-set ID, rate, x, y, w, h); ``LoadEncountData`` turns the
+  rectangle into inclusive, map-clamped cells (FFOracle ``map_header``, ARM),
+  which is what ``cells`` holds; the per-step roll that picks an
   area is common event 262 and is not simulated here;
 * event command ``0x50`` (Start battle / ``ScriptEncount``), whose first
   operand is the formation ID, either a constant or an indirect reference;
@@ -49,12 +51,17 @@ class FormationReference:
     rect: tuple[int, int, int, int] | None = None
     alternatives: int = 1
     partial: bool = False
+    cells: tuple[int, int, int, int] | None = None   # engine x1, y1, x2, y2 (inclusive)
 
     @property
     def location(self) -> str:
         if self.kind == AREA:
+            x1, y1, x2, y2 = self.cells if self.cells else (*self.rect[:2], *self.rect[:2])
+            text = f"area {self.area} · rate {self.rate} · cells {x1},{y1}–{x2},{y2}"
             x, y, w, h = self.rect
-            return f"area {self.area} · rate {self.rate} · cells {x},{y} {w}×{h}"
+            if self.cells and (x1, y1, x2 - x1 + 1, y2 - y1 + 1) != (x, y, w, h):
+                text += f" (stored {x},{y} {w}×{h}, clamped by the engine)"
+            return text
         if self.kind == STORY:
             if self.indirect:
                 return f"event {self.event}, block {self.block} · formation not a known constant"
@@ -102,12 +109,28 @@ def start_battle_formation(packet: bytes) -> tuple[int, bool] | None:
     return int.from_bytes(packet[2:4], "big", signed=True), packet[1] != 0
 
 
+def engine_cells(x: int, y: int, w: int, h: int, width: int | None, height: int | None):
+    """Inclusive cells as ``LoadEncountData`` stores them (FFOracle ``map_header``, ARM).
+
+    x1 = min(x, W-1), x2 = min(max(x1 + w - 1, 0), W-1), likewise for y. Without
+    map dimensions the rectangle is only made inclusive.
+    """
+    big = 1 << 30
+    width, height = (width or big), (height or big)
+    x1, y1 = min(max(x, 0), width - 1), min(max(y, 0), height - 1)
+    x2 = min(max(x1 + w - 1, 0), width - 1)
+    y2 = min(max(y1 + h - 1, 0), height - 1)
+    return x1, y1, x2, y2
+
+
 def area_references(map_key: str, bank: int, info: dict) -> list[FormationReference]:
     result = []
     for index, area in enumerate(info.get("encount_areas") or ()):
+        set_id = area["set_id"] - 0x10000 if area["set_id"] >= 0x8000 else area["set_id"]   # engine reads s16
         result.append(FormationReference(
-            AREA, map_key, bank, area["set_id"], raw_operand=area["set_id"], area=index,
-            rate=area["rate"], rect=(area["x"], area["y"], area["w"], area["h"])))
+            AREA, map_key, bank, set_id, raw_operand=set_id, area=index,
+            rate=area["rate"], rect=(area["x"], area["y"], area["w"], area["h"]),
+            cells=engine_cells(area["x"], area["y"], area["w"], area["h"], info.get("w"), info.get("h"))))
     return result
 
 

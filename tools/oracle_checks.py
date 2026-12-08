@@ -27,6 +27,15 @@ load-formation
     ``_119``) and compares the loaded members (enemy ID, X, Y, flags) and battle
     script with the bytes at the offsets ``ffarchitect.formation_layout`` would
     edit. Formations whose layout FFArchitect refuses are counted separately.
+
+map-areas
+    Runs native ``FieldClass::LoadMapInfo`` (with ``LoadEncountData``) on every
+    retail map header of ``--source`` (or ``$FFARCHITECT_RETAIL_120``/``_119``)
+    and compares the loaded encounter areas (set ID, rate, rectangle) with the
+    areas FFArchitect's formation References scan reports (signed set ID, rate,
+    inclusive clamped cells). Maps where the clamp changes a stored rectangle
+    are listed as ``clamped_only``.
+    ``--start``/``--count`` page through the maps.
 """
 from __future__ import annotations
 
@@ -141,7 +150,48 @@ def check_load_formation(so_path, n=None, seed=None, form=None, banks=None):
             "passed": not failures and matched > 0}
 
 
-CHECKS = {"encount-trailing-byte": check_encount_trailing_byte, "load-formation": check_load_formation}
+def _retail_source(source=None):
+    if source:
+        return Path(source)
+    for variable in ("FFARCHITECT_RETAIL_120", "FFARCHITECT_RETAIL_119"):
+        if os.environ.get(variable):
+            return Path(os.environ[variable])
+    raise ValueError("pass --source or set FFARCHITECT_RETAIL_120/_119")
+
+
+def check_map_areas(so_path, n=None, seed=None, source=None, start=0, count=None):
+    import event_oracle as EO
+    sys.path.insert(0, str(ROOT))
+    from ffarchitect.encounter_references import area_references
+    from ffarchitect.project import Project
+    project = Project(_retail_source(source))
+    oracle = EO.EventOracle(so_path)
+    keys = sorted(project.maps)[start:None if count is None else start + count]
+    matched, clamped_only, failures, empty = 0, [], [], 0
+    for key in keys:
+        m = project.map(key)
+        native = EO.arm_mapinfo(oracle, {"buf": bytes(m.raw[4:]).hex()})
+        native_areas = [list(area) for area in native["areas"]]
+        ours = [[r.formation, r.rate, *r.cells] for r in area_references(key, m.ref.group, m.info)]
+        if not ours and not native_areas:
+            empty += 1
+        if native_areas == ours:
+            matched += 1
+            raw = [[r.formation, r.rate, r.rect[0], r.rect[1], r.rect[0] + r.rect[2] - 1, r.rect[1] + r.rect[3] - 1]
+                   for r in area_references(key, m.ref.group, m.info)]
+            if raw != ours:
+                clamped_only.append(key)        # matched only because FFArchitect applies the clamp
+        else:
+            failures.append({"map": key, "native": native_areas[:3], "ffarchitect": ours[:3]})
+        if native["null"]:
+            failures.append({"map": key, "null_accesses": native["null"]})
+    return {"check": "map-areas", "so_sha256": _sha(so_path), "cases": len(keys), "matched": matched,
+            "maps_without_areas": empty, "clamped_only": clamped_only, "failures": failures,
+            "passed": not failures and matched > 0}
+
+
+CHECKS = {"encount-trailing-byte": check_encount_trailing_byte, "load-formation": check_load_formation,
+          "map-areas": check_map_areas}
 
 
 def main(argv=None):
@@ -152,6 +202,9 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--form", help="retail form.bin for load-formation")
     ap.add_argument("--banks", help="comma-separated banks for load-formation (default all)")
+    ap.add_argument("--source", help="extracted OBB folder for map-areas")
+    ap.add_argument("--start", type=int, default=0, help="first map (sorted keys) for map-areas")
+    ap.add_argument("--count", type=int, help="number of maps for map-areas (default all)")
     ap.add_argument("--json", help="write results here (keep it under ignored local/)")
     ap.add_argument("--list", action="store_true")
     args = ap.parse_args(argv)
@@ -164,7 +217,9 @@ def main(argv=None):
     results = []
     for so in paths:
         for name in args.check or sorted(CHECKS):
-            if name == "load-formation":
+            if name == "map-areas":
+                result = CHECKS[name](so, source=args.source, start=args.start, count=args.count)
+            elif name == "load-formation":
                 banks = {int(b) for b in args.banks.split(",")} if args.banks else None
                 result = CHECKS[name](so, form=args.form, banks=banks)
             else:
@@ -173,6 +228,7 @@ def main(argv=None):
             print(f"{name} so={result['so_sha256'][:16]} cases={result['cases']} "
                   f"control-sensitive={result.get('control_sensitive_cases', '-')} "
                   f"refused={len(result.get('refused', ()))} "
+                  f"clamped-only={len(result.get('clamped_only', ()))} "
                   f"failures={len(result['failures'])} -> {'PASS' if result['passed'] else 'FAIL'}")
     if args.json:
         Path(args.json).parent.mkdir(parents=True, exist_ok=True)

@@ -24,9 +24,11 @@
 | [Verification](verification.md) | FFDeus probes, OBB repack and scoped scenario/checkpoint contracts |
 | [GUI design](gui-design.md) | Owner-approved design, current milestones and editor constraints |
 | [Roadmap](roadmap.md) | Current scope and evidence-gated future work |
+| [Milestone plan](milestone-plan.md) | Owner decisions, target/evidence labels, milestones and acceptance gates |
+| [Upstream findings](upstream-findings.md) | Decodes and corrections proposed for FFOracle and FFSeraph, with evidence and status |
 | [Contributing](../CONTRIBUTING.md) | Tests, evidence, change checklist and issue reporting |
 | [Handoff](../HANDOFF.md) | Detailed engineering history and next steps |
 
 Start with the user guides for day-to-day tasks. Consult the compatibility and verification documents before interpreting a build or runtime result. The handoff is a historical development record; earlier checkpoints are not necessarily the current implementation.
 
-For the next development session, read the [Codex continuation plan](codex-handoff.md).
+For the next development session, read the [milestone plan](milestone-plan.md). The [Codex continuation plan](codex-handoff.md) records the earlier P0 recovery.

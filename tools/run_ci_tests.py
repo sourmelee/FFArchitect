@@ -47,7 +47,8 @@ def main(argv=None):
 
     # Individual tests may explicitly patch these functions for expected dialogs.
     faulthandler.enable()
-    faulthandler.dump_traceback_later(180, exit=True)
+    # Watchdog: hosted CI default 180 s; retail suites need longer (FFARCHITECT_TEST_TIMEOUT).
+    faulthandler.dump_traceback_later(int(os.environ.get("FFARCHITECT_TEST_TIMEOUT", "180")), exit=True)
     try:
         with ExitStack() as stack:
             temporary = stack.enter_context(tempfile.TemporaryDirectory())

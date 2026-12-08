@@ -56,7 +56,7 @@ See the [installation guide](docs/getting-started.md) for Windows and Linux comm
 
 > **Inspection is not authorization to edit, and successful serialization is not proof of runtime compatibility.**
 
-Supported writes and copied builds require an exact match to the selected 103 core assets of the reviewed Android 1.1.9-associated OBB. Character database edits require the separately matched `chara_set.dat`. Other sources remain inspection-only; existing project changes can still be saved.
+Supported writes and copied builds require an exact match to the selected 103 core assets of the reviewed Android 1.1.9-associated OBB or the Android 1.2.0 OBB. Character database edits require the separately matched `chara_set.dat`. Other sources remain inspection-only; existing project changes can still be saved.
 
 - Original assets are never an editing destination.
 - Projects store source identity, fingerprints, sparse edits and optional editor annotations; build into a new directory.

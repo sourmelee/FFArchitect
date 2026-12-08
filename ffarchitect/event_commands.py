@@ -255,16 +255,25 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
         if not packet[1] & 0x40:
             fields.append(Field("Comparison", 22, 2, 0, 8, COMPARISONS, True))
         return tuple(fields)
-    if op == 0x50 and len(packet) == 22:
+    if op == 0x50 and len(packet) in (22, 23):
+        # Retail packets are 23 bytes; ScriptEncount never reads the last byte
+        # (ARM oracle, 1.1.9 and 1.2.0), so it stays protected.
         labels = ("Formation ID", "Background ID", "Background variant",
                   "Initiative", "Battle music ID", "Keep-music comparison ID")
         initiative = ((0, "Normal"), (1, "Preemptive"), (2, "Sneak attack"), (3, "Back attack"))
-        fields = [Field(label, 2 + i * 3, 2, 0, 3 if i == 3 else 32767,
-                        initiative if i == 3 else (), True)
-                  for i, label in enumerate(labels) if packet[1 + i * 3] == 0]
+        fields = []
+        for i, label in enumerate(labels):
+            if packet[1 + i * 3] == 0:
+                fields.append(Field(label, 2 + i * 3, 2, 0, 3 if i == 3 else 32767,
+                                    initiative if i == 3 else (), True))
+            else:
+                fields.append(Field(f"{label} variable", 2 + i * 3, 2, 0, VARIABLE_COUNTS[2] - 1,
+                                    signed=True))
         if packet[19] == 0:
             fields.extend((Field("Escape", 21, 1, 0, 1, ((0, "Forbidden"), (1, "Allowed")), bit_mask=1),
                            Field("Defeat", 21, 1, 0, 1, ((0, "Game over"), (1, "Return to field")), bit_mask=2)))
+        else:
+            fields.append(Field("Flags variable", 20, 2, 0, VARIABLE_COUNTS[2] - 1, signed=True))
         return tuple(fields)
     if op == 0x03 and len(packet) == 17:
         fields = []
@@ -353,6 +362,16 @@ def description(packet: bytes) -> str:
     if packet[0] == 0x2a and len(packet) == 10:
         detail = ("Fade out holds the screen; fade in clears it. The original fade type is preserved. "
                   "A duration of zero never finishes and can block events that wait for it.")
+    if packet[0] == 0x50 and len(packet) in (22, 23):
+        indirect = [i for i in range(7) if packet[1 + i * 3]]
+        detail = ("Starts a battle. Each operand is a constant or a work-bank (bank 2) variable. "
+                  "Story events normally set work variables 0–6 and call the bank's battle-driver "
+                  "event, which holds the only retail Start battle command; see the formation "
+                  "References tab for resolved story battles.")
+        if indirect:
+            detail += f"\nIndirect operands: {len(indirect)} of 7 read work variables."
+        if len(packet) == 23:
+            detail += "\nThe final retail padding byte is never read and is preserved."
     if packet[0] == 0x2b and len(packet) == 5:
         detail = ("Screen flash color and duration. Each duration unit lasts two frames. "
                   "A zero duration does not produce a flash-end trigger and can block the event.")

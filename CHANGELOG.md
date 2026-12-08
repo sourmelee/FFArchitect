@@ -6,6 +6,11 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- Android 1.2.0 as a second supported release (`android-1.2.0-core`), sharing all 1.1.9 operations; OBB repacking accepts either release's original OBB.
+- Story-battle resolution: per-bank battle-driver detection and data-flow over event control flow to resolve which formations story events start, shown in the formation References tab.
+- ARM-oracle checks (`tools/oracle_checks.py`) against the user's own libjniproxy.so, starting with ScriptEncount's unread trailing byte.
+- Gated retail verification suite (`tests/test_retail.py`) for 1.1.9 and 1.2.0 extracts; configurable runner watchdog (`FFARCHITECT_TEST_TIMEOUT`).
+- Upstream findings register for FFOracle and FFSeraph (`docs/upstream-findings.md`).
 - Read-only formation References tab: explicit map scan of random-encounter areas and effective Start battle (0x50) operands, candidate-bank labelling, unresolved indirect operand counts, absent-target and per-map failure reporting, and stale-checked navigation to the event block or highlighted area.
 - Shared map location navigation for diagnostics findings and formation references.
 - Integer pixel-scaling regression tests and synthetic encounter-area map fixtures.
@@ -39,6 +44,7 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Changed
 
+- Roadmap rewritten around a milestone plan (P0 to M5) with dual retail/FFSeraph targets, evidence labels, a 1.2.0 decode census and standing decode, upstream and FFSeraph-unblocking workstreams.
 - Pixel-art previews (database, gallery, formation sheets and backgrounds) use whole-number nearest-neighbour scaling only; oversized images are shown at 1× and clipped instead of shrunk.
 - Battle animation preview zoom is limited to 1–4×.
 - Formation browser members and references share a tabbed panel; preview and draft controls are reserved at the bottom; default window height 740.
@@ -47,6 +53,7 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Fixed
 
+- Start battle (0x50) accepted only 22-byte packets; every retail packet is 23 bytes. Schema, references and the operand editor now handle both, preserving the unread padding byte.
 - Database grouping test asserted the pre-grouping flat tab count; it now checks the group and section structure.
 - Tests no longer import the legacy FFSmith-named FFOracle message helper; an independent story-message reader is used.
 - Serialized brush library writes using a cross-platform OS-locked sidecar, preventing lost updates between cooperating writers.

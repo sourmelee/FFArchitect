@@ -4,6 +4,40 @@ Snapshot: 2026-12-08. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+P0 batch 1 of the [milestone plan](docs/milestone-plan.md) (2026-12-08):
+
+- **Start battle decode (W1).** Every retail `0x50` packet is 23 bytes (15
+  packets, one per story bank, all identical). `FieldClass::ScriptEncount`
+  reads bytes 1..21 only (decompile, HIGH). `tools/oracle_checks.py
+  encount-trailing-byte` ran it natively on the 1.1.9 (`4c6dec4c…`) and 1.2.0
+  (`d344f67e…`) libraries: 30 cases × 4 trailing-byte variants identical,
+  29/30 negative controls sensitive to the flags byte (Oracle evidence).
+  Schema accepts 22/23 bytes; indirect operands are editable as work-variable
+  indexes; the padding byte is protected.
+- **Battle driver.** The retail `0x50` packet sits in one common event per
+  bank (map `N:x:10000`, event ID 257, all operands indirect through
+  work-bank variables 0..6). Story events write those variables, mostly with
+  `0x6b` bulk writes, then CallEvent 257. `ffarchitect/battle_calls.py` runs a
+  forward data-flow over each event's local control flow (jumps, ScriptIf,
+  choices; unreachable blocks seeded as possible CallEvent entries; other
+  calls clobber). Retail 1.1.9 and 1.2.0: 421 driver calls, 374 resolved to
+  constant formations (375 story references incl. 18 six-way and 70 five-way
+  random picks; 14 sites have some unresolved path). Formation 150 (prologue
+  boss) resolves to `0:0:300`; formation 158 to `0:5:2625`, `7:5:1105` and
+  `8:3:1140` (story bank 8, Castle Burtgang, where FFSeraph currently stops).
+  Most unresolved calls are inside common-event maps (likely the encounter
+  driver reading areas at runtime). References tab shows story battles.
+- **Bank caveat confirmed.** 114 references name formations absent from the
+  map's pack-group bank but present in other banks (packs 14:1, 9:4, 0:5,
+  14:2 …). The runtime story bank is not always the pack group. Next W1 task:
+  decode which story banks load each map.
+- **1.2.0 registered** as `android-1.2.0-core` (see compatibility guide).
+- **Retail suite** `tests/test_retail.py` (gated by `FFARCHITECT_RETAIL_119`
+  / `_120`; `FFARCHITECT_TEST_TIMEOUT` raises the runner watchdog): all
+  checks pass on both releases (results below). All 88 retail opcodes have a
+  display name via FFOracle; 46 lack an FFArchitect operand schema.
+- Synthetic suite: 303 tests green on CPython 3.11 and 3.12 (Linux, xvfb).
+
 Local baseline restored (2026-12-08, Linux only): working tree at 02d153c
 plus this batch, pinned FFOracle ff04415a, Pillow 10.4.0, numpy 2.0.0,
 under xvfb. Before fixes: 279 tests, 1 failure: a stale assertion expecting

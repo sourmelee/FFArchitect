@@ -12,11 +12,17 @@ from pathlib import Path
 
 from ffd.containers.obb import dict_to_obb, load_obb_as_dict
 
-from .android_versions import assess_android, _comparison_files
+from .android_versions import ANDROID_119_OBB_SHA256, AUTHORIZED_OBB_SHA256, assess_android, _comparison_files
 from .project import Project, publish_directory
 
 
-ORIGINAL_OBB_SHA256 = "32821a2af97dcbf4b5fbe28838c2281091e6d46fa7035907f2fba59e48510778"
+ORIGINAL_OBB_SHA256 = ANDROID_119_OBB_SHA256
+
+
+def _authorized(digest: str) -> bool:
+    # A release's OBB and asset folder must also agree payload by payload
+    # (checked below), so a 1.1.9 OBB cannot be combined with 1.2.0 assets.
+    return digest == ORIGINAL_OBB_SHA256 or digest in AUTHORIZED_OBB_SHA256
 _XOR = bytes(i ^ 0x14 for i in range(256))
 
 
@@ -140,7 +146,7 @@ def build_obb(*, original: Path, source: Path, destination: Path,
     for path in (source, original):
         if destination == path or destination in path.parents or path in destination.parents:
             raise ValueError("Output directory must be separate from input paths")
-    if _file_hash(original) != ORIGINAL_OBB_SHA256:
+    if not _authorized(_file_hash(original)):
         raise ValueError("Original OBB fingerprint does not match the authorized profile")
     if project is None:
         return _build_obb(original=original, source=source, destination=destination)
@@ -178,7 +184,7 @@ def _build_obb(*, original: Path, source: Path, destination: Path,
     if not assessment.writable:
         raise ValueError(assessment.reason)
     original_hash = _file_hash(original)
-    if original_hash != ORIGINAL_OBB_SHA256:
+    if not _authorized(original_hash):
         raise ValueError("Original OBB fingerprint does not match the authorized profile")
     _inventory(original)
     payloads = load_obb_as_dict(original, mode="raw")

@@ -44,6 +44,18 @@ class ObbBuildTests(unittest.TestCase):
         project.save(path)
         return path
 
+    def test_either_release_obb_is_authorized_but_others_are_not(self):
+        from ffarchitect.android_versions import ANDROID_119_OBB_SHA256, ANDROID_120_OBB_SHA256
+        from ffarchitect.obb_build import _authorized
+        self.assertTrue(_authorized(ANDROID_119_OBB_SHA256))
+        self.assertTrue(_authorized(ANDROID_120_OBB_SHA256))
+        self.assertFalse(_authorized("0" * 64))
+        foreign = self.root / "foreign.obb"
+        dict_to_obb({"other.dat": b"x"}, foreign)
+        with self.assertRaisesRegex(ValueError, "authorized profile"):
+            build_obb(original=foreign, source=self.source, destination=self.root / "never")
+        self.assertFalse((self.root / "never").exists())
+
     def test_unchanged_and_project_repack_preserve_raw_payloads(self):
         original = self.archive.read_bytes()
         unchanged = self.root / "unchanged"

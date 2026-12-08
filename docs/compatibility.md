@@ -2,7 +2,7 @@
 
 [Documentation home](README.md) · [Projects and builds](projects-and-builds.md) · [Architecture](architecture.md)
 
-Snapshot: 2026-12-05. This is an initial contract, not a compatibility claim.
+Snapshot: 2026-12-08. This is an initial contract, not a compatibility claim.
 
 ## Release assessment
 
@@ -35,6 +35,23 @@ runtime compatibility, authorize structural rewriting, or prove that a
 modified folder is itself an original release. Rehashing the selected files
 on each edit may affect responsiveness. Other releases remain research
 targets, and old projects remain readable and saveable in inspection mode.
+
+### Android 1.2.0 (added 2026-12-08)
+
+The owner's 1.2.0 extract (OBB SHA-256
+`04646b37020e0764e8000543efb230b9bc53fa070ca4dc8d8bc360f9a3afb2b3`, ARM64
+library SHA-256 prefix `d344f67e9e414b52`) has core aggregate SHA-256
+`e5a0d69f6e20b08713356624ddce6cae3bd17b283280e50b4673fb6d3debb5cf`.
+102 of the 103 core files are byte-identical to 1.1.9 (HIGH). The only
+difference is `system_message`: one staff-credits string in TOC section 1,
+which FFOracle's parser and FFArchitect neither read nor edit (HIGH).
+`chara_set.dat` is identical. Release ID `android-1.2.0-core` receives the
+same operations as 1.1.9. The 1.2.0 version code is not recorded because no
+1.2.0 manifest was available. OBB repacking accepts either release's OBB;
+the payload check refuses a 1.1.9 OBB with 1.2.0 assets and vice versa.
+A no-op 1.2.0 repack keeps all 2,533 payloads byte-identical and in order,
+but the container is 9,163 bytes larger than the original (existing FFOracle
+repacker behaviour, as for 1.1.9; device impact unverified).
 
 `chara_set.dat` was absent from the original 103-file gate. On 2026-12-05
 the raw OBB entry and both local raw and proper extractions matched SHA-256

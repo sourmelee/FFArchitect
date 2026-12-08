@@ -7,6 +7,12 @@ import re
 ANDROID_119_CORE_SHA256 = "122784bcc186a616e39b2bb3f2164bae0ff5aa19df691466c2169f3cf418b9e5"
 ANDROID_119_CORE_COUNT = 103
 ANDROID_119_CHARA_SHA256 = "17a4e01b0fa32683952b504035574616ccc901014ca2c3aefc98e77db11dbba5"
+# Android 1.2.0: 102 of 103 core assets are byte-identical to 1.1.9. The only
+# difference is one staff-credits string in system_message.msd section 1, which
+# FFArchitect neither parses nor edits. chara_set.dat is identical.
+ANDROID_120_CORE_SHA256 = "e5a0d69f6e20b08713356624ddce6cae3bd17b283280e50b4673fb6d3debb5cf"
+ANDROID_119_OBB_SHA256 = "32821a2af97dcbf4b5fbe28838c2281091e6d46fa7035907f2fba59e48510778"
+ANDROID_120_OBB_SHA256 = "04646b37020e0764e8000543efb230b9bc53fa070ca4dc8d8bc360f9a3afb2b3"
 CORE_OPERATIONS = frozenset({"build", "fixed_map_tiles", "fixed_event_fields",
                              "fixed_event_packets", "fixed_database_fields",
                              "existing_english_messages"})
@@ -48,7 +54,26 @@ OBSERVED_RELEASES = (
                                    "fixed_character_fields"),
         evidence="103 core assets and character data separately match FFDeus's documented OBB; runtime compatibility remains unverified.",
     ),
+    AndroidRelease(
+        application_version="1.2.0",
+        version_code=None,  # not recorded: no 1.2.0 manifest in the owner's extracts
+        fingerprints=(ANDROID_120_CORE_SHA256,),
+        asset_layout="owner-supplied 1.2.0 OBB extract; core assets equal 1.1.9 except a staff-credits string",
+        archive_format="FFOracle Android OBB; core payloads verified against extracted folder",
+        database_layout="identical to 1.1.9 (boot_data.dat and chara_set.dat byte-identical)",
+        event_format="identical to 1.1.9 (all map packs and indexes byte-identical)",
+        message_format="story messages identical; system_message.msd differs only in section 1 credits",
+        graphics_format="unknown",
+        audio_format="unknown",
+        behavioral_differences="libjniproxy.so differs from 1.1.9; ScriptEncount ARM behaviour agrees on both",
+        supported_editor_features=("fixed_map_tiles", "fixed_event_fields", "fixed_event_packets",
+                                   "fixed_database_fields", "existing_english_messages",
+                                   "fixed_character_fields"),
+        evidence="Core fingerprint and character data checked against the owner's 1.2.0 extract 2026-12-08; runtime compatibility remains unverified.",
+    ),
 )
+
+AUTHORIZED_OBB_SHA256 = frozenset({ANDROID_119_OBB_SHA256, ANDROID_120_OBB_SHA256})
 
 
 @dataclass(frozen=True)
@@ -59,23 +84,39 @@ class AndroidAssessment:
     operations: frozenset[str] = frozenset()
 
 
+def release_profiles() -> dict[str, tuple[str, str]]:
+    """Core fingerprint -> (release ID, label), read at call time.
+
+    The 1.1.9 release ID is unchanged so existing projects and build reports
+    keep matching.
+    """
+    return {
+        ANDROID_119_CORE_SHA256: ("android-1.1.9-119-ffdeus-core", "the FFDeus-documented 1.1.9-associated OBB"),
+        ANDROID_120_CORE_SHA256: ("android-1.2.0-core", "the Android 1.2.0 OBB"),
+    }
+
+
 def assess_android(source: Path) -> AndroidAssessment:
     """Authorize only the exact, evidenced core asset snapshot."""
     try:
         files = _comparison_files(source)
     except ValueError as exc:
         return AndroidAssessment(None, False, f"{exc}; inspection only.")
-    if len(files) == ANDROID_119_CORE_COUNT and _core_fingerprint(files) == ANDROID_119_CORE_SHA256:
-        chara = Path(source) / "chara_set.dat"
-        character_verified = chara.is_file() and _file_sha256(chara) == ANDROID_119_CHARA_SHA256
-        return AndroidAssessment(
-            release_id="android-1.1.9-119-ffdeus-core",
-            writable=True,
-            reason=("Core assets match the FFDeus-documented 1.1.9-associated OBB; fixed-field editing only. "
-                    + ("Character data also matches." if character_verified
-                       else "Character data is not verified; character editing is disabled.")),
-            operations=CORE_OPERATIONS | ({CHARACTER_OPERATION} if character_verified else set()),
-        )
+    if len(files) == ANDROID_119_CORE_COUNT:
+        profiles = release_profiles()
+        fingerprint = _core_fingerprint(files)
+        if fingerprint in profiles:
+            release_id, label = profiles[fingerprint]
+            chara = Path(source) / "chara_set.dat"
+            character_verified = chara.is_file() and _file_sha256(chara) == ANDROID_119_CHARA_SHA256
+            return AndroidAssessment(
+                release_id=release_id,
+                writable=True,
+                reason=(f"Core assets match {label}; fixed-field editing only. "
+                        + ("Character data also matches." if character_verified
+                           else "Character data is not verified; character editing is disabled.")),
+                operations=CORE_OPERATIONS | ({CHARACTER_OPERATION} if character_verified else set()),
+            )
     return AndroidAssessment(
         release_id=None,
         writable=False,

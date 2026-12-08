@@ -982,6 +982,27 @@ class ProjectTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "inspection only"):
                 unknown.paint("0:0:7", 0, 0, 0, 9)
 
+    def test_release_profiles_share_operations_and_keep_ids(self):
+        from ffarchitect import android_versions as av
+        source = self.root / "profile-120"
+        fixture(source)
+        files = _comparison_files(source)
+        signature = _core_fingerprint(files)
+        self.assertEqual(av.release_profiles()[av.ANDROID_119_CORE_SHA256][0], "android-1.1.9-119-ffdeus-core")
+        self.assertEqual(len(av.OBSERVED_RELEASES), 2)
+        self.assertEqual({r.application_version for r in av.OBSERVED_RELEASES}, {"1.1.9", "1.2.0"})
+        self.assertEqual(len(set(av.release_profiles())), 2)
+        self.assertIn(av.ANDROID_119_OBB_SHA256, av.AUTHORIZED_OBB_SHA256)
+        self.assertIn(av.ANDROID_120_OBB_SHA256, av.AUTHORIZED_OBB_SHA256)
+        with patch("ffarchitect.android_versions.ANDROID_120_CORE_SHA256", signature), \
+                patch("ffarchitect.android_versions.ANDROID_119_CORE_COUNT", len(files)):
+            assessment = assess_android(source)
+        self.assertEqual(assessment.release_id, "android-1.2.0-core")
+        self.assertTrue(assessment.writable)
+        self.assertEqual(assessment.operations, CORE_OPERATIONS)
+        self.assertIn("1.2.0", assessment.reason)
+        self.assertIn("character editing is disabled", assessment.reason)
+
     def test_exact_core_profile_rechecks_source_and_staged_copy(self):
         source = self.root / "profile"
         fixture(source)

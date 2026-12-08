@@ -102,9 +102,28 @@ own `libjniproxy.so` (`pip install unicorn pyelftools`; nothing is exported):
 | --- | --- | --- |
 | `encount-trailing-byte` | `FieldClass::ScriptEncount` | 23-byte retail packet's last byte never read; negative control observable |
 | `load-formation` | `BattleClass::LoadFormation` | all 1,887 retail formations: members and battle script equal the bytes at `formation_layout` offsets; none refused |
+| `map-areas` | `FieldClass::LoadMapInfo` | all 1,679 maps per release (each library with its own release's data): native encounter set ID, rate and covered cells equal FFArchitect's (signed set ID, inclusive rectangle clamped to the map); 0 failures |
 
-These are Oracle evidence for the formation byte model and the Start battle
-schema, not runtime or device verification.
+These are Oracle evidence for the formation byte model, the Start battle
+schema and encounter-area display, not runtime or device verification.
+`--start`/`--count` split `map-areas` into chunks (about 100 maps per 18 s).
+
+## Decode census and coverage report
+
+`tools/decode_census.py SOURCE` measures the decode frontier of one extracted
+release: opcode/length variants without a full operand schema, database body
+bytes not exposed as fields, `system_message` sections that no 6- or 12-slot
+layout consumes exactly, formation layouts refused, unresolved story calls and
+candidate-bank mismatches. It writes counts, IDs and offsets only (no game
+text) to `local/decode-census.{json,md}`.
+
+`tools/coverage_report.py [--census FILE]` renders the feature × target ×
+evidence matrix kept in `ffarchitect/coverage.py` (labels from the milestone
+plan) to `local/coverage-report.{json,md}`. Every evidence entry cites a test,
+an oracle check or a document; the tool and `tests/test_coverage_report.py`
+fail when a cited test or check no longer exists, when an offered retail write
+lacks Corpus evidence, or when the matrix and the release operation gates
+disagree. Synthetic tests alone never make a row "verified".
 
 ## OBB build
 

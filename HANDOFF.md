@@ -4,6 +4,23 @@ Snapshot: 2026-12-08. Version: **0.1.73** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
+P0 batch 3 (2026-12-08): `tools/oracle_checks.py map-areas` passes on all
+1,679 maps for both libraries (1.1.9 `.so` with 1.1.9 data, 1.2.0 with 1.2.0),
+after FFArchitect adopted the engine's signed set ID and inclusive clamped
+rectangle; no retail rectangle actually needs the clamp. Long oracle runs:
+the remote VM does not keep detached processes, so run `--start/--count`
+chunks (≈100 maps per 18 s). New `tools/decode_census.py` and
+`tools/coverage_report.py` (matrix in `ffarchitect/coverage.py`, proof checked
+by `tests/test_coverage_report.py`); outputs stay in ignored `local/`. Census
+1.2.0: 73.7% of packets have a schema, 66 opcode/length variants lack a full
+one; database bodies expose magic 16/54, abilities 8/24, commands 5/25, items
+33/54, jobs 18/126, monsters 27/64 bytes; `system_message` sections 2, 4, 5,
+7, 9, 12, 13 and 14 are open decode leads (details in the milestone plan,
+section 3). The coverage report flags two weak Corpus claims to strengthen:
+tile painting (no-op build only) and database fields (parse and bounds only).
+Synthetic suite: 311 tests, green on 3.11 and 3.12. Remaining P0: per-map
+story bank decode, integer map zoom with schematic minimap, Windows/CI.
+
 P0 batch 2 (2026-12-08): FFOracle 0.43.2 and 0.43.3 applied the approved
 upstream findings U1, U2, U4, U5 and U6 (see `docs/upstream-findings.md`); CI
 pins `61fa5b2`. OBB builds now use `repack_obb`, so a no-op rebuild of either

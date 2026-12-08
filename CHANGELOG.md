@@ -6,6 +6,9 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- `tools/decode_census.py`: per-release decode frontier (opcode/length variants without a full schema, unexposed database body bytes, `system_message` sections not consumed exactly, refused formations, unresolved story calls, bank mismatches) written to ignored `local/`.
+- Feature × target × evidence matrix (`ffarchitect/coverage.py`) rendered by `tools/coverage_report.py`; cited tests and oracle checks must exist and offered retail writes need Corpus evidence.
+- ARM oracle check `map-areas`: native LoadMapInfo encounter areas on every retail map compared with FFArchitect's (1,679/1,679 on both libraries).
 - `tools/battle_sites.py`: IDs-only JSON of where retail events start each formation (story battles, unresolved calls, optional encounter areas), for FFSeraph and research.
 - ARM oracle check `load-formation`: native LoadFormation on every retail formation compared with FFArchitect's formation byte model (1,887/1,887 on both libraries).
 - Retail test for byte-identical no-op OBB rebuilds (`FFARCHITECT_RETAIL_OBB_119`/`_120`).

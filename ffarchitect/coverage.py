@@ -1,0 +1,154 @@
+"""Feature x target x evidence matrix (docs/milestone-plan.md section 2).
+
+Each row names one editor feature, the targets it is offered for and the
+evidence held for each target. Every evidence entry cites its proof: a test
+(``tests/<file>.py::<name>``), an ARM oracle check (``oracle:<check>``) or a
+document section (``doc:<file>#<heading>``). ``proof_problems()`` checks that
+cited tests and oracle checks exist, so the matrix cannot silently outlive its
+proof. The matrix records claims; it does not run anything.
+"""
+from __future__ import annotations
+
+import ast
+from dataclasses import dataclass, field
+from pathlib import Path
+
+TARGETS = ("retail-1.1.9", "retail-1.2.0", "ffseraph", "inspect")
+EVIDENCE = ("Oracle", "Corpus", "Runtime", "Synthetic")
+RETAIL = ("retail-1.1.9", "retail-1.2.0")
+
+
+@dataclass(frozen=True)
+class Evidence:
+    label: str
+    proof: tuple[str, ...]
+    note: str = ""
+
+
+@dataclass(frozen=True)
+class Feature:
+    key: str
+    area: str
+    title: str
+    targets: dict[str, tuple[Evidence, ...]]
+    operation: str = ""          # android_versions operation gate, if any
+    status: str = "available"    # available | inspect-only | planned
+    notes: str = ""
+
+    def labels(self, target: str) -> tuple[str, ...]:
+        return tuple(e.label for e in self.targets.get(target, ()))
+
+    def verified(self, target: str) -> bool:
+        """'Verified' needs Oracle or Runtime evidence (milestone plan section 2)."""
+        return bool({"Oracle", "Runtime"} & set(self.labels(target)))
+
+
+def _both(*evidence: Evidence) -> dict[str, tuple[Evidence, ...]]:
+    return {target: evidence for target in RETAIL}
+
+
+RETAIL_TEST = "tests/test_retail.py::"
+_round_trip = Evidence("Corpus", (RETAIL_TEST + "test_every_event_section_and_editable_packet_round_trips",))
+
+FEATURES: tuple[Feature, ...] = (
+    Feature("map-tiles", "Map", "Paint tiles and layers in place", operation="fixed_map_tiles",
+            targets=_both(Evidence("Corpus", (RETAIL_TEST + "test_noop_build_is_byte_identical",),
+                                   "unchanged build reproduces every core file"),
+                          Evidence("Synthetic", ("tests/test_map_pack_writer.py", "tests/test_tile_brush.py"))),
+            notes="FFDeus bounded tile checkpoints are local records (doc:verification.md#bounded-tile-checkpoint) "
+                  "and are not counted here until a tracked result exists."),
+    Feature("encounter-areas", "Map", "Show random-encounter areas", status="inspect-only",
+            targets={"inspect": (Evidence("Oracle", ("oracle:map-areas",),
+                                          "all 1,679 maps on both libraries: native LoadMapInfo cells equal FFArchitect's"),
+                                 Evidence("Synthetic", ("tests/test_encounter_references.py",)))}),
+    Feature("event-fields", "Events", "Edit command fields in place", operation="fixed_event_fields",
+            targets=_both(_round_trip, Evidence("Synthetic", ("tests/test_command_templates.py",)))),
+    Feature("event-packets", "Events", "Replace same-length command packets", operation="fixed_event_packets",
+            targets=_both(_round_trip, Evidence("Synthetic", ("tests/test_command_sequences.py",)))),
+    Feature("start-battle", "Events", "Start battle (0x50) command fields", operation="fixed_event_fields",
+            targets=_both(Evidence("Oracle", ("oracle:encount-trailing-byte",),
+                                   "23-byte packet; last byte never read"), _round_trip)),
+    Feature("battle-references", "Database", "Formation references (areas, commands, story calls)",
+            status="inspect-only",
+            targets={"inspect": (Evidence("Corpus", (RETAIL_TEST + "test_battle_reference_census",),
+                                          "374 of 421 story calls resolve to constant formations"),
+                                 Evidence("Synthetic", ("tests/test_battle_calls.py",)))},
+            notes="114 references name formations outside the map's pack-group bank (story-bank decode pending)."),
+    Feature("formations", "Database", "Formation layout and patch preview", status="inspect-only",
+            targets={"inspect": (Evidence("Oracle", ("oracle:load-formation",), "1,887/1,887 on both libraries"),
+                                 Evidence("Corpus", (RETAIL_TEST + "test_every_formation_layout_and_unchanged_patch",)),
+                                 Evidence("Synthetic", ("tests/test_formation_layout.py",
+                                                        "tests/test_formation_draft.py")))},
+            notes="No native formation writes yet."),
+    Feature("database-fields", "Database", "Edit known record fields in place", operation="fixed_database_fields",
+            targets=_both(Evidence("Corpus", (RETAIL_TEST + "test_database_tables_parse_and_bodies_are_in_bounds",),
+                                   "parse and bounds only; edits are not yet round-tripped per record"),
+                          Evidence("Synthetic", ("tests/test_database_fields.py",)))),
+    Feature("character-fields", "Database", "Edit character records in place", operation="fixed_character_fields",
+            targets=_both(Evidence("Corpus", (RETAIL_TEST + "test_database_tables_parse_and_bodies_are_in_bounds",),
+                                   "chara_set parses"))),
+    Feature("messages", "Text", "Edit existing English messages", operation="existing_english_messages",
+            targets=_both(Evidence("Corpus", (RETAIL_TEST + "test_story_messages_parse",), "all 16 story banks parse"),
+                          Evidence("Synthetic", ("tests/test_dialogue_authoring.py",)))),
+    Feature("core-build", "Build", "Build an edited core folder", operation="build",
+            targets=_both(Evidence("Corpus", (RETAIL_TEST + "test_noop_build_is_byte_identical",)),
+                          Evidence("Synthetic", ("tests/test_project.py",)))),
+    Feature("obb-build", "Build", "Build main.obb (layout-preserving)", operation="build",
+            targets=_both(Evidence("Corpus", (RETAIL_TEST + "test_noop_obb_rebuild_is_byte_identical",),
+                                   "requires FFARCHITECT_RETAIL_OBB_*"),
+                          Evidence("Synthetic", ("tests/test_obb_build.py",)))),
+    Feature("battle-animations", "Database", "Battle animation browser", status="inspect-only",
+            targets={"inspect": (Evidence("Synthetic", ("tests/test_battle_animation_browser.py",)),)}),
+    Feature("battle-effects", "Database", "Battle effect browser", status="inspect-only",
+            targets={"inspect": (Evidence("Synthetic", ("tests/test_battle_effect_browser.py",)),)}),
+    Feature("structural-creation", "Creation", "Create maps, events, commands and records", status="planned",
+            targets={"ffseraph": ()}, notes="Milestone M5; FFSeraph target only."),
+)
+
+
+def _test_names(path: Path) -> set[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    return {node.name for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.ClassDef))}
+
+
+def proof_problems(root: Path, oracle_checks=None) -> list[str]:
+    """Cited proof that does not exist (empty when the matrix is consistent)."""
+    problems, cache = [], {}
+    for feature in FEATURES:
+        for target, evidence in feature.targets.items():
+            if target not in TARGETS:
+                problems.append(f"{feature.key}: unknown target {target}")
+            for item in evidence:
+                if item.label not in EVIDENCE:
+                    problems.append(f"{feature.key}: unknown evidence {item.label}")
+                for proof in item.proof:
+                    if proof.startswith("oracle:"):
+                        if oracle_checks is not None and proof[7:] not in oracle_checks:
+                            problems.append(f"{feature.key}: no oracle check {proof[7:]}")
+                        continue
+                    file, _, name = proof.partition("::")
+                    path = root / file
+                    if not path.is_file():
+                        problems.append(f"{feature.key}: missing {file}")
+                    elif name:
+                        if file not in cache:
+                            cache[file] = _test_names(path)
+                        if name not in cache[file]:
+                            problems.append(f"{feature.key}: missing {proof}")
+            if target in RETAIL and feature.status == "available" and "Corpus" not in feature.labels(target) \
+                    and not feature.verified(target):
+                problems.append(f"{feature.key}: retail write on {target} without Corpus evidence")
+    return problems
+
+
+def matrix() -> list[dict]:
+    rows = []
+    for feature in FEATURES:
+        rows.append({"key": feature.key, "area": feature.area, "title": feature.title,
+                     "status": feature.status, "operation": feature.operation, "notes": feature.notes,
+                     "targets": {target: {"labels": list(feature.labels(target)),
+                                          "verified": feature.verified(target),
+                                          "proof": [{"label": e.label, "proof": list(e.proof), "note": e.note}
+                                                    for e in evidence]}
+                                 for target, evidence in feature.targets.items()}})
+    return rows

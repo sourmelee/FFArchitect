@@ -57,6 +57,8 @@ Measured with FFArchitect's own decoder over the extracted 1.2.0 assets:
 | Labelled but no schema | 0x02 Show map name (583), 0x30 message skipping (94), 0x41 Transfer to map (12-byte form, 15), 0x50 Start battle (23-byte form, 15; resolved 2026-12-08) |
 | Partial schemas (some length variants) | 0x68, 0x66, 0x04, 0x36, 0x35, 0x08, 0x75, 0x07 |
 | 1.1.9 → 1.2.0 core asset delta | 102 of 103 identical; only `system_message.msd` differs |
+| Database body bytes exposed as fields | magic 16/54, abilities 8/24, commands 5/25, items 33/54, jobs 18/126, monsters 27/64 |
+| `system_message` sections consumed exactly | 1, 3, 6, 8, 10, 11, 15. Open: 2, 4, 5, 13 (6-slot walk completes but stops mid-string: a length or terminator rule differs, or the record count is not the leading u16), 7 and 9 (walk completes with 4 and 38 bytes unconsumed), 12 (16 records, 1,065 bytes unconsumed at 12 slots), 14 (62 bytes: a count of 15 then 15 × 4-byte records; lead, LOW) |
 
 FFOracle's opcode database already names and, for most entries, ARM-cites
 every opcode FFArchitect lacks a schema for, so most of the gap is
@@ -153,9 +155,9 @@ FFArchitect makes FFSeraph stoppers cheaper to reproduce and fix:
 | Windows test run and hosted CI diagnosis | Full suite green on Windows; CI cause identified (Actions or billing settings vs code) |
 | Register 1.2.0 as a supported release | **Done 2026-12-08**: the only delta is one staff-credits string in `system_message.msd` section 1; full operation set; OBB repack accepts either release's OBB and refuses mixed releases |
 | Retail test harness | **Done 2026-12-08** (`tests/test_retail.py`): every map's event section and every editable packet round-trip; every opcode named; database tables in bounds; every formation layout and unchanged patch; battle-reference snapshot; no-op build byte-identical; on both releases |
-| Oracle harness | **Mostly done 2026-12-08** (`tools/oracle_checks.py`): `ScriptEncount` padding byte and `LoadFormation` on all 1,887 formations vs `formation_layout` agree on both `.so`. Remaining: `LoadMapInfo` encounter areas |
+| Oracle harness | **Done 2026-12-08** (`tools/oracle_checks.py`): `ScriptEncount` padding byte, `LoadFormation` on all 1,887 formations, and `LoadMapInfo` encounter areas on all 1,679 maps agree with FFArchitect on both `.so` (each with its own release's data) |
 | 23-byte Start battle | **Done 2026-12-08**: oracle-verified padding byte; schema, References scan and story-battle resolution cover all 0x50 packets |
-| Decode census and coverage report | Both tools run on 1.1.9 and 1.2.0; results kept local |
+| Decode census and coverage report | **Done 2026-12-08**: `tools/decode_census.py` ran on both releases (identical frontier apart from section 1's size); `tools/coverage_report.py` renders `ffarchitect/coverage.py` with 0 proof problems. Results in ignored `local/` |
 | Integer scaling everywhere | Map zoom offers whole multiples of the native 32-px tile only (1×, 2×, 3×), with viewport-chunked rendering so large maps stay usable at 1×. The minimap and thumbnails show a 1× region with panning. Proposed alternative for the minimap: a schematic one-pixel-per-cell passage/terrain map, which is a data view rather than scaled pixel art (owner to confirm) |
 
 ### M1 Presentation shell

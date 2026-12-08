@@ -40,7 +40,7 @@ FFArchitect does not edit either repository on its own. Status: **proposed**,
   to every site that starts it (for example formation 158 → `0:5:2625`,
   `7:5:1105`, `8:3:1140`).
 
-## U3 Story bank follows the active scenario, not the map (FFOracle, FFSeraph) — decoded 2026-12-08, not yet sent
+## U3 Story bank follows the active scenario, not the map (FFOracle, FFSeraph) — applied (FFOracle `ab77923`, docs only; FFSeraph intake `473067c`)
 
 - **Finding:** 114 encounter-area and story references name formation IDs
   absent from the map's pack-group bank (packs 14:1, 9:4, 0:5, 14:2, 12:4,
@@ -66,9 +66,11 @@ FFArchitect does not edit either repository on its own. Status: **proposed**,
 - **FFArchitect:** `ffarchitect/story_banks.py`; References tab and decode
   census report per-map fit. **Proposed upstream:** FFOracle docs
   (`battles.md`, discoveries) record the 5:3 → 5:0 MoveScenario path and the
-  dormant-area rule; FFSeraph should take the bank from its scenario register
-  (as its save contract already does) rather than from the map pack. Owner
-  approval needed per repository.
+  dormant-area rule. **Sent 2026-12-08 (owner approved):** FFOracle
+  `battles.md`, discoveries log and handoff (no version bump, docs only).
+  FFSeraph already implements the chain (`loadMap` → `loadStoryData` sets 5:0
+  from 5:3; battles read 5:0), so its intake note section 4 confirms it and
+  lists the 17 maps that only fit another bank; no code change.
 
 ## U4 system_message.msd section 1 (FFOracle) — applied (0.43.2, `4eb50b7`)
 

@@ -12,8 +12,9 @@ writes to 5:0/5:3 and gives each map its feasible banks: 929 of 946
 constrained maps fit their pack group, 2 a scenario written in the pack, 9
 only other banks, 6 no single bank (pack 0:5 mostly); 43 maps have dormant
 areas (ratio 0). Shown in the formation References tab and the decode
-census; snapshot in `tests/test_retail.py`. Not yet sent upstream (owner
-approval). Remaining P0: integer map zoom with schematic minimap,
+census; snapshot in `tests/test_retail.py`. Sent upstream with owner approval:
+FFOracle `ab77923` (docs), FFSeraph intake `473067c` (FFSeraph already
+implements the chain). Remaining P0: integer map zoom with schematic minimap,
 Windows/CI.
 
 P0 batch 3 (2026-12-08): `tools/oracle_checks.py map-areas` passes on all

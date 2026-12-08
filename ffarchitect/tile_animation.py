@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from time import monotonic
 from PIL import Image
 import tkinter as tk
-from .map_render import chunk_key, chunk_bounds, upload_region
+from .map_render import chunk_key, chunk_bounds
 from ffd.field.chips import ChipWorld, current_frame, CONST_SPEED
 from .chip_properties import chip_records
 
@@ -192,7 +192,10 @@ class TileAnimationPreview:
                     if chunk not in self.chunks:
                         continue
                     x0,y0,x1,y1=chunk_bounds(chunk,w,h)
-                    out=a.map_image.crop((x0*px,y0*px,x1*px,y1*px))
+                    base=a.surface.base(chunk)
+                    if base is None:
+                        continue    # not on screen; shown static until realized
+                    out=base.copy()
                     for x,y in self.chunks[chunk]:
                         resolved=tuple(frames.get(word,word) for word in self.cells[x,y])
                         if resolved not in composites:
@@ -209,13 +212,13 @@ class TileAnimationPreview:
                                 tile.alpha_composite(a.tile_cache[word])
                             composites[resolved]=tile
                         out.paste(composites[resolved],((x-x0)*px,(y-y0)*px))
-                    upload_region(a.map_photo,out,x0*px,y0*px,a.canvas)
+                    a.surface.upload(chunk,out)
                 self.previous=frames
                 self.dirty.clear()
         except (OSError,ValueError,KeyError,IndexError,tk.TclError) as exc:
             self.issues.append(str(exc))
             self.blocked=True
             self.block_reason="preview unavailable"
-            a.map_photo.paste(a.map_image)
+            a.surface.restore()
             self.update_note()
         self.schedule()

@@ -1825,7 +1825,7 @@ class EditorTests(unittest.TestCase):
         app.event_x.set("1")
         app.trigger_choice.set("4: Automatic while conditions hold")
         app.change_tab()
-        app.zoom.set("32")
+        app.zoom.set("2\u00d7")
         app.change_zoom()
         self.assertEqual((app.event_x.get(), app.trigger_choice.get()),
                          ("1", "4: Automatic while conditions hold"))
@@ -1947,9 +1947,10 @@ class EditorTests(unittest.TestCase):
         self.assertFalse(app.title().startswith("*"))
         app.redo()
         self.assertEqual(app.events[0]["boot"], 4)
-        app.zoom.set("32")
+        app.zoom.set("2\u00d7")
         app.change_zoom()
-        self.assertEqual(app.map_photo.width(), 64)
+        self.assertEqual(app.tile_px, 32)            # 16-px fixture tiles at 2x
+        self.assertEqual(app.surface.base((0, 0)).width, 64)
         self.assertTrue(app.canvas.find_withtag("event-highlight"))
         app.event_list.selection_clear(0, "end")
         app.canvas_click(SimpleNamespace(x=16, y=16))
@@ -2884,15 +2885,17 @@ class EditorTests(unittest.TestCase):
         finally:
             dialog.destroy()
 
-    def test_zoom_rejects_oversized_map_and_restores_selection(self):
+    def test_zoom_accepts_whole_factors_only_and_restores_selection(self):
         app = self.app
-        app.current.info["w"], app.current.info["h"] = 5000, 5000
-        app.zoom.set("32")
-        with patch.object(app, "error") as error:
-            app.change_zoom()
-        self.assertEqual(app.tile_px, 16)
-        self.assertEqual(app.zoom.get(), "16")
-        error.assert_called_once()
+        for bad in ("16", "1.5\u00d7", "4\u00d7"):
+            app.zoom.set(bad)
+            with patch.object(app, "error") as error:
+                app.change_zoom()
+            error.assert_called_once()
+            self.assertEqual((app.zoom_factor, app.tile_px, app.zoom.get()), (1, 16, "1\u00d7"))
+        app.zoom.set("3\u00d7")
+        app.change_zoom()
+        self.assertEqual(app.tile_px, 48)
 
     def test_failed_map_selection_clears_previous_map_controls(self):
         app = self.app
@@ -3065,7 +3068,7 @@ class EditorTests(unittest.TestCase):
         app.show_grid.set(True)
         app.draw_grid()
         self.assertEqual(len(app.canvas.find_withtag("tile-grid")), 6)
-        app.zoom.set("32")
+        app.zoom.set("3\u00d7")
         app.change_zoom()
         self.assertEqual(len(app.canvas.find_withtag("tile-grid")), 6)
         app.tabs.select(app.event_tab)

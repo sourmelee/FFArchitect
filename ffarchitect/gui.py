@@ -36,10 +36,10 @@ from .flow_view import choose_flow_block
 from .tile_animation import TileAnimationPreview
 from .chip_properties import ChipInspector, inspect_chip
 from .terrain_overlay import TerrainOverlay, MODES
-from .map_render import upload_region
 from .annotation_gui import edit_annotation, browse_annotations
 from .themes import apply_theme, THEMES
 from .map_overview import MapOverview
+from .map_surface import ChunkedSurface, ZOOM_FACTORS
 from .map_tree import MapTree
 from .tile_brush import TileBrush, LayerBrush, MAX_BRUSH_CELLS, palette_rectangle, palette_brush
 from .brush_library import SavedBrush, metadata_identity, library_path, load_library, save_library, relabel_brush, read_brush_document, merge_brushes, export_brushes
@@ -1551,8 +1551,10 @@ class App(tk.Tk):
         self.event_y = tk.StringVar()
         self.trigger_choice = tk.StringVar()
         self.trigger_values = {}
-        self.tile_px = workspace.zoom
-        self.zoom = tk.StringVar(value=str(workspace.zoom))
+        # Whole-number zoom of the map's native tile size (1x, 2x, 3x).
+        self.zoom_factor = workspace.zoom
+        self.tile_px = 16 * workspace.zoom          # replaced by native size x factor on render
+        self.zoom = tk.StringVar(value=f"{workspace.zoom}\u00d7")
         self.cursor = tk.StringVar(value="")
         self.events = []
         self.shown_event_index = None
@@ -1706,19 +1708,21 @@ class App(tk.Tk):
         self.slots = ttk.Combobox(controls, textvariable=self.slot, values=("0", "1"), width=4, state="readonly")
         self.slots.pack(side="left", padx=4)
         self.slots.bind("<<ComboboxSelected>>", lambda _: self.show_palette())
-        ttk.Label(controls, text="Tile size").pack(side="left", padx=(8, 0))
-        zoom = ttk.Combobox(controls, textvariable=self.zoom, values=("8", "16", "32"), width=4, state="readonly")
+        ttk.Label(controls, text="Zoom").pack(side="left", padx=(8, 0))
+        zoom = ttk.Combobox(controls, textvariable=self.zoom, values=tuple(f"{f}\u00d7" for f in ZOOM_FACTORS),
+                            width=4, state="readonly")
         zoom.pack(side="left", padx=4)
         zoom.bind("<<ComboboxSelected>>", self.change_zoom)
-        ttk.Label(controls, text="px").pack(side="left")
         frame = ttk.Frame(center)
         frame.pack(fill="both", expand=True)
         self.canvas = tk.Canvas(frame, background="#252525")
         ys = ttk.Scrollbar(frame, orient="vertical", command=self.canvas.yview)
         xs = ttk.Scrollbar(frame, orient="horizontal", command=self.canvas.xview)
+        self.surface = ChunkedSurface(self.canvas)
         def scroll_changed(scrollbar, first, last):
             scrollbar.set(first, last)
             self.overview.viewport()
+            self.surface.schedule()
         self.canvas.configure(yscrollcommand=lambda a, b: scroll_changed(ys, a, b),
                               xscrollcommand=lambda a, b: scroll_changed(xs, a, b))
         self.canvas.grid(row=0, column=0, sticky="nsew")
@@ -1728,6 +1732,7 @@ class App(tk.Tk):
         frame.columnconfigure(0, weight=1)
         self.canvas.bind("<Button-1>", self.canvas_click)
         self.canvas.bind("<B1-Motion>", self.canvas_drag)
+        self.canvas.bind("<Configure>", lambda _event: self.surface.schedule(), add="+")
         self.canvas.bind("<ButtonRelease-1>", self.canvas_release)
         self.canvas.bind("<Button-3>", self.canvas_pick)
         self.canvas.bind("<Button-2>", lambda event: self.canvas.scan_mark(event.x, event.y))
@@ -2125,7 +2130,7 @@ class App(tk.Tk):
         return Workspace(theme=self.theme_choice.get(), grouped_maps=self.grouped_maps.get(),
                          show_overview=self.show_overview.get(), show_grid=self.show_grid.get(),
                          show_event_sprites=self.show_event_sprites.get(), show_toolbar=self.show_toolbar.get(),
-                         zoom=self.tile_px, width=width if width >= 320 else previous.width,
+                         zoom=self.zoom_factor, width=width if width >= 320 else previous.width,
                          height=height if height >= 240 else previous.height)
 
     def save_workspace_now(self):
@@ -2149,7 +2154,7 @@ class App(tk.Tk):
         self.show_grid.set(defaults.show_grid)
         self.show_event_sprites.set(defaults.show_event_sprites)
         self.show_toolbar.set(defaults.show_toolbar)
-        self.zoom.set(str(defaults.zoom))
+        self.zoom.set(f"{defaults.zoom}\u00d7")
         self.change_zoom()
         self.toggle_map_view()
         self.toggle_overview()
@@ -2268,8 +2273,6 @@ class App(tk.Tk):
         self.cancel_palette_drag()
         try:
             m = self.project.map(self.map_keys[selection[0]])
-            if m.info["w"] * m.info["h"] * self.tile_px ** 2 > 16_000_000:
-                raise ValueError("Map is too large at this zoom; choose a smaller tile size")
             edit = self.project.edits.get(m.ref.key)
             if edit and (digest(m.raw) != edit["chunk_hash"] or m.ref.index_hash != edit["index_hash"]):
                 raise ValueError("The source map changed since editing")
@@ -2296,6 +2299,7 @@ class App(tk.Tk):
             self.current = None
             self.events = []
             self.shown_event_index = None
+            self.surface.clear()
             self.canvas.delete("all")
             self.canvas.configure(scrollregion=(0, 0, 0, 0))
             self.palette_canvas.delete("all")
@@ -2420,8 +2424,8 @@ class App(tk.Tk):
         self.palette_canvas.tag_raise("tile-highlight")
 
     def toggle_tile_animation(self):
-        if self.current and getattr(self,"map_image",None) is not None:
-            self.map_photo.paste(self.map_image)
+        if self.current and self.surface.active:
+            self.surface.restore()
             self.tile_animation.prepare()
             self.mark_animated_palette()
             self.highlight_tile()
@@ -2496,43 +2500,61 @@ class App(tk.Tk):
             return False
         return True
 
+    def native_tile_px(self, sheets):
+        """Native tile size of the open map (32 retail, 16 converted/synthetic)."""
+        sizes = {sheet[1] for sheet in sheets.values() if sheet is not None}
+        return max(sizes) if sizes else 16
+
     def render_map(self):
         self.tile_animation.stop()
         self.terrain_overlay.clear()
         m = self.current
         width, height = m.info["w"], m.info["h"]
-        px = self.tile_px
-        out = Image.new("RGBA", (width * px, height * px), (0, 0, 0, 255))
-        sheets = {}
-        for slot in (0, 1):
-            sheets[slot] = self.sheet(slot)
-        cache = {}
+        sheets = {slot: self.sheet(slot) for slot in (0, 1)}
+        px = self.native_tile_px(sheets) * self.zoom_factor
         snapshot = self.project.tile_snapshot(m)
-        for layer, offset in enumerate(m.offsets):
-            if offset is None or not self.layer_visible(layer):
+        layers = [layer for layer, offset in enumerate(m.offsets)
+                  if offset is not None and self.layer_visible(layer)]
+        # Validate every referenced tile up front so errors surface now, not
+        # when a chunk is first scrolled into view.
+        for word in {snapshot.tile(layer, i % width, i // width) for layer in layers for i in range(width * height)}:
+            if word == 0:
                 continue
-            for i in range(width * height):
-                word = snapshot.tile(layer, i % width, i // width)
-                if word == 0:
-                    continue
-                slot, tile = word >> 8, word & 255
-                if slot not in sheets or sheets[slot] is None:
-                    raise ValueError(f"Map references unavailable sheet slot {slot}")
-                if word not in cache:
-                    image, size = sheets[slot]
-                    cols = image.width // size
-                    x, y = (tile % cols) * size, (tile // cols) * size
-                    if y + size > image.height:
-                        raise ValueError(f"Tile {tile} is outside sheet slot {slot}")
-                    cache[word] = image.crop((x, y, x + size, y + size)).resize((px, px), Image.Resampling.NEAREST)
-                out.alpha_composite(cache[word], ((i % width) * px, (i // width) * px))
-        self.map_photo = ImageTk.PhotoImage(out, master=self.canvas)
-        self.map_image = out
+            slot, tile = word >> 8, word & 255
+            if slot not in sheets or sheets[slot] is None:
+                raise ValueError(f"Map references unavailable sheet slot {slot}")
+            image, size = sheets[slot]
+            if px % size:
+                raise ValueError(f"Sheet slot {slot} tile size {size} does not divide {px} px")
+            if (tile // (image.width // size)) * size + size > image.height:
+                raise ValueError(f"Tile {tile} is outside sheet slot {slot}")
+        cache = {}
+
+        def tile_image(word):
+            if word not in cache:
+                image, size = sheets[word >> 8]
+                cols = image.width // size
+                x, y = (word & 255) % cols * size, (word & 255) // cols * size
+                # Whole-number factor only (px is a multiple of size).
+                cache[word] = image.crop((x, y, x + size, y + size)).resize((px, px), Image.Resampling.NEAREST)
+            return cache[word]
+
+        def compose(x0, y0, x1, y1):
+            out = Image.new("RGBA", ((x1 - x0) * px, (y1 - y0) * px), (0, 0, 0, 255))
+            for layer in layers:
+                for y in range(y0, y1):
+                    for x in range(x0, x1):
+                        word = snapshot.tile(layer, x, y)
+                        if word:
+                            out.alpha_composite(tile_image(word), ((x - x0) * px, (y - y0) * px))
+            return out
+
+        self.tile_px = px
         self.tile_cache = cache
         self.render_sheets = sheets
         self.canvas.delete("all")
-        self.canvas.create_image(0, 0, image=self.map_photo, anchor="nw", tags="map-image")
-        self.canvas.configure(scrollregion=(0, 0, width * px, height * px))
+        self.surface.reset(width, height, px, compose)
+        self.surface.refresh()
         self.draw_grid()
         self.draw_tile_selection()
         self.overview.schedule()
@@ -2579,15 +2601,14 @@ class App(tk.Tk):
                     raise ValueError(f"Tile {tile} is outside sheet slot {slot}")
                 self.tile_cache[word] = atlas.crop((tx, ty, tx + size, ty + size)).resize((px, px), Image.Resampling.NEAREST)
             image.alpha_composite(self.tile_cache[word])
-        self.map_image.paste(image, (x * px, y * px))
-        upload_region(self.map_photo,image,x*px,y*px,self.canvas)
+        self.surface.update_cell(x, y, image)
         was_blocked=self.tile_animation.blocked
         self.tile_animation.update_cell(x,y,snapshot)
         if self.tile_animation.blocked and not was_blocked:
-            self.map_photo.paste(self.map_image)
+            self.surface.restore()
         self.tile_animation.update_note()
         self.tile_animation.schedule()
-        self.overview.schedule()
+        self.overview.update_cell(x, y)
         self.terrain_overlay.queue_cell(x,y)
 
     def coords(self, event):
@@ -2633,22 +2654,26 @@ class App(tk.Tk):
 
     def change_zoom(self, _event=None):
         self.cancel_rectangle()
-        previous = self.tile_px
+        previous = self.zoom_factor
         try:
-            target = int(self.zoom.get())
-            if target not in (8, 16, 32):
-                raise ValueError("Unsupported tile size")
-            if self.current and self.current.info["w"] * self.current.info["h"] * target ** 2 > 16_000_000:
-                raise ValueError("Map is too large at this zoom; choose a smaller tile size")
-            self.tile_px = target
+            target = int(self.zoom.get().rstrip("\u00d7x"))
+            if target not in ZOOM_FACTORS:
+                raise ValueError("Unsupported zoom; whole-number factors 1\u00d7 to 3\u00d7 only")
+            self.zoom_factor = target
             if self.current:
                 selected = self.event_list.curselection()
                 self.render_map()
                 self.load_events(selected[0] if selected else None)
-            self.status.set(f"Tile size: {target} px")
+            self.status.set(f"Zoom: {target}\u00d7 ({self.tile_px} px per tile)" if self.current
+                            else f"Zoom: {target}\u00d7")
         except (OSError, ValueError, KeyError) as exc:
-            self.tile_px = previous
-            self.zoom.set(str(previous))
+            self.zoom_factor = previous
+            self.zoom.set(f"{previous}\u00d7")
+            if self.current:
+                try:
+                    self.render_map()
+                except (OSError, ValueError, KeyError):
+                    pass
             self.error(exc)
 
     def canvas_click(self, event):

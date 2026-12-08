@@ -22,9 +22,12 @@ class Workspace:
     show_grid: bool = False
     show_event_sprites: bool = True
     show_toolbar: bool = True
-    zoom: int = 16
+    zoom: int = 1             # whole-number factor of the native tile size
     width: int = 1380
     height: int = 850
+
+
+LEGACY_ZOOM_PX = (8, 16, 32)
 
 
 def default_path():
@@ -48,8 +51,12 @@ def validate(data):
     for key in ("grouped_maps", "show_overview", "show_grid", "show_event_sprites", "show_toolbar"):
         if type(data[key]) is not bool:
             raise ValueError(f"Invalid workspace setting: {key}")
-    if type(data["zoom"]) is not int or data["zoom"] not in (8, 16, 32):
+    if type(data["zoom"]) is not int or data["zoom"] not in (1, 2, 3, *LEGACY_ZOOM_PX):
         raise ValueError("Invalid workspace zoom")
+    if data["zoom"] in LEGACY_ZOOM_PX:
+        # Before 2026-12-08 zoom was a tile size (8/16/32 px, downscaled); 1x is
+        # the closest whole-number view.
+        data = {**data, "zoom": 1}
     for key, minimum in (("width", 320), ("height", 240)):
         if type(data[key]) is not int or not minimum <= data[key] <= 16384:
             raise ValueError(f"Invalid workspace {key}")

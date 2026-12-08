@@ -15,7 +15,7 @@ class WorkspaceTests(unittest.TestCase):
     def test_roundtrip_atomic_and_strict_validation(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "config" / "workspace.json"
-            custom = replace(Workspace(), theme="Dark", grouped_maps=True, zoom=32, width=1200)
+            custom = replace(Workspace(), theme="Dark", grouped_maps=True, zoom=2, width=1200)
             self.assertEqual(load_workspace(path), (Workspace(), None))
             save_workspace(path, custom)
             self.assertEqual(load_workspace(path), (custom, None))
@@ -39,6 +39,21 @@ class WorkspaceTests(unittest.TestCase):
                 self.assertIsNotNone(warning)
                 self.assertEqual(path.read_bytes(), raw)
 
+    def test_legacy_pixel_zoom_loads_as_1x(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "workspace.json"
+            save_workspace(path, Workspace())
+            for legacy in (8, 16, 32):
+                data = json.loads(path.read_text(encoding="utf-8"))
+                data["zoom"] = legacy
+                path.write_text(json.dumps(data), encoding="utf-8")
+                self.assertEqual(load_workspace(path), (Workspace(zoom=1), None))
+            data["zoom"] = 4
+            path.write_text(json.dumps(data), encoding="utf-8")
+            loaded, warning = load_workspace(path)
+            self.assertEqual(loaded, Workspace())
+            self.assertIsNotNone(warning)
+
     def test_window_geometry_clamped(self):
         self.assertEqual(window_size(Workspace(), 800, 600), (768, 520))
 
@@ -46,7 +61,7 @@ class WorkspaceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "workspace.json"
             custom = replace(Workspace(), theme="Dark", grouped_maps=True,
-                             show_overview=False, show_toolbar=False, show_grid=True, zoom=8)
+                             show_overview=False, show_toolbar=False, show_grid=True, zoom=3)
             save_workspace(path, custom)
             try:
                 probe = tk.Tk()
@@ -60,7 +75,7 @@ class WorkspaceTests(unittest.TestCase):
                 from ffarchitect.themes import apply_theme
                 for theme in ("Light", "Classic", "Dark"):
                     apply_theme(app, theme)
-                self.assertEqual(app.tile_px, 8)
+                self.assertEqual(app.zoom_factor, 3)
                 self.assertTrue(app.grouped_maps.get())
                 self.assertFalse(app.show_overview.get())
                 self.assertFalse(app.show_toolbar.get())

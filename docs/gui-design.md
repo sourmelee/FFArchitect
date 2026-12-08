@@ -34,7 +34,7 @@ v0.1.56 preserves native part origins in the cropped representative frame. See F
 
 ## Map view tools
 
-v0.1.57 adds session-only layer visibility, solo inspection, a clickable overview and hidden-layer paint guards. The overview follows the current static tile composite, not event simulation. Map changes reset visibility.
+v0.1.57 adds session-only layer visibility, solo inspection, a clickable overview and hidden-layer paint guards. Since 2026-12-08 the overview shows the game minimap or a layer-0 passage schematic, not the tile art. Map changes reset visibility.
 
 ## Grouped explorer
 
@@ -78,7 +78,7 @@ v0.1.69 adds read-only selected-layer overlays for map-only cardinal passage, na
 
 ## Pixel-art scaling
 
-Owner rule: pixel art is presented only at whole-number nearest-neighbour scales. Never resample by a fractional ratio to fit a box. Show it at 1× and clip it instead, and say so. `graphics.fit_image` enforces this for previews and records `ffarchitect_scale`/`ffarchitect_clipped` in the image info. Map zoom-out levels, the minimap and brush thumbnails still downscale and await an owner decision.
+Owner rule: pixel art is presented only at whole-number nearest-neighbour scales. Never resample by a fractional ratio to fit a box. Show it at 1× and clip it instead, and say so. `graphics.fit_image` enforces this for previews and records `ffarchitect_scale`/`ffarchitect_clipped` in the image info. Map zoom is 1×/2×/3× of the native tile with viewport-chunked rendering, and the overview is the game's own minimap or a layer-0 passage schematic, both data views at whole-number scale (2026-12-08). Still downscaling: the tile palette (32 px retail tiles shown at 16 px), brush and structure thumbnails, the chip-properties preview and the destination picker's map preview.
 
 ## Current follow-ups
 

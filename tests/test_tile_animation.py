@@ -109,15 +109,15 @@ class AnimatedChipTests(unittest.TestCase):
                 preview.started=0
                 with patch.object(app,"winfo_viewable",return_value=True), patch("ffarchitect.tile_animation.monotonic",return_value=0.075):
                     preview.tick()
-                self.assertEqual(tuple(app.tk.call(str(app.map_photo),"get",0,0)),(0,255,0))
-                self.assertEqual(app.map_image.getpixel((0,0)),(255,0,0,255))
+                self.assertEqual(app.surface.shown_pixel(0,0),(0,255,0))
+                self.assertEqual(app.surface.pixel(0,0),(255,0,0,255))
                 self.assertEqual(app.project.effective_tile(app.current,0,0,0),1)
                 self.assertEqual(app.project.edits,{})
                 self.assertFalse(app.dirty)
                 app.animate_tiles.set(False)
                 app.toggle_tile_animation()
                 self.assertIsNone(preview.pending)
-                self.assertEqual(tuple(app.tk.call(str(app.map_photo),"get",0,0)),(255,0,0))
+                self.assertEqual(app.surface.shown_pixel(0,0),(255,0,0))
             finally:
                 app.tile_animation.stop()
                 app.update_idletasks()
@@ -140,11 +140,14 @@ class AnimatedChipTests(unittest.TestCase):
             atlas=Image.new("RGBA",(256,256),"black")
             atlas.paste((255,0,0,255),(16,0,32,16))
             atlas.paste((0,255,0,255),(32,0,48,16))
-            static=Image.new("RGBA",(512,512),"red")
-            photo=ImageTk.PhotoImage(static,master=canvas)
+            from ffarchitect.map_surface import ChunkedSurface
+            surface=ChunkedSurface(canvas)
+            surface.reset(32,32,16,lambda x0,y0,x1,y1:Image.new("RGBA",((x1-x0)*16,(y1-y0)*16),"red"))
+            for key in ((0,0),(1,1)):
+                surface.realize(key)
             app=SimpleNamespace(current=SimpleNamespace(info={"w":32,"h":32}),
                                 animate_tiles=SimpleNamespace(get=lambda:True),
-                                tile_px=16, map_image=static, map_photo=photo,
+                                tile_px=16, surface=surface,
                                 tile_cache={},render_sheets={0:(atlas,16)},canvas=canvas,
                                 winfo_viewable=lambda:True,after=Mock(return_value="pending"),
                                 animation_note=Mock())
@@ -156,17 +159,17 @@ class AnimatedChipTests(unittest.TestCase):
             p.previous={1:2}
             p.dirty={(0,0)}
             with patch("ffarchitect.tile_animation.frame_words",return_value={1:2}), \
-                 patch("ffarchitect.tile_animation.upload_region",wraps=upload_region) as upload:
+                 patch("ffarchitect.map_surface.upload_region",wraps=upload_region) as upload:
                 p.tick()
                 self.assertEqual(upload.call_count,1)
                 self.assertEqual(upload.call_args.args[1].size,(256,256))
                 self.assertEqual(upload.call_args.args[2:4],(0,0))
-                self.assertEqual(tuple(root.tk.call(str(photo),"get",0,0)),(0,255,0))
-                self.assertEqual(tuple(root.tk.call(str(photo),"get",320,320)),(255,0,0))
+                self.assertEqual(surface.shown_pixel(0,0),(0,255,0))
+                self.assertEqual(surface.shown_pixel(320,320),(255,0,0))
                 upload.reset_mock()
                 p.tick()
                 upload.assert_not_called()
-            self.assertEqual(static.getpixel((0,0)),(255,0,0,255))
+            self.assertEqual(surface.pixel(0,0),(255,0,0,255))
         finally:
             root.update_idletasks()
             root.destroy()

@@ -15,10 +15,12 @@ filled area: drag to preview, then release to apply; press Escape to cancel.
 layer. Matching includes the sheet slot; diagonals alone do not connect.
 One Undo reverses an entire rectangle or fill. Toggle **Show tile grid**
 to see cell boundaries. Right-click to pick a tile. Slot 0, tile 0 clears
-a cell. Use the tile-size selector to zoom (8, 16 or 32 pixels), the mouse
-wheel to scroll vertically, and Shift+wheel to scroll horizontally. The
-status bar shows the tile under the pointer. Larger maps may require a
-smaller tile size.
+a cell. Use **Zoom** to show tiles at 1×, 2× or 3× their native size (32 px
+retail tiles become 32, 64 or 96 px; nearest neighbour, whole numbers only).
+Use the mouse wheel to scroll vertically and Shift+wheel to scroll
+horizontally. The status bar shows the tile under the pointer. Every map opens
+at every zoom: the canvas composes 16 × 16-tile chunks only for the part in
+view, so even the 255 × 250 world maps open in well under a second.
 
 ## Grouped map explorer
 
@@ -32,13 +34,24 @@ chapter progression hierarchy. The list remains available.
 
 ## Map overview and layer inspection
 
-The map browser includes a clickable minimap with a live viewport outline.
-Click or drag on it to pan; toggle it from View. The Layers dialog lets you
+The map browser includes a clickable overview with a live viewport outline.
+Click or drag on it to pan; toggle it from View. Its title names the view:
+
+- **game minimap**: the image the game builds for its own field minimap
+  (`CreateMiniMapImage`: each layer-0 chip's minimap class through
+  `field_constant`'s palette), computed by FFOracle from your edited tiles;
+- **passage (layer 0)**: for maps without minimap colours (towns, interiors),
+  a schematic of layer 0, the collision layer: dark blocked, green-to-tan open
+  ground (one tone per chip battle-background ID), blue wading, red damage
+  floor, grey unknown attributes.
+
+Each map cell is a whole number of pixels (one on the largest maps); if the
+panel is narrower than the overview, it scrolls to keep the viewport in view. The Layers dialog lets you
 hide individual drawable layers, and Solo shows only the selected layer.
 These controls affect rendering only, not project data or build output.
 Painting a hidden layer is blocked; visibility changes cancel an unfinished
-rectangle. Visibility resets on map selection. The overview depicts the
-current static tile composite, without runtime event sprites.
+rectangle. Visibility resets on map selection. The overview ignores layer visibility and
+runtime event sprites.
 
 ## Rectangular selection and tile stamps
 
@@ -257,5 +270,5 @@ edits upload only the changed cell. The sampled clock is approximately
 - If painting is unavailable, check the source compatibility banner and selected layer visibility.
 - If a brush is incompatible, recapture it using the target map's exact atlas and native metadata. Do not edit fingerprints to force compatibility.
 - If animations are static, check the preview toggle and the metadata warning count. Palette animation and exact retail timing are not implemented.
-- If a large map is slow, try a smaller zoom. The preview has bounds and retail performance is not comprehensively benchmarked.
+- If a large map is slow, use 1× zoom. The terrain overlay still renders as one image and is unavailable above 16 megapixels (the world maps at any zoom, other large maps at 2×/3×). Retail performance is not comprehensively benchmarked.
 

@@ -73,7 +73,7 @@ class TerrainOverlayTests(unittest.TestCase):
                 self.assertIn("0 unknown cells",app.overlay_note.get())
                 self.assertEqual(app.project.edits,{})
                 self.assertFalse(app.dirty)
-                self.assertEqual(app.map_image.getpixel((0,0)),(255,0,0,255))
+                self.assertEqual(app.surface.pixel(0,0),(255,0,0,255))
                 app.hidden_layers.add(0)
                 app.terrain_overlay.refresh()
                 self.assertFalse(app.canvas.find_withtag("terrain-overlay"))

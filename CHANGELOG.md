@@ -51,6 +51,8 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Changed
 
+- Map zoom is now 1×, 2× or 3× of the native tile size (whole-number nearest neighbour; previously 8/16/32 px, which downscaled 32 px retail tiles). Saved 8/16/32 px workspace zooms load as 1×. The canvas renders 16 × 16-tile chunks on demand for the visible area (`ffarchitect/map_surface.py`), so every retail map opens at every zoom.
+- The map overview shows the game's own minimap (`CreateMiniMapImage` via FFOracle `minimap_pixels`) or, for maps without minimap colours, a layer-0 passage schematic, at a whole-number scale instead of a downscaled tile composite.
 - OBB builds use FFOracle's layout-preserving `repack_obb`; an unchanged rebuild must equal the original OBB byte for byte. CI pins FFOracle 0.43.3.
 - Roadmap rewritten around a milestone plan (P0 to M5) with dual retail/FFSeraph targets, evidence labels, a 1.2.0 decode census and standing decode, upstream and FFSeraph-unblocking workstreams.
 - Pixel-art previews (database, gallery, formation sheets and backgrounds) use whole-number nearest-neighbour scaling only; oversized images are shown at 1× and clipped instead of shrunk.

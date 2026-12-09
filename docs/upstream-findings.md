@@ -112,6 +112,29 @@ for 0x0d, 0x14, 0x16, 0x28, 0x40, 0x54, 0x55, 0x6f, 0xaa (248 packets in
 1.2.0 per the decode census: 0x40 119, 0x16 34, 0xaa 30, 0x28 24, 0x54 16,
 0x55 11, 0x0d 9, 0x14 4, 0x6f 1); 0x39/0x3a/0x66 throw only on runtime guards.
 
+## U10 Handlers for the nine stopping opcodes (FFSeraph) — applied (0.1.308, `85e5ac0`)
+
+The owner approved FFSeraph handlers for 0x0d, 0x14, 0x16, 0x28, 0x40, 0x54,
+0x55, 0x6f and 0xaa (2026-12-09). FFSeraph 0.1.308 dispatches all nine
+(89 opcodes) and checks them against frozen FFOracle ARM records: 0x0d
+22 exact plus 3 refused writes past the owned tables, 0x14 31, 0x6f 55,
+0x40 26, and 0x16 / 0xaa / 0x54 42. 0x28 and 0x55's player placement are
+checked against the decompile. Four of the nine run
+their command but stop at an owner FFSeraph does not have yet. The manifest
+lists them as `pending_owners`:
+
+| opcode | missing owner |
+| --- | --- |
+| 0x16 | `MenuClass::MenuInit(7)`, the party-select menu |
+| 0xaa | `MenuClass::MenuInit(0x10)`, the special menu |
+| 0x55 | `GameClass::StartSaveScene(5)` |
+| 0x54 | field end mode 0x100000 |
+
+FFArchitect reads `pending_owners` from the manifest or from
+`fieldPendingOwners()` in a source scan. It keeps marking these sites
+"stops FFSeraph", and the details name the owner. The other five no longer stop.
+Evidence: FFSeraph `reports/field-owner-ops-308.md`.
+
 ## U6 OBB repack is payload-exact, not byte-exact (FFOracle) — applied (0.43.3, `fd694b9`; FFArchitect builds use it)
 
 - **Finding:** a no-op repack of the 1.2.0 OBB keeps all 2,533 payloads

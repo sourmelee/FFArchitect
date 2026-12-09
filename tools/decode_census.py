@@ -80,13 +80,15 @@ def event_ops(project):
     total = sum(r["count"] for r in rows)
     editable = sum(r["editable_packets"] for r in rows)
     described = sum(r["described_packets"] for r in rows)
-    stops = sorted({r["opcode"] for r in rows if r["ffseraph"] == "stops"})
+    stopping = ("stops", "pending owner")
+    stops = sorted({r["opcode"] for r in rows if r["ffseraph"] in stopping})
     return {"packets": total, "editable_packets": editable, "described_packets": described,
             "covered_packets": sum(r["covered_packets"] for r in rows),
             "ffseraph_version": seraph.version if seraph else None,
             "ffseraph_source": seraph.source if seraph else None,
             "ffseraph_stop_opcodes": stops,
-            "ffseraph_stop_packets": sum(r["count"] for r in rows if r["ffseraph"] == "stops"),
+            "ffseraph_stop_packets": sum(r["count"] for r in rows if r["ffseraph"] in stopping),
+            "ffseraph_pending_owners": {f"0x{op:02x}": owner for op, owner in seraph.pending} if seraph else {},
             "opcodes": len({r["opcode"] for r in rows}), "variants": rows}
 
 

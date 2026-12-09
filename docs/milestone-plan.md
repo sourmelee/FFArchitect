@@ -134,7 +134,7 @@ FFSeraph stoppers (`ffarchitect/ffseraph_support.py`, static scan of
 `retain*Boundary` debug flags are not counted. The event list marks
 "stops FFSeraph" and the command details name the scanned version; the decode
 census adds an FFSeraph column. The capability manifest (approved) will replace
-the scan (done 2026-12-08: FFSeraph 1ba793e `--field-capabilities`, probed from `FieldMachine::step`; FFArchitect prefers it and agrees with the scan: 80 dispatched opcodes, the same nine retail stoppers); implementing the missing handlers in FFSeraph needs approval per case.
+the scan (done 2026-12-08: FFSeraph 1ba793e `--field-capabilities`, probed from `FieldMachine::step`; FFArchitect prefers it and agrees with the scan: 80 dispatched opcodes, the same nine retail stoppers). The owner approved handlers for all nine (2026-12-09). FFSeraph 0.1.308 (`85e5ac0`) dispatches them (89 opcodes). 0x16, 0xaa, 0x55 and 0x54 still stop at a missing mode owner (`pending_owners`: MenuInit 7, MenuInit 16, StartSaveScene(5), field end), so FFArchitect keeps marking them. See upstream finding U10.
 
 ### W2 Knowledge flow to FFOracle and FFSeraph
 

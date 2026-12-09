@@ -7,7 +7,11 @@ or the sibling ``FFSeraph`` folder) and classifies each opcode:
                    ``Unsupported`` throw inside it;
 * ``conditional``  handled, but the case can throw ``Unsupported`` in normal
                    play (a missing map, a call-depth bound): it may stop FFSeraph;
-* ``stops``        no case: FFSeraph throws "Unimplemented field opcode".
+* ``stops``        no case: FFSeraph throws "Unimplemented field opcode";
+* ``pending owner`` the case runs (its wait and mode request included), but a
+                   later owner it calls is still missing, so the story stops
+                   there. FFSeraph 0.1.308+ lists these as ``pending_owners``
+                   in its manifest and in ``fieldPendingOwners()``.
 
 Since FFSeraph 1ba793e, ``ffseraph --field-capabilities`` prints a manifest
 probed from ``FieldMachine::step`` itself. :func:`cached_scan` prefers it — a
@@ -25,8 +29,10 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-IMPLEMENTED, CONDITIONAL, STOPS = "implemented", "conditional", "stops"
+IMPLEMENTED, CONDITIONAL, STOPS, PENDING = "implemented", "conditional", "stops", "pending owner"
 SWITCH_END = 'default:throw Unsupported("Unimplemented field opcode'
+PENDING_TABLE = re.compile(r"fieldPendingOwners\(\)\s*\{(.*?)\};", re.S)
+PENDING_ENTRY = re.compile(r'\{\s*(0x[0-9a-fA-F]+|\d+)\s*,\s*"((?:[^"\\]|\\.)*)"\s*\}')
 RETAIN_GUARD = re.compile(r"if\s*\(\s*retain\w+\s*\)\s*throw\s+Unsupported\((?:[^;]|;(?!\s*\n))*?\);")
 
 
@@ -39,8 +45,15 @@ class SupportTable:
     implemented: frozenset
     conditional: frozenset
     source: str = "source scan"
+    pending: tuple = ()                 # ((opcode, owner), ...): runs, then stops at that owner
+
+    def owner(self, opcode: int) -> str:
+        """The missing FFSeraph owner a pending opcode stops at, or ''."""
+        return dict(self.pending).get(opcode, "")
 
     def status(self, opcode: int) -> str:
+        if opcode in dict(self.pending):
+            return PENDING
         if opcode in self.conditional:
             return CONDITIONAL
         return IMPLEMENTED if opcode in self.implemented else STOPS
@@ -78,7 +91,12 @@ def parse_runtime(source: str, version: str = "unknown") -> SupportTable:
             conditional.update(pending)
         pending = []
     handled.update(pending)
-    return SupportTable(version, frozenset(handled - conditional), frozenset(conditional))
+    owners = []
+    table = PENDING_TABLE.search(source)
+    if table:
+        owners = [(int(code, 0), text) for code, text in PENDING_ENTRY.findall(table.group(1))]
+    return SupportTable(version, frozenset(handled - conditional), frozenset(conditional), "source scan",
+                        tuple(sorted(owners)))
 
 
 def scan(checkout: Path | None = None) -> SupportTable | None:
@@ -102,7 +120,8 @@ def parse_manifest(data: dict) -> SupportTable:
     if data.get("schema") != MANIFEST_SCHEMA:
         raise ValueError("Not an FFSeraph field-capabilities manifest")
     handled = frozenset(int(code, 16) for code in data["handled"])
-    return SupportTable(str(data.get("ffseraph", "unknown")), handled, frozenset(), "manifest")
+    owners = tuple(sorted((int(code, 16), str(text)) for code, text in data.get("pending_owners", {}).items()))
+    return SupportTable(str(data.get("ffseraph", "unknown")), handled, frozenset(), "manifest", owners)
 
 
 def find_executable(checkout: Path | None = None) -> Path | None:
@@ -136,7 +155,8 @@ def manifest(checkout: Path | None = None) -> SupportTable | None:
 
 
 STATUS_TEXT = {IMPLEMENTED: "handled", CONDITIONAL: "handled; can stop on a runtime guard",
-               STOPS: "stops FFSeraph (no handler)"}
+               STOPS: "stops FFSeraph (no handler)",
+               PENDING: "runs, then stops FFSeraph at a missing owner"}
 
 
 @functools.lru_cache(maxsize=1)
@@ -156,10 +176,13 @@ def describe(opcode: int, table: SupportTable | None = None) -> str:
     table = table if table is not None else cached_scan()
     if table is None:
         return ""
-    return f"FFSeraph {table.version} ({table.source}): {STATUS_TEXT[table.status(opcode)]}."
+    status = table.status(opcode)
+    text = STATUS_TEXT[status] + (f": {table.owner(opcode)}" if status == PENDING else "")
+    return f"FFSeraph {table.version} ({table.source}): {text}."
 
 
 def stops(opcode: int, table: SupportTable | None = None) -> bool:
-    """True when the scanned FFSeraph has no handler for ``opcode`` (False without a checkout)."""
+    """True when FFSeraph has no handler for ``opcode`` or stops at a missing owner after it
+    (False without a checkout)."""
     table = table if table is not None else cached_scan()
-    return table is not None and table.status(opcode) == STOPS
+    return table is not None and table.status(opcode) in (STOPS, PENDING)

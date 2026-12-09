@@ -19,8 +19,15 @@ void FieldMachine::step() {
     case 0x2b: {
         if(retainFlashBoundary) throw Unsupported("legacy flash boundary");
         flash(); break; }
+    case 0x16:return request({});
     default:throw Unsupported("Unimplemented field opcode " + hex(opcode));
     }
+}
+const std::vector<FieldPendingOwner>& fieldPendingOwners() {
+    static const std::vector<FieldPendingOwner> owners{
+        {0x16,"MenuClass::MenuInit(7): the party-select menu (mode 0x30001)"},
+    };
+    return owners;
 }
 """
 
@@ -53,6 +60,9 @@ class FFSeraphScanTests(unittest.TestCase):
         self.assertTrue(fs.stops(0x40, table))
         self.assertIn("9.9.9", fs.describe(0x40, table))
         self.assertIn("no handler", fs.describe(0x40, table))
+        self.assertEqual(table.status(0x16), fs.PENDING)          # fieldPendingOwners() entry
+        self.assertTrue(fs.stops(0x16, table))
+        self.assertIn("MenuInit(7)", fs.describe(0x16, table))
 
     def test_missing_switch_is_an_error_and_missing_checkout_is_none(self):
         with self.assertRaises(ValueError):
@@ -90,6 +100,19 @@ class FFSeraphScanTests(unittest.TestCase):
                     os.environ["FFSERAPH_CAPABILITIES"] = old
         with self.assertRaises(ValueError):
             fs.parse_manifest({"schema": "other"})
+
+    def test_manifest_pending_owners_stop(self):
+        data = {"schema": "ffseraph.field-capabilities/1", "ffseraph": "0.1.308",
+                "handled": ["0x57", "0x40", "0x55"], "unimplemented": [], "notes": {},
+                "pending_owners": {"0x55": "GameClass::StartSaveScene(5) (mode 0x30006)"}}
+        table = fs.parse_manifest(data)
+        self.assertEqual((table.status(0x40), table.status(0x55)), (fs.IMPLEMENTED, fs.PENDING))
+        self.assertFalse(fs.stops(0x40, table))
+        self.assertTrue(fs.stops(0x55, table))
+        self.assertIn("StartSaveScene(5)", fs.describe(0x55, table))
+        self.assertEqual(table.owner(0x40), "")
+        older = fs.parse_manifest({k: v for k, v in data.items() if k != "pending_owners"})
+        self.assertEqual(older.status(0x55), fs.IMPLEMENTED)     # 0.1.307 manifests have no such key
 
     @unittest.skipUnless(os.environ.get("FFSERAPH_DIR"), "FFSERAPH_DIR not set")
     def test_local_checkout_scans(self):

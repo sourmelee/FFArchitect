@@ -8,7 +8,7 @@
 - Pillow and NumPy, plus the dependencies of the matching FFOracle checkout.
 - A legitimately obtained, extracted Final Fantasy Dimensions Android asset folder. Game assets, APKs and OBBs are not supplied by this project.
 - FFOracle 0.43.14 ([`0b06e36`](https://github.com/sourmelee/ffl-ffd-analysis/commit/0b06e36)) or later for event operand layouts; 0.43.3 (the revision pinned in [the workflow](../.github/workflows/ci.yml)) still runs, without them.
-- Optional: an FFSeraph checkout beside FFArchitect (or `FFSERAPH_DIR`) to mark commands FFSeraph cannot run.
+- Optional: an FFSeraph checkout beside FFArchitect (or `FFSERAPH_DIR`) to mark commands FFSeraph cannot run. FFArchitect prefers FFSeraph's own manifest (`ffseraph --field-capabilities`, found through `FFSERAPH_EXE` or a build folder of the checkout, or saved to a file named by `FFSERAPH_CAPABILITIES`). FFSeraph 0.1.308 or later also names the missing owner of commands that run but then stop.
 
 The launcher expects a sibling checkout named `Python` or the explicit `FFORACLE_DIR` environment variable. The directory must contain `ffd/__init__.py`. Do not assume the latest upstream revision is compatible.
 

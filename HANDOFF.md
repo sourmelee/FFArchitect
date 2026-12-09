@@ -24,9 +24,10 @@ layout (default) with docked palette and fixed dock widths, original-icon
 toolbar, Output panel, single-instance non-modal tool windows (Messages,
 tile properties, reports), welcome panel with logged release detection,
 configurable shortcuts (workspace overrides), Windows `<<ThemeChanged>>`
-guard. Linux: 341 tests on 3.11 and 3.12. **Gate pending:** the owner runs
-`tools\run_windows_tests.bat` (expects 341 tests OK on both Pythons and no
-ThemeChanged messages) and reviews the shell; then ask before the 0.3.0
+guard. **Windows test gate passed 2026-12-09** (`tools\run_windows_tests.bat` on the
+owner's machine): 374 tests OK on 3.11.9 and 3.12.0, no ThemeChanged messages, after
+`db0316e` guarded every test root (the first run that day printed it from three GUI
+tests per Python). Remaining for M1: the owner's shell review; then ask before the 0.3.0
 (minor) bump, and start M2 (playtest loop).
 
 M1 step 2 (2026-12-08): owner approved the RPG Maker layout from Windows

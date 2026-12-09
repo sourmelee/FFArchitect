@@ -4,6 +4,10 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+### Added
+
+- Battle-script viewer (read-only): "Battle scripts..." in the formation browser lists the formation script and each member's monster script; "Battle script..." on magic, command and monster records opens the linked script. Listings are FFOracle's disassembly with names. With FFSeraph 0.1.310+ (`ffseraph --battle-capabilities`, or a saved JSON in `FFSERAPH_BATTLE_CAPABILITIES`), the header says whether a bank-1 action script is admitted, and instructions FFSeraph has no case for are marked.
+
 ### Changed
 
 - FFSeraph 0.1.309 (`306679a`) owns the four former pending owners (Formation, World Map, clear save, field end) and the six unused MoveScript ops; its `pending_owners` map is empty, so no retail site is marked "stops FFSeraph" for 0x16, 0x54, 0x55 or 0xaa any more. The pending-owner reading stays for older FFSeraph builds.

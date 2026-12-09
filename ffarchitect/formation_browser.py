@@ -97,6 +97,7 @@ class FormationBrowser(tk.Toplevel):
         bg_controls.pack(fill="x",pady=(0,4))
         ttk.Button(bg_controls,text="Background...",command=self.choose_background).pack(side="left")
         ttk.Button(bg_controls,text="Clear",command=self.clear_background).pack(side="left",padx=4)
+        ttk.Button(bg_controls,text="Battle scripts...",command=self.open_scripts).pack(side="left",padx=4)
         self.background_note = tk.StringVar(value="No reference background")
         ttk.Label(bg_controls,textvariable=self.background_note,wraplength=230).pack(side="left")
         self.canvas = tk.Canvas(right, width=420, height=230, background="#252a32")
@@ -321,6 +322,15 @@ class FormationBrowser(tk.Toplevel):
                 self.sheet_cache.pop(next(iter(self.sheet_cache)))
             self.sheet_cache[eid] = (fit_image(image,120,100,upscale=False),note)
         return self.sheet_cache[eid]
+
+    def open_scripts(self):
+        from .battle_script_viewer import BattleScriptViewer
+        from .battle_scripts import formation_scripts
+        label = self.selected()
+        if not label:
+            return
+        _, _, record = self.catalogue[label]
+        BattleScriptViewer(self, self.app, formation_scripts(record, self.name), f"Battle scripts: {label}")
 
     def choose_background(self):
         try:

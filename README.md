@@ -24,6 +24,7 @@ The goal is to make the original game's maps, events, database and dialogue appr
 | Events | Existing event positions, triggers, selected appearance/movement settings and representative sprites |
 | Command editor | Supported fixed-layout operands, named selectors, command search, explicit branch graph, draft-only operand clipboard, reusable timing/effect and map-bound actor templates, atomic fixed-layout command sequences with editable parameters, grouped actor substitution and quick behavior presets |
 | Database | Searchable character, job, item, magic, ability, command and monster records; selected numeric field editing; grouped Characters/Equipment/Skills/Battles navigation; graphical formation drafts and native battle animation and effect inspectors with timeline controls |
+| Battle scripts | Read-only `bsc.dat` listings (FFOracle disassembly) from formations, monsters, magic and commands; with FFSeraph 0.1.310+, admitted action scripts and opcodes FFSeraph cannot interpret are marked |
 | Dialogue | Existing English story messages, global search and separate experimental new-record authoring |
 | Workspace | Light/dark/classic themes, editor-only names, notes, favorites and saved display preferences |
 | Projects | Source-bound edits, undo/redo, copied folder builds and limited matched-OBB repacking |

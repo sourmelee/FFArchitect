@@ -155,6 +155,17 @@ they open and models the World Map (`ffd/menus/world_map.py`,
 `formats/world_map.md`). Evidence: FFSeraph `reports/field-owner-ops-309.md`.
 Open: an ARM run of `ExecWorldMap` (FFOracle unresolved 8b).
 
+## U12 Battle-script capability manifest (FFSeraph) — applied (0.1.310)
+
+Owner-approved 2026-12-09. `ffseraph --battle-capabilities` (schema
+`ffseraph.battle-capabilities/1`) lists the battle-script opcodes `ScriptMachine::step`
+interprets (66 bytes; every retail opcode) and the admitted bank-1 action scripts.
+FFArchitect's battle-script viewer reads it. Monster and formation scripts are not
+admission-gated in FFSeraph but can still stop at a gated owner; per-script verdicts need
+FFSeraph's `tools/battle_capability_census.py` with retail data (its last report is from
+0.1.150). The same release finishes effects still bound at battle end (the 0.1.307 Shango
+stop) and runs Chaos Elgo's LOAD_BG / BG_EFFECT.
+
 ## U6 OBB repack is payload-exact, not byte-exact (FFOracle) — applied (0.43.3, `fd694b9`; FFArchitect builds use it)
 
 - **Finding:** a no-op repack of the 1.2.0 OBB keeps all 2,533 payloads

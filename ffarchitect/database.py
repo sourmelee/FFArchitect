@@ -142,6 +142,9 @@ class DatabaseBrowser(tk.Toplevel):
                             command=lambda k=key: self.show_row(k)).pack(anchor="w")
             ttk.Button(detail_frame, text="Edit supported fields...",
                        command=lambda k=key: self.edit_fields(k)).pack(anchor="w")
+            if key in ("magic", "commands", "monsters"):
+                ttk.Button(detail_frame, text="Battle script...",
+                           command=lambda k=key: self.open_script(k)).pack(anchor="w")
             preview_row = ttk.Frame(detail_frame)
             preview_row.pack(fill="x")
             preview = ttk.Label(preview_row)
@@ -399,6 +402,19 @@ class DatabaseBrowser(tk.Toplevel):
                                  values, hashlib.sha256(source).hexdigest())
         except (OSError, ValueError, KeyError, IndexError) as exc:
             messagebox.showerror("Cannot edit record", str(exc), parent=self)
+
+    def open_script(self, key):
+        from .battle_script_viewer import BattleScriptViewer
+        from .battle_scripts import record_script
+        view = self.views[key]
+        selection = view["rows"].curselection()
+        if not selection:
+            view["summary"].set("Select a record first.")
+            return
+        row = view["visible"][selection[0]]
+        linked = record_script(key, row.id, bytes(row.body))
+        scripts = [(f"{row.name or key} #{row.id}", *linked)] if linked else []
+        BattleScriptViewer(self, self.parent, scripts, f"Battle script: {row.name or key} #{row.id}")
 
     def open_link(self, key):
         view = self.views[key]

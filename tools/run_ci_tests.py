@@ -14,6 +14,7 @@ from contextlib import ExitStack
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(os.environ.get('FFORACLE_DIR', ROOT.parent / 'Python')).resolve()))
+from ffarchitect.themes import guard_theme_changed  # noqa: E402
 
 
 def unexpected(*args, **kwargs):
@@ -54,6 +55,15 @@ def main(argv=None):
             temporary = stack.enter_context(tempfile.TemporaryDirectory())
             stack.enter_context(patch.dict(os.environ, {'FFARCHITECT_WORKSPACE_FILE': str(Path(temporary) / 'workspace.json')}))
             stack.enter_context(patch.object(tk.Tk, "report_callback_exception", callback_error))
+            # Every root a test creates (probes included) gets the <<ThemeChanged>> guard the
+            # editor installs on its own window; an unguarded root destroyed with the Windows
+            # theme broadcast still pending prints "application has been destroyed".
+            original_init = tk.Tk.__init__
+
+            def guarded_init(self, *args, **kwargs):
+                original_init(self, *args, **kwargs)
+                guard_theme_changed(self)
+            stack.enter_context(patch.object(tk.Tk, "__init__", guarded_init))
             stack.enter_context(patch.object(messagebox, "_show", unexpected))
             for name in ("askdirectory", "askopenfilename", "askopenfilenames",
                          "asksaveasfilename", "askopenfile", "asksaveasfile"):

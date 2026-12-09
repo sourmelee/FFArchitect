@@ -41,6 +41,7 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Fixed
 
+- Windows test runs no longer print Tk's "application has been destroyed" `<<ThemeChanged>>` error: `tools/run_ci_tests.py` installs the editor's guard on every root a test creates. Before, three GUI tests per Python printed it (owner run 2026-12-09, 374 tests OK).
 - Set message skipping (0x30) and Set map value 1 (0x3A) accept the retail 3-byte packets (the last byte is never read); the old 2-byte schema matched no retail packet.
 
 ## [0.2.0] - 2026-12-08

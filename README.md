@@ -4,7 +4,7 @@
 
 FFArchitect lets you inspect and modify supported data from your own extracted Android game assets, using evidence-backed format models from [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis) and targeting the reconstructed [FFSeraph](https://github.com/sourmelee/ffseraph) runtime.
 
-![Version](https://img.shields.io/badge/version-0.2.0-blue)
+![Version](https://img.shields.io/badge/version-0.3.0-blue)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 ![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-blue)
 

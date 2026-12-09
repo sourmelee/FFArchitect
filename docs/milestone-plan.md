@@ -206,7 +206,7 @@ docked left), owner-approved from Windows screenshots and now the default
 to confirm). Single-instance non-modal tool windows (Database was
 already; Messages, tile properties, reports now). Welcome panel and logged
 release detection (first-run setup; no paths stored). Configurable shortcuts.
-Remaining: inspector polish and the owner's shell review. The Windows run of
+**M1 closed 2026-12-09 (0.3.0)**: owner approved the layout; the Database tabs need usability polish, carried into M4. The Windows run of
 `tools\\run_windows_tests.bat` passed 2026-12-09 (374 tests on 3.11 and 3.12, no
 ThemeChanged messages). Windows test runs are done by the owner (`tools\\run_windows_tests.bat`).
 
@@ -280,6 +280,8 @@ edit is Corpus-verified.
 
 Every decoded field is shown with a label and confidence; unknown bytes are
 `unknown_NN` with a decode action (W1). Retail writes are length-preserving.
+
+Owner note (2026-12-09): polish the Database tabs for usability.
 
 Gate: per-table Corpus evidence; Oracle evidence for each editable field's
 consumer; writes reparse the full table.

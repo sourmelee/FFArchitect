@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-08. Version: **0.2.0** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-09. Version: **0.3.0** (`ffarchitect/__init__.py`).
 
 ## Remote development checkpoint
 
@@ -27,8 +27,8 @@ configurable shortcuts (workspace overrides), Windows `<<ThemeChanged>>`
 guard. **Windows test gate passed 2026-12-09** (`tools\run_windows_tests.bat` on the
 owner's machine): 374 tests OK on 3.11.9 and 3.12.0, no ThemeChanged messages, after
 `db0316e` guarded every test root (the first run that day printed it from three GUI
-tests per Python). Remaining for M1: the owner's shell review; then ask before the 0.3.0
-(minor) bump, and start M2 (playtest loop).
+tests per Python). The owner approved the layout the same day and 0.3.0 (M1 closed). Owner note: the
+Database tabs need usability polish (carried into M4). Next: M2 (playtest loop).
 
 M1 step 2 (2026-12-08): owner approved the RPG Maker layout from Windows
 screenshots; it is now the default (`Workspace.layout`, missing field reads

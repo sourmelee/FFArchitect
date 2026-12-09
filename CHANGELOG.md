@@ -4,6 +4,12 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-09
+
+M1 (presentation shell) closed: the owner approved the RPG Maker layout after the
+Windows test gate passed (374 tests on Python 3.11.9 and 3.12.0, no ThemeChanged
+messages). The Database tabs still need usability polish; that is carried into M4.
+
 ### Added
 
 - Battle-script viewer (read-only): "Battle scripts..." in the formation browser lists the formation script and each member's monster script; "Battle script..." on magic, command and monster records opens the linked script. Listings are FFOracle's disassembly with names. With FFSeraph 0.1.310+ (`ffseraph --battle-capabilities`, or a saved JSON in `FFSERAPH_BATTLE_CAPABILITIES`), the header says whether a bank-1 action script is admitted, and instructions FFSeraph has no case for are marked.

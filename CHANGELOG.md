@@ -4,6 +4,11 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+### Changed
+
+- FFSeraph 0.1.309 (`306679a`) owns the four former pending owners (Formation, World Map, clear save, field end) and the six unused MoveScript ops; its `pending_owners` map is empty, so no retail site is marked "stops FFSeraph" for 0x16, 0x54, 0x55 or 0xaa any more. The pending-owner reading stays for older FFSeraph builds.
+- Command names follow FFOracle 0.43.15: 0x16 "Open Formation" (was "Open party menu"), 0x54 "End field (to title)" and 0xaa "Open world map".
+
 ### Added
 
 - FFSeraph pending owners: with FFSeraph 0.1.308 the manifest's `pending_owners` (and `fieldPendingOwners()` in a source scan) name opcodes whose command runs but whose later owner is missing (0x16, 0xaa, 0x55, 0x54). FFArchitect still marks them "stops FFSeraph", and the details name the owner. The decode census counts them as stops and lists them under `ffseraph_pending_owners`. The other five former stoppers (0x0d, 0x14, 0x28, 0x40, 0x6f) no longer stop.

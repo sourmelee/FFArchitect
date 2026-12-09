@@ -135,6 +135,26 @@ FFArchitect reads `pending_owners` from the manifest or from
 "stops FFSeraph", and the details name the owner. The other five no longer stop.
 Evidence: FFSeraph `reports/field-owner-ops-308.md`.
 
+## U11 The last pending owners (FFSeraph, FFOracle) — applied (FFSeraph 0.1.309 `306679a`, FFOracle 0.43.15 `87d6e82`)
+
+The owner approved finishing the four pending owners and running the six
+MoveScript ops no retail script uses (2026-12-09). FFSeraph 0.1.309 dispatches
+95 opcodes and its manifest's `pending_owners` is empty:
+
+| opcode | owner now in FFSeraph | confidence |
+| --- | --- | --- |
+| 0x16 | `MenuInit(7)`: the menu opens on Formation | HIGH (entry and exit) |
+| 0xaa | `MenuInit(0x10)`: the World Map (Town / Dungeon lists, centring, zoom) | HIGH for the model, MEDIUM for the desktop keys |
+| 0x55 | `StartSaveScene(5)`: the clear save (0x1a3 / 0x1a4) | HIGH for the states |
+| 0x54 | field end: ModeEnd → `SetWipe(1)`, TitleScene | HIGH |
+
+The six unused ops: 0x06 script timer, 0x1a SetCharaAppearance, 0x29 (selects
+only), 0x52 (skips its bytes), 0x53 (`SetConnect(1, −1)`, offline result) and
+0xab (member +0x58). FFOracle 0.43.15 renames 0x16, 0x54 and 0xaa after what
+they open and models the World Map (`ffd/menus/world_map.py`,
+`formats/world_map.md`). Evidence: FFSeraph `reports/field-owner-ops-309.md`.
+Open: an ARM run of `ExecWorldMap` (FFOracle unresolved 8b).
+
 ## U6 OBB repack is payload-exact, not byte-exact (FFOracle) — applied (0.43.3, `fd694b9`; FFArchitect builds use it)
 
 - **Finding:** a no-op repack of the 1.2.0 OBB keeps all 2,533 payloads

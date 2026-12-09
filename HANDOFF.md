@@ -12,10 +12,9 @@ are editable, the other 16,343 have no operand to change. Jump/RandomJump
 destinations are editable with validation and a draft preview in the branch
 graph. ARM check `tools/oracle_checks.py --check event-layouts`: 98/98 variants
 on both libraries. FFSeraph stop markers come from `ffseraph --field-capabilities`
-(FFSeraph 1ba793e) or a source scan. With FFSeraph 0.1.308 (`85e5ac0`, owner-approved
-handlers for the former nine stoppers), four retail opcodes still stop FFSeraph at a
-missing owner (0x16, 0xaa, 0x55, 0x54: `pending_owners`; 91 packets in 1.2.0 per
-the U8 counts). Linux: 369 tests on 3.11 and 3.12; the Windows run is still pending.
+(FFSeraph 1ba793e) or a source scan. With FFSeraph 0.1.309 (`306679a`, owner-approved),
+no retail opcode stops FFSeraph: Formation (0x16), the World Map (0xaa), the clear
+save (0x55) and the field end (0x54) have owners and `pending_owners` is empty (U11). Linux: 369 tests on 3.11 and 3.12; the Windows run is still pending.
 The CI workflow still pins FFOracle 0.43.3 (the session cannot push workflow
 files); newer layout features skip there.
 

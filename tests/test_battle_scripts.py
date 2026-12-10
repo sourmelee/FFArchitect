@@ -93,3 +93,63 @@ class BattleScriptTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FindingsTests(unittest.TestCase):
+    def test_formation_sweep_lines(self):
+        from ffarchitect.battle_scripts import parse_formation_sweep
+        verdicts = parse_formation_sweep([
+            '{"bank":10,"formation":176,"outcome":"stop","reason":"Battle script palette requires its selected actor","runtime":"0.1.315"}',
+            "",
+            '{"bank":0,"formation":1,"outcome":"left-battle","reason":""}',
+            '{"bank":3,"formation":113,"outcome":"frame-cap","reason":""}'])
+        self.assertEqual(verdicts[(10, 176)].text(),
+                         "FFSeraph 0.1.315 formation sweep: stops — Battle script palette requires its selected actor")
+        self.assertEqual(verdicts[(0, 1)].text(), "FFSeraph formation sweep: battle finished without a stop")
+        self.assertIn("frame cap", verdicts[(3, 113)].text())
+
+    def test_sweep_folder(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        from ffarchitect.battle_scripts import formation_sweep
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "a.jsonl").write_text('{"bank":1,"formation":2,"outcome":"stop","reason":"x"}\n', encoding="utf-8")
+            Path(folder, "b.jsonl").write_text("not json\n", encoding="utf-8")
+            old = os.environ.get("FFSERAPH_FORMATION_SWEEP")
+            os.environ["FFSERAPH_FORMATION_SWEEP"] = folder
+            try:
+                self.assertEqual(list(formation_sweep()), [(1, 2)])
+            finally:
+                if old is None:
+                    del os.environ["FFSERAPH_FORMATION_SWEEP"]
+                else:
+                    os.environ["FFSERAPH_FORMATION_SWEEP"] = old
+
+    def test_sibling_ffseraph_reports(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        from ffarchitect.battle_scripts import formation_sweep
+        with tempfile.TemporaryDirectory() as folder:
+            reports = Path(folder, "FFSeraph", "reports")
+            reports.mkdir(parents=True)
+            Path(folder, "FFArchitect").mkdir()
+            (reports / "formation-sweep-99.jsonl").write_text('{"bank":0,"formation":1,"outcome":"stop","reason":"old"}\n', encoding="utf-8")
+            (reports / "formation-sweep-315.jsonl").write_text('{"bank":0,"formation":1,"outcome":"left-battle","reason":""}\n', encoding="utf-8")
+            old = os.environ.pop("FFSERAPH_FORMATION_SWEEP", None)
+            try:
+                self.assertEqual(formation_sweep(Path(folder, "FFArchitect"))[(0, 1)].outcome, "left-battle")
+            finally:
+                if old is not None:
+                    os.environ["FFSERAPH_FORMATION_SWEEP"] = old
+
+    @unittest.skipUnless(HAVE_ORACLE, "FFOracle (ffd) is not importable")
+    def test_monster_action_summary(self):
+        from ffarchitect.battle_scripts import action_summary, script_listing
+        # TARGET 2; ACTION_RANDOM 90% command 1 / 10% spell 451; END_ACTION
+        data = make_bsc([[record(b"\x0a\x02\x65\x02\x5a\x00\x00\x01\x0a\x01\x01\xc3\xff")], [record(b"\xff")]])
+        namer = make_namer({"magic": {451: "Spell A"}})
+        self.assertEqual(action_summary(data, 0, namer),
+                         ["; Chooses commands: command 1 [1] 90%", "; Chooses spells: Spell A [451] 10%"])
+        self.assertIn("; Chooses spells: Spell A [451] 10%", script_listing(data, 0, 0, None, namer))

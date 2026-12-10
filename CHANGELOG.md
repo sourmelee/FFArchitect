@@ -4,6 +4,15 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+### Added
+
+- Monster battle-script listings start with the spells and commands the AI can choose, with
+  ACTION_RANDOM weights (FFOracle 0.43.20 `action_census`).
+- The formation browser shows FFSeraph's verdict for the selected formation (battle finished,
+  stops with the reason, or not finished within the cap) from FFSeraph 0.1.315's formation
+  sweep: `FFSERAPH_FORMATION_SWEEP`, `local/formation-sweep/`, or the newest
+  `reports/formation-sweep-*.jsonl` of a sibling FFSeraph checkout.
+
 ## [0.3.0] - 2026-12-09
 
 M1 (presentation shell) closed: the owner approved the RPG Maker layout after the

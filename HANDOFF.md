@@ -2,6 +2,8 @@
 
 Snapshot: 2026-12-09. Version: **0.3.0** (`ffarchitect/__init__.py`).
 
+Unreleased (2026-12-10): monster listings name the AI's action choices (FFOracle 0.43.20); the formation browser shows FFSeraph 0.1.315's formation-sweep verdict (U13).
+
 ## Remote development checkpoint
 
 Event coverage (2026-12-08, owner request "bring event coverage to 100%"):

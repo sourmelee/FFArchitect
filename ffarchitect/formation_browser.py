@@ -298,11 +298,14 @@ class FormationBrowser(tk.Toplevel):
             self.detail.configure(text="No matching encounter")
             self.layout_note.set("")
             return
-        _, _, record = self.catalogue[label]
+        bank, ident, record = self.catalogue[label]
         enemies = self.current_members(label)
+        from .battle_scripts import cached_formation_sweep
+        verdict = cached_formation_sweep().get((bank, ident)) if isinstance(bank, int) else None
         self.detail.configure(text=f"{label}\nScript: {record.get('battle_script', '?')} · "
                               f"Auto-battle off flag: {record.get('no_escape', '?')} · "
-                              f"Party entry overrides: {len(record.get('entries', ()))}")
+                              f"Party entry overrides: {len(record.get('entries', ()))}"
+                              + (f"\n{verdict.text()}" if verdict else ""))
         for i, e in enumerate(enemies):
             self.members.insert("", "end", iid=str(i), values=(
                 f"{i+1}. {self.name(e['enemy_id'])} [{e['enemy_id']}]", f"{e['x']}, {e['y']}", f"0x{e['flags']:02X}"))

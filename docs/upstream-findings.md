@@ -173,3 +173,20 @@ stop) and runs Chaos Elgo's LOAD_BG / BG_EFFECT.
 - **Status:** a layout-preserving repack would reduce device risk; needs an
   owner decision on whether FFOracle's repacker should preserve the original
   chunk layout.
+
+## U13 Enemy spells, enemy auto statuses and the formation sweep (FFSeraph, FFOracle) — applied (FFSeraph 0.1.315 `c2b813a`, FFOracle 0.43.20 `301f1e0`)
+
+Owner stop log: `Spell 451 execution requires its native family owner` (formation 85, Map 600).
+
+- **FFSeraph:**
+  - Admits 45 enemy spells whose effect is their own action script; the new `enemy_spell_lab`
+    contract covers them.
+  - Hands enemy auto timed statuses to the existing owner.
+  - Adds `ffseraph_battle_sweep --formation-sweep`. All 1,871 retail formations now reach two
+    stops instead of 114.
+  - Report: FFSeraph `reports/enemy-spell-admission-315.md`.
+- **FFOracle:** `action_census` / `bsc_disasm.py --actions` lists every action the AI can
+  choose, with its TARGET mode.
+- **FFArchitect:**
+  - Monster listings show the AI's choices.
+  - The formation browser shows each formation's sweep verdict.

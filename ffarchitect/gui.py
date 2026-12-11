@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import re
 import subprocess
+import tempfile
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
@@ -20,6 +21,7 @@ from .android_versions import compare_android_sources
 from .database import DatabaseBrowser, bind_form_scroll, choice_value, named_choices
 from .event_commands import CATEGORIES, COMPARISONS, category, command_fields, description, has_no_operands, layout_summary, name, update_fields, clipboard_operands
 from .ffseraph_support import describe as seraph_describe, stops as seraph_stops
+from .playtest import check_formation_assets, formation_arguments, formation_result, map_arguments
 from .event_references import block_choices, event_call, incoming_local_branches, local_branch_references
 from .command_templates import (CommandTemplate, template_path, load_templates, save_templates,
     ALL_SIZES, ACTOR_SIZES, actor_context)
@@ -1538,6 +1540,11 @@ class App(tk.Tk):
         self.current = None
         self.dirty = False
         self.built = None
+        self.playtest_process = None
+        self.playtest_cell = None
+        self.playtest_executables = {}
+        self.playtest_reports = None
+        self.playtest_formation_assets = None
         self.photos = []
         self.status = tk.StringVar(value="Open an extracted Android folder or an FFArchitect project.")
         self.compatibility_status = tk.StringVar(value="No Android source selected")
@@ -1654,6 +1661,9 @@ class App(tk.Tk):
         edit_menu.add_command(label="Compare Android asset fingerprints...", command=self.compare_android_assets)
         menu.add_cascade(label="Edit", menu=edit_menu)
         verification_menu = tk.Menu(menu, tearoff=False)
+        verification_menu.add_command(label="Playtest selected map...", command=self.preview)
+        verification_menu.add_command(label="Stop FFSeraph playtest", command=self.stop_playtest)
+        verification_menu.add_separator()
         verification_menu.add_command(label="Run FFDeus tile regression...", command=self.open_verification)
         menu.add_cascade(label="Verification", menu=verification_menu)
         authoring_menu = tk.Menu(menu, tearoff=False)
@@ -2095,6 +2105,8 @@ class App(tk.Tk):
         if getattr(self, "_destroying", False):
             return
         self._destroying = True
+        if getattr(self, "playtest_process", None) is not None:
+            self.stop_playtest()
         if hasattr(self, "tile_animation"):
             self.tile_animation.stop()
         if hasattr(self, "terrain_overlay") and hasattr(self, "canvas"):
@@ -2105,6 +2117,7 @@ class App(tk.Tk):
         super().destroy()
 
     def set_project(self, project, path=None):
+        self.playtest_cell = None
         assets = AssetSource(raw_dir=str(project.source))
         context = DataContext(assets)
         map_labels = {}
@@ -2899,6 +2912,7 @@ class App(tk.Tk):
             return
         x, y = self.coords(event)
         if 0 <= x < self.current.info["w"] and 0 <= y < self.current.info["h"]:
+            self.playtest_cell = self.current.ref.key, (x, y)
             self.cursor.set(f"Tile {x}, {y}")
             self.cell_info.set(self.describe_cell(x, y))
             if (self.tile_tool.get() == "Stamp" and self.tile_brush is not None
@@ -4435,17 +4449,125 @@ class App(tk.Tk):
                 self.error(exc)
 
     def preview(self):
-        if not self.built or not self.current:
-            messagebox.showinfo("FFArchitect", "Build the current edits and select a map first.", parent=self)
+        if self.playtest_process is not None:
+            messagebox.showinfo("Playtest", "Stop or close the active playtest first.", parent=self)
             return
-        executable = filedialog.askopenfilename(parent=self, title="Select ffseraph_walk.exe",
-                                                filetypes=[("FFSeraph map preview", "*.exe"), ("All files", "*")])
-        if executable:
+        if not self.current or not self.project:
+            messagebox.showinfo("Playtest", "Select a map first.", parent=self)
+            return
+        edited = self.project.edits or self.project.database_edits or self.project.message_edits
+        if edited and not self.built:
+            messagebox.showinfo("Playtest", "Build the current edits before launching this map.", parent=self)
+            return
+        executable = self.playtest_executable("ffseraph_walk")
+        if executable is None:
+            return
+        key = self.current.ref.key
+        cell = self.playtest_cell[1] if self.playtest_cell and self.playtest_cell[0] == key else None
+        assets = (self.built or self.project.source).resolve()
+        spawn = f" at {cell[0]},{cell[1]}" if cell is not None else " at the default spawn"
+        self.start_playtest(map_arguments(executable, assets, key, cell), f"Map {key}{spawn} · event-free preview")
+
+    def playtest_executable(self, name):
+        executable = self.playtest_executables.get(name)
+        if executable and executable.is_file():
+            return executable
+        chosen = filedialog.askopenfilename(parent=self, title=f"Select {name}",
+                                            filetypes=[("Executables", "*.exe"), ("All files", "*")])
+        if chosen:
+            executable = Path(chosen).resolve()
+            self.playtest_executables[name] = executable
+            return executable
+        return None
+
+    def playtest_formation(self, bank, ident):
+        if self.playtest_process is not None:
+            messagebox.showinfo("Playtest", "Stop or close the active playtest first.", parent=self)
+            return
+        executable = self.playtest_executable("ffseraph_battle_sweep")
+        if executable is None:
+            return
+        if self.playtest_reports is None:
+            directory = filedialog.askdirectory(parent=self, title="Select the FFSeraph reports folder")
+            if not directory:
+                return
+            self.playtest_reports = Path(directory).resolve()
+        if self.playtest_formation_assets is None:
+            directory = filedialog.askdirectory(parent=self, initialdir=self.project.source,
+                title="Select the Android extract used by the FFSeraph Debug anchor")
+            if not directory:
+                return
+            self.playtest_formation_assets = Path(directory).resolve()
+        try:
+            # The pinned sweep anchor checks the original extract. Formation drafts
+            # and project edits belong to separate editor/build workflows.
+            if not (self.playtest_reports / "debug-party-prepared-122.ffs").is_file():
+                self.playtest_reports = None
+                raise ValueError("Select the FFSeraph reports folder containing debug-party-prepared-122.ffs.")
+            check_formation_assets(self.project.source, self.playtest_formation_assets)
+            directory = Path(tempfile.mkdtemp(prefix="ffarchitect-formation-"))
+            args = formation_arguments(executable, self.playtest_formation_assets, self.playtest_reports, directory, bank, ident)
+            self.start_playtest(args, f"Formation {bank}/{ident} · headless test on reference data", directory, (bank, ident))
+        except (OSError, ValueError) as exc:
+            self.playtest_formation_assets = None
+            self.error(exc)
+
+    def start_playtest(self, args, label, directory=None, formation=None):
+        if self.playtest_process is not None:
+            messagebox.showinfo("Playtest", "Stop or close the active playtest first.", parent=self)
+            return
+        try:
+            directory = directory or Path(tempfile.mkdtemp(prefix="ffarchitect-map-"))
+            log = directory / "playtest.log"
+            with log.open("wb") as stream:
+                process = subprocess.Popen(args, cwd=directory, stdout=stream, stderr=subprocess.STDOUT)
+        except OSError as exc:
+            self.error(exc)
+            return
+        self.playtest_process = process
+        self.status.set(f"Running {label}")
+        self.output.add("info", f"Playtest files: {directory}")
+        self.poll_playtest(process, log, formation)
+
+    def poll_playtest(self, process, log, formation, offset=0):
+        result = process.poll()
+        try:
+            with log.open("rb") as stream:
+                stream.seek(offset)
+                data = stream.read(16384)
+        except OSError as exc:
+            self.output.add("error", str(exc))
+            data = b""
+        if data:
+            length = len(data) if result is not None or len(data) == 16384 else data.rfind(b"\n") + 1
+            for line in data[:length].decode("utf-8", errors="replace").splitlines():
+                self.output.add("info", line)
+            offset += length
+        if result is None or len(data) == 16384:
+            self.after(150, self.poll_playtest, process, log, formation, offset)
+            return
+        self.playtest_process = None
+        if result != 0:
+            if formation is not None:
+                self.playtest_formation_assets = None
+            self.status.set(f"Playtest exited with code {result}. See Output.")
+        elif formation is not None:
             try:
-                subprocess.Popen([executable, str(self.built), "--map", self.current.ref.key, "--explore", "yes"])
-                self.status.set("Launched event-free FFSeraph map preview")
-            except OSError as exc:
+                _, summary = formation_result(log.parent, *formation)
+                self.status.set(summary)
+            except (OSError, ValueError, KeyError) as exc:
                 self.error(exc)
+        else:
+            self.status.set("Map preview closed.")
+
+    def stop_playtest(self):
+        process = self.playtest_process
+        if process is not None and process.poll() is None:
+            try:
+                process.terminate()
+            except OSError as exc:
+                if process.poll() is None:
+                    self.error(exc)
 
 
 def main():

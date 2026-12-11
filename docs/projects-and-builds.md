@@ -29,6 +29,27 @@ Existing projects in formats 1–9 remain readable. Unannotated saves use projec
 
 Unapplied command, database, event property, position, trigger and message drafts block save/build where supported. Apply or discard them before proceeding. Undo history is session-local (up to 100 operations), not a persistent version history.
 
+## FFSeraph playtests
+
+- **Verification → Playtest selected map** opens the selected map at
+  the last tile you pointed to on that map. The original spawn is used
+  when no tile was pointed to. Select `ffseraph_walk.exe` the first time.
+  Unchanged projects use the extracted folder. For applied project edits,
+  use **Build folder** first. The map explorer runs without story events.
+- **Database → Formations → Playtest** runs the selected bank and formation
+  through `ffseraph_battle_sweep.exe`. Select the FFSeraph reports folder
+  containing `debug-party-prepared-122.ffs` and the Android extract used
+  by that anchor. If the editor uses a separate extract, the editor
+  compares formation, battle-script and boot-data files before launch.
+  The sweep checks the anchor's asset identity and uses its pinned Debug
+  party. Temporary formation drafts cannot be tested through this
+  entry point.
+
+The Output panel shows diagnostics and the new local run directory.
+**Verification → Stop FFSeraph playtest** stops the process the editor
+launched. A formation result distinguishes departure from battle mode,
+an explicit stop, and reaching the frame cap.
+
 ## Reference census
 
 ```sh

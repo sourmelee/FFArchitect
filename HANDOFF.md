@@ -4,6 +4,14 @@ Snapshot: 2026-12-09. Version: **0.3.0** (`ffarchitect/__init__.py`).
 
 Unreleased (2026-12-10): monster listings name the AI's action choices (FFOracle 0.43.20); the formation browser shows FFSeraph 0.1.315's formation-sweep verdict (U13).
 
+M2 first slice (2026-12-11): selected-map preview passes the last pointed
+tile to FFSeraph. The formation browser runs one ID in its selected Android
+bank through the headless sweep. Both stream diagnostics and can be stopped.
+Four argument/result tests and five formation browser tests passed on
+Windows. A smoke run rendered map 0:0:1 at (65,81) and formation 0/1
+left battle at frame 1683 using the pinned Android extract. Interactive
+formation rendering and editor/headless snapshot comparison remain open.
+
 ## Remote development checkpoint
 
 Event coverage (2026-12-08, owner request "bring event coverage to 100%"):

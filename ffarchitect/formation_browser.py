@@ -98,6 +98,8 @@ class FormationBrowser(tk.Toplevel):
         ttk.Button(bg_controls,text="Background...",command=self.choose_background).pack(side="left")
         ttk.Button(bg_controls,text="Clear",command=self.clear_background).pack(side="left",padx=4)
         ttk.Button(bg_controls,text="Battle scripts...",command=self.open_scripts).pack(side="left",padx=4)
+        if not select:
+            ttk.Button(bg_controls,text="Playtest",command=self.playtest).pack(side="left",padx=4)
         self.background_note = tk.StringVar(value="No reference background")
         ttk.Label(bg_controls,textvariable=self.background_note,wraplength=230).pack(side="left")
         self.canvas = tk.Canvas(right, width=420, height=230, background="#252a32")
@@ -334,6 +336,17 @@ class FormationBrowser(tk.Toplevel):
             return
         _, _, record = self.catalogue[label]
         BattleScriptViewer(self, self.app, formation_scripts(record, self.name), f"Battle scripts: {label}")
+
+    def playtest(self):
+        label = self.selected()
+        if not label or self.app.project is not self.project:
+            return
+        if self.draft is not None:
+            messagebox.showinfo("Formation playtest", "Discard the temporary draft before testing the source formation.",
+                                parent=self)
+            return
+        bank, ident, _ = self.catalogue[label]
+        self.app.playtest_formation(bank, ident)
 
     def choose_background(self):
         try:

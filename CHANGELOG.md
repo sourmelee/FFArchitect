@@ -6,6 +6,9 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- Playtest the selected map at the last pointed tile, or run the selected
+  formation in FFSeraph's headless sweep. Output and stop controls are
+  available in the editor, with one private output folder per run.
 - Monster battle-script listings start with the spells and commands the AI can choose, with
   ACTION_RANDOM weights (FFOracle 0.43.20 `action_census`).
 - The formation browser shows FFSeraph's verdict for the selected formation (battle finished,

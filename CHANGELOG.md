@@ -10,6 +10,7 @@ All notable changes are recorded using Keep a Changelog categories.
   or on the map, or choose **Edit event...**, to see its conditions, graphic, trigger,
   movement and placement beside a collapsible, colour-coded ◆ command tree built from
   the structured listing. Double-click a command to open the command editor at it.
+  Show message and yes/no rows quote the English story text (pack-group bank).
   Conditions, graphic, movement and commands open the existing editors; the trigger
   applies through the same operation as the dock. No new write capability.
 

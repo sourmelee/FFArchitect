@@ -22,7 +22,10 @@ gathers the event's page in one place, RPG Maker style:
   its target when the condition fails; FFOracle `formats/events.md`), and
   conditions read as FFOracle's disassembly, for example `If flag(0,1,82) ==
   bool(0,0,0)`. Any other branch is shown as a jump, with a ■ label row at its
-  destination. The Block column gives each command's packet index. Double-click
+  destination. Show message and yes/no rows quote the English text from the
+  story bank of the map's pack group, the same bank the message editor uses;
+  at runtime the bank follows the active scenario, which differs on a few
+  maps. The Block column gives each command's packet index. Double-click
   a command (or choose **Edit command...**) to open the command editor at it.
 
 The window adds no new write capability: FFD events have a single page, and

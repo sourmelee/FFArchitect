@@ -8,7 +8,8 @@ from unittest.mock import patch
 from PIL import Image
 from test_project import fixture
 from ffarchitect.android_versions import AndroidAssessment, CORE_OPERATIONS
-from ffarchitect.event_window import condition_lines, movement_line
+from ffarchitect.command_list import structure
+from ffarchitect.event_window import condition_lines, message_id, movement_line, with_message_text
 from ffarchitect.project import Project
 
 IF_TO_3 = bytes([0x3d]) + bytes(23) + (3).to_bytes(2, "big")
@@ -26,6 +27,17 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual(condition_lines(bytes(appearance)),
                          ["Switch 0:82 is On", "Variable 2:5 greater than or equal 7",
                           "Item 30 in the bag", "Script timer below t, t = 90"])
+
+    def test_message_rows_name_the_story_text(self):
+        show = bytes.fromhex("00 02 2b 00 00 00 72 00")          # message 555
+        packets = [show, bytes.fromhex("32 00 02")]
+        self.assertEqual(message_id(show), 555)
+        rows = with_message_text(structure(packets), packets,
+                                 lambda ident: {555: "555: Sol — Hello"}.get(ident))
+        self.assertEqual(rows[0].text, "Show message 555: Sol — Hello")
+        self.assertTrue(rows[1].text.startswith("Wait"))
+        long = with_message_text(structure(packets), packets, lambda ident: "x" * 300)
+        self.assertEqual(len(long[0].text), len("Show message ") + 110)
 
     def test_movement_line(self):
         event = {"move_type": 2, "facing": 1, "speed": 3, "freq": 0}

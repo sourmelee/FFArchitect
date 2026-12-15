@@ -9,12 +9,13 @@ FFD events have a single page; the window does not suggest otherwise.
 from __future__ import annotations
 
 import tkinter as tk
+from dataclasses import replace
 from tkinter import ttk
 
 from PIL import ImageTk
 
 from .command_list import CASE, ELSE, IF, LABEL, NO, TAIL, YES_NO, structure
-from .event_commands import COMPARISONS
+from .event_commands import COMPARISONS, command_fields
 
 CONTAINERS = (IF, YES_NO, ELSE, NO, CASE)
 TRIGGERS = {
@@ -79,6 +80,28 @@ def movement_line(event) -> str:
             f"speed {event['speed']}, frequency {event['freq']}")
 
 
+def message_id(packet: bytes) -> int | None:
+    """Story message ID of a Show message (0x00) or yes/no (0x3b) packet, when constant."""
+    if not packet or packet[0] not in (0x00, 0x3b):
+        return None
+    field = next((f for f in command_fields(packet) if f.name == "Message ID (signed)"), None)
+    return field.read(packet) if field is not None else None
+
+
+def with_message_text(rows, packets, lookup, limit=110):
+    """Rows whose Show message / yes-no text names the message (``lookup(id)`` -> label or None)."""
+    result = []
+    for row in rows:
+        ident = message_id(packets[row.block]) if row.block is not None and row.block < len(packets) else None
+        label = lookup(ident) if ident is not None and ident >= 0 and row.kind != LABEL else None
+        if label:
+            text = label if len(label) <= limit else label[:limit - 1] + "…"
+            verb = "Show message" if packets[row.block][0] == 0x00 else "Ask yes or no"
+            row = replace(row, text=f"{verb} {text}")
+        result.append(row)
+    return result
+
+
 def is_dark(widget) -> bool:
     try:
         red, green, blue = widget.winfo_rgb(ttk.Style(widget).lookup(".", "background") or "#eeeeee")
@@ -99,6 +122,7 @@ class EventWindow(tk.Toplevel):
         self.minsize(760, 460)
         self.rows = []
         self.items = {}
+        self._messages = None
         outer = ttk.Frame(self, padding=6)
         outer.pack(fill="both", expand=True)
         self.heading = tk.StringVar()
@@ -221,6 +245,7 @@ class EventWindow(tk.Toplevel):
             self.trigger_values[f"{event['boot']}: Unrecognized original (preserved)"] = event["boot"]
         self.trigger_combo.configure(values=tuple(self.trigger_values))
         self.trigger.set(next(label for label, number in self.trigger_values.items() if number == event["boot"]))
+        self._messages = None          # message edits may have changed the bank
         self.fill_commands()
 
     def show_graphic(self, event, character):
@@ -242,7 +267,7 @@ class EventWindow(tk.Toplevel):
     def fill_commands(self):
         selected = self.selected_block()
         self.tree.delete(*self.tree.get_children())
-        self.rows = structure(self.packets())
+        self.rows = with_message_text(structure(self.packets()), self.packets(), self.message_label)
         self.items = {}
         parents = [""]          # parents[d]: tree parent of rows at depth d
         for index, row in enumerate(self.rows):
@@ -261,6 +286,18 @@ class EventWindow(tk.Toplevel):
                 parents.append(item)
         if selected is not None:
             self.select_block(selected)
+
+    def message_label(self, ident):
+        """``id: speaker — text`` from the map group's story bank (the editor's bank)."""
+        if self._messages is None:
+            from .pickers import message_choices
+            try:
+                bank = self.app.project.maps[self.key].group
+                self._messages = {number: label for label, number in
+                                  message_choices(self.app.project, bank).items()}
+            except (OSError, ValueError, KeyError, IndexError):
+                self._messages = {}
+        return self._messages.get(ident)
 
     def expand(self, state):
         def walk(item):

@@ -2,8 +2,8 @@
 
 [Documentation home](README.md) · [Milestone plan](milestone-plan.md) · [Roadmap](roadmap.md)
 
-Status: **proposal**. The [milestone plan](milestone-plan.md) stays authoritative
-until the owner accepts or changes the order below. Baseline: `main` at `a949fac`
+Status: **owner decisions recorded 2026-12-15** (section 7). The
+[milestone plan](milestone-plan.md) gives the gates; this page gives the current order. Baseline: `main` at `a949fac`
 (0.3.0 plus the unreleased M2 first slice).
 
 ## 1. Verified this session
@@ -115,13 +115,14 @@ Small items alongside: move brush and structure management out of the Tiles dock
 into a Brushes menu; name maps from game data and aliases with a bank/pack tree by
 default; show "no sheet for model 0" as information rather than an image error.
 
-## 7. Open questions for the owner
+## 7. Owner decisions (2026-12-15)
 
-1. Is the order above right, or should the event window (step 3) come before the
-   test play (step 1)?
-2. For creation: native files rebuilt structurally (FFSeraph loads them; Android
-   might, untested), or an FFSeraph-only project format compiled at load time?
-3. May "test from here" write a modified copy of a native save (map and position
-   only)?
-4. Should commits made in this workspace also be pushed to GitHub, or left for
-   GitHub Desktop?
+| Question | Decision |
+| --- | --- |
+| What comes first | The event window (step 3, M3a). The `gui.py` split is done as part of it, as far as the event window needs |
+| Output of creation (M5) | Native files rebuilt structurally for the `ffseraph` target; Android loading stays untested until evidence exists |
+| "Test from here" | Allowed to write a modified **copy** of a native save, changing only map and position; the original save is never touched |
+| Commits | Commit and push each change to `origin/main` |
+
+Revised order: event window (with the needed split), then the real test play, then
+M3b, M4 and M5 as above.

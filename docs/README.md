@@ -25,6 +25,7 @@
 | [GUI design](gui-design.md) | Owner-approved design, current milestones and editor constraints |
 | [Roadmap](roadmap.md) | Current scope and evidence-gated future work |
 | [Milestone plan](milestone-plan.md) | Owner decisions, target/evidence labels, milestones and acceptance gates |
+| [Assessment 2026-12-15](assessment-2026-12-15.md) | Verified state, user-facing gaps and a proposed order for M2 to M5 (proposal) |
 | [Upstream findings](upstream-findings.md) | Decodes and corrections proposed for FFOracle and FFSeraph, with evidence and status |
 | [Contributing](../CONTRIBUTING.md) | Tests, evidence, change checklist and issue reporting |
 | [Handoff](../HANDOFF.md) | Detailed engineering history and next steps |

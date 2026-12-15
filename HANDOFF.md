@@ -12,6 +12,21 @@ Windows. A smoke run rendered map 0:0:1 at (65,81) and formation 0/1
 left battle at frame 1683 using the pinned Android extract. Interactive
 formation rendering and editor/headless snapshot comparison remain open.
 
+M3a event window (2026-12-15; owner decisions: event window first, native
+rebuild for M5 creation, test-from-here may write a modified save copy, commits
+pushed). `ffarchitect/command_list.py` builds a display-only ◆ listing: If/Else/End
+and yes/no nesting from verified branch semantics, FFOracle condition text, other
+branches as jumps with label rows; every packet once and in order on all 18,833
+retail events (1.2.0: 13,219/13,656 Ifs and 285/414 yes/no nest; retail test).
+`ffarchitect/event_window.py`: one event window (list or map double-click, or
+**Edit event...**) with conditions in words, graphic, trigger, movement,
+placement and a collapsible coloured command tree; message rows quote story text;
+commands open the existing editor at the block. No new writes. Verified: 398
+synthetic tests on CPython 3.12.16 (Linux, Xvfb); retail 1.2.0 listing test.
+Not run: 3.11, Windows. Next in M3a: embed the condition/movement forms, names
+for switches and variables, find usages; then the real test play (M2).
+See `docs/assessment-2026-12-15.md`.
+
 ## Remote development checkpoint
 
 Event coverage (2026-12-08, owner request "bring event coverage to 100%"):

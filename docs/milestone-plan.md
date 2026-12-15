@@ -245,6 +245,12 @@ loose build folder) is raised with the owner before work around it.
 
 ### M3 Event editor (RPG Maker style)
 
+Status 2026-12-15: started first (owner decision; see
+[the assessment](assessment-2026-12-15.md)). Done: display-only structured
+◆ listing and the event window (conditions, graphic, trigger, movement and
+the command tree in one place). Open: embedded forms, command palette,
+find usages, structural editing for the `ffseraph` target.
+
 - FFD's event header (appearance, trigger, movement, appear conditions)
   shown as an RPG Maker event page with a Conditions panel. The UI does not
   claim multiple pages where FFD has one.

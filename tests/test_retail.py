@@ -44,7 +44,7 @@ from ffarchitect.project import Project
 
 SNAPSHOT = {"maps": 1679, "events": 18833, "packets": 166863, "opcodes": 88,
             "start_battle_packets": 15, "story_call_sites": 421, "resolved_call_sites": 374,
-            "encounter_areas": 8154, "formations": 1887, "scenario_writes": 400, "dormant_area_maps": 43,
+            "encounter_areas": 8154, "folded_ifs": 13219, "folded_yes_no": 285, "formations": 1887, "scenario_writes": 400, "dormant_area_maps": 43,
             "bank_fit": {"pack bank": 929, "scenario write": 2, "other bank": 9, "no single bank": 6}}
 
 
@@ -111,6 +111,23 @@ class _RetailRelease:
         partial = sorted(f"0x{op:02x}: {editable_by_op[op]}/{opcodes[op]}" for op in editable_by_op
                          if editable_by_op[op] != opcodes[op])
         self.assertEqual(partial, [], "retail packets refused by an opcode's schema")
+
+    def test_structured_listing_shows_every_packet_once_in_order(self):
+        """The RPG Maker-style listing is display-only: every block once, in packet order."""
+        from ffarchitect.command_list import IF, LABEL, TAIL, YES_NO, structure
+        folded = Counter()
+        for map_key, (_m, event_map) in self.event_maps().items():
+            for event in event_map.events:
+                packets = [packet.data for packet in event.packets]
+                rows = structure(packets)
+                shown = [row.block for row in rows if row.block is not None and row.kind not in (LABEL, TAIL)]
+                self.assertEqual(shown, list(range(len(packets))), map_key)
+                depth = 0
+                for row in rows:
+                    self.assertLessEqual(row.depth, depth + 1, map_key)
+                    depth = row.depth
+                folded.update(row.kind for row in rows if row.kind in (IF, YES_NO))
+        self.assertEqual((folded[IF], folded[YES_NO]), (SNAPSHOT["folded_ifs"], SNAPSHOT["folded_yes_no"]))
 
     def test_every_packet_of_a_described_opcode_matches_its_layout(self):
         """FFOracle's byte-exact layouts must cover every retail packet of their opcodes."""

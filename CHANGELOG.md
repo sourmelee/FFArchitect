@@ -6,6 +6,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- Structured command listing model (`ffarchitect/command_list.py`, display only): an
+  RPG Maker-style ◆ listing that nests If / Else / End and yes/no branches from the
+  verified branch semantics (ScriptIf is if-NOT-goto; FFOracle `formats/events.md`),
+  shows FFOracle's readable condition text, and lists every other branch as a jump with
+  a label row. Every packet appears once, in order; on the 1.2.0 extract 13,219 of
+  13,656 conditional branches and 285 of 414 yes/no questions nest (retail test).
+
 - Playtest the selected map at the last pointed tile, or run the selected
   formation in FFSeraph's headless sweep. Output and stop controls are
   available in the editor, with one private output folder per run.

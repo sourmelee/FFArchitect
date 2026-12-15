@@ -1,0 +1,166 @@
+"""RPG Maker-style structured listing of one event's commands (display only).
+
+Structure is recovered from the verified branch semantics in FFOracle
+``formats/events.md`` (HIGH): blocks run in order unless a command branches;
+``0x3d`` ScriptIf jumps to its target block when the condition FAILS;
+``0x3b`` yes/no continues with the next block on Yes and jumps on No (and
+cancel); ``0x3f`` jumps; ``0x40`` jumps to a random listed block; ``0x3c``
+jumps to the block of the chosen value and continues with the next block on
+cancel; a destination equal to the block count ends the script.
+
+Only two patterns are folded into nested rows, and only when every target lies
+forward inside the enclosing range:
+
+* ``If`` (or yes/no) at ``i`` with target ``t``: the body is ``i+1 .. t-1``.
+* If block ``t-1`` is a plain forward Jump to ``e > t`` (and ``e`` stays in the
+  enclosing range), ``i+1 .. t-2`` is the true / Yes body, ``t .. e-1`` the
+  Else / No body, and the Jump itself is shown as the structure's end.
+
+Every other branch is listed as a jump with a label row at its destination.
+The listing never changes or reinterprets bytes; each packet appears exactly once.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from ffd.events.opcodes import disassemble_script_block
+
+from .event_commands import category, command_fields, name
+from .event_references import local_branch_references
+
+# Row kinds: command rows carry a block index; structural rows do not
+# except ``else`` (whose block is the folded Jump) and ``label``/``end-script``.
+COMMAND, IF, YES_NO, ELSE, NO, END, LABEL, CASE, TAIL = (
+    "command", "if", "yes-no", "else", "no", "end", "label", "case", "end-script")
+
+
+@dataclass(frozen=True)
+class Row:
+    depth: int
+    kind: str
+    text: str
+    block: int | None = None        # packet index shown by this row, if any
+    category: str = ""
+
+
+def _plain_jump(packet: bytes) -> int | None:
+    if len(packet) == 3 and packet[0] == 0x3f:
+        return int.from_bytes(packet[1:3], "big", signed=True)
+    return None
+
+
+def _target(packet: bytes, kind: str) -> int | None:
+    refs = [ref for ref in local_branch_references(packet) if ref.kind == kind]
+    return refs[0].destination_block if len(refs) == 1 else None
+
+
+def operand_summary(packet: bytes, limit: int = 4) -> str:
+    """Short ``label value`` list of the first editable operands (choices by name)."""
+    parts = []
+    for field in command_fields(packet)[:limit]:
+        value = field.read(packet)
+        label = dict(field.choices).get(value) if field.choices else None
+        parts.append(f"{field.name} {label if label is not None else value}")
+    return ", ".join(parts)
+
+
+_CONDITION = re.compile(r"; ifnot (.+?) -> block -?\d+\s*$")
+
+
+def condition_text(packet: bytes) -> str:
+    """FFOracle's readable ScriptIf condition (the body runs when it holds), or ''."""
+    try:
+        match = _CONDITION.search(disassemble_script_block(packet, version="android"))
+    except (ValueError, IndexError, KeyError):
+        return ""
+    return match.group(1) if match else ""
+
+
+def command_text(packet: bytes, packets_len: int | None = None) -> str:
+    if not packet:
+        return "(empty block)"
+    if packet[0] == 0x3d and (condition := condition_text(packet)):
+        return f"If {condition}"
+    if packet[0] == 0x3f and (dest := _plain_jump(packet)) is not None:
+        return "End event (jump past the last block)" if dest == packets_len else f"Jump to block {dest}"
+    if packet[0] == 0x40:
+        dests = [ref.destination_block for ref in local_branch_references(packet)]
+        if dests:
+            return "Jump to a random block: " + ", ".join(map(str, dests))
+    if packet[0] == 0x3c:
+        refs = local_branch_references(packet)
+        if refs:
+            return f"Choose an option ({len(refs)} choices; cancel continues)"
+    summary = operand_summary(packet)
+    return f"{name(packet)}: {summary}" if summary else name(packet)
+
+
+def structure(packets) -> list[Row]:
+    """Rows for ``packets``; every packet index appears in exactly one row."""
+    packets = tuple(packets)
+    count = len(packets)
+    folded: set[tuple[int, int]] = set()    # (source block, destination) explained by nesting
+    rows: list[Row] = []
+
+    def emit(depth, kind, text, block=None):
+        rows.append(Row(depth, kind, text, block, category(packets[block]) if block is not None else ""))
+
+    def parse(lo: int, hi: int, depth: int) -> None:
+        i = lo
+        while i < hi:
+            packet = packets[i]
+            op = packet[0] if packet else None
+            kind = {0x3d: "condition false", 0x3b: "no or cancel"}.get(op)
+            target = _target(packet, kind) if kind else None
+            if target is not None and i < target <= hi:
+                is_if = op == 0x3d
+                emit(depth, IF if is_if else YES_NO,
+                     command_text(packet, count) if is_if else f"Ask yes or no: {operand_summary(packet)}", i)
+                folded.add((i, target))
+                jump = _plain_jump(packets[target - 1]) if target - 1 > i else None
+                if jump is not None and target < jump <= hi:
+                    folded.add((target - 1, jump))
+                    if not is_if:
+                        rows.append(Row(depth, CASE, ": When Yes"))
+                    parse(i + 1, target - 1, depth + 1)
+                    rows.append(Row(depth, ELSE if is_if else NO, ": Else" if is_if else ": When No / cancel",
+                                    target - 1, category(packets[target - 1])))
+                    parse(target, jump, depth + 1)
+                    rows.append(Row(depth, END, ": End"))
+                    i = jump
+                else:
+                    if not is_if:
+                        rows.append(Row(depth, CASE, ": When Yes"))
+                    parse(i + 1, target, depth + 1)
+                    if not is_if:
+                        rows.append(Row(depth, NO, ": When No / cancel (continues below)"))
+                    rows.append(Row(depth, END, ": End"))
+                    i = target
+                continue
+            emit(depth, COMMAND, command_text(packet, count), i)
+            i += 1
+
+    parse(0, count, 0)
+    rows.append(Row(0, TAIL, "◆", count))
+
+    # Label rows for destinations not explained by nesting (block count = end of script).
+    labelled = sorted({ref.destination_block
+                       for i, packet in enumerate(packets)
+                       for ref in local_branch_references(packet)
+                       if (i, ref.destination_block) not in folded and 0 <= ref.destination_block <= count})
+    result: list[Row] = []
+    pending = set(labelled)
+    for row in rows:
+        if row.block in pending:
+            pending.discard(row.block)
+            result.append(Row(row.depth, LABEL, f"■ Block {row.block}" if row.block < count else "■ End of script",
+                              row.block))
+        result.append(row)
+    return result
+
+
+def block_rows(rows) -> dict[int, int]:
+    """Row index of each packet index (labels excluded)."""
+    return {row.block: index for index, row in enumerate(rows)
+            if row.block is not None and row.kind not in (LABEL, TAIL)}

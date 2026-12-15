@@ -4,6 +4,31 @@
 
 Existing event and command editing is fixed-layout. The editor preserves packet counts, order, protected bytes and unsupported fields. Inspect the event and choose the correct record before making changes.
 
+## Event window
+
+Double-click an event in the **Events** list, double-click its rectangle on the
+map (Events tab), or choose **Edit event...** to open the event window. It
+gathers the event's page in one place, RPG Maker style:
+
+- **Conditions** lists the enabled appearance conditions in words; **Edit
+  conditions...** opens the appearance editor.
+- **Graphic** shows the representative frame; **Change graphic...** opens the
+  sprite picker (character events only).
+- **Trigger** changes how the event starts, as in the dock.
+- **Movement** summarizes the initial movement settings; **Edit movement...**
+  opens the movement editor (character events only).
+- **Commands** is a ◆ list coloured by category. If / Else / End and yes/no
+  branches are nested when their verified targets allow it (ScriptIf jumps to
+  its target when the condition fails; FFOracle `formats/events.md`), and
+  conditions read as FFOracle's disassembly, for example `If flag(0,1,82) ==
+  bool(0,0,0)`. Any other branch is shown as a jump, with a ■ label row at its
+  destination. The Block column gives each command's packet index. Double-click
+  a command (or choose **Edit command...**) to open the command editor at it.
+
+The window adds no new write capability: FFD events have a single page, and
+commands still cannot be inserted, deleted or moved. One event window is open at
+a time; it follows edits and closes when the map or project changes.
+
 ## Editing events and commands
 
 In **Events**, select an event from the list or click its cyan rectangle on

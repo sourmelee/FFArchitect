@@ -33,6 +33,7 @@ from .pickers import choose_label, choose_into, choose_bank, message_choices
 from .annotations import entry as annotation_entry, display as annotation_name, label as annotation_label, command_number_choices, bank_number_choices
 from .catalogs import map_label, event_label, formation_catalogue
 from .formation_browser import browse_formations
+from .event_window import EventWindow
 from .destination_picker import direct_transfer, choose_destination, tileset_sheet
 from .search_catalogues import search_dialogue, command_catalogue
 from .flow_view import choose_flow_block
@@ -1824,6 +1825,7 @@ class App(tk.Tk):
         self.canvas.bind("<B1-Motion>", self.canvas_drag)
         self.canvas.bind("<Configure>", lambda _event: self.surface.schedule(), add="+")
         self.canvas.bind("<ButtonRelease-1>", self.canvas_release)
+        self.canvas.bind("<Double-Button-1>", self.canvas_double_click)
         self.canvas.bind("<Button-3>", self.canvas_pick)
         self.canvas.bind("<Button-2>", lambda event: self.canvas.scan_mark(event.x, event.y))
         self.canvas.bind("<B2-Motion>", lambda event: self.canvas.scan_dragto(event.x, event.y, gain=1))
@@ -1920,12 +1922,13 @@ class App(tk.Tk):
         self.event_list = tk.Listbox(events, height=12, exportselection=False)
         self.event_list.pack(fill="x")
         self.event_list.bind("<<ListboxSelect>>", self.show_event)
-        self.event_list.bind("<Double-Button-1>", lambda _: self.open_commands())
+        self.event_list.bind("<Double-Button-1>", lambda _: self.open_event_window())
         event_nav = ttk.Frame(events)
         event_nav.pack(fill="x")
         ttk.Button(event_nav, text="Find event...", command=self.find_event).pack(side="left", padx=2)
         ttk.Button(event_nav, text="Locate on map", command=self.locate_event).pack(side="left", padx=2)
         ttk.Button(event_nav, text="Name...", command=self.annotate_event).pack(side="left", padx=2)
+        ttk.Button(events, text="Edit event...", command=self.open_event_window).pack(anchor="w", pady=(2, 4))
         ttk.Checkbutton(events, text="Show actor graphics on map", variable=self.show_event_sprites,
                         command=self.draw_event_markers).pack(anchor="w")
         ttk.Label(events, textvariable=self.event_sprite_note, wraplength=320).pack(anchor="w")
@@ -2185,6 +2188,8 @@ class App(tk.Tk):
         self.event_photos = []
         self.events = []
         self.shown_event_index = None
+        if (window := self.tool_window("event")) is not None:
+            window.destroy()
         self.event_list.delete(0, "end")
         self.event_preview.configure(image="")
         self.event_preview.image = None
@@ -2567,6 +2572,8 @@ class App(tk.Tk):
             self.current = None
             self.events = []
             self.shown_event_index = None
+            if (window := self.tool_window("event")) is not None:
+                window.destroy()
             self.surface.clear()
             self.canvas.delete("all")
             self.canvas.configure(scrollregion=(0, 0, 0, 0))
@@ -3058,6 +3065,20 @@ class App(tk.Tk):
                     self.show_event()
                     return
             self.status.set("No event rectangle at this tile; select an event from the list.")
+
+    def canvas_double_click(self, event):
+        """Events layer: double-clicking an event's rectangle opens its event window."""
+        if self.tabs.select() != str(self.event_tab) or not self.current:
+            return
+        x, y = self.coords(event)
+        for index in reversed(range(len(self.events))):
+            header = self.events[index]["header"]
+            if header[2] <= x < header[2] + max(1, header[4]) and header[3] <= y < header[3] + max(1, header[5]):
+                self.event_list.selection_clear(0, "end")
+                self.event_list.selection_set(index)
+                self.show_event()
+                self.open_event_window(index)
+                return
 
     def canvas_drag(self, event):
         if self.tabs.select() == str(self.palette_tab):
@@ -3980,6 +4001,9 @@ class App(tk.Tk):
         if selected is not None and selected < len(self.events):
             self.event_list.selection_set(selected)
         self.draw_event_markers()
+        window = self.tool_window("event")
+        if window is not None:
+            window.refresh()
         if selected is not None and selected < len(self.events):
             self.show_event()
             if draft_position is not None:
@@ -4058,6 +4082,18 @@ class App(tk.Tk):
             self.status.set(f"Moved event {self.events[index]['event_id']} to {new[0]},{new[1]}")
         except (OSError, ValueError, KeyError) as exc:
             self.error(exc)
+
+    def open_event_window(self, index=None):
+        """RPG Maker-style event window for the selected (or given) event; one at a time."""
+        if index is None:
+            if not self.current or not self.event_list.curselection():
+                return None
+            index = self.event_list.curselection()[0]
+        window = self.tool_window("event")
+        if window is not None and window.key == self.current.ref.key and window.event_index == index:
+            window.refresh()
+            return self.raise_tool_window("event") or window
+        return self.keep_tool_window("event", EventWindow(self, index))
 
     def open_commands(self):
         if self.current and self.event_list.curselection():

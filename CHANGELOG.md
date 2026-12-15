@@ -6,6 +6,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- Event window (M3a, `ffarchitect/event_window.py`): double-click an event in the list
+  or on the map, or choose **Edit event...**, to see its conditions, graphic, trigger,
+  movement and placement beside a collapsible, colour-coded ◆ command tree built from
+  the structured listing. Double-click a command to open the command editor at it.
+  Conditions, graphic, movement and commands open the existing editors; the trigger
+  applies through the same operation as the dock. No new write capability.
+
 - Structured command listing model (`ffarchitect/command_list.py`, display only): an
   RPG Maker-style ◆ listing that nests If / Else / End and yes/no branches from the
   verified branch semantics (ScriptIf is if-NOT-goto; FFOracle `formats/events.md`),

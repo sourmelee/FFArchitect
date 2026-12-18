@@ -105,3 +105,7 @@ python tools/run_ci_tests.py
 For a headless Linux environment, use `xvfb-run -a python tools/run_ci_tests.py`. FFOracle must be configured. See [CI](.github/workflows/ci.yml) for the tested dependency revision.
 
 Report reproducible issues without including proprietary assets or private project/save data. FFArchitect's purpose is preservation and responsible experimentation; it is not an official Square Enix product.
+
+## License and disclaimer
+
+Original code is licensed under [GPL-3.0-or-later](LICENSE). This independent project is unaffiliated with Square Enix. The license excludes game content and separately licensed components. See [credits, third-party terms and usage notes](NOTICE.md).

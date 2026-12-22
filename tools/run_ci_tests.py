@@ -13,7 +13,8 @@ from contextlib import ExitStack
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(Path(os.environ.get('FFORACLE_DIR', ROOT.parent / 'Python')).resolve()))
+from oracle_checkout import oracle_root  # noqa: E402
+sys.path.insert(0, str(oracle_root()))
 from ffarchitect.themes import guard_theme_changed  # noqa: E402
 
 

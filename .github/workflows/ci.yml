@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          repository: sourmelee/ffl-ffd-analysis
+          repository: sourmelee/FFOracle
           ref: 61fa5b257fdc1376dac4cfeeac59e8ab57205c6b
           path: FFOracle
       - uses: actions/setup-python@v5

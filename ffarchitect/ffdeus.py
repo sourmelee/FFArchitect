@@ -14,6 +14,8 @@ import subprocess
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from oracle_checkout import oracle_root
+
 
 class FFDeusError(RuntimeError):
     """Probe execution or report validation failed."""
@@ -276,7 +278,7 @@ def run_probe(*, python: Path | str, checkout: Path | str, library: Path | str,
         command.extend(["--live-status", str(target / "status.json"),
                         "--stop-file", str(target / "stop")])
     log_path = target / "probe.log"
-    oracle = Path(os.environ.get("FFORACLE_DIR", Path(__file__).resolve().parents[2] / "Python")).resolve()
+    oracle = oracle_root()
     provenance = {
         "format": "ffarchitect.ffdeus-run/1", "backend": "ffdeus", "scenario_id": scenario_id,
         "android_version": ("1.1.9-associated" if hashes["library"] ==

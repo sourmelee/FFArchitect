@@ -4,6 +4,12 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+### Changed
+
+- FFOracle is found in `FFORACLE_DIR`, then a sibling `FFOracle` folder, then the older
+  `Python` folder (`oracle_checkout.py`). Links and the test workflow use the new
+  repository `sourmelee/FFOracle`; the pinned revisions are unchanged.
+
 ### Added
 
 - Event window (M3a, `ffarchitect/event_window.py`): double-click an event in the list

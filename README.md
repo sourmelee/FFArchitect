@@ -2,7 +2,7 @@
 
 **A preservation-first, RPG Maker-inspired editor and authoring toolkit for Final Fantasy Dimensions.**
 
-FFArchitect lets you inspect and modify supported data from your own extracted Android game assets, using evidence-backed format models from [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis) and targeting the reconstructed [FFSeraph](https://github.com/sourmelee/ffseraph) runtime.
+FFArchitect lets you inspect and modify supported data from your own extracted Android game assets, using evidence-backed format models from [FFOracle](https://github.com/sourmelee/FFOracle) and targeting the reconstructed [FFSeraph](https://github.com/sourmelee/ffseraph) runtime.
 
 ![Version](https://img.shields.io/badge/version-0.3.0-blue)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
@@ -41,7 +41,7 @@ For detailed workflows and limitations, see the [documentation index](docs/READM
    python -m pip install Pillow==10.4.0 numpy==2.0.0
    ```
 
-3. Set `FFORACLE_DIR` to the checkout containing `ffd/__init__.py`, or place that checkout in a sibling folder named `Python`. Install any other dependencies required by that revision.
+3. Set `FFORACLE_DIR` to the checkout containing `ffd/__init__.py`, or place that checkout in a sibling folder named `FFOracle` (the older name `Python` also works). Install any other dependencies required by that revision.
 4. Launch:
 
    ```sh
@@ -80,7 +80,7 @@ Read the full [compatibility contract](docs/compatibility.md) and [build guide](
 ## The project ecosystem
 
 - **FFArchitect** — visual inspection and editing.
-- **[FFOracle](https://github.com/sourmelee/ffl-ffd-analysis)** — reverse engineering, native format knowledge and behavioral models.
+- **[FFOracle](https://github.com/sourmelee/FFOracle)** — reverse engineering, native format knowledge and behavioral models.
 - **[FFSeraph](https://github.com/sourmelee/ffseraph)** — reconstructed game runtime.
 - **FFDeus** — additional scoped original-engine verification environment; not a new supported authoring target.
 

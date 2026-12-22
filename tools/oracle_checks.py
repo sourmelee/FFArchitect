@@ -54,7 +54,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ORACLE = Path(os.environ.get("FFORACLE_DIR", ROOT.parent / "Python")).resolve()
+sys.path.insert(0, str(ROOT))
+from oracle_checkout import oracle_root  # noqa: E402
+ORACLE = oracle_root()
 sys.path.insert(0, str(ORACLE))
 sys.path.insert(0, str(ORACLE / "tools"))
 

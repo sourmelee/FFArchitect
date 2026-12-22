@@ -37,7 +37,7 @@ Do not reset or discard the new work to make CI green.
 
 1. Inspect HEAD and worktree. Preserve local changes. Use Python 3.11 and
    the pinned dependency revision `ff04415abef8d0cd50208be531abe894d65d6db9`
-   of `sourmelee/ffl-ffd-analysis` (FFOracle). Set FFORACLE_DIR to its checkout.
+   of `sourmelee/FFOracle` (FFOracle). Set FFORACLE_DIR to its checkout.
    Install Pillow 10.4.0 and numpy 2.0.0 in the project's environment.
 2. Run syntax checks and list test IDs. Then isolate the files below, capture
    actual failures and fix root causes. Run the full suite before declaring green.

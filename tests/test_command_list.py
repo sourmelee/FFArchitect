@@ -1,12 +1,12 @@
 """Structured (RPG Maker-style) command listing: display-only nesting rules."""
-import os
 import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, os.environ.get("FFORACLE_DIR", str(ROOT.parent / "Python")))
+from oracle_checkout import oracle_root
+sys.path.insert(0, str(oracle_root()))
 
 from ffarchitect.command_list import (COMMAND, ELSE, END, IF, LABEL, NO, TAIL, YES_NO,
                                       block_rows, structure)

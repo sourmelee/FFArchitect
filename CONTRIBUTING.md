@@ -30,6 +30,9 @@ Include FFArchitect version/commit, operating system, Python/Tk versions, FFOrac
 
 Never attach original game assets, OBB/APK files, save files, private local paths, private project documents or full generated builds. Use synthetic reproductions or minimal non-proprietary diagnostic information.
 
+Images in this repository show only this project's own interface. Captures with
+graphics, logos or other content of the original games stay in ignored local folders.
+
 ## Scope and permissions
 
 The project does not supply game data or authorize redistribution of third-party assets. Do not introduce structural writing or expand the release gate without evidence. Upstream changes in FFOracle, FFSeraph or other projects require their own authorization and review. Prefer focused commits and respect the repository owner's branch/workflow instructions. See the [roadmap](docs/roadmap.md) for current priorities.

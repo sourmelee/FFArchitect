@@ -16,7 +16,8 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, os.environ.get("FFORACLE_DIR", str(ROOT.parent / "Python")))
+from oracle_checkout import oracle_root
+sys.path.insert(0, str(oracle_root()))
 
 from ffd.events.android import parse_android_event_pack
 from ffd.effects.archive import AnmRecord

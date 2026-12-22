@@ -1,7 +1,8 @@
 @echo off
 rem FFArchitect local Windows test run: both installed Pythons, log in local\windows-tests.log.
 cd /d "%~dp0.."
-set FFORACLE_DIR=%CD%\..\Python
+if not defined FFORACLE_DIR if exist "%CD%\..\FFOracle\ffd" set FFORACLE_DIR=%CD%\..\FFOracle
+if not defined FFORACLE_DIR set FFORACLE_DIR=%CD%\..\Python
 set FFARCHITECT_TEST_TIMEOUT=300
 set LOG=local\windows-tests.log
 echo FFArchitect Windows test run %DATE% %TIME% > %LOG%

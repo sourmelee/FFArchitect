@@ -2,6 +2,9 @@
 
 Snapshot: 2026-12-09. Version: **0.3.0** (`ffarchitect/__init__.py`).
 
+FFOracle moved (2026-12-22): new repository `sourmelee/FFOracle` with the same commit ids, local folder `FFOracle`
+(`oracle_checkout.py` still accepts `Python`). Repository images show only the editor's own interface (owner rule).
+
 Unreleased (2026-12-10): monster listings name the AI's action choices (FFOracle 0.43.20); the formation browser shows FFSeraph 0.1.315's formation-sweep verdict (U13).
 
 M2 first slice (2026-12-11): selected-map preview passes the last pointed

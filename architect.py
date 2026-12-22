@@ -1,13 +1,14 @@
 """Launch FFArchitect using a sibling FFOracle checkout or FFORACLE_DIR."""
 from __future__ import annotations
 
-import os
 import argparse
 import json
 import sys
 from pathlib import Path
 
-oracle = Path(os.environ.get("FFORACLE_DIR", Path(__file__).resolve().parent.parent / "Python"))
+from oracle_checkout import oracle_root
+
+oracle = oracle_root()
 if not (oracle / "ffd" / "__init__.py").is_file():
     sys.exit("FFOracle not found. Set FFORACLE_DIR to its checkout directory.")
 sys.path.insert(0, str(oracle))

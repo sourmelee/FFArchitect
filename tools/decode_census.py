@@ -25,7 +25,6 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
-import os
 import struct
 import sys
 from collections import Counter, defaultdict
@@ -33,7 +32,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(Path(os.environ.get("FFORACLE_DIR", ROOT.parent / "Python")).resolve()))
+from oracle_checkout import oracle_root  # noqa: E402
+sys.path.insert(0, str(oracle_root()))
 
 SCHEMA = "ffarchitect.decode-census/2"
 

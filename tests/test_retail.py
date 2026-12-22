@@ -29,7 +29,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, os.environ.get("FFORACLE_DIR", str(ROOT.parent / "Python")))
+from oracle_checkout import oracle_root
+sys.path.insert(0, str(oracle_root()))
 
 from ffarchitect.android_versions import CHARACTER_OPERATION, CORE_OPERATIONS, assess_android
 from ffarchitect.battle_calls import driver_ids, event_id

@@ -10,7 +10,7 @@ This software is distributed in the hope that it will be useful, but WITHOUT ANY
 
 ## Credits
 
-The anonymous maintainer and editor contributors developed the authoring and inspection tools. [FFOracle](https://github.com/sourmelee/ffl-ffd-analysis) supplies format research and [FFSeraph](https://github.com/sourmelee/ffseraph) provides a reconstructed playtest runtime.
+The anonymous maintainer and editor contributors developed the authoring and inspection tools. [FFOracle](https://github.com/sourmelee/FFOracle) supplies format research and [FFSeraph](https://github.com/sourmelee/ffseraph) provides a reconstructed playtest runtime.
 
 [Square Enix, Matrix Software and the original development team](https://www.matrixsoft.co.jp/products/979/) created the original game. All game names, trademarks, artwork, music, scripts, binaries and other original game material belong to their respective owners.
 

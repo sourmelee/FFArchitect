@@ -94,6 +94,9 @@ LABELS = {
     0x72: "Zoom map", 0x79: "Set character name",
     0x25: "Show effect", 0x01: "Show caption", 0x96: "Set screen filter", 0x2c: "Shake screen",
     0x4f: "Open shop",
+    0x31: "Reset message mode", 0x37: "Stop music", 0x38: "Stop sound",
+    0x42: "Switch between 2D and 3D view", 0x51: "Open the item bag to save", 0x57: "End event",
+    0x69: "Wait until the movement ends", 0x6f: "Bring the bags of both parties together",
 }
 
 # Op 0x64: selector bit i picks this flag of FC+0xdc28 (FFOracle, ARM); the value
@@ -698,7 +701,16 @@ def validate_change(original: bytes, replacement: bytes) -> None:
         raise ValueError("Unsupported command or protected command bytes")
 
 
-def validate_block_targets(original: bytes, replacement: bytes, block_index: int, block_count: int) -> None:
+def is_operand_change(original: bytes, packet: bytes) -> bool:
+    """True when ``packet`` is ``original`` with, at most, supported operands changed."""
+    try:
+        validate_change(original, packet)
+    except ValueError:
+        return False
+    return True
+
+
+def validate_block_targets(original: bytes | None, replacement: bytes, block_index: int, block_count: int) -> None:
     """Check changed local branch destinations against the event's block count.
 
     ``MoveEventScript`` ends the script for a line at or past the block count
@@ -706,16 +718,17 @@ def validate_block_targets(original: bytes, replacement: bytes, block_index: int
     changed destination must be 0..block_count (block_count = end of script).
     Retail uses 0..block_count only (1.2.0: 128 Jumps end the script). A Jump
     to its own block never yields and freezes the field, so it is refused.
+    ``original`` is None for a replacement: every destination is new.
     """
-    for field in command_fields(original):
+    for field in command_fields(replacement):
         if field.reference != "block":
             continue
         value = field.read(replacement)
-        if value == field.read(original):
+        if original is not None and value == field.read(original):
             continue
         if not 0 <= value <= block_count:
             raise ValueError(f"{field.name} must be a block 0–{block_count - 1} or {block_count} (end of script)")
-        if original[0] == 0x3f and value == block_index:
+        if replacement[0] == 0x3f and value == block_index:
             raise ValueError("A Jump to its own block repeats forever without waiting and freezes the field")
 
 

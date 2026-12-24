@@ -98,5 +98,15 @@ class StructureTests(unittest.TestCase):
         self.assertEqual(rows[0].category, "Wait")
 
 
+class RouteTextTests(unittest.TestCase):
+    def test_routes_read_as_words(self):
+        from ffarchitect.games.ffd.command_list import command_text
+        self.assertEqual(command_text(bytes.fromhex("68 7d 04 00 04 01 01 12 86")),
+                         "Move the player: walk down x2, face left, step 0x86")
+        self.assertEqual(command_text(bytes.fromhex("68 05 04 00 01 45")), "Move actor 5: stand and wait")
+        self.assertEqual(command_text(bytes.fromhex("68 05 04 04 00")), "Move the actor in variable 5: no steps")
+        self.assertEqual(command_text(b"\x69"), "Wait until the movement ends")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -22,7 +22,8 @@ from .database_edits import DatabaseEdits
 from .android_versions import assess_android
 from .annotations import EMPTY, validate_annotation, load_annotations
 from .appearance import validate_appearance
-from .event_commands import validate_block_targets, validate_change
+from .command_palette import is_replacement, validate_stored
+from .event_commands import is_operand_change, validate_block_targets, validate_change
 from .event_ir import decode_event_map
 from .map_pack_ir import checked_index
 from .messages import MessageEdits
@@ -461,12 +462,15 @@ class Project(DatabaseEdits, MessageEdits):
 
     def set_commands(self, key: str, event_index: int, changes, *,
                      expected_hash: str | None = None,
-                     expected_index_hash: str | None = None):
+                     expected_index_hash: str | None = None, replace: bool = False):
         """Atomically edit existing fixed-size packets in one event.
 
         Each change is (block, replacement, expected_current). Validate
         all replacements against the original native packet, then publish
-        a copied sparse command dictionary once.
+        a copied sparse command dictionary once. A replacement keeps the
+        original command and its protected bytes, unless ``replace`` allows
+        another command of the same size (``command_palette``) or the block
+        already holds one.
         """
         self._require_writable("fixed_event_packets")
         m = self.map(key)
@@ -486,10 +490,13 @@ class Project(DatabaseEdits, MessageEdits):
             seen.add(block_index)
             pos, length = offsets[block_index]
             original = m.raw[pos:pos + length]
-            validate_change(original, packet)
-            validate_block_targets(original, packet, block_index, len(offsets))
             address = f"{event_index}:{block_index}"
             current = bytes.fromhex(commands[address]) if address in commands else original
+            replaced = is_replacement(original, packet) and (replace or is_operand_change(current, packet))
+            if not replaced:
+                validate_change(original, packet)
+            validate_block_targets(original if is_operand_change(original, packet) else None,
+                                   packet, block_index, len(offsets))
             if expected_current is not None and current != expected_current:
                 raise ValueError("Command changed since it was opened")
             if packet == current:
@@ -504,9 +511,10 @@ class Project(DatabaseEdits, MessageEdits):
         return applied
 
     def set_command(self, key: str, event_index: int, block_index: int, packet: bytes,
-                    expected_hash: str | None = None, expected_current: bytes | None = None) -> None:
+                    expected_hash: str | None = None, expected_current: bytes | None = None,
+                    replace: bool = False) -> None:
         self.set_commands(key, event_index, ((block_index, packet, expected_current),),
-                          expected_hash=expected_hash)
+                          expected_hash=expected_hash, replace=replace)
 
     def set_event_sprite(self, key: str, event_index: int, model: int, variant: int,
                          expected_hash: str | None = None, expected_current=None) -> None:
@@ -613,7 +621,7 @@ class Project(DatabaseEdits, MessageEdits):
             event, block = map(int, address.split(":"))
             pos, length = command_offsets(m.raw, event)[block]
             packet = bytes.fromhex(encoded)
-            validate_change(m.raw[pos:pos + length], packet)
+            validate_stored(m.raw[pos:pos + length], packet)
             raw[pos:pos + length] = packet
         return bytes(raw)
 
@@ -705,7 +713,7 @@ class Project(DatabaseEdits, MessageEdits):
                 if not isinstance(encoded, str) or not re.fullmatch(r"(?:[0-9a-fA-F]{2})*", encoded):
                     raise ValueError(f"Invalid command bytes at {address}")
                 event, block = map(int, address.split(":"))
-                project.set_command(key, event, block, bytes.fromhex(encoded))
+                project.set_command(key, event, block, bytes.fromhex(encoded), replace=True)
             sprites = edit.get("sprites", {})
             if not isinstance(sprites, dict) or (data["version"] < 6 and sprites):
                 raise ValueError(f"Invalid event sprite edits for {key}")
@@ -847,7 +855,7 @@ class Project(DatabaseEdits, MessageEdits):
                         event, block = map(int, address.split(":"))
                         pos, length = command_offsets(m.raw, event)[block]
                         packet = bytes.fromhex(encoded)
-                        validate_change(m.raw[pos:pos + length], packet)
+                        validate_stored(m.raw[pos:pos + length], packet)
                         expected[pos:pos + length] = packet
                         stream.seek(m.ref.offset + pos)
                         stream.write(packet)

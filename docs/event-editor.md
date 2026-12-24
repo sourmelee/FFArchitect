@@ -10,27 +10,56 @@ Double-click an event in the **Events** list, double-click its rectangle on the
 map (Events tab), or choose **Edit event...** to open the event window. It
 gathers the event's page in one place, RPG Maker style:
 
-- **Conditions** lists the enabled appearance conditions in words; **Edit
-  conditions...** opens the appearance editor.
+- **Conditions** lists the enabled appearance conditions in words. **Edit
+  conditions** opens the **Conditions** tab of the window, with switches, a
+  variable, item, party member and timer.
 - **Graphic** shows the representative frame; **Change graphic...** opens the
   sprite picker (character events only).
-- **Trigger** changes how the event starts, as in the dock.
-- **Movement** summarizes the initial movement settings; **Edit movement...**
-  opens the movement editor (character events only).
+- **Starts** changes how the event starts, as in the dock.
+- **Movement at the start** sets the initial movement, facing, speed and wander
+  frequency in place (character events only).
 - **Commands** is a ◆ list coloured by category. If / Else / End and yes/no
   branches are nested when their verified targets allow it (ScriptIf jumps to
   its target when the condition fails; FFOracle `formats/events.md`), and
   conditions read as FFOracle's disassembly, for example `If flag(0,1,82) ==
   bool(0,0,0)`. Any other branch is shown as a jump, with a ■ label row at its
-  destination. Show message and yes/no rows quote the English text from the
+  destination. Routes read as words ("Move the player: walk down x2, face left").
+  Show message and yes/no rows quote the English text from the
   story bank of the map's pack group, the same bank the message editor uses;
   at runtime the bank follows the active scenario, which differs on a few
-  maps. The Block column gives each command's packet index. Double-click
-  a command (or choose **Edit command...**) to open the command editor at it.
+  maps. The Block column gives each command's packet index.
 
-The window adds no new write capability: FFD events have a single page, and
-commands still cannot be inserted, deleted or moved. One event window is open at
-a time; it follows edits and closes when the map or project changes.
+### Editing a command in the window
+
+Select a command: its values appear under the list. Double-click or Enter goes to
+the first value. **Apply** writes them as one undo step, **Revert** drops the draft.
+**Open message...** and **Choose on map...** appear for dialogue and direct map
+transfers. Selecting another command, closing the window, opening another map and
+saving ask or refuse while something is not applied. With **View → Advanced** on,
+the raw bytes, the operand layout and FFSeraph's support are shown as well.
+**More tools...** opens the command tools window at the same command: filters,
+search, copy and paste of values, templates, sequences and branch navigation.
+
+### Replacing a command
+
+**Replace command...** opens a list of commands by category, with a search. A build
+writes release files in place, so only commands of exactly the block's size can be
+chosen; **Show commands that do not fit** lists the others with the size they need.
+The new command starts as a draft: values that have no safe default (which event,
+map, item, song, ...) are empty until chosen, an actor starts as the event itself or
+the player, and a destination as the next block. **Do nothing** switches a 3-byte
+command off. Undo brings the old command back.
+
+Every command on offer has an opcode, length and fixed bytes that the game's own
+events use (checked on the 1.2.0 files), but a changed event has not been tried in
+the game. Replacing a command that decides what runs next (If, yes / no, choice,
+jump, call, end) asks for confirmation. If, yes / no, choice, battle, shop, caption,
+actor graphic and actor property commands cannot be put in; existing ones stay
+editable. Commands cannot be inserted, deleted or moved yet. A project with a
+replaced command needs this FFArchitect or a later one.
+
+One event window is open at a time; it follows edits and closes when the map or
+project changes. FFD events have a single page.
 
 ## Editing events and commands
 
@@ -140,7 +169,7 @@ slot or actor in modes 1–3. Change actor properties (0x7A) edits the values
 of the flags the command already changes and the optional bytes it already
 carries; which flags and bytes are present is protected because it sets the
 packet length. Picking a 0x20/0x5A actor that is not a character event on
-this map (or the player, 0) asks for confirmation: the original does not
+this map (or the player, 125) asks for confirmation: the original does not
 check it, and a missing actor crashes the game.
 
 **Map and screen commands.** Show map name (0x02) shows the current name or

@@ -37,7 +37,8 @@ Inside `ffarchitect/games/ffd/`:
 | Project edits, source checks, builds | `project.py` |
 | Release and operation gates | `android_versions.py` |
 | Fixed command operands | `event_commands.py`, `command_templates.py`, `command_sequences.py` |
-| Structured command listing, event window | `command_list.py`, `event_window.py` |
+| Structured command listing, event window | `command_list.py`, `event_window.py`, `command_form.py` (operands, draft, apply), `event_forms.py` (conditions, movement) |
+| Commands that may replace a block | `command_palette.py` (forms and write rule), `command_picker.py` |
 | Branch and call inspection | `event_references.py`, `flow_view.py` |
 | Event diagnostics | `validation.py` |
 | Tiles and render updates | `tile_animation.py`, `terrain_overlay.py` (generic drawing: `core/map_render.py`, `core/map_surface.py`) |

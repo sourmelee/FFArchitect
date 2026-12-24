@@ -46,7 +46,7 @@ default module until the project file names its game (step 3).
 
 | Coupling | Plan |
 | --- | --- |
-| `gui.py` builds the FFD panels itself (map editing against FFD chips, the Events dock, database, messages, verification) and holds the event dialogs | Step 2: move the event dialogs and the FFD panels into `games/ffd/`, and let a module hand the window its docks, menus and tool windows |
+| `gui.py` builds the FFD panels itself (map editing against FFD chips, the Events dock, database, messages, verification) and holds the event dialogs | Step 2 (begun: the command, conditions and movement forms are in `command_form.py` and `event_forms.py`): move the event dialogs and the FFD panels into `games/ffd/`, and let a module hand the window its docks, menus and tool windows |
 | `games/ffd/pickers.py` mixes generic list pickers with FFD message pickers | Step 2: generic pickers to `core/` |
 | Brush, structure, template and sequence libraries are generic in shape but validate against FFD chips and events | Step 2 or 3: a generic store in `core/` with a per-game compatibility check |
 | Menus and toolbar name FFD-only tools unconditionally | Step 2: show what `GameModule.capabilities` lists |

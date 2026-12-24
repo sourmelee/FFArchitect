@@ -130,6 +130,34 @@ class _RetailRelease:
                 folded.update(row.kind for row in rows if row.kind in (IF, YES_NO))
         self.assertEqual((folded[IF], folded[YES_NO]), (SNAPSHOT["folded_ifs"], SNAPSHOT["folded_yes_no"]))
 
+    def test_every_palette_command_occurs_in_the_games_own_events(self):
+        """Opcode, length and protected bytes of each command the picker offers are the release's own."""
+        from ffarchitect.games.ffd.command_palette import ENTRIES
+        from ffarchitect.games.ffd.event_commands import command_fields
+
+        def shape(packet):
+            fields = command_fields(packet)
+            data = bytearray(packet)
+            for field in fields:
+                if field.bit_mask:
+                    data[field.offset] &= ~field.bit_mask & 0xFF
+                else:
+                    data[field.offset:field.offset + field.size] = bytes(field.size)
+            return bytes(data), tuple(field.name for field in fields)
+
+        wanted = {}
+        for entry in ENTRIES:
+            for length in range(6, 14) if entry.steps else (len(entry.packet),):
+                wanted.setdefault(shape(entry.shape(length)), f"{entry.title}, {length} bytes")
+        for key in self.project.maps:
+            for event in self.project.inspect_event_map(key).events:
+                for packet in event.packets:
+                    if packet.data:
+                        wanted.pop(shape(packet.data), None)
+            if not wanted:
+                break
+        self.assertEqual(sorted(wanted.values()), [])
+
     def test_every_packet_of_a_described_opcode_matches_its_layout(self):
         """FFOracle's byte-exact layouts must cover every retail packet of their opcodes."""
         from ffarchitect.games.ffd.event_commands import _oracle_layouts

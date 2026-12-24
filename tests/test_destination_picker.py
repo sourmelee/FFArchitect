@@ -63,7 +63,7 @@ class DestinationTests(unittest.TestCase):
                 dialog.show_block()
                 self.assertEqual(str(dialog.destination_button.cget("state")), "normal")
                 before = {k:v.get() for k,(v,_) in dialog.variables.items()}
-                with patch("ffarchitect.gui.choose_destination", return_value=(7,1,0)):
+                with patch("ffarchitect.games.ffd.command_form.choose_destination", return_value=(7,1,0)):
                     dialog.browse_destination()
                 for key,expected in (("Map ID",7),("X coordinate",1),("Y coordinate",0)):
                     var, choices = dialog.variables[key]

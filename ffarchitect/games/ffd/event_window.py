@@ -1,22 +1,26 @@
-"""RPG Maker-style event window: one place for an event's page (M3a).
+"""RPG Maker-style event window: the event's page, edited in place.
 
 The window gathers the event's conditions, graphic, trigger, movement and a
-structured ◆ command list (``command_list.structure``). It adds no new write
-capability: conditions, graphic, movement and commands open the existing
-editors, and the trigger uses the same project operation as the Events dock.
-FFD events have a single page; the window does not suggest otherwise.
+structured ◆ command list (``command_list.structure``). The selected command is
+edited under the list (``command_form.CommandForm``) and can give its place to
+another command of the same size (``command_palette``); conditions and movement
+are forms in the window (``event_forms``). Every Apply goes through the project's
+guarded operations and undo. FFD events have a single page; the window does not
+suggest otherwise. Commands are not inserted, deleted or moved.
 """
 from __future__ import annotations
 
 import tkinter as tk
 from dataclasses import replace
-from tkinter import ttk
+from tkinter import messagebox, ttk
 
 from PIL import ImageTk
 
 from ...core.themes import bold_font
 from .command_list import CASE, ELSE, IF, LABEL, NO, TAIL, YES_NO, structure
+from .command_form import CommandForm
 from .event_commands import COMPARISONS, command_fields
+from .event_forms import AppearanceForm, MovementForm
 from .wording import START_HELP, TRIGGER_LABELS
 
 CONTAINERS = (IF, YES_NO, ELSE, NO, CASE)
@@ -110,8 +114,9 @@ class EventWindow(tk.Toplevel):
         self.app = app
         self.key = app.current.ref.key
         self.event_index = event_index
-        self.geometry("1100x700")
-        self.minsize(760, 460)
+        self.geometry("1180x780")
+        self.minsize(860, 560)
+        self.command_form = self.movement_form = self.appearance_form = None
         self.rows = []
         self.items = {}
         self._messages = None
@@ -119,23 +124,43 @@ class EventWindow(tk.Toplevel):
         outer.pack(fill="both", expand=True)
         self.heading = tk.StringVar()
         ttk.Label(outer, textvariable=self.heading, font=bold_font(self)).pack(anchor="w")
-        ttk.Label(outer, text="FFD events have one page. Indentation is derived from verified branch "
-                  "targets (If-not-goto, yes/no, jump); other branches show as jumps with ■ labels. "
-                  "Editing opens the existing editors; nothing is inserted or moved.",
-                  wraplength=1050).pack(anchor="w", pady=(0, 4))
+        bottom = ttk.Frame(outer)
+        bottom.pack(side="bottom", fill="x", pady=(6, 0))
+        ttk.Button(bottom, text="Close", command=self.close).pack(side="right")
+        ttk.Button(bottom, text="Locate on map", command=self.locate).pack(side="right", padx=4)
         panes = ttk.Panedwindow(outer, orient="horizontal")
-        panes.pack(fill="both", expand=True)
+        panes.pack(fill="both", expand=True, pady=(4, 0))
         left, right = ttk.Frame(panes, width=300), ttk.Frame(panes)
         panes.add(left, weight=0)
         panes.add(right, weight=1)
         self._build_page(left)
-        self._build_commands(right)
-        bottom = ttk.Frame(outer)
-        bottom.pack(fill="x", pady=(6, 0))
-        ttk.Button(bottom, text="Close", command=self.destroy).pack(side="right")
-        ttk.Button(bottom, text="Locate on map", command=self.locate).pack(side="right", padx=4)
-        self.bind("<Escape>", lambda _event: self.destroy())
+        self.tabs = ttk.Notebook(right)
+        self.tabs.pack(fill="both", expand=True)
+        commands = ttk.Frame(self.tabs, padding=4)
+        self.conditions_tab = ttk.Frame(self.tabs, padding=8)
+        self.tabs.add(commands, text="Commands")
+        self.tabs.add(self.conditions_tab, text="Conditions")
+        self._build_commands(commands)
+        self._build_conditions(self.conditions_tab)
+        self.bind("<Escape>", lambda _event: self.close())
+        self.protocol("WM_DELETE_WINDOW", self.close)
         self.refresh()
+
+    # Drafts ------------------------------------------------------------
+    def forms(self):
+        return tuple(form for form in (self.command_form, self.movement_form, self.appearance_form)
+                     if form is not None and form.winfo_exists())
+
+    def has_draft(self):
+        return any(form.has_draft() for form in self.forms())
+
+    def confirm_discard(self):
+        return not self.has_draft() or messagebox.askyesno(
+            "Unapplied event changes", "This event has changes that are not applied. Discard them?", parent=self)
+
+    def close(self):
+        if self.confirm_discard():
+            self.destroy()
 
     # Page (left) -------------------------------------------------------
     def _build_page(self, left):
@@ -143,7 +168,7 @@ class EventWindow(tk.Toplevel):
         conditions.pack(fill="x", pady=2)
         self.conditions = tk.StringVar()
         ttk.Label(conditions, textvariable=self.conditions, wraplength=280, justify="left").pack(anchor="w")
-        ttk.Button(conditions, text="Edit conditions...", command=lambda: self.via_app("open_appearance")).pack(
+        ttk.Button(conditions, text="Edit conditions", command=lambda: self.tabs.select(self.conditions_tab)).pack(
             anchor="w", pady=(4, 0))
         graphic = ttk.LabelFrame(left, text="Graphic", padding=4)
         graphic.pack(fill="x", pady=2)
@@ -164,30 +189,47 @@ class EventWindow(tk.Toplevel):
         self.trigger.trace_add("write", lambda *_: self.trigger_help.set(
             START_HELP.get(getattr(self, "trigger_values", {}).get(self.trigger.get()), "")))
         ttk.Button(trigger, text="Apply", command=self.apply_trigger).pack(anchor="w", pady=(4, 0))
-        movement = ttk.LabelFrame(left, text="Movement", padding=4)
+        movement = ttk.LabelFrame(left, text="Movement at the start", padding=4)
         movement.pack(fill="x", pady=2)
         self.movement = tk.StringVar()
-        ttk.Label(movement, textvariable=self.movement, wraplength=280).pack(anchor="w")
-        self.movement_button = ttk.Button(movement, text="Edit movement...",
-                                          command=lambda: self.via_app("open_movement"))
-        self.movement_button.pack(anchor="w", pady=(4, 0))
+        self.movement_label = ttk.Label(movement, textvariable=self.movement, wraplength=280)
+        self.movement_label.pack(anchor="w")
+        self.movement_box = ttk.Frame(movement)
+        self.movement_box.pack(fill="x")
+        buttons = ttk.Frame(movement)
+        buttons.pack(anchor="w", pady=(4, 0))
+        self.movement_button = ttk.Button(buttons, text="Apply", command=lambda: self.movement_form.apply())
+        self.movement_button.pack(side="left")
+        self.movement_revert = ttk.Button(buttons, text="Revert", command=lambda: self.movement_form.revert())
+        self.movement_revert.pack(side="left", padx=4)
         place = ttk.LabelFrame(left, text="Placement", padding=4)
         place.pack(fill="x", pady=2)
         self.placement = tk.StringVar()
         ttk.Label(place, textvariable=self.placement, wraplength=280).pack(anchor="w")
 
+    def _build_conditions(self, tab):
+        ttk.Label(tab, text="All conditions that are switched on must match, or the event does not appear. "
+                  "FFSeraph does not support item or timer conditions yet.", wraplength=700).pack(anchor="w")
+        buttons = ttk.Frame(tab)
+        buttons.pack(side="bottom", fill="x", pady=(6, 0))
+        ttk.Button(buttons, text="Apply conditions", command=lambda: self.appearance_form.apply()).pack(side="left")
+        ttk.Button(buttons, text="Revert", command=lambda: self.appearance_form.revert()).pack(side="left", padx=4)
+        self.conditions_box = ttk.Frame(tab)
+        self.conditions_box.pack(fill="both", expand=True, pady=(6, 0))
+
     # Commands (right) --------------------------------------------------
     def _build_commands(self, right):
         bar = ttk.Frame(right)
         bar.pack(fill="x")
-        ttk.Label(bar, text="Commands").pack(side="left")
+        ttk.Label(bar, text="Select a command to edit it below.").pack(side="left")
         ttk.Button(bar, text="Collapse all", command=lambda: self.expand(False)).pack(side="right")
         ttk.Button(bar, text="Expand all", command=lambda: self.expand(True)).pack(side="right", padx=4)
         ttk.Button(bar, text="Branch graph...", command=self.open_graph).pack(side="right")
-        ttk.Button(bar, text="Edit command...", command=self.edit_selected).pack(side="right", padx=4)
-        frame = ttk.Frame(right)
-        frame.pack(fill="both", expand=True, pady=4)
-        self.tree = ttk.Treeview(frame, columns=("block",), show="tree headings", selectmode="browse")
+        split = ttk.Panedwindow(right, orient="vertical")
+        split.pack(fill="both", expand=True, pady=4)
+        frame = ttk.Frame(split)
+        split.add(frame, weight=3)
+        self.tree = ttk.Treeview(frame, columns=("block",), show="tree headings", selectmode="browse", height=8)
         self.tree.heading("#0", text="◆ Command")
         self.tree.heading("block", text="Block")
         self.tree.column("#0", width=640, stretch=True)
@@ -207,8 +249,10 @@ class EventWindow(tk.Toplevel):
         self.tree.tag_configure(LABEL, foreground=CATEGORY_COLOURS["Wait"][dark])
         self.tree.bind("<Double-Button-1>", lambda _event: self.edit_selected())
         self.tree.bind("<Return>", lambda _event: self.edit_selected())
-        self.detail = tk.StringVar()
-        ttk.Label(right, textvariable=self.detail, wraplength=760, justify="left").pack(anchor="w")
+        editor = ttk.LabelFrame(split, text="Selected command", padding=6)
+        split.add(editor, weight=2)
+        self.command_form = CommandForm(editor, self.app, self.event_index, self.open_tools)
+        self.command_form.pack(fill="both", expand=True)
         self.tree.bind("<<TreeviewSelect>>", self.show_selected)
 
     # Data ----------------------------------------------------------------
@@ -232,8 +276,7 @@ class EventWindow(tk.Toplevel):
         self.conditions.set("\n".join(condition_lines(bytes(h[9:40]))))
         character = event["type"] == 0
         self.graphic_button.configure(state="normal" if character else "disabled")
-        self.movement_button.configure(state="normal" if character else "disabled")
-        self.movement.set(movement_line(event) if character else "Not a character event.")
+        self.show_forms(event, character)
         self.placement.set(f"Position {h[2]}, {h[3]} · rectangle {h[4]} × {h[5]}")
         self.show_graphic(event, character)
         self.trigger_values = {f"{number}: {label}": number for number, label in TRIGGERS.items()}
@@ -243,6 +286,28 @@ class EventWindow(tk.Toplevel):
         self.trigger.set(next(label for label, number in self.trigger_values.items() if number == event["boot"]))
         self._messages = None          # message edits may have changed the bank
         self.fill_commands()
+        self.command_form.refresh(self.selected_block())
+
+    def show_forms(self, event, character):
+        """Conditions and movement; a form with a draft stays while its event values are the same."""
+        def current(form, original):
+            return form is not None and form.original == original
+        if not current(self.appearance_form, event["header"][9:40]):
+            if self.appearance_form is not None:
+                self.appearance_form.destroy()
+            self.appearance_form = AppearanceForm(self.conditions_box, self.app, self.event_index)
+            self.appearance_form.pack(fill="both", expand=True)
+        values = (event["move_type"], event["facing"], event["speed"], event["freq"])
+        if character and not current(self.movement_form, values):
+            if self.movement_form is not None:
+                self.movement_form.destroy()
+            self.movement_form = MovementForm(self.movement_box, self.app, self.event_index)
+            self.movement_form.pack(fill="x")
+        self.movement.set("" if character else "Not a character event.")
+        if character:
+            self.movement_label.pack_forget()
+        for button in (self.movement_button, self.movement_revert):
+            button.configure(state="normal" if character else "disabled")
 
     def show_graphic(self, event, character):
         self.preview.configure(image="")
@@ -280,8 +345,9 @@ class EventWindow(tk.Toplevel):
             del parents[row.depth + 1:]
             if row.kind in CONTAINERS:
                 parents.append(item)
-        if selected is not None:
-            self.select_block(selected)
+        if selected is None or not self.select_block(selected):
+            if self.command_form.active_index is not None:
+                self.select_block(self.command_form.active_index)
 
     def message_label(self, ident):
         """``id: speaker — text`` from the map group's story bank (the editor's bank)."""
@@ -326,12 +392,20 @@ class EventWindow(tk.Toplevel):
 
     def show_selected(self, _event=None):
         block = self.selected_block()
-        packets = self.packets()
-        if block is None or block >= len(packets):
-            self.detail.set("")
+        if block is not None and block >= len(self.packets()):
+            block = None               # the row after the last command
+        form = self.command_form
+        if block == form.active_index:
             return
-        from .event_commands import description
-        self.detail.set(f"Block {block}: {description(packets[block])}")
+        if not form.confirm_discard_draft():
+            self.select_block(form.active_index)
+            return
+        form.show(block)
+
+    def set_advanced(self, _advanced):
+        """The Advanced switch changed: show or hide raw bytes and storage detail."""
+        if not self.command_form.has_draft():
+            self.command_form.show(self.command_form.active_index)
 
     # Actions ---------------------------------------------------------------
     def via_app(self, method):
@@ -357,9 +431,18 @@ class EventWindow(tk.Toplevel):
         self.app.apply_trigger()
 
     def edit_selected(self):
-        block = self.selected_block()
+        """Double-click or Enter in the list: go to the first value of the command."""
+        self.show_selected()
+        for widget in self.command_form.field_contents.winfo_children():
+            if isinstance(widget, (ttk.Combobox, ttk.Spinbox)):
+                widget.focus_set()
+                return widget
+        return None
+
+    def open_tools(self, block):
+        """Clipboard, templates, sequences, search and branch navigation at ``block``."""
         if block is None or block >= len(self.packets()):
-            return
+            return None
         from ...gui import CommandDialog
         dialog = CommandDialog(self.app, self.event_index)
         dialog.go_to_block(block)

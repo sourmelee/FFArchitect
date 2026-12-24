@@ -6,6 +6,16 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- **Editing inside the event window**: the selected command's values are edited under the ◆
+  list (Apply, Revert, Open message, Choose on map), conditions in their own tab, initial
+  movement on the page. Drafts are guarded when selecting, closing, changing maps and
+  saving. The former command window is **More tools...** (filters, search, clipboard,
+  templates, sequences, branches).
+- **Replace command...**: a searchable command list by category puts another command of
+  exactly the same size in a block, as one undo step. Every form on offer occurs in the
+  game's own events; replacing a branch, jump, call or end asks first.
+- Command rows read routes as words ("Move the player: walk down x2, face left"), and
+  commands without values have plain names. Actor lists offer "The player (125)".
 - Menu bar by task, in the order of a classic RPG editor: **File, Edit, Mode, Draw, Scale,
   Tools, Game, View, Help**. Mode switches lower layer / upper layers / events; Draw holds
   the map tools, stamp options, grid and tile animation; Scale the whole-number zooms; Tools
@@ -40,6 +50,8 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Fixed
 
+- The warning for actors that are not on the map took event 0 for the player; the player is
+  event 125.
 - Item type accepts 26 (the empty item 0 holds it); the limit was 25.
 
 - Map tree by chapter: map groups carry their scenario titles from FFOracle's names

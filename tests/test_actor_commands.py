@@ -50,7 +50,9 @@ class ActorCommandTests(unittest.TestCase):
         before = bytes.fromhex("20 0f 00 05 01 0a 0b 02 00")
         after = update_fields(before, {"Actor event ID": 9})
         self.assertEqual([f.code for f in actor_findings(before, after, {5, 6})], ["event.actor.unchecked"])
-        self.assertEqual(actor_findings(before, update_fields(before, {"Actor event ID": 0}), {5}), ())
+        # The player is event 125 (field_constant.dat byte 0x0b); 0 is an ordinary event ID.
+        self.assertEqual(actor_findings(before, update_fields(before, {"Actor event ID": 125}), {5}), ())
+        self.assertEqual(len(actor_findings(before, update_fields(before, {"Actor event ID": 0}), {5})), 1)
         self.assertEqual(actor_findings(before, after, frozenset()), ())          # common events: no check
         self.assertEqual(actor_findings(before, update_fields(before, {"X coordinate": 3}), {5}), ())
 

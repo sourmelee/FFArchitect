@@ -2232,8 +2232,8 @@ class EditorTests(unittest.TestCase):
             self.assertEqual(str(dialog.apply_button["state"]), "normal")
             var, options = dialog.variables["Destination block"]
             self.assertEqual(options["3: End of script"], 3)
-            self.assertIn("1: Script End", options)
-            var.set("1: Script End")
+            self.assertIn("1: End event", options)
+            var.set("1: End event")
             dialog.apply()
             self.assertEqual(dialog.packets[0], bytes.fromhex("3f 00 01"))
         finally:
@@ -2694,7 +2694,7 @@ class EditorTests(unittest.TestCase):
         app.maps.selection_set(0)
         app.select_map()
         app.event_list.selection_set(0)
-        with patch("ffarchitect.gui.named_choices", return_value={"3: Hero": 3}):
+        with patch("ffarchitect.games.ffd.command_form.named_choices", return_value={"3: Hero": 3}):
             dialog = CommandDialog(app, 0)
             try:
                 dialog.blocks.selection_set(0)
@@ -2738,7 +2738,7 @@ class EditorTests(unittest.TestCase):
         app.maps.selection_set(0)
         app.select_map()
         app.event_list.selection_set(0)
-        with patch("ffarchitect.gui.named_choices", return_value={"3: Hero": 3}):
+        with patch("ffarchitect.games.ffd.command_form.named_choices", return_value={"3: Hero": 3}):
             dialog = CommandDialog(app, 0)
             try:
                 dialog.blocks.selection_set(0)
@@ -2854,7 +2854,7 @@ class EditorTests(unittest.TestCase):
     def test_other_appearance_controls_and_undo(self):
         app = self.app
         app.event_list.selection_set(0)
-        with patch("ffarchitect.gui.named_choices", side_effect=[{"5: Potion": 5}, {"3: Hero": 3}]):
+        with patch("ffarchitect.games.ffd.event_forms.named_choices", side_effect=[{"5: Potion": 5}, {"3: Hero": 3}]):
             dialog = AppearanceDialog(app, 0)
         try:
             dialog.other_groups[0][1].set(True)

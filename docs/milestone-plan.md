@@ -40,9 +40,9 @@ wording, Database forms, menu bar and Advanced switch, event window editing,
 then the tools and planned features.
 
 State at the end of 2026-12-24: split step 1, FFOracle knowledge, map tree and
-wording, Database forms, menu bar and Advanced switch are done and pushed.
-Open: split steps 2 and 3, event window editing, the tools and the planned
-features. The version stays 0.3.0 until the split and all four menu changes are done. Design of the split:
+wording, Database forms, menu bar and Advanced switch, and event window editing
+with the command picker are done: all four menu changes. Open: split steps 2 and
+3, the tools and the planned features. The version stays 0.3.0 until the split is done. Design of the split:
 [modular-split.md](modular-split.md).
 
 ## 2. Target and evidence labels

@@ -38,6 +38,15 @@ Done and pushed, in order:
 5. **Menus by task**, brush and structure management in Tools, Research menu and raw
    event listing behind **View → Advanced** (`Workspace.advanced`).
 
+6. **Event window editing** (the fourth menu change): the selected command is edited under the
+   list (`command_form.CommandForm`, shared behaviour `CommandFields` with the command tools
+   window), conditions and initial movement are forms in the window (`event_forms.py`).
+   **Replace command...** (`command_picker.py`) puts another command of exactly the same size in
+   a block. `command_palette.ENTRIES` is the list of allowed forms; `Project.set_commands`
+   takes a replacement only with `replace=True` or when the block already holds one, and the
+   stored hex is checked again on load, inspection and build (`validate_stored`). No project
+   format change; older versions refuse such a project.
+
 Findings: (a) FFOracle's direction words (0 = down) were wrong: an ARM check of the
 library's step table and walk / face routines on both libraries gives 0 = up, as FFArchitect
 labels it. FFOracle is corrected (`b6fc622`, `tools/direction_oracle.py`); upstream finding
@@ -46,20 +55,23 @@ both libraries and the i-mode jar: FFArchitect's labels are right in all three g
 FFOracle is corrected (`495097a`, `tools/chara_command_oracle.py`); U15 is applied. 0x45 is "Stand and
 wait" in both apps (it is no longer than 0x0b "Pause").
 (b) Item 0 holds item type 26; the old limit was 25. (c) The schema names timed-status
-bits 14 and 15, which the editor had hidden.
+bits 14 and 15, which the editor had hidden. (d) The player is event 125, not 0
+(`field_constant.dat` byte 0x0b, FFOracle `field_constant.md`; 5,929 retail operands name 125
+and no character event has that ID, while 0 is an ordinary ID on 80 maps). The missing-actor
+warning had it wrong; actor lists now offer "The player (125)".
 
-Verified 2026-12-24: 429 synthetic tests, CPython 3.12.16, Linux/Xvfb, FFOracle 0.52.0;
-retail 1.2.0 extract: 10 tests pass, among them the byte-identical no-op build and all
+Verified 2026-12-24: 446 synthetic tests, CPython 3.12.16, Linux/Xvfb, FFOracle `bf4d0b2` (0.53.0+);
+retail 1.2.0 extract: 11 tests pass (after the event window work only the palette, round-trip, listing and
+no-op build ones were run again, and one build with two replaced commands changed only their bytes), among them the byte-identical no-op build and all
 1,993 database records re-encoding from their fields (the OBB rebuild test was skipped: no
 OBB path set). Screens eyeballed on the 1.2.0 extract. **Not run:** CPython 3.11, Windows
 (the owner runs `tools\run_windows_tests.bat`), the 1.1.9 extract, ARM oracle checks, any
 FFSeraph launch, and no changed database value was tried in the game.
 
-Not started, in the owner's order: editing inside the event window with a command picker
-(the fourth menu change); then find usages, switch and variable names, sound test, search
+Not started, in the owner's order: split steps 2 and 3; find usages, switch and variable names, sound test, search
 everything; then real test play from a save, shop and encounter editors, compare view,
-insert/delete/move commands. Version stays **0.3.0**: the 0.4.0 condition (split and all
-four menu changes done) is not met yet.
+insert/delete/move commands. Version stays **0.3.0**: the 0.4.0 condition still lacks
+split steps 2 and 3 (all four menu changes are done).
 
 Environment notes for agents: the device shell needs delete permission before git can
 update the mounted checkout (a refused pull leaves `.git/index.lock` and half the files;

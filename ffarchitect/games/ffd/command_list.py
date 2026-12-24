@@ -23,16 +23,21 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from itertools import groupby
 
 from ffd.events.opcodes import disassemble_script_block
 
-from .event_commands import category, command_fields, name
+from .command_palette import PLAYER_EVENT_ID
+from .event_commands import WALK, category, command_fields, name
 from .event_references import local_branch_references
 
 # Row kinds: command rows carry a block index; structural rows do not
 # except ``else`` (whose block is the folded Jump) and ``label``/``end-script``.
 COMMAND, IF, YES_NO, ELSE, NO, END, LABEL, CASE, TAIL = (
     "command", "if", "yes-no", "else", "no", "end", "label", "case", "end-script")
+
+
+STEPS = dict(WALK)
 
 
 @dataclass(frozen=True)
@@ -61,8 +66,23 @@ def operand_summary(packet: bytes, limit: int = 4) -> str:
     for field in command_fields(packet)[:limit]:
         value = field.read(packet)
         label = dict(field.choices).get(value) if field.choices else None
+        if field.reference == "events" and value == PLAYER_EVENT_ID:
+            label = "the player"
         parts.append(f"{field.name} {label if label is not None else value}")
     return ", ".join(parts)
+
+
+def route_text(packet: bytes) -> str:
+    """Op 0x68 as ``Move the player: walk down x2, face left``; '' for another command."""
+    if len(packet) < 5 or packet[0] != 0x68 or len(packet) != 5 + packet[4]:
+        return ""
+    who = (f"the actor in variable {packet[1]}" if packet[3] & 4 else
+           "the player" if packet[1] == PLAYER_EVENT_ID else f"actor {packet[1]}")
+    steps = []
+    for value, run in groupby(packet[5:]):
+        label, count = STEPS.get(value, f"step 0x{value:02X}").lower(), len(list(run))
+        steps.append(f"{label} x{count}" if count > 1 else label)
+    return f"Move {who}: " + (", ".join(steps) or "no steps")
 
 
 _CONDITION = re.compile(r"; ifnot (.+?) -> block -?\d+\s*$")
@@ -92,6 +112,8 @@ def command_text(packet: bytes, packets_len: int | None = None) -> str:
         refs = local_branch_references(packet)
         if refs:
             return f"Choose an option ({len(refs)} choices; cancel continues)"
+    if route := route_text(packet):
+        return route
     summary = operand_summary(packet)
     return f"{name(packet)}: {summary}" if summary else name(packet)
 

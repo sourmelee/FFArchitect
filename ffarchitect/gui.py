@@ -20,23 +20,25 @@ from . import __version__
 from .games import default_module, module_for
 from .games.ffd.knowledge import Knowledge, fallback_map_name
 from .games.ffd.android_versions import compare_android_sources
-from .games.ffd.database import DatabaseBrowser, bind_form_scroll, choice_value, named_choices
-from .games.ffd.event_commands import CATEGORIES, COMPARISONS, category, command_fields, description, has_no_operands, layout_summary, name, update_fields, clipboard_operands
+from .games.ffd.database import DatabaseBrowser, choice_value, named_choices
+from .games.ffd.event_commands import (CATEGORIES, category, command_fields, description, has_no_operands,
+    layout_summary, name, update_fields, clipboard_operands)
 from .games.ffd.ffseraph_support import describe as seraph_describe, stops as seraph_stops
 from .games.ffd.playtest import check_formation_assets, formation_arguments, formation_result, map_arguments
-from .games.ffd.event_references import block_choices, event_call, incoming_local_branches, local_branch_references
+from .games.ffd.event_references import event_call, incoming_local_branches, local_branch_references
+from .games.ffd.command_form import CommandFields, names_story_message
 from .games.ffd.command_templates import (CommandTemplate, template_path, load_templates, save_templates,
     ALL_SIZES, ACTOR_SIZES, actor_context)
 from .games.ffd.command_sequences import CommandSequence, MAX_STEPS, sequence_path, load_sequences, save_sequences
 from .games.ffd.behavior_presets import compatible_behaviors
 from .games.ffd.graphics import Graphics, fit_image, event_frame_geometry
 from .games.ffd.messages import message_slots
-from .games.ffd.pickers import choose_label, choose_into, choose_bank, message_choices
-from .games.ffd.annotations import entry as annotation_entry, display as annotation_name, label as annotation_label, command_number_choices, bank_number_choices
-from .games.ffd.catalogs import map_label, event_label, formation_catalogue
-from .games.ffd.formation_browser import browse_formations
+from .games.ffd.pickers import choose_label, choose_bank, message_choices
+from .games.ffd.annotations import entry as annotation_entry, display as annotation_name, label as annotation_label, command_number_choices
+from .games.ffd.catalogs import map_label, event_label
+from .games.ffd.event_forms import AppearanceForm, MovementForm
 from .games.ffd.event_window import EventWindow
-from .games.ffd.destination_picker import direct_transfer, choose_destination, tileset_sheet
+from .games.ffd.destination_picker import direct_transfer, tileset_sheet
 from .games.ffd.search_catalogues import search_dialogue, command_catalogue
 from .games.ffd.flow_view import choose_flow_block
 from .games.ffd.tile_animation import TileAnimationPreview
@@ -54,11 +56,8 @@ from .games.ffd.brush_preview import brush_thumbnail, structure_thumbnail
 from .games.ffd.structure_library import (SavedStructure, structure_path, load_structures, save_structures,
     relabel_structure, merge_structures, read_structure_document, export_structures, validate_cross_map)
 from .core.preferences import Workspace, default_path, load_workspace, save_workspace, window_size
-from .core.mask_dialog import open_mask
-from .games.ffd.project import Project, digest, event_offsets
-from .games.ffd.validation import (COMMON_EVENT_MAP, UNCHECKED_ACTOR_OPS, actor_findings, all_map_findings,
-                         edited_map_findings, introduced_branch_findings, introduced_command_findings,
-                         map_findings, rectangle_findings)
+from .games.ffd.project import digest
+from .games.ffd.validation import all_map_findings, edited_map_findings, introduced_command_findings, map_findings
 
 
 from .games.ffd.wording import TRIGGER_LABELS, START_HELP  # noqa: E402  (FFOracle's words)
@@ -234,264 +233,52 @@ class EventPropertyDraft:
             self.destroy()
 
 
-class AppearanceDialog(EventPropertyDraft, tk.Toplevel):
-    def __init__(self, app, event_index):
-        super().__init__(app)
-        self.app, self.project, self.key, self.event_index = app, app.project, app.current.ref.key, event_index
-        self.source_hash = digest(app.current.raw)
-        pos = event_offsets(app.current.raw)[event_index] + 9
-        self.source = app.current.raw[pos:pos + 31]
-        self.original = app.events[event_index]["header"][9:40]
-        self.title(f"Event {app.events[event_index]['event_id']} appearance")
-        frame = ttk.Frame(self, padding=10)
-        frame.pack(fill="both", expand=True)
-        ttk.Label(frame, text="All enabled conditions must match. Changes can break story logic. "
-                  "FFSeraph does not yet support item or timer conditions.",
-                  wraplength=560).pack(anchor="w", pady=(0, 8))
-        tabs = ttk.Notebook(frame)
-        tabs.pack(fill="both", expand=True)
-        switch_tab, other_tab = ttk.Frame(tabs, padding=4), ttk.Frame(tabs, padding=4)
-        tabs.add(switch_tab, text="Switches and variable")
-        tabs.add(other_tab, text="Item, party and timer")
-        self.groups = []
-        for i, offset in enumerate((0, 5, 10)):
-            variable = i == 2
-            group = ttk.LabelFrame(switch_tab, text="Variable condition" if variable else f"Switch condition {i + 1}")
-            group.pack(fill="x", pady=4)
-            enabled = tk.BooleanVar(value=bool(self.original[offset]))
-            ttk.Checkbutton(group, text="Require this condition", variable=enabled).grid(
-                row=0, column=0, columnspan=6, sticky="w")
-            fields = [
-                ("Bank", self.original[offset + 1], 0, 4 if variable else 5),
-                ("Number", int.from_bytes(self.original[offset + 2:offset + 4], "big", signed=True), 0, 511),
-            ]
-            if variable:
-                fields += [("Value", int.from_bytes(self.original[offset + 4:offset + 8], "big", signed=True),
-                            -2147483648, 2147483647)]
-            variables, widgets = [], []
-            for col, (label, value, minimum, maximum) in enumerate(fields):
-                ttk.Label(group, text=label).grid(row=1, column=2 * col, padx=4)
-                var = tk.StringVar(value=str(value))
-                control = ttk.Spinbox(group, textvariable=var, from_=minimum, to=maximum, width=12)
-                control.grid(row=1, column=2 * col + 1, padx=4, pady=4)
-                variables.append(var)
-                widgets.append(control)
-            def browse_number(bank_var=variables[0], number_var=variables[1], kind="variable" if variable else "switch"):
-                try:
-                    bank = int(bank_var.get())
-                    options = bank_number_choices(self.project, kind, bank)
-                    current = next((name for name, number in options.items() if str(number) == number_var.get()), "")
-                    selected = choose_label(self, f"Choose {kind} in bank {bank}", options, current)
-                    if selected is not None:
-                        number_var.set(str(options[selected]))
-                except ValueError as exc:
-                    self.app.error(exc)
-            browse = ttk.Button(group, text="Browse names...", command=browse_number)
-            browse.grid(row=3, column=0, columnspan=3, sticky="w", padx=4)
-            widgets.append(browse)
-            choices = COMPARISONS if variable else ((0, "Off"), (1, "On"))
-            raw = self.original[offset + (8 if variable else 4)]
-            selected = raw if variable else int(bool(raw))
-            options = {f"{value}: {label}": value for value, label in choices}
-            if selected not in options.values():
-                options[f"{selected}: Original"] = selected
-            choice = tk.StringVar(value=next(label for label, value in options.items() if value == selected))
-            ttk.Label(group, text="Comparison" if variable else "Required state").grid(row=2, column=0, padx=4)
-            combo = ttk.Combobox(group, textvariable=choice, values=tuple(options), state="readonly", width=28)
-            combo.grid(row=2, column=1, columnspan=3, sticky="w", padx=4, pady=4)
-            widgets.append(combo)
-            def toggle(*_args, flag=enabled, controls=widgets):
-                for control in controls:
-                    control.configure(state=("readonly" if isinstance(control, ttk.Combobox) else "normal")
-                                      if flag.get() else "disabled")
-            enabled.trace_add("write", toggle)
-            toggle()
-            self.groups.append((offset, enabled, variables, choice, options))
-        self.other_groups = []
-        for offset, title, table, maximum in ((19, "Item in bag", "items", 639),
-                                               (22, "Party member", "characters", 23)):
-            group = ttk.LabelFrame(other_tab, text=title)
-            group.pack(fill="x", pady=4)
-            enabled = tk.BooleanVar(value=bool(self.original[offset]))
-            ttk.Checkbutton(group, text="Require this condition", variable=enabled).pack(anchor="w")
-            value = int.from_bytes(self.original[offset + 1:offset + 3], "big", signed=True)
-            var = tk.StringVar(value=str(value))
-            try:
-                options = named_choices(app, table, 0, maximum)
-                var.set(next((label for label, ident in options.items() if ident == value), str(value)))
-                control = ttk.Combobox(group, textvariable=var, values=tuple(options), width=35)
-            except (OSError, ValueError, KeyError, IndexError) as exc:
-                options = None
-                control = ttk.Spinbox(group, textvariable=var, from_=0, to=maximum, width=12)
-                ttk.Label(group, text=f"Names unavailable: {exc}. Enter an ID.", wraplength=500).pack(anchor="w")
-            control.pack(anchor="w", padx=4, pady=4)
-            enabled.trace_add("write", lambda *_args, flag=enabled, widget=control:
-                              widget.configure(state="normal" if flag.get() else "disabled"))
-            control.configure(state="normal" if enabled.get() else "disabled")
-            if options:
-                browse = ttk.Button(group, text="Browse...",
-                                    command=lambda v=var, o=options, title=title: choose_into(self, title, v, o))
-                browse.pack(anchor="w", padx=4)
-                enabled.trace_add("write", lambda *_args, flag=enabled, widget=browse:
-                                  widget.configure(state="normal" if flag.get() else "disabled"))
-                browse.configure(state="normal" if enabled.get() else "disabled")
-            self.other_groups.append((offset, enabled, var, options))
-        ttk.Label(other_tab, text="Party matching follows the original's unusual member-count and "
-                  "character-0 behavior, not just the visible party.", wraplength=520).pack(anchor="w")
-        group = ttk.LabelFrame(other_tab, text="Script timer")
-        group.pack(fill="x", pady=4)
-        self.timer_enabled = tk.BooleanVar(value=bool(self.original[25]))
-        ttk.Checkbutton(group, text="Require this condition", variable=self.timer_enabled).grid(
-            row=0, column=0, columnspan=4, sticky="w")
-        self.timer_ticks = tk.StringVar(value=str(int.from_bytes(self.original[26:30], "big", signed=True)))
-        ttk.Label(group, text="Threshold (ticks)").grid(row=1, column=0, padx=4)
-        timer_entry = ttk.Spinbox(group, textvariable=self.timer_ticks, from_=0, to=2147483632, width=14)
-        timer_entry.grid(row=1, column=1, padx=4, pady=4)
-        timer_modes = ((0, "Within [threshold, threshold + 15)"),
-                       (1, "Outside [threshold, threshold + 15)"),
-                       (2, "At least threshold + 15"), (3, "Below threshold"),
-                       (4, "At least threshold"), (5, "At most threshold + 15"))
-        self.timer_choices = {f"{value}: {label}": value for value, label in timer_modes}
-        timer_mode = self.original[30]
-        if timer_mode not in self.timer_choices.values():
-            self.timer_choices[f"{timer_mode}: Original"] = timer_mode
-        self.timer_mode = tk.StringVar(value=next(label for label, value in self.timer_choices.items()
-                                                   if value == timer_mode))
-        timer_combo = ttk.Combobox(group, textvariable=self.timer_mode, values=tuple(self.timer_choices),
-                                   state="readonly", width=39)
-        timer_combo.grid(row=2, column=0, columnspan=3, sticky="w", padx=4, pady=4)
-        def toggle_timer(*_args):
-            timer_entry.configure(state="normal" if self.timer_enabled.get() else "disabled")
-            timer_combo.configure(state="readonly" if self.timer_enabled.get() else "disabled")
-        self.timer_enabled.trace_add("write", toggle_timer)
-        toggle_timer()
-        ttk.Label(group, text="Original timer uses 15 ticks per second; device timing can differ.",
-                  wraplength=500).grid(row=3, column=0, columnspan=4, sticky="w", padx=4)
+class EventFormDialog(tk.Toplevel):
+    """One event form in its own window."""
+
+    def host(self, form, frame, text, wraplength, buttons):
+        self.form = form
+        self.app, self.project, self.key, self.event_index = form.app, form.project, form.key, form.event_index
+        self.has_draft, self.apply = form.has_draft, form.apply
+        ttk.Label(frame, text=text, wraplength=wraplength).pack(anchor="w", pady=(0, 8))
+        form.pack(in_=frame, fill="both", expand=True)
+        form.lift()
         row = ttk.Frame(frame)
         row.pack(fill="x", pady=8)
         ttk.Button(row, text="Cancel", command=self.close).pack(side="right", padx=4)
-        ttk.Button(row, text="Apply conditions", command=self.apply).pack(side="right")
-        variables = []
-        for _offset, enabled, fields, choice, _options in self.groups:
-            variables.extend((enabled, *fields, choice))
-        for _offset, enabled, value, _options in self.other_groups:
-            variables.extend((enabled, value))
-        variables.extend((self.timer_enabled, self.timer_ticks, self.timer_mode))
-        self.watch_draft(variables)
+        ttk.Button(row, text=buttons, command=self.apply).pack(side="right")
+        self.protocol("WM_DELETE_WINDOW", self.close)
 
-    def apply(self):
-        try:
-            if self.app.project is not self.project:
-                raise ValueError("Project changed since this dialog was opened")
-            result = bytearray(self.original)
-            for offset, enabled, variables, choice, options in self.groups:
-                size = 9 if offset == 10 else 5
-                if not enabled.get():
-                    result[offset:offset + size] = self.source[offset:offset + size]
-                    result[offset] = 0
-                    continue
-                result[offset] = self.original[offset] or 1
-                bank, index = (int(value.get()) for value in variables[:2])
-                if not 0 <= bank <= 255 or not -32768 <= index <= 32767:
-                    raise ValueError("Condition bank or number is outside its encoded range")
-                result[offset + 1] = bank
-                result[offset + 2:offset + 4] = index.to_bytes(2, "big", signed=True)
-                value = choice_value(choice.get(), options)
-                if size == 5:
-                    previous = self.original[offset + 4]
-                    result[offset + 4] = previous if bool(previous) == bool(value) else value
-                else:
-                    number = int(variables[2].get())
-                    if not -2147483648 <= number <= 2147483647:
-                        raise ValueError("Variable value must fit in a signed 32-bit integer")
-                    result[offset + 4:offset + 8] = number.to_bytes(4, "big", signed=True)
-                    result[offset + 8] = value
-            for offset, enabled, var, options in self.other_groups:
-                if not enabled.get():
-                    result[offset:offset + 3] = self.source[offset:offset + 3]
-                    result[offset] = 0
-                    continue
-                ident = choice_value(var.get(), options)
-                if not -32768 <= ident <= 32767:
-                    raise ValueError("Condition ID must fit in a signed 16-bit integer")
-                result[offset] = self.original[offset] or 1
-                result[offset + 1:offset + 3] = ident.to_bytes(2, "big", signed=True)
-            if self.timer_enabled.get():
-                ticks = int(self.timer_ticks.get())
-                if not -2147483648 <= ticks <= 2147483647:
-                    raise ValueError("Timer threshold must fit in a signed 32-bit integer")
-                result[25] = self.original[25] or 1
-                result[26:30] = ticks.to_bytes(4, "big", signed=True)
-                result[30] = choice_value(self.timer_mode.get(), self.timer_choices)
-            else:
-                result[25:31] = self.source[25:31]
-                result[25] = 0
-            data = bytes(result)
-            self.project.set_appearance(self.key, self.event_index, data, expected_hash=self.source_hash,
-                                        expected_current=self.original)
-            if data != self.original:
-                self.app.remember(("appearance", self.key, (self.event_index, self.source_hash), self.original, data))
-                if self.app.current and self.app.current.ref.key == self.key:
-                    self.app.refresh_events()
-                self.app.status.set(f"Changed appearance conditions for event {self.event_index}")
+    def close(self):
+        if (not self.has_draft()
+                or messagebox.askyesno("Unapplied event properties",
+                                       "Discard unapplied event property changes?", parent=self)):
             self.destroy()
-        except (OSError, ValueError, KeyError) as exc:
-            self.app.error(exc)
 
 
-class MovementDialog(EventPropertyDraft, tk.Toplevel):
+class AppearanceDialog(EventFormDialog):
     def __init__(self, app, event_index):
         super().__init__(app)
-        self.app, self.project, self.key, self.event_index = app, app.project, app.current.ref.key, event_index
-        self.source_hash = digest(app.current.raw)
-        event = app.events[event_index]
-        self.original = (event["move_type"], event["facing"], event["speed"], event["freq"])
-        self.title(f"Event {event['event_id']} movement")
+        self.title(f"Event {app.events[event_index]['event_id']} appearance")
         frame = ttk.Frame(self, padding=10)
         frame.pack(fill="both", expand=True)
-        ttk.Label(frame, text="Scripts may change these initial settings. Wander within rectangle "
-                  "uses the event rectangle as its bounds. Frame counts use retail defaults.",
-                  wraplength=480).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
-        groups = (
-            ("Movement", ((1, "Stand still"), (2, "Wander within rectangle"), (3, "Wander freely"))),
-            ("Facing", ((0, "Up"), (1, "Down"), (2, "Left"), (3, "Right"))),
-            ("Speed", tuple((n, f"{frames} frames per step") for n, frames in
-                            enumerate((44, 30, 14, 6, 4, 22, 8, 6)))),
-            ("Wander frequency", tuple((n, f"{frames} frames wait after a walk") for n, frames in
-                                       enumerate((180, 90, 45, 21, 0)))),
-        )
-        self.values = []
-        for i, (label, choices) in enumerate(groups):
-            options = {f"{value}: {name}": value for value, name in choices}
-            old = self.original[i]
-            if old not in options.values():
-                options[f"{old}: Original (preserved)"] = old
-            variable = tk.StringVar(value=next(label for label, value in options.items() if value == old))
-            ttk.Label(frame, text=label).grid(row=i + 1, column=0, sticky="w", padx=(0, 10), pady=4)
-            ttk.Combobox(frame, textvariable=variable, values=tuple(options), state="readonly", width=36).grid(
-                row=i + 1, column=1, sticky="ew", pady=4)
-            self.values.append((variable, options))
-        buttons = ttk.Frame(frame)
-        buttons.grid(row=5, column=0, columnspan=2, sticky="e", pady=(8, 0))
-        ttk.Button(buttons, text="Cancel", command=self.close).pack(side="right", padx=4)
-        ttk.Button(buttons, text="Apply", command=self.apply).pack(side="right")
-        self.watch_draft(variable for variable, _options in self.values)
+        form = AppearanceForm(self, app, event_index, on_applied=self.destroy)
+        self.host(form, frame, "All enabled conditions must match. Changes can break story logic. "
+                  "FFSeraph does not yet support item or timer conditions.", 560, "Apply conditions")
+        self.groups, self.other_groups = form.groups, form.other_groups
+        self.timer_enabled, self.timer_ticks, self.timer_mode = form.timer_enabled, form.timer_ticks, form.timer_mode
 
-    def apply(self):
-        try:
-            if self.app.project is not self.project:
-                raise ValueError("Project changed since this dialog was opened")
-            values = tuple(choice_value(variable.get(), choices) for variable, choices in self.values)
-            self.project.set_movement(self.key, self.event_index, values, expected_hash=self.source_hash,
-                                      expected_current=self.original)
-            if values != self.original:
-                self.app.remember(("movement", self.key, (self.event_index, self.source_hash), self.original, values))
-                if self.app.current and self.app.current.ref.key == self.key:
-                    self.app.refresh_events()
-                self.app.status.set(f"Changed movement for event {self.event_index}")
-            self.destroy()
-        except (OSError, ValueError, KeyError) as exc:
-            self.app.error(exc)
+
+class MovementDialog(EventFormDialog):
+    def __init__(self, app, event_index):
+        super().__init__(app)
+        self.title(f"Event {app.events[event_index]['event_id']} movement")
+        frame = ttk.Frame(self, padding=10)
+        frame.pack(fill="both", expand=True)
+        form = MovementForm(self, app, event_index, on_applied=self.destroy)
+        self.host(form, frame, "Scripts may change these initial settings. Wander within rectangle "
+                  "uses the event rectangle as its bounds. Frame counts use retail defaults.", 480, "Apply")
+        self.values = form.values
 
 
 class SpriteDialog(EventPropertyDraft, tk.Toplevel):
@@ -605,26 +392,12 @@ class SpriteDialog(EventPropertyDraft, tk.Toplevel):
             messagebox.showerror("Cannot change sprite", str(exc), parent=self)
 
 
-class CommandDialog(tk.Toplevel):
-    """Browse existing blocks; fixed-size operands only, never insert or reorder."""
+class CommandDialog(CommandFields, tk.Toplevel):
+    """The command tools: filters, search, clipboard, templates, sequences and branches of one event."""
     def __init__(self, app, event_index):
         super().__init__(app)
         self.app, self.project, self.key, self.event_index = app, app.project, app.current.ref.key, event_index
-        self.source_hash = digest(app.current.raw)
-        self.packets = list(app.events[event_index]["scripts"])
-        self.actor_choices = {
-            event_label(app, i): event["event_id"]
-            for i, event in enumerate(app.events) if event["type"] == 0 and 0 <= event["event_id"] <= 255
-        }
-        self.call_event_choices = {
-            event_label(app, i): event["event_id"]
-            for i, event in enumerate(app.events) if 0 <= event["event_id"] <= 32767
-        }
-        self.map_choices = {
-            map_label(app, ref.key): ref.map_id
-            for ref in sorted(app.project.maps.values(), key=lambda ref: (ref.map_id, ref.pack))
-            if ref.group == app.current.ref.group and 0 <= ref.map_id <= 32767
-        }
+        self.load_event()
         self.title(f"Event {app.events[event_index]['event_id']} commands")
         self.geometry("850x650")
         ttk.Label(self, text="Existing blocks only. Edits can change story behavior; text is referenced by ID.",
@@ -683,21 +456,7 @@ class CommandDialog(tk.Toplevel):
         self.incoming_refs = ()
         self.fields_frame = ttk.LabelFrame(self, text="Adjustable operands")
         self.fields_frame.pack(fill="x", padx=8, pady=4)
-        self.field_canvas = field_canvas = tk.Canvas(self.fields_frame, height=150, highlightthickness=0)
-        scrollbar = ttk.Scrollbar(self.fields_frame, orient="vertical", command=field_canvas.yview)
-        field_canvas.configure(yscrollcommand=scrollbar.set)
-        scrollbar.pack(side="right", fill="y")
-        field_canvas.pack(side="left", fill="both", expand=True)
-        self.field_contents = ttk.Frame(field_canvas)
-        field_canvas.create_window((0, 0), window=self.field_contents, anchor="nw")
-        self.field_contents.bind("<Configure>", lambda _: field_canvas.configure(
-            scrollregion=field_canvas.bbox("all")))
-        bind_form_scroll(field_canvas, field_canvas)
-        bind_form_scroll(field_canvas, self.field_contents)
-        self.variables = {}
-        self.initial_values = {}
-        self.active_index = None
-        self.choice_notes = tk.StringVar()
+        self.build_fields(self.fields_frame)
         ttk.Label(self, textvariable=self.choice_notes, wraplength=800).pack(anchor="w", padx=8)
         self.destination_button = ttk.Button(self, text="Choose transfer destination visually...",
                                              command=self.browse_destination, state="disabled")
@@ -712,17 +471,6 @@ class CommandDialog(tk.Toplevel):
         app.command_windows = [window for window in app.command_windows if window.winfo_exists()]
         app.command_windows.append(self)
 
-    def has_draft(self):
-        return any(var.get() != self.initial_values[field]
-                   for field, (var, _options) in self.variables.items())
-
-    def confirm_discard_draft(self):
-        if not self.has_draft():
-            return True
-        return messagebox.askyesno("Discard command draft?",
-                                   "The current command has unapplied changes. Discard them?",
-                                   parent=self)
-
     def close(self):
         if self.confirm_discard_draft():
             self.destroy()
@@ -731,8 +479,7 @@ class CommandDialog(tk.Toplevel):
         if not self.confirm_discard_draft():
             return False
         self.active_index = None
-        self.variables = {}
-        self.initial_values = {}
+        self.clear_fields()
         self.indices = [i for i, packet in enumerate(self.packets)
                         if selected == "All" or category(packet) == selected]
         self.blocks.delete(0, "end")
@@ -759,10 +506,7 @@ class CommandDialog(tk.Toplevel):
                                                for field, (var, _options) in self.variables.items()))):
             return
         self.active_index = selected_index
-        for widget in self.field_contents.winfo_children():
-            widget.destroy()
-        self.variables = {}
-        self.initial_values = {}
+        self.clear_fields()
         self.choice_notes.set("")
         self.destination_button.configure(state="disabled")
         self.branch_refs = ()
@@ -818,95 +562,10 @@ class CommandDialog(tk.Toplevel):
                         f"starting block {describe_operand(call.start_block)}. "
                         "Indirect values and event lookup are resolved at runtime.")
         self.app.set_text(self.details, details)
-        story_message = ((len(packet) == 8 and packet[0] == 0x00 and packet[6] & 0x10)
-                         or (len(packet) == 6 and packet[0] == 0x3b and not packet[3] & 1))
-        for row, field in enumerate(fields):
-            label = ttk.Label(self.field_contents, text=field.name)
-            label.grid(row=row, column=0, sticky="w", padx=4)
-            bind_form_scroll(self.field_canvas, label)
-            value = field.read(packet)
-            var = tk.StringVar(value=str(value))
-            if field.choices:
-                options = {f"{v}: {label}": v for v, label in field.choices}
-                if value not in options.values():
-                    options[f"{value}: Original (preserved)"] = value
-                var.set(next(label for label, number in options.items() if number == value))
-                control = ttk.Combobox(self.field_contents, textvariable=var, values=tuple(options),
-                                       state="readonly", width=32)
-            elif (number_options := command_number_choices(self.project, packet, field)):
-                options = number_options
-                var.set(next((label for label, number in options.items() if number == value), str(value)))
-                control = ttk.Combobox(self.field_contents, textvariable=var, values=tuple(options), width=32)
-            elif field.name == "Formation ID":
-                try:
-                    options = {label: ident for label, (_, ident, _) in
-                               formation_catalogue(self.app, self.project.maps[self.key].group).items()
-                               if field.minimum <= ident <= field.maximum}
-                    var.set(next((label for label, number in options.items() if number == value), str(value)))
-                    control = ttk.Combobox(self.field_contents, textvariable=var, values=tuple(options), width=32)
-                    self.choice_notes.set("Formation list uses candidate map bank; runtime bank may differ.")
-                except (OSError, ValueError, KeyError, IndexError):
-                    options = None
-                    control = ttk.Spinbox(self.field_contents, textvariable=var, from_=field.minimum, to=field.maximum, width=12)
-            elif field.name == "Message ID (signed)" and story_message:
-                try:
-                    options = message_choices(self.project, self.project.maps[self.key].group)
-                    var.set(next((label for label, number in options.items() if number == value), str(value)))
-                    control = ttk.Combobox(self.field_contents, textvariable=var, values=tuple(options), width=32)
-                    self.choice_notes.set("Message choices use the map's story bank as a candidate; runtime bank may differ.")
-                except (OSError, ValueError, KeyError, IndexError):
-                    options = None
-                    control = ttk.Spinbox(self.field_contents, textvariable=var,
-                                          from_=field.minimum, to=field.maximum, width=12)
-            elif field.reference:
-                try:
-                    if field.reference == "events":
-                        options = self.actor_choices
-                    elif field.reference == "block":
-                        options = block_choices(self.packets)
-                    elif field.reference == "call_events":
-                        options = self.call_event_choices
-                    elif field.reference == "maps":
-                        options = self.map_choices
-                    else:
-                        options = named_choices(self.app, field.reference, field.minimum, field.maximum)
-                    if field.reference == "characters" and field.minimum == -1:
-                        special = "Whole party" if "whole party" in field.name else "Empty"
-                        options = {f"-1: {special}": -1, **options}
-                    var.set(next((label for label, number in options.items() if number == value), str(value)))
-                    control = ttk.Combobox(self.field_contents, textvariable=var, values=tuple(options), width=32)
-                except (OSError, ValueError, KeyError, IndexError) as exc:
-                    options = None
-                    self.choice_notes.set(f"Names unavailable for {field.reference}: {exc}. Enter an ID.")
-                    control = ttk.Spinbox(self.field_contents, textvariable=var,
-                                          from_=field.minimum, to=field.maximum, width=12)
-            else:
-                options = None
-                control = ttk.Spinbox(self.field_contents, textvariable=var,
-                                      from_=field.minimum, to=field.maximum, width=12)
-            control.grid(row=row, column=1, sticky="w")
-            bind_form_scroll(self.field_canvas, control, focus=True)
-            if field.bit_labels:
-                button = ttk.Button(self.field_contents, text="Choose...",
-                                    command=lambda variable=var, f=field:
-                                    open_mask(self, variable, f.bit_labels, f.size * 8, f.signed))
-                button.grid(row=row, column=2, padx=4)
-                bind_form_scroll(self.field_canvas, button, focus=True)
-            if options and not field.bit_labels and not field.choices:
-                if field.name == "Formation ID":
-                    command = lambda v=var, o=options: self.browse_formation_operand(v, o)
-                else:
-                    command = lambda v=var, o=options, title=field.name: choose_into(self, title, v, o)
-                button = ttk.Button(self.field_contents, text="Browse...", command=command)
-                button.grid(row=row, column=2, padx=4)
-                bind_form_scroll(self.field_canvas, button, focus=True)
-            self.variables[field.name] = (var, options)
-            self.initial_values[field.name] = var.get()
+        self.show_fields(packet)
         self.apply_button.configure(state="normal" if fields else "disabled")
         self.destination_button.configure(state="normal" if direct_transfer(packet) else "disabled")
-        story_message = ((len(packet) == 8 and packet[0] == 0x00 and packet[6] & 0x10)
-                         or (len(packet) == 6 and packet[0] == 0x3b and not packet[3] & 1))
-        self.message_button.configure(state="normal" if story_message else "disabled")
+        self.message_button.configure(state="normal" if names_story_message(packet) else "disabled")
 
     def clipboard_packet(self):
         if self.active_index is None:
@@ -1393,40 +1052,10 @@ class CommandDialog(tk.Toplevel):
         if selected is not None:
             self.go_to_block(choices[selected])
 
-    def browse_destination(self):
-        if self.active_index is None or not direct_transfer(self.packets[self.active_index]):
-            return
-        try:
-            if self.app.project is not self.project:
-                raise ValueError("Project changed; reopen the command editor")
-            fields = ("Map ID", "X coordinate", "Y coordinate")
-            current = [choice_value(self.variables[f][0].get(), self.variables[f][1]) for f in fields]
-            result = choose_destination(self, self.app, self.project.maps[self.key].group, *current)
-            if result is None:
-                return
-            # Draft only; normal Apply retains all existing validation and history.
-            for field, value in zip(fields, result):
-                variable, options = self.variables[field]
-                variable.set(next((label for label, ident in (options or {}).items() if ident == value), str(value)))
-            self.choice_notes.set("Destination selected in candidate map bank. Apply to commit; layer and facing unchanged.")
-        except (OSError, ValueError, KeyError, IndexError) as exc:
-            self.app.error(exc)
-
-    def browse_formation_operand(self, variable, options):
-        if self.app.project is not self.project:
-            self.app.error(ValueError("Project changed; reopen the command editor"))
-            return
-        try:
-            bank = self.project.maps[self.key].group
-            catalogue = {label: record for label, record in formation_catalogue(self.app, bank).items()
-                         if label in options and record[1] == options[label]}
-            current = next((label for label, ident in options.items()
-                            if label == variable.get() or str(ident) == variable.get()), "")
-            choice = browse_formations(self, self.app, catalogue, current, select=True)
-            if choice is not None:
-                variable.set(choice)
-        except (OSError, ValueError, KeyError, IndexError) as exc:
-            self.app.error(exc)
+    def applied(self, _index):
+        if self.app.current and self.app.current.ref.key == self.key:
+            self.app.refresh_events()
+        self.show_block(force=True)
 
     def update_branch_navigation(self, _event=None):
         selected = self.branch_choice.current()
@@ -1469,54 +1098,6 @@ class CommandDialog(tk.Toplevel):
         self.blocks.selection_set(destination)
         self.blocks.see(destination)
         self.show_block()
-
-    def open_message(self):
-        try:
-            variable, choices = self.variables["Message ID (signed)"]
-            ident = choice_value(variable.get(), choices)
-            if ident < 0:
-                raise ValueError("This negative message ID cannot be opened as a story record")
-            if self.app.project is not self.project:
-                raise ValueError("Project changed since this dialog was opened")
-            MessageDialog(self.app, self.project.maps[self.key].group, ident)
-        except (ValueError, KeyError) as exc:
-            self.app.error(exc)
-
-    def apply(self):
-        if not self.blocks.curselection():
-            return
-        index = self.indices[self.blocks.curselection()[0]]
-        old = self.packets[index]
-        try:
-            if self.app.project is not self.project:
-                raise ValueError("Project changed since this dialog was opened")
-            values = {field: choice_value(var.get(), options)
-                      for field, (var, options) in self.variables.items()}
-            new = update_fields(old, values)
-            if new == old:
-                return
-            warnings = (introduced_command_findings(old, new)
-                        + introduced_branch_findings(self.packets, index, old, new))
-            if new and new[0] in UNCHECKED_ACTOR_OPS:
-                warnings += actor_findings(old, new, actor_context(self.project, self.key)[1])
-            m = self.project.map(self.key)
-            if new and new[0] == 0x2f and m.ref.map_id != COMMON_EVENT_MAP:
-                warnings += rectangle_findings(old, new, m.info["w"], m.info["h"])
-            if warnings and not messagebox.askyesno(
-                    "Potential event problem",
-                    "\n\n".join(f.message for f in warnings) + "\n\nApply this change anyway?",
-                    parent=self):
-                return
-            self.app.project.set_command(self.key, self.event_index, index, new,
-                                         expected_hash=self.source_hash, expected_current=old)
-            self.app.remember(("command", self.key, (self.event_index, index, self.source_hash), old, new))
-            self.packets[index] = new
-            if self.app.current and self.app.current.ref.key == self.key:
-                self.app.refresh_events()
-            self.show_block(force=True)
-            self.app.status.set(f"Edited event {self.event_index}, block {index} on {self.key}")
-        except (OSError, ValueError, KeyError) as exc:
-            self.app.error(exc)
 
 
 class App(tk.Tk):
@@ -2549,6 +2130,9 @@ class App(tk.Tk):
         window = self.database_window
         if window is not None and window.winfo_exists() and hasattr(window, "set_advanced"):
             window.set_advanced(self.advanced.get())
+        window = self.tool_window("event")
+        if window is not None:
+            window.set_advanced(self.advanced.get())
         self.apply_advanced()
         self.status.set("Advanced detail shown" if self.advanced.get() else "Simple view")
 
@@ -2645,7 +2229,8 @@ class App(tk.Tk):
         selection = self.maps.curselection()
         if not selection:
             return
-        if not discard_confirmed and (self.event_form_draft() or self.rectangle_start is not None):
+        if not discard_confirmed and (self.event_form_draft() or self.rectangle_start is not None
+                                      or self.event_window_draft(self.map_keys[selection[0]])):
             if not messagebox.askyesno(
                     "Unapplied map or event changes",
                     "Discard unapplied event properties or the in-progress rectangle and open this map?", parent=self):
@@ -3934,7 +3519,7 @@ class App(tk.Tk):
                      for index, before, after in old), expected_hash=location[1], expected_index_hash=location[2])
             elif kind == "command":
                 self.project.set_command(key, location[0], location[1], value, expected_hash=location[2],
-                                         expected_current=new if reverse else old)
+                                         expected_current=new if reverse else old, replace=True)
             elif kind == "sprite":
                 self.project.set_event_sprite(key, location[0], *value, expected_hash=location[1],
                                               expected_current=new if reverse else old)
@@ -4084,6 +3669,11 @@ class App(tk.Tk):
                 or self.event_y.get() != str(event["header"][3])
                 or self.trigger_values.get(self.trigger_choice.get()) != event["boot"])
 
+    def event_window_draft(self, key):
+        """True when opening map ``key`` would close an event window that has unapplied changes."""
+        window = self.tool_window("event")
+        return window is not None and window.key != key and window.has_draft()
+
     def refresh_events(self):
         self.load_events(self.shown_event_index)
 
@@ -4206,6 +3796,8 @@ class App(tk.Tk):
         window = self.tool_window("event")
         if window is not None and window.key == self.current.ref.key and window.event_index == index:
             window.refresh()
+            return self.raise_tool_window("event") or window
+        if window is not None and not window.confirm_discard():
             return self.raise_tool_window("event") or window
         return self.keep_tool_window("event", EventWindow(self, index))
 
@@ -4475,7 +4067,7 @@ class App(tk.Tk):
         Returns False if the user keeps an unapplied draft. Raises ValueError if
         the target no longer exists.
         """
-        draft = self.rectangle_start is not None or self.event_form_draft()
+        draft = self.rectangle_start is not None or self.event_form_draft() or self.event_window_draft(key)
         if draft and not messagebox.askyesno(
                 "Unapplied map or event changes",
                 "Discard unapplied event properties or the in-progress rectangle and navigate?", parent=self):

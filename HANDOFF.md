@@ -155,7 +155,22 @@ changed database value or replaced command was tried in the game.
    library's map loader on a build of 1,709 maps, 30 of them new; new map, copy, size and doors both ways in FFSeraph 0.3.5
    on Linux; random editing with undo, redo, saving and opening.
    **FFSeraph needed no change.** **Not run:** real Windows, the original game.
-   Next by owner decision: new database records; then a tiny original
+16. **Names, descriptions, new records** (`docs/database-and-dialogue.md`, "Names and new records"): `record_files.py` (bytes of
+   `boot_data.dat`, `system_message.msd`, `bsc.dat`), `records.py` (mixin: `record_text`, `set_record_text`, `add_record`, `delete_record`,
+   `add_map_name`, `record_users`). `Project.name_edits` = `{"source_hash", "values": {"items:16": [name, description]}}`. New **items and
+   spells** take places without a name in any language (`free_records`), because both engines stop at 640 and 512; new **monsters
+   and abilities** are `new` in the edit of `boot_data.dat` (numbers of the records they copy). **`Project.database_base` = the file with
+   the new records, before changed values**; every value function reads that. A monster runs the battle script of its own
+   number, and an empty slot runs the next one, so new monsters get a copy (`with_monster_scripts`; `_write_edits` makes these files
+   before it writes the database). Window: `record_editing.py` (`ProjectAssets` puts new names and records into what
+   FFOracle's readers see; `records_changed` refreshes), undo kind `records`. Compare kinds `new records`, `name`, `description`.
+   Project format 17; operations `record_texts`, `new_records`, both for FFSeraph. 625 synthetic tests (Tk 9.0 and 8.6
+   on Linux, a Windows Python 3.11.9 under Wine); all retail checks on 1.2.0; the 1.2.0 library's monster loader on 705 monsters
+   (new check `monster-table`); new item, spell, monster, ability and map name in FFSeraph 0.3.5 on Linux; random editing
+   with undo, redo, saving and opening.
+   **FFSeraph needed no change.** **Not run:** real Windows, the original game, a cast of the new spell, the effect of the new ability.
+   Jobs, battle commands and characters cannot be added (by number in program and saves).
+   Next by owner decision: a tiny original
    game as proof, kept local (not in Git).
 
 **Windows start failure, fixed 2026-12-24:** since the menus by task, the window did not start with Tk 8.6 (Windows);

@@ -17,6 +17,7 @@ from ...core.mask_dialog import open_mask
 from ...core.themes import bold_font
 from .pickers import choose_into
 from .annotations import label as annotation_label
+from .records import ADDABLE, WORDS
 
 TABLE_GROUPS = (
     ("Characters", (("characters", "Characters"), ("jobs", "Jobs"))),
@@ -126,6 +127,15 @@ class DatabaseBrowser(tk.Toplevel):
             ttk.Button(header, text="Clear", command=lambda v=search: v.set("")).pack(side="left")
             summary = tk.StringVar(value="Select this section to load records.")
             ttk.Label(frame, textvariable=summary).pack(anchor="w", pady=4)
+            new_button = delete_button = None
+            if key in ADDABLE:
+                bar = ttk.Frame(frame)
+                bar.pack(fill="x", pady=(0, 4))
+                new_button = ttk.Button(bar, text=f"New {WORDS[key][0]}...", command=lambda k=key: self.new_record(k))
+                new_button.pack(side="left")
+                delete_button = ttk.Button(bar, text="Delete", state="disabled", command=lambda k=key: self.delete_record(k))
+                delete_button.pack(side="left", padx=4)
+                ttk.Label(bar, text="A new one is a copy of the selected one.").pack(side="left", padx=4)
             panes = ttk.Panedwindow(frame, orient="horizontal")
             panes.pack(fill="both", expand=True)
             list_frame = ttk.Frame(panes)
@@ -177,7 +187,7 @@ class DatabaseBrowser(tk.Toplevel):
             text.pack(fill="both", expand=True)
             form_frame = ttk.Frame(detail_frame)
             form_frame.pack(fill="both", expand=True)
-            self.views[key] = {"frame": frame, "search": search, "summary": summary, "rows": rows,
+            self.views[key] = {"new": new_button, "delete": delete_button, "frame": frame, "search": search, "summary": summary, "rows": rows,
                                "heading": heading, "form": None, "form_frame": form_frame, "text_frame": text_frame,
                                "raw_check": raw_check, "shown": None,
                                "text": text, "raw": raw, "data": None, "visible": [],
@@ -258,7 +268,70 @@ class DatabaseBrowser(tk.Toplevel):
             return
         operation = "fixed_character_fields" if filename == "chara_set.dat" else "fixed_database_fields"
         writable = project.android.writable and operation in project.android.operations
-        form.load(ident, values, hashlib.sha256(source).hexdigest(), writable)
+        texts = None
+        if project.android.writable and "record_texts" in project.android.operations:
+            try:
+                texts = project.record_text(key, ident)
+            except (OSError, ValueError):
+                texts = None                      # this source has no names to change
+        form.load(ident, values, hashlib.sha256(source).hexdigest(), writable, texts=texts)
+
+    # ---- new records --------------------------------------------------------------------
+    def selected_id(self, key):
+        view = self.views[key]
+        selection = view["rows"].curselection()
+        if not selection:
+            return None
+        row = view["visible"][selection[0]]
+        return row["id"] if isinstance(row, dict) else row.id
+
+    def new_record(self, key, answer=None):
+        ident, form = self.selected_id(key), self.views[key]["form"]
+        if ident is None:
+            self.views[key]["summary"].set("Select the record to copy first.")
+            return None
+        if form is not None and form.has_draft() and not messagebox.askyesno(
+                "Unapplied database fields", "Discard unapplied changes to the selected record?", parent=self):
+            return None
+        if form is not None:
+            form.original = None
+        made = self.parent.new_record(key, ident, self, answer)
+        if made is not None:
+            self.select_record(key, made)
+        else:
+            self.show_row(key)
+        return made
+
+    def delete_record(self, key):
+        ident = self.selected_id(key)
+        if ident is not None and self.is_new(key, ident):
+            self.parent.delete_record(key, ident, self)
+
+    def is_new(self, key, ident) -> bool:
+        try:
+            return key in ADDABLE and self.parent.project.is_new_record(key, ident)
+        except (OSError, ValueError):
+            return False
+
+    def reload(self):
+        """Names or records changed: read the tables again, and show the same records."""
+        for key, view in self.views.items():
+            shown = self.selected_id(key)
+            if view["form"] is not None:
+                draft = view["form"].has_draft()
+                view["form"].destroy()            # its lists of names are old ones
+                view["form"] = None
+                if draft:
+                    view["summary"].set("Unapplied changes were discarded because names changed.")
+            if view["data"] is None:
+                continue
+            view["data"] = None
+            self.load(key)
+            for row, record in enumerate(view["visible"]):
+                if shown is not None and (record["id"] if isinstance(record, dict) else record.id) == shown:
+                    view["rows"].selection_set(row)
+                    view["rows"].see(row)
+                    self.show_row(key)
 
     def close(self):
         windows = [window for window in self.parent.database_edit_windows
@@ -387,7 +460,7 @@ class DatabaseBrowser(tk.Toplevel):
             name = display_name(row, self.parent.character_names)
             if query in f"{ident} {name}".casefold():
                 visible.append(row)
-                rows.insert("end", f"{ident}: {name}")
+                rows.insert("end", f"{ident}: {name}{' · new' if self.is_new(key, ident) else ''}")
         view["visible"] = visible
         view["summary"].set(f"{len(visible)} of {len(view['data'])} records")
 
@@ -396,6 +469,9 @@ class DatabaseBrowser(tk.Toplevel):
         selection = view["rows"].curselection()
         view["links"].delete(0, "end")
         view["targets"] = []
+        if view["delete"] is not None:
+            chosen = self.selected_id(key)
+            view["delete"].configure(state="normal" if chosen is not None and self.is_new(key, chosen) else "disabled")
         if not selection:
             self.parent.set_text(view["text"], "")
             view["heading"].set("")

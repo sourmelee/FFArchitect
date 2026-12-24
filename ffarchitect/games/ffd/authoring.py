@@ -125,6 +125,10 @@ class Authoring(tk.Toplevel):
         for sequence, command in (("<Control-z>", app.undo), ("<Control-y>", app.redo)):
             self.bind(sequence, lambda _event, run=command: None if self.typing() else run())
 
+    def names_changed(self):
+        """Records came, went or have other names."""
+        self.refresh()
+
     def typing(self) -> bool:
         focused = self.focus_get()
         return focused is not None and focused.winfo_class() in TYPING

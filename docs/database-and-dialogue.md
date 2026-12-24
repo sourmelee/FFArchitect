@@ -51,10 +51,52 @@ Item use and equipment flags, elemental properties and status masks, job
 side and progression flags, innate abilities, and magic timed statuses are
 also editable. Named bit pickers preserve unlisted bits; raw numeric fields
 remain available. Changing these values may alter equipment and battle rules.
-Other fields, text, record
-counts and unknown data are not edited. Changes are staged in the project
+Names, descriptions and new records have [their own section](#names-and-new-records). Changes are staged in the project
 and applied only to a new build folder; they can affect game balance or
 behavior and have not been tested on Android devices.
+
+## Names and new records
+
+**Names.** Every record has its English **Name** at the top of the form, and a **Description** where the game shows one.
+Change them and choose **Apply**, together with any numbers. The other five languages keep their texts.
+
+**New item..., New spell..., New monster..., New ability...** make a copy of the selected record, as it is in the project
+now, with a name of its own. The new record is marked **· new**, is edited like any other, and can be chosen everywhere:
+in shops, chests, drops, battles and event commands. **Delete** takes a new one out again, unless something still uses it.
+
+| New | Where it goes | How many |
+|---|---|---|
+| Item | The game's table has exactly 640 places. A new item takes one that has no name and that nothing uses | 140 |
+| Spell | The same, with 512 places. Only spells below number 256 can be learned; those places go first | 44, of them 33 to learn |
+| Monster | After the last one, with a copy of the battle script of the monster it is a copy of | 355 |
+| Ability | After the last one | 15 |
+| Map name | After the last one: **New...** beside **In the game** in the [properties of a map](map-editor.md#new-maps-sizes-and-doors) | Enough |
+
+What to know:
+
+- **Jobs, battle commands and characters cannot be added.** The game knows them by number, in its saves and its program.
+  They can be renamed and changed.
+- Numbers never move. For that reason only the last new monster, ability or map name can be deleted.
+- A new monster fights like the one it is a copy of. Its battle script cannot be changed yet.
+- A new record gets its name in all six languages.
+- An own name in **Name / notes...** still goes first in the editor's lists; it never reaches the game.
+- **All of this is for FFSeraph**: test play and FFSeraph builds have it, and builds for the original game refuse the
+  project. The editor says so before the first such change. Project format 17.
+- **Compare** shows names, descriptions and new records, and puts them back or takes them over.
+
+### What was checked for records
+
+2026-12-24, on Linux:
+
+- **The files** (Corpus, 1.2.0): the texts of all eight tables re-encode byte for byte. None of the 184 free places has a
+  name in any language, and no map, shop, battle or record of the game uses one. 355 monsters with battle scripts and
+  15 abilities fit without changing anything else.
+- **The game's own loader** (Oracle, `monster-table`): the 1.2.0 library read a build with 60 new monsters, 705 in all,
+  as written.
+- **In the game** (Runtime, FFSeraph 0.3.5): a new knife was bought in a shop, with its name, description, icon and price; a
+  new spell was bought and learned; a new monster appeared with its name, attacked, was beaten and gave its own gil; a
+  new map name was shown. A game in which every playable job has a new ability loads and fights. FFSeraph needed no change.
+- **Not run:** the original game; casting the new spell; what the new ability does; Windows itself for this change.
 
 ## Battles
 

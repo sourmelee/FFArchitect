@@ -5,7 +5,6 @@ import copy
 import tkinter as tk
 from tkinter import ttk
 
-from ffd.services.assets import AssetSource
 from ffd.services.tables import DataContext
 from ffd.text.system_message import parse_system_message_msd
 
@@ -27,14 +26,15 @@ from .map_overview import MapOverview
 from .map_panel import MapPanel
 from .map_tree import MapTree
 from .playtest_panel import PlaytestPanel
+from .record_editing import ProjectAssets, RecordEditing
 from .terrain_overlay import MODES, TerrainOverlay
 from .tile_animation import TileAnimationPreview
 from .tools_panel import ToolsPanel
 from .wording import START_HELP
 
 
-class App(MapPanel, MapEditing, BrushPanel, EventPanel, EventAdding, ToolsPanel, AuthoringPanel, PlaytestPanel, Shell):
-    EDIT_TABLES = ("edits", "database_edits", "message_edits", "formation_edits", "annotations")
+class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAdding, ToolsPanel, AuthoringPanel, PlaytestPanel, Shell):
+    EDIT_TABLES = ("edits", "database_edits", "name_edits", "message_edits", "formation_edits", "annotations")
 
     TOOLBAR = (
         (("open_folder", "Open extracted Android folder", "open_folder"),
@@ -592,23 +592,29 @@ class App(MapPanel, MapEditing, BrushPanel, EventPanel, EventAdding, ToolsPanel,
                                "Discard unapplied event properties or the in-progress rectangle?", ""))
         return found
 
-    def prepare_project(self, project):
-        assets = AssetSource(raw_dir=str(project.source))
-        context = DataContext(assets)
-        map_labels = {}
-        map_names, character_names = [], []
+    @staticmethod
+    def names_in(assets):
+        """(database records, map names, character names) of a source."""
         raw = assets.get("system_message.msd") or assets.get("system_message.dat")
-        if raw:
-            names = parse_system_message_msd(raw)
-            map_names = [" ".join(record.get("en", "").split()) for record in names.get("MapName", [])]
-            character_names = names.get("Character", [])
-            for key, ident in project.map_name_ids().items():
-                if 0 < ident < len(map_names) and map_names[ident]:
-                    map_labels[key] = map_names[ident]
+        names = parse_system_message_msd(raw) if raw else {}
+        return (DataContext(assets), [" ".join(record.get("en", "").split()) for record in names.get("MapName", [])],
+                names.get("Character", []))
+
+    def read_records(self):
+        """Read the records and names of the open project again."""
+        self.context, self.game_map_names, self.character_names = self.names_in(self.assets)
+
+    def prepare_project(self, project):
+        assets = ProjectAssets(project)
+        context, map_names, character_names = self.names_in(assets)
+        map_labels = {}
+        for key, ident in project.map_name_ids().items():
+            if 0 < ident < len(map_names) and map_names[ident]:
+                map_labels[key] = map_names[ident]
         knowledge = Knowledge(project.source, context)
         for key, ref in project.maps.items():
             map_labels.setdefault(key, fallback_map_name(ref.map_id))
-        return assets, context, map_labels, character_names, knowledge, map_names, bool(raw and map_names and character_names)
+        return assets, context, map_labels, character_names, knowledge, map_names, bool(map_names and character_names)
 
     def close_panels(self):
         self.playtest_cell = None
@@ -715,6 +721,10 @@ class App(MapPanel, MapEditing, BrushPanel, EventPanel, EventAdding, ToolsPanel,
                 self.project.edits[key] = copy.deepcopy(value)
         elif kind == "maps":
             self.restore_maps(*((new, old) if reverse else (old, new)))
+        elif kind == "records":
+            if self.record_state() != (new if reverse else old):
+                raise ValueError("The database changed since this history entry")
+            self.set_record_state(value)
         elif kind == "events":
             if self.event_state(key) != (new if reverse else old):
                 raise ValueError("The map changed since this history entry")
@@ -755,6 +765,8 @@ class App(MapPanel, MapEditing, BrushPanel, EventPanel, EventAdding, ToolsPanel,
             raise ValueError(f"Unknown history action: {kind}")
 
     def restored(self, kind, key):
+        if kind in ("records", "compared"):
+            self.records_changed()
         if kind in ("maps", "compared"):
             self.maps_changed(self.restored_maps if kind == "maps" else tuple(self.project.maps))
         if kind == "maps":

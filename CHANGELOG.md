@@ -18,8 +18,12 @@ All notable changes are recorded using Keep a Changelog categories.
   Teleport. **New door here...** makes a door to another map and, when wanted, the way back;
   **Go to another place** inserts the same commands into any event. New maps and sizes are for FFSeraph,
   properties for the original game too. Project format 16.
-- Compare puts the whole list of events of a map back or takes it over, and new messages, new maps, and a
-  map's size and properties too.
+- **New items, spells, monsters and abilities** (Database window): a copy of any record with its own name, used
+  like the game's own. **Names and descriptions** of every record can change, and maps can get **new names**
+  that the game shows. For FFSeraph. Project format 17.
+- Compare puts the whole list of events of a map back or takes it over, and new messages, new maps, a map's
+  size and properties, names, descriptions and new records too.
+- `tools/oracle_checks.py --check monster-table`: the original library's own loader over a built folder's monsters.
 
 ### Fixed
 

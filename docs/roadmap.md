@@ -8,7 +8,7 @@ This is a priority guide, not a release schedule or percentage-complete estimate
 
 | Area | Available | Boundary |
 | --- | --- | --- |
-| Maps | Pencil, rectangle, fill, stamps, navigation, layer views, properties; for FFSeraph new maps, copies, sizes, doors | No new map names in the game, no growing at the left or top |
+| Maps | Pencil, rectangle, fill, stamps, navigation, layer views, properties; for FFSeraph new maps, copies, sizes, doors | No growing at the left or top |
 | Tiles | Native loop/ping-pong preview, chip inspector, passage and terrain overlays | Read-only metadata; approximate clock |
 | Structures | Multilayer clipboard, persistent named structures, composite gallery, management/exchange and atomic stamp | Exact original snapshot or explicitly confirmed compatible map without attribute/effect planes |
 | Events | Existing positions, triggers, selected properties and operands; branch graph | No insertion, deletion or reordering |

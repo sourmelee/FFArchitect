@@ -53,6 +53,11 @@ SNAPSHOT = {"maps": 1679, "events": 18833, "packets": 166863, "opcodes": 88,
             "bank_fit": {"pack bank": 929, "scenario write": 2, "other bank": 9, "no single bank": 6}}
 
 
+def _record_offsets(data, table):
+    from ffarchitect.games.ffd.database_fields import record_offsets
+    return record_offsets(data, table)
+
+
 class _RetailRelease:
     variable = ""
     obb_variable = ""
@@ -401,6 +406,33 @@ class _RetailRelease:
                     self.assertEqual(packets[1], doors.TRAVEL.parts[0])
                     plain += 1
         self.assertEqual((dict(found), plain), ({"0104": 4550}, 1480))
+
+    def test_every_name_and_record_table_takes_new_ones(self):
+        """What new records rest on: the texts of every table re-encode byte for byte; the places for new items and
+        spells have no name in any language, and no map, shop, battle or record of the game uses one; 355 monsters and
+        15 abilities fit after the game's own, each monster with a battle script."""
+        from ffarchitect.games.ffd import record_files, records
+        from ffarchitect.games.ffd.usages import UsageScanner
+        boot, scripts = ((self.source / name).read_bytes() for name in (records.BOOT, records.SCRIPT_FILE))
+        for table, last in records.AT_THE_END.items():
+            count = self.project.file_records(table)
+            made = record_files.append_records(boot, table, tuple(range(1, last + 2 - count)))
+            self.assertEqual(max(_record_offsets(made, table)), last)
+        self.assertEqual({table: self.project.file_records(table) for table in records.AT_THE_END}, {"monsters": 645, "abilities": 113})
+        record_files.with_monster_scripts(scripts, 645, tuple(range(1, 356)))
+        path = self.source / records.TEXT_FILE
+        if not path.is_file():
+            self.skipTest(f"This extract has no {records.TEXT_FILE}")
+        texts = path.read_bytes()
+        for table in record_files.TEXTS:
+            self.assertEqual(record_files.with_texts(texts, table, record_files.read_texts(texts, table)), texts)
+        free = {table: self.project.free_records(table) for table in records.IN_FREE_PLACES}
+        self.assertEqual((len(free["items"]), len(free["magic"]), sum(ident < records.LEARNABLE for ident in free["magic"])), (140, 44, 33))
+        scanner = UsageScanner(self.project)
+        for _done in scanner.steps():
+            pass
+        index = scanner.index()
+        self.assertEqual([(table, ident) for table, idents in free.items() for ident in idents if index.of((table, ident))], [])
 
     def test_every_event_can_be_copied_and_deleted(self):
         """What new events rest on: the game's own lists have at most 155 events and 60 characters, unique rising

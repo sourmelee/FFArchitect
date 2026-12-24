@@ -30,6 +30,8 @@ class DatabaseEdits:
             self._require_writable("fixed_character_fields" if filename == "chara_set.dat"
                                    else "fixed_database_fields")
             source_hash = edit.get("source_hash")
+            if set(edit) - {"source_hash", "values", "new"} or "new" in edit and filename != "boot_data.dat":
+                raise ValueError(f"Invalid database edits for {filename}")
             values = edit.get("values")
             if (not isinstance(source_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", source_hash)
                     or not isinstance(values, dict)):
@@ -37,7 +39,8 @@ class DatabaseEdits:
             raw = (self.source / filename).read_bytes()
             if _digest(raw) != source_hash:
                 raise ValueError(f"Source database changed: {filename}")
-            validated = {}
+            self.load_new_records(edit.get("new"), version)
+            raw, validated = self.database_base(filename), {}
             for address, value in values.items():
                 if not isinstance(address, str) or not re.fullmatch(r"[a-z]+:(0|[1-9]\d*):(0|[1-9]\d*)", address):
                     raise ValueError(f"Invalid database field address {address}")
@@ -49,7 +52,8 @@ class DatabaseEdits:
                 if value != field_value(raw, table, ident, index):
                     validated[address] = value
             if validated:
-                self.database_edits[filename] = {"source_hash": source_hash, "values": validated}
+                self.database_edits[filename] = {**self.database_edits.get(filename, {}), "source_hash": source_hash,
+                                                 "values": validated}
 
     def effective_database_file(self, filename):
         if filename not in ("boot_data.dat", "chara_set.dat"):
@@ -60,6 +64,7 @@ class DatabaseEdits:
             return raw
         if _digest(raw) != edit["source_hash"]:
             raise ValueError(f"Source database changed: {filename}")
+        raw = self.database_base(filename)
         out = bytearray(raw)
         for address, value in edit["values"].items():
             table, ident, field = address.split(":")
@@ -82,6 +87,7 @@ class DatabaseEdits:
         raw = (self.source / filename).read_bytes()
         if expected_hash is not None and _digest(raw) != expected_hash:
             raise ValueError(f"Source database changed: {filename}")
+        source_hash, raw = _digest(raw), self.database_base(filename)
         current = self.database_values(table, ident)
         if expected_current is not None and current != expected_current:
             raise ValueError("Database record changed since the editor opened")
@@ -89,14 +95,14 @@ class DatabaseEdits:
         for i, value in values.items():
             patch_field(raw, table, ident, i, value)
             changes[f"{table}:{ident}:{FIELDS[table][i].offset}"] = value
-        result = copy.deepcopy(self.database_edits.get(filename, {"source_hash": _digest(raw), "values": {}}))
+        result = copy.deepcopy(self.database_edits.get(filename, {"source_hash": source_hash, "values": {}}))
         for i, value in values.items():
             address = f"{table}:{ident}:{FIELDS[table][i].offset}"
             if value == field_value(raw, table, ident, i):
                 result["values"].pop(address, None)
             else:
                 result["values"][address] = changes[address]
-        if result["values"]:
+        if result["values"] or result.get("new"):
             self.database_edits[filename] = result
         else:
             self.database_edits.pop(filename, None)

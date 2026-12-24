@@ -19,8 +19,9 @@ refuses is explained and taken back. **Game → Test play** (F9) shows the resul
 | **[New, copied and deleted events](event-editor.md#new-events-copies-and-deleted-events)** | Folder and test play, for **FFSeraph** |
 | **[New messages](database-and-dialogue.md#new-messages)** | Folder and test play, for **FFSeraph** |
 | **[New maps and other map sizes](map-editor.md#new-maps-sizes-and-doors)** | Folder and test play, for **FFSeraph** |
+| **[Names, descriptions and new records](database-and-dialogue.md#names-and-new-records)** | Folder and test play, for **FFSeraph** |
 
-The last six make a file longer or shorter. The line at the bottom of each window then says that the project is for
+The last seven make a file longer or shorter. The line at the bottom of each window then says that the project is for
 FFSeraph and why, the build report says `"target": "ffseraph"` with the reasons, and **Build main.obb** refuses it.
 Undoing those changes makes the project fit the original game again.
 

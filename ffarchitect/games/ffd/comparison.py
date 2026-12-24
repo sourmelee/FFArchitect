@@ -18,7 +18,7 @@ import re
 from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 
-from . import encounters, event_records, formations, map_records, script_edits
+from . import encounters, event_records, formations, map_records, record_files, records, script_edits
 from .command_palette import without_destinations
 from .database_fields import FIELDS, TABLES, record_offsets, source_file
 from .event_ir import decode_event_map
@@ -40,6 +40,7 @@ OPERATIONS = {"tiles": "fixed_map_tiles", "rate": encounters.OPERATION, "areas":
               "sprite": "fixed_event_fields", "movement": "fixed_event_fields", "command": "fixed_event_packets",
               "commands": script_edits.OPERATION, "events": event_records.OPERATION,
               "map": map_records.NEW_OPERATION, "settings": map_records.PROPERTY_OPERATION,
+              "new records": records.NEW_OPERATION, "name": records.TEXT_OPERATION, "description": records.TEXT_OPERATION,
               "field": "fixed_database_fields", "text": "existing_english_messages",
               "speaker": "existing_english_messages", "message": NEW_OPERATION, "battle": formations.OPERATION,
               "monsters": formations.OPERATION, "script": formations.OPERATION, "auto": formations.OPERATION,
@@ -56,6 +57,7 @@ class Change:
     rate, areas (map) · event (map, left index, right index): only on one side, or its other header bytes ·
     place, start, conditions, sprite, movement (map, index) · command (map, index, left block, right block) ·
     commands (map, index): the whole list, when places or sizes differ ·
+    new records (table): all of a project's new ones · name, description (table, id) ·
     field (table, id, field index) · record (table, id): only on one side, or its bytes without a field · text, speaker, message (bank, id) ·
     battle, monsters, script, auto (bank, number) · note (annotation key) · file (name)
     """
@@ -98,6 +100,13 @@ class Settings:
     stored: str
 
 
+@dataclass(frozen=True)
+class NewRecords:
+    """A project's new records of one table, and what it keeps about them (JSON)."""
+    names: tuple                       # ((number, name), ...)
+    stored: str
+
+
 EVENT_PARTS = ("structure", "commands", *event_records.BY_EVENT)
 
 
@@ -127,7 +136,7 @@ def map_settings(project, m, tiles: bool) -> Settings:
 def without_edits(project):
     """The files the project started from, as a project."""
     blank = copy.copy(project)
-    for name in ("edits", "database_edits", "message_edits", "formation_edits", "annotations"):
+    for name in ("edits", "database_edits", "name_edits", "message_edits", "formation_edits", "annotations"):
         setattr(blank, name, {})
     return blank
 
@@ -279,8 +288,38 @@ def _file(read):
         return None
 
 
-def database_changes(left, right) -> list[Change]:
+def new_records(project, table) -> NewRecords:
+    numbers = sorted(int(address.split(":")[1]) for address in project.name_edits.get("values", {})
+                     if address.split(":")[0] == table and project.is_new_record(table, int(address.split(":")[1])))
+    mine = tuple(f"{table}:{number}:" for number in numbers)
+    values = project.database_edits.get(records.BOOT, {}).get("values", {})
+    return NewRecords(tuple((number, project.record_text(table, number)[0]) for number in numbers), json.dumps({
+        "new": project.new_records(table) if table != "maps" else [],
+        "values": {address: value for address, value in values.items() if address.startswith(mine)} if mine else {},
+        "names": {f"{table}:{number}": list(project.record_text(table, number)) for number in numbers}}, sort_keys=True))
+
+
+def name_changes(left, right) -> list[Change]:
+    """New records of a project, and names and descriptions."""
+    if not all((side.source / records.TEXT_FILE).is_file() for side in (left, right)):
+        return []
     found = []
+    for table in record_files.TEXTS:
+        new = [new_records(side, table) for side in (left, right)]
+        if left.source == right.source and new[0] != new[1]:
+            found.append(Change("new records", (table,), *new))
+        only = {number for number, _name in new[0].names} ^ {number for number, _name in new[1].names}
+        for ident, (a, b) in enumerate(zip(left.record_texts(table), right.record_texts(table))):
+            if ident not in only and a != b:
+                found += [Change(kind, (table, ident), x, y) for kind, x, y in zip(("name", "description"), a, b) if x != y]
+    return found
+
+
+def database_changes(left, right) -> list[Change]:
+    found = name_changes(left, right)
+    skip = {(c.where[0], number) for c in found if c.kind == "new records"
+            for number, _name in set(c.before.names) ^ set(c.after.names)
+            if (number in dict(c.before.names)) != (number in dict(c.after.names))}
     for filename in ("boot_data.dat", "chara_set.dat"):
         data = [_file(lambda side=side: side.effective_database_file(filename)) for side in (left, right)]
         if data[0] == data[1]:
@@ -296,6 +335,8 @@ def database_changes(left, right) -> list[Change]:
             unnamed = set(range(size)) - {field.offset + i for field in FIELDS[table] for i in range(field.size)}
             places = [record_offsets(raw, table) for raw in data]
             for ident in sorted(places[0].keys() | places[1].keys()):
+                if (table, ident) in skip:
+                    continue
                 bodies = [raw[at[ident]:at[ident] + size] if ident in at else None for raw, at in zip(data, places)]
                 if None in bodies:
                     found.append(Change("record", (table, ident), *bodies))
@@ -310,7 +351,7 @@ def database_changes(left, right) -> list[Change]:
             for raw, at in zip(rest, places):
                 for pos in at.values():
                     raw[pos:pos + size] = bytes(size)
-        if rest[0] != rest[1]:
+        if left.source != right.source and rest[0] != rest[1]:
             found.append(Change("file", (filename,), True, True))
     return found
 
@@ -425,7 +466,7 @@ class Comparison:
     def steps(self):
         """Yields (done, to do)."""
         left, right, keys = self.left, self.right, self._keys()
-        others = (("database", database_changes, left.database_edits, right.database_edits),
+        others = (("database", database_changes, (left.database_edits, left.name_edits), (right.database_edits, right.name_edits)),
                   ("messages", message_changes, left.message_edits, right.message_edits),
                   ("battles", battle_changes, left.formation_edits, right.formation_edits),
                   ("notes", note_changes, left.annotations, right.annotations))
@@ -519,7 +560,7 @@ def same_file(one, two) -> bool:
 
 
 # ---- taking over -------------------------------------------------------------------------
-TABLES_OF_EDITS = ("edits", "database_edits", "message_edits", "formation_edits", "annotations")
+TABLES_OF_EDITS = ("edits", "database_edits", "name_edits", "message_edits", "formation_edits", "annotations")
 
 
 def edit_tables(project) -> dict:
@@ -569,6 +610,33 @@ def _operation(change):
     return OPERATIONS[change.kind]
 
 
+def _take_records(project, table, value) -> list:
+    """The project's new records of a table become those of ``value``; returns the numbers that are gone."""
+    kept, mine = json.loads(value.stored), new_records(project, table)
+    gone = {number for number, _name in mine.names} - {number for number, _name in value.names}
+    own = tuple(f"{table}:{number}:" for number, _name in mine.names)
+    names = {address: texts for address, texts in project.name_edits.get("values", {}).items()
+             if not (address + ":").startswith(own or (" ",))}
+    boot = copy.deepcopy(project.database_edits.get(records.BOOT))
+    if boot is not None:
+        boot["values"] = {address: v for address, v in boot["values"].items() if not address.startswith(own or (" ",))}
+        project.database_edits[records.BOOT] = boot
+    project._store_names({**names, **kept["names"]}, project._texts_source())
+    if table != "maps":
+        if table in records.AT_THE_END:
+            project._append(table, kept["new"])
+        for ident in sorted({int(address.split(":")[1]) for address in kept["values"]}):
+            now = project.database_values(table, ident)
+            project.set_database_values(table, ident, {index: kept["values"].get(f"{table}:{ident}:{field.offset}", now[index])
+                                                       for index, field in enumerate(FIELDS[table])})
+        boot = project.database_edits.get(records.BOOT)
+        if boot is not None and not boot["values"] and not boot.get("new"):
+            del project.database_edits[records.BOOT]
+    if any(not project.is_new_record(table, number) for number, _name in value.names):
+        raise ValueError(f"The new records do not fit this project's files: {table}")
+    return [(table, number) for number in sorted(gone)]
+
+
 def _take_map(project, key, value) -> None:
     if project.is_new_map(key):
         project.delete_map(key)
@@ -593,7 +661,10 @@ def _take_settings(project, key, value) -> None:
 
 
 def _take_over(project, changes):
-    commands, records, messages, battles, listed = {}, {}, {}, [], []
+    commands, values_of, messages, battles, listed = {}, {}, {}, [], []
+    gone = [record for change in changes if change.kind == "new records"
+            for record in _take_records(project, change.where[0], change.before)]
+    changes = [change for change in changes if change.kind != "new records"]
     lists = {change.where[0] for change in changes if change.kind == "events"}
     for change in sorted(changes, key=lambda change: ("map", "settings").index(change.kind)
                          if change.kind in ("map", "settings") else 2):
@@ -633,7 +704,10 @@ def _take_over(project, changes):
         elif kind == "command":
             commands.setdefault(where[:2], []).append((where[3], value, change.after))
         elif kind == "field":
-            records.setdefault(where[:2], {})[where[2]] = value
+            values_of.setdefault(where[:2], {})[where[2]] = value
+        elif kind in ("name", "description"):
+            now = project.record_text(*where)
+            project.set_record_text(*where, *((value, now[1]) if kind == "name" else (now[0], value)))
         elif kind in ("text", "speaker"):
             texts = messages.setdefault(where, list(project.message_record(*where)))
             texts[kind == "speaker"] = value
@@ -649,7 +723,7 @@ def _take_over(project, changes):
         if where in whole or where[0] in lists:                         # already there with the whole list
             continue
         project.set_commands(*where, packets, replace=True)
-    for where, values in records.items():
+    for where, values in values_of.items():
         project.set_database_values(*where, {**project.database_values(*where), **values})
     for change in sorted(listed, key=lambda change: change.where):         # new messages, in their order
         if change.before is not None:
@@ -666,3 +740,6 @@ def _take_over(project, changes):
         if change.kind != "battle":
             new = replace(project.formation(*change.where), **{names[change.kind]: new})
         project.set_formation(*change.where, new)
+    for table, number in gone:
+        if project.record_users(table, number):
+            raise ValueError(f"New record {table} {number} would go, but the project still uses it")

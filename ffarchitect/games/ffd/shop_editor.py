@@ -87,6 +87,10 @@ class ShopEditor(Authoring):
     def rows(self, kind) -> dict:
         return {row.id: row for row in self.app.context.rows(TABLES[kind])}
 
+    def names_changed(self):
+        self.fill_shops()                    # no shop changed: the maps need not be read again
+        self.show_target()
+
     def refresh(self):
         places, failed = scan_shops(self.project)
         self.shops = {(p[0].map_key, p[0].event, p[0].block): (stock, p) for stock, p in by_stock(places).items()}

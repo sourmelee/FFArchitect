@@ -29,7 +29,7 @@ class PlaytestPanel:
 
     def has_edits(self):
         return bool(self.project.edits or self.project.database_edits or self.project.message_edits
-                    or self.project.formation_edits)
+                    or self.project.formation_edits or self.project.name_edits)
 
     def build(self):
         if not self.project:
@@ -100,7 +100,8 @@ class PlaytestPanel:
         project = self.project
         if not self.has_edits():
             return project.source
-        edits = copy.deepcopy((project.edits, project.database_edits, project.message_edits, project.formation_edits))
+        edits = copy.deepcopy((project.edits, project.database_edits, project.message_edits, project.formation_edits,
+                               project.name_edits))
         made = self.test_build
         if made is not None and made["edits"] == edits and made["folder"].is_dir():
             return made["folder"]

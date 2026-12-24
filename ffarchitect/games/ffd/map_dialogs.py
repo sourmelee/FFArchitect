@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from collections import Counter
 import tkinter as tk
-from tkinter import ttk
+from tkinter import simpledialog, ttk
 
 from PIL import Image, ImageTk
 
@@ -281,6 +281,7 @@ class MapPropertiesDialog(SizeFields, Dialog):
         ttk.Entry(self.row(box, "In the editor"), textvariable=self.name, width=36).pack(side="left")
         self.names = {f"{name} [{number}]": number for number, name in enumerate(app.game_map_names) if number and name}
         self.game_name = self.pick(box, "In the game", self.names, now["name"], "(none)" if now["name"] == 0 else None)
+        ttk.Button(self.game_row, text="New...", command=self.new_name).pack(side="left")
         self.show_name = self.check(box, "Show the name when the party comes here", now["show_name"])
 
         box = self.group("Size", left)
@@ -316,6 +317,17 @@ class MapPropertiesDialog(SizeFields, Dialog):
         box = self.group("Leaving", right)
         self.teleport = self.check(box, "Teleport works here", now["teleport"])
 
+    def new_name(self):
+        """A map name that the game does not have yet; it is its own step of Undo."""
+        text = simpledialog.askstring("New map name", "The name as the game shows it:", parent=self)
+        if text and text.strip():
+            number = self.app.new_map_name(text.strip(), self)
+            if number is not None:
+                self.names[f"{text.strip()} [{number}]"] = number
+                self.name_box.configure(values=tuple(self.names))
+                self.game_name.set(f"{text.strip()} [{number}]")
+        self.grab_set()
+
     def check(self, parent, text, value):
         variable = tk.BooleanVar(self, value=bool(value))
         ttk.Checkbutton(parent, text=text, variable=variable).pack(anchor="w", pady=2)
@@ -328,9 +340,12 @@ class MapPropertiesDialog(SizeFields, Dialog):
         if other:
             options[other] = value
         variable = tk.StringVar(self, value=shown)
-        ttk.Combobox(row, textvariable=variable, values=tuple(options), width=32).pack(side="left")
+        box = ttk.Combobox(row, textvariable=variable, values=tuple(options), width=32)
+        box.pack(side="left")
         ttk.Button(row, text="Browse...", command=lambda: (choose_into(self, label, variable, options), self.grab_set())
                    ).pack(side="left", padx=4)
+        if options is self.names:
+            self.game_row, self.name_box = row, box
         return variable
 
     def picture(self, parent, label, name, family, none=False):

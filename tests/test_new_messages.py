@@ -124,7 +124,7 @@ class ProjectTests(Base):
         project.build(self.root / "build")
         report = json.loads((self.root / "build" / "ffarchitect-compatibility.json").read_text())
         self.assertEqual((report["target"], report["project_format"], report["structural_changes"]),
-                         ("ffseraph", 16, ["Message bank 0 has 1 new message"]))
+                         ("ffseraph", 17, ["Message bank 0 has 1 new message"]))
         built = Project(self.root / "build")
         self.assertEqual((built.message_count(0), built.message_record(0, ident)), (3, ("Hello", "Guard")))
         self.assertEqual(sorted(project.build_for_test(self.root / "test")), ["msg0.msd"])

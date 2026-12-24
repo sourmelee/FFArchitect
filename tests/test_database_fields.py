@@ -15,6 +15,7 @@ from ffd.monsters.parser import decode_monster_body
 from ffd.jobs.parser import decode_job_body
 from ffarchitect.games.ffd.database import DatabaseFieldsDialog
 from ffarchitect.games.ffd.database_edits import DatabaseEdits
+from ffarchitect.games.ffd.records import RecordEdits
 from ffarchitect.games.ffd.database_fields import FIELDS, TABLES, body_offset, field_value, patch_field
 from ffarchitect.gui import App
 from ffarchitect.core.mask_dialog import MaskDialog
@@ -220,7 +221,7 @@ class DatabaseFieldTests(unittest.TestCase):
                 patch_field(boot, "items", 1, index, value)
 
     def test_batch_is_atomic_and_source_bound(self):
-        class Project(DatabaseEdits):
+        class Project(DatabaseEdits, RecordEdits):
             def _require_writable(self, operation="build"):
                 pass
 

@@ -198,6 +198,28 @@ def check_map_areas(so_path, n=None, seed=None, source=None, start=0, count=None
             "passed": not failures and matched > 0}
 
 
+def check_monster_table(so_path, n=None, seed=None, source=None, start=0, count=None):
+    """Native LoadMonsterData over a whole ``boot_data.dat``, also one with new monsters: every record lands in the
+    place of its number, exactly as the loader reads it alone."""
+    import battle_oracle as BO
+    sys.path.insert(0, str(ROOT))
+    from ffarchitect.games.ffd.database_fields import record_offsets
+    folder = _retail_source(source)
+    raw = (folder / "boot_data.dat").read_bytes()
+    oracle = BO.BattleOracle(so_path)
+    bodies = {ident: raw[at:at + 64] for ident, at in record_offsets(raw, "monsters").items()}
+    alone = {body: oracle.run_loader("monster", body, 1) for body in dict.fromkeys(bodies.values())}
+    oracle.reset()
+    image = oracle.alloc(len(raw) + 16)
+    oracle.write(image, raw)
+    oracle.call("_ZN9GameClass15LoadMonsterDataEPc", oracle.GC, image)
+    table = oracle.r64(oracle.GC + 0x34398)
+    failures = [{"monster": ident} for ident, body in bodies.items()
+                if oracle.read(table + ident * BO.MON_SIZE, BO.MON_SIZE) != alone[body]]
+    return {"check": "monster-table", "so_sha256": _sha(so_path), "cases": len(bodies), "matched": len(bodies) - len(failures),
+            "failures": failures, "passed": not failures and bool(bodies)}
+
+
 def check_event_layouts(so_path, n=30, seed=1):
     """Every FFOracle event-layout variant under native MoveScript (FFOracle ``layout_oracle``)."""
     import layout_oracle as LO
@@ -214,7 +236,7 @@ def check_event_layouts(so_path, n=30, seed=1):
 
 
 CHECKS = {"encount-trailing-byte": check_encount_trailing_byte, "load-formation": check_load_formation,
-          "map-areas": check_map_areas, "event-layouts": check_event_layouts}
+          "map-areas": check_map_areas, "monster-table": check_monster_table, "event-layouts": check_event_layouts}
 
 
 def main(argv=None):
@@ -225,7 +247,7 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--form", help="retail form.bin for load-formation")
     ap.add_argument("--banks", help="comma-separated banks for load-formation (default all)")
-    ap.add_argument("--source", help="extracted OBB folder for map-areas")
+    ap.add_argument("--source", help="extracted or built folder for map-areas and monster-table")
     ap.add_argument("--start", type=int, default=0, help="first map (sorted keys) for map-areas")
     ap.add_argument("--count", type=int, help="number of maps for map-areas (default all)")
     ap.add_argument("--json", help="write results here (keep it under ignored local/)")
@@ -240,7 +262,7 @@ def main(argv=None):
     results = []
     for so in paths:
         for name in args.check or sorted(CHECKS):
-            if name == "map-areas":
+            if name in ("map-areas", "monster-table"):
                 result = CHECKS[name](so, source=args.source, start=args.start, count=args.count)
             elif name == "load-formation":
                 banks = {int(b) for b in args.banks.split(",")} if args.banks else None

@@ -59,7 +59,7 @@ Right-click a map in the map list, or use **New map...** and **Properties...** a
 
 | Group | What it does |
 |---|---|
-| Name | The editor's own name; the name in the game, one of the game's list; whether it shows when the party arrives |
+| Name | The editor's own name; the name in the game, one of the game's list or a new one (for FFSeraph); whether it shows when the party arrives |
 | Size | Width and height, 1 to 255 tiles each and at most 63,750 together, the largest the game has |
 | When a command gives no place on this map | Where the party then stands, on which layer, facing where |
 | Tilesets | Two of the game's tilesets. A tileset can only be taken away when no tile of it is on the map |
@@ -83,7 +83,6 @@ What to know:
 
 - Everything here is one step of Undo, a door with its way back too.
 - A new map can only start from a map of its chapter, and a door only leads to maps of the same chapter, as in the game.
-- Other names than the game's own cannot be shown in the game yet.
 - **New maps and other sizes are for FFSeraph**: test play and FFSeraph builds have them, and builds for the original
   game refuse the project. The editor says so before the first such change. Changed properties alone keep every file's
   size and go into builds for the original game too. Project format 16.

@@ -50,6 +50,7 @@ def _both(*evidence: Evidence) -> dict[str, tuple[Evidence, ...]]:
 
 RETAIL_TEST = "tests/test_retail.py::"
 EVENT_GUIDE = "doc:event-editor.md#what-was-checked"
+DATABASE_GUIDE = "doc:database-and-dialogue.md#what-was-checked-for-records"
 GUIDE = "doc:shops-encounters-battles.md#what-was-checked"
 MAP_GUIDE = "doc:map-editor.md#what-was-checked"
 _round_trip = Evidence("Corpus", (RETAIL_TEST + "test_every_event_section_and_editable_packet_round_trips",))
@@ -152,6 +153,17 @@ FEATURES: tuple[Feature, ...] = (
                                    "changed value does in the game is not verified per field"),
                           Evidence("Synthetic", ("tests/test_database_fields.py", "tests/test_schema_fields.py",
                                                  "tests/test_database_forms.py")))),
+    Feature("record-texts", "Database", "Names and descriptions of records, new map names", operation="record_texts",
+            targets={"ffseraph": (Evidence("Corpus", (RETAIL_TEST + "test_every_name_and_record_table_takes_new_ones",)),
+                                  Evidence("Runtime", (DATABASE_GUIDE,), "FFSeraph 0.3.5 on Linux"),
+                                  Evidence("Synthetic", ("tests/test_records.py",)))},
+            notes="system_message.msd changes size, so builds for the original game refuse it."),
+    Feature("new-records", "Database", "New items, spells, monsters and abilities", operation="new_records",
+            targets={"ffseraph": (Evidence("Oracle", ("oracle:monster-table",), "native LoadMonsterData reads new monsters"),
+                                  Evidence("Corpus", (RETAIL_TEST + "test_every_name_and_record_table_takes_new_ones",)),
+                                  Evidence("Runtime", (DATABASE_GUIDE,), "FFSeraph 0.3.5 on Linux"),
+                                  Evidence("Synthetic", ("tests/test_records.py",)))},
+            notes="Items and spells take unnamed places of tables that are full; monsters also get a battle script."),
     Feature("character-fields", "Database", "Edit character records in place", operation="fixed_character_fields",
             targets=_both(Evidence("Corpus", (RETAIL_TEST + "test_database_tables_parse_and_bodies_are_in_bounds",),
                                    "chara_set parses"))),

@@ -15,6 +15,7 @@ from .usages import KINDS
 from .wording import TRIGGER_LABELS, _sentence
 
 NOTHING = "(not there)"
+KIND_NAMES = {"maps": "Map names"}
 SECTIONS = {"maps": "Maps and events", "database": "Database", "battles": "Battles", "messages": "Messages",
             "notes": "Names and notes", "files": "Files"}
 MAP_KINDS = ("map", "settings", "map data", "tiles", "rate", "areas", "events")
@@ -22,7 +23,7 @@ EVENT_KINDS = ("event", "place", "start", "conditions", "sprite", "movement", "c
 TITLES = {"rate": "Encounter rate", "areas": "Encounter areas", "place": "Position", "start": "How it starts",
           "conditions": "Conditions", "sprite": "Graphic", "movement": "Movement", "event": "Other event data",
           "monsters": "Monsters", "script": "Battle script", "auto": "Auto-battle", "battle": "The battle",
-          "text": "Text", "commands": "The whole command list", "events": "The whole list of events", "settings": "Size and properties", "speaker": "Speaker", "message": "The message", "record": "Other record data"}
+          "text": "Text", "commands": "The whole command list", "events": "The whole list of events", "settings": "Size and properties", "new records": "New records", "name": "Name", "description": "Description", "speaker": "Speaker", "message": "The message", "record": "Other record data"}
 
 
 def _s16(raw, at):
@@ -51,7 +52,12 @@ class Words:
                 left = kind == "event" and index is None
                 path.append((("event", where[0], where[1] if left else index, left), self.event(change, index)))
             return path
-        if kind in ("field", "record"):
+        if kind == "new records":
+            return [("database", SECTIONS["database"]), (("table", where[0]), KIND_NAMES.get(where[0]) or KINDS[where[0]])]
+        if kind in ("name", "description") and where[0] == "maps":
+            return [("database", SECTIONS["database"]), (("table", "maps"), KIND_NAMES["maps"]),
+                    (("record", *where), f"Map name {where[1]}")]
+        if kind in ("field", "record", "name", "description"):
             table, ident = where[:2]
             return [("database", SECTIONS["database"]), (("table", table), KINDS[table]),
                     (("record", table, ident), self.namer.label((table, ident)))]
@@ -153,6 +159,8 @@ class Words:
         kind = change.kind
         if kind == "map" and value not in (None, True):
             return f"made from {self.namer.name(('map', value.like))} [{value.like}], {value.size[0]} × {value.size[1]} tiles"
+        if kind == "new records":
+            return ", ".join(f"{name} [{number}]" for number, name in value.names) or "none"
         if kind == "settings":
             return f"{value.size[0]} × {value.size[1]} tiles" + (
                 ", other properties" if change.before.size == change.after.size else "")
@@ -195,7 +203,7 @@ class Words:
     def lines(self, change, value) -> list[str]:
         """Everything about one side."""
         kind, where = change.kind, change.where
-        if kind in ("file", "map", "settings") or value is None:
+        if kind in ("file", "map", "settings", "new records") or value is None:
             return [self.short(change, value)] if kind != "note" else []
         if kind == "tiles":
             return [f"{x}, {y}: tile {self.tile(word)}" for (x, y), word in value.items()]
@@ -241,7 +249,7 @@ class Words:
             return [*self.monster_lines(value.members), f"Battle script {value.script}"]
         if kind == "message":
             return [value[1], value[0]] if value[1] else [value[0]]
-        if kind in ("text", "speaker"):
+        if kind in ("text", "speaker", "name", "description"):
             return value.split("\n")
         if kind == "note":
             lines = [value["name"], *value["description"].split("\n"), "★ Favorite" if value["favorite"] else ""]
@@ -321,6 +329,10 @@ class Words:
             return "Size and properties are taken over together, in their own line. FFArchitect cannot change the rest."
         if change.kind == "map" and change.can_take_over:
             return "A map that was made in a project comes and goes as a whole, with its tiles and events."
+        if change.kind == "new records":
+            return "New records come and go together, with their names and values. A project with them is for FFSeraph."
+        if change.kind in ("name", "description"):
+            return "A project with another name or description is for FFSeraph."
         if change.kind == "settings":
             return ("Takes over the size and everything in the map's properties"
                     + (", and with another size the painted tiles." if change.before.size != change.after.size else "."))

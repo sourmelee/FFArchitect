@@ -107,6 +107,7 @@ class RecordForm(ttk.Frame):
         self._scroll(self.canvas)
         self._scroll(self.contents)
         references = {}
+        self._texts()
         for title, members in grouped_fields(table):
             frame = ttk.LabelFrame(self.contents, text=title, padding=6)
             frame.pack(fill="x", padx=2, pady=3)
@@ -147,6 +148,55 @@ class RecordForm(ttk.Frame):
             except (OSError, ValueError, KeyError, IndexError):
                 references[key] = None
         return references[key]
+
+    def _texts(self):
+        """Name and description, as the game shows them."""
+        from .record_files import TEXTS
+        self.name, self.name_box, self.description = tk.StringVar(), None, None
+        self.texts = self.first_texts = None            # as in the project; as first shown
+        frame = ttk.LabelFrame(self.contents, text="Text in the game (English)", padding=6)
+        frame.pack(fill="x", padx=2, pady=3)
+        ttk.Label(frame, text="Name").grid(row=0, column=0, sticky="nw", padx=(0, 6), pady=2)
+        self.name_box = ttk.Entry(frame, textvariable=self.name)
+        self.name_box.grid(row=0, column=1, sticky="ew", pady=2)
+        widgets = [frame, self.name_box]
+        if TEXTS[self.table][1] == 2:
+            ttk.Label(frame, text="Description").grid(row=1, column=0, sticky="nw", padx=(0, 6), pady=2)
+            self.description = tk.Text(frame, height=2, wrap="word", undo=True)
+            self.description.grid(row=1, column=1, sticky="ew", pady=2)
+            self.description.bind("<<Modified>>", self._text_modified)
+            widgets.append(self.description)
+        frame.columnconfigure(1, weight=1)
+        for widget in widgets:
+            self._scroll(widget)
+        self.name.trace_add("write", self._changed)
+
+    def _text_modified(self, _event):
+        if self.description.edit_modified():
+            self.description.edit_modified(False)
+            self._changed()
+
+    def shown_texts(self):
+        return self.name.get(), "" if self.description is None else self.description.get("1.0", "end-1c")
+
+    def show_texts(self, texts, writable=True):
+        """``texts`` = (name, description), or None when this source has none that can change."""
+        self.texts = texts
+        for widget in (self.name_box, self.description):
+            if widget is not None:
+                widget.configure(state="normal")
+        self.name.set(texts[0] if texts else "")
+        if self.description is not None:
+            self.description.delete("1.0", "end")
+            self.description.insert("1.0", texts[1] if texts else "")
+        for widget in (self.name_box, self.description):
+            if widget is not None and (texts is None or not writable):
+                widget.configure(state="disabled")
+        self.first_texts = self.shown_texts() if texts else None
+        self._changed()
+
+    def text_draft(self):
+        return self.texts is not None and self.original is not None and self.shown_texts() != self.first_texts
 
     def _field(self, frame, row, column, index, field, references):
         uncertain = bool(field.confidence) and schema_fields.level(field.confidence) != "HIGH"
@@ -224,10 +274,11 @@ class RecordForm(ttk.Frame):
         for variable in self.variables.values():
             variable.set("")
         self.enable(False)
+        self.show_texts(None)
         self.message.set(message)
         self._changed()
 
-    def load(self, ident, values, source_hash, writable=True, reason=""):
+    def load(self, ident, values, source_hash, writable=True, reason="", texts=None):
         """Fill the form with ``values`` ({field index: number}) of record ``ident``."""
         self.project = self.app.project
         self.ident, self.original, self.source_hash = ident, dict(values), source_hash
@@ -238,11 +289,12 @@ class RecordForm(ttk.Frame):
         self.initial = {index: variable.get() for index, variable in self.variables.items()}
         self.enable(writable)
         self.writable = writable
+        self.show_texts(texts, writable)
         self.message.set("" if writable else (reason or "This source is inspection-only; fields cannot be changed."))
         self._changed()
 
     def has_draft(self):
-        return self.original is not None and any(
+        return self.text_draft() or self.original is not None and any(
             variable.get() != self.initial.get(index, variable.get()) for index, variable in self.variables.items())
 
     def _changed(self, *_args):
@@ -255,6 +307,7 @@ class RecordForm(ttk.Frame):
 
     def revert(self):
         if self.original is not None:
+            self.show_texts(self.texts, getattr(self, "writable", False))
             for index, value in self.original.items():
                 if index in self.variables:
                     self._show(index, value)
@@ -269,6 +322,18 @@ class RecordForm(ttk.Frame):
                 new = {index: self._value(index) for index in self.variables}
             except ValueError as exc:
                 raise ValueError("Enter a whole number or choose a listed value in each field") from exc
+            if self.text_draft():
+                table, ident, texts, values = self.table, self.ident, self.shown_texts(), self.original
+
+                def change():
+                    self.project.set_record_text(table, ident, *texts, expected_current=self.texts)
+                    self.project.set_database_values(table, ident, new, expected_current=values, expected_hash=self.source_hash)
+                    self.original = None              # applied: the browser may load the form again
+                    return True
+                if self.app.change_records(change, f"Updated {table} record #{ident}", self.winfo_toplevel()) is None:
+                    self.original = values
+                    return False
+                return True
             if new != self.original:
                 self.app.project.set_database_values(self.table, self.ident, new, expected_current=self.original,
                                                      expected_hash=self.source_hash)

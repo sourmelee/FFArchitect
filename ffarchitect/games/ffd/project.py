@@ -19,7 +19,7 @@ from typing import Mapping
 from ffd.maps.android import parse_android_map_engine
 
 from .database_edits import DatabaseEdits
-from . import encounters, event_records, formations, map_records, messages, script_edits
+from . import encounters, event_records, formations, map_records, messages, records, script_edits
 from .android_versions import assess_android
 from .annotations import EMPTY, validate_annotation, load_annotations
 from .appearance import validate_appearance
@@ -191,7 +191,7 @@ GAME = "ffd"                      # the game module's key, stored in project fil
 
 
 class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations.FormationEdits, script_edits.ScriptEdits,
-              event_records.EventRecords, map_records.MapRecords):
+              event_records.EventRecords, map_records.MapRecords, records.RecordEdits):
     def __init__(self, source: Path):
         self.source = Path(source).resolve(strict=True)
         if not self.source.is_dir():
@@ -205,6 +205,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
         self.database_edits: dict[str, dict] = {}
         self.message_edits: dict[str, dict] = {}
         self.formation_edits: dict[str, dict] = {}
+        self.name_edits: dict = {}
         self.annotations: dict[str, dict] = {}
 
     def set_annotation(self, key, value):
@@ -701,6 +702,9 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             data["version"] = 15
         if any(name in edit for edit in edits.values() for name in map_records.OWN):
             data["version"] = 16
+        if self.name_edits or any("new" in edit for edit in self.database_edits.values()):
+            data["version"] = 17
+            data["name_edits"] = self.name_edits
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, name = tempfile.mkstemp(prefix=".ffarchitect-", suffix=".tmp", dir=path.parent)
         try:
@@ -716,7 +720,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
     def load(cls, path: Path) -> "Project":
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         if (not isinstance(data, dict) or data.get("format") != "ffarchitect"
-                or type(data.get("version")) is not int or data["version"] not in range(1, 17)):
+                or type(data.get("version")) is not int or data["version"] not in range(1, 18)):
             raise ValueError("Unsupported FFArchitect project format")
         if data.get("game", GAME) != GAME:         # absent in files from before 2026-12-24
             raise ValueError("This project belongs to another game module")
@@ -806,6 +810,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
                 project.set_encounters(key, encounters.Encounters.from_json(edit["encounters"]))
             project.load_scripts(key, edit.get("scripts", {}), data["version"])
         project.load_database_edits(data.get("database_edits", {}), data["version"])
+        project.load_name_edits(data.get("name_edits", {}), data["version"])
         project.load_message_edits(data.get("message_edits", {}), data["version"])
         project.load_formation_edits(data.get("formation_edits", {}), data["version"])
         if data["version"] < 11 and data.get("annotations"):
@@ -819,7 +824,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
         """Names of the source files that the applied edits touch."""
         return sorted({self.maps[key].filename for key in self.edits}
                       | {f"mpkh{self.maps[key].group}.dat" for key in self._resized_maps()}
-                      | set(self.database_edits) | set(self.message_edits) | set(self.formation_edits))
+                      | set(self.record_files()) | set(self.database_edits) | set(self.message_edits) | set(self.formation_edits))
 
     def _other_areas(self, key) -> bool:
         """True when a map has another number of encounter areas than in the source."""
@@ -854,6 +859,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             if count := len(edit.get("new", ())):
                 bank = filename[3:-4]
                 found.append(f"Message bank {bank} has {count} new message{'s' if count != 1 else ''}")
+        found += self.record_changes()
         if self.formation_edits:
             source = self.formations_of_source()
             for bank, records in self.formations().items():
@@ -889,6 +895,10 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
         for filename in self.database_edits:
             required.add("fixed_character_fields" if filename == "chara_set.dat"
                          else "fixed_database_fields")
+        if self.name_edits:
+            required.add(records.TEXT_OPERATION)
+            if any(self.is_new_record(address.split(":")[0], int(address.split(":")[1])) for address in self.name_edits["values"]):
+                required.add(records.NEW_OPERATION)
         if self.formation_edits:
             required.add(formations.OPERATION)
         if any(edit["values"] for edit in self.message_edits.values()):
@@ -922,7 +932,8 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
         if copied.source_maps != self.source_maps:
             raise ValueError("Source map indexes changed since the project was opened")
         copied.edits = copy.deepcopy(self.edits)
-        copied.load_database_edits(self.database_edits, 5)
+        copied.load_database_edits(self.database_edits, 17)
+        copied.load_name_edits(self.name_edits, 17)
         copied.load_message_edits(self.message_edits, 15)
         copied.load_formation_edits(self.formation_edits, 12)
         report = all_map_findings(copied) if findings else []
@@ -949,6 +960,11 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
                     raise OSError(f"Verification failed while writing map {key}")
         for key in rewritten:
             self._rewrite_map(staged, key)
+        # Names and battle scripts first: they are made from the files as they were.
+        for filename, data in [(filename, make()) for filename, make in copied.record_files().items()]:
+            (staged / filename).write_bytes(data)
+            if (staged / filename).read_bytes() != data:
+                raise OSError(f"Verification failed while writing {filename}")
         for filename in copied.formation_edits:
             data = copied.effective_formation_file()
             (staged / filename).write_bytes(data)
@@ -1045,7 +1061,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             report = {
                 "format": "ffarchitect-compatibility-report/1",
                 "editor_version": __version__,
-                "project_format": 16,
+                "project_format": 17,
                 "fforacle_version": oracle_version,
                 "fforacle_revision": None,
                 "android_version": self.android.release_id,

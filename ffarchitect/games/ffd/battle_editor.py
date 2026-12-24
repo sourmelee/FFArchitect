@@ -140,6 +140,11 @@ class BattleEditor(Authoring):
         counts = Counter(m.monster for m in battle.members)
         return own or ", ".join((f"{n}× " if n > 1 else "") + self.monster(i) for i, n in counts.items()) or "Empty"
 
+    def names_changed(self):
+        self.monsters = {row.id: row for row in self.app.context.rows("monsters")}
+        self.photos = {}
+        self.refresh()
+
     def refresh(self):
         self.battles = self.project.formations()
         self.fill_battles()

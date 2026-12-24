@@ -17,7 +17,7 @@ MAX_BYTES = 16 * 1024
 @dataclass(frozen=True)
 class Workspace:
     theme: str = "Light"
-    grouped_maps: bool = False
+    grouped_maps: bool = True   # map tree by chapter (default since 2026-12-24)
     show_overview: bool = True
     show_grid: bool = False
     show_event_sprites: bool = True
@@ -28,12 +28,13 @@ class Workspace:
     zoom: int = 1             # whole-number factor of the native tile size
     width: int = 1380
     height: int = 850
+    advanced: bool = False      # show evidence labels, raw bytes, storage detail and research tools
 
 
 LEGACY_ZOOM_PX = (8, 16, 32)
 LAYOUTS = ("classic", "rpgmaker")
 # Fields added after format 1 shipped; files written before them stay valid.
-ADDED_FIELDS = {"layout": "rpgmaker", "show_output": True, "shortcuts": {}}
+ADDED_FIELDS = {"layout": "rpgmaker", "show_output": True, "shortcuts": {}, "advanced": False}
 
 
 def default_path():
@@ -60,7 +61,8 @@ def validate(data):
     data = {**data, "shortcuts": validate_overrides(data["shortcuts"])}
     if data["format"] != FORMAT or data["theme"] not in THEMES:
         raise ValueError("Unsupported workspace preference version or theme")
-    for key in ("grouped_maps", "show_overview", "show_grid", "show_event_sprites", "show_toolbar", "show_output"):
+    for key in ("grouped_maps", "show_overview", "show_grid", "show_event_sprites", "show_toolbar", "show_output",
+                "advanced"):
         if type(data[key]) is not bool:
             raise ValueError(f"Invalid workspace setting: {key}")
     if type(data["zoom"]) is not int or data["zoom"] not in (1, 2, 3, *LEGACY_ZOOM_PX):

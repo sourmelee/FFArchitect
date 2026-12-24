@@ -18,6 +18,7 @@ from ffd.text.system_message import parse_system_message_msd
 
 from . import __version__
 from .games import default_module, module_for
+from .games.ffd.knowledge import Knowledge, fallback_map_name
 from .games.ffd.android_versions import compare_android_sources
 from .games.ffd.database import DatabaseBrowser, bind_form_scroll, choice_value, named_choices
 from .games.ffd.event_commands import CATEGORIES, COMPARISONS, category, command_fields, description, has_no_operands, layout_summary, name, update_fields, clipboard_operands
@@ -60,17 +61,7 @@ from .games.ffd.validation import (COMMON_EVENT_MAP, UNCHECKED_ACTOR_OPS, actor_
                          map_findings, rectangle_findings)
 
 
-TRIGGER_LABELS = {
-    0: "Called by an event or the engine",
-    1: "Action button in front",
-    2: "Player hits active event actor",
-    3: "Moving event actor hits player",
-    4: "Automatic while conditions hold",
-    5: "Parallel while conditions hold",
-    6: "Player finishes a step inside rectangle",
-    7: "Player is in rectangle (every frame)",
-    8: "Action button inside rectangle",
-}
+from .games.ffd.wording import TRIGGER_LABELS, START_HELP  # noqa: E402  (FFOracle's words)
 
 
 class MessageDialog(tk.Toplevel):
@@ -1589,6 +1580,7 @@ class App(tk.Tk):
         self.show_overview = tk.BooleanVar(value=workspace.show_overview)
         self.grouped_maps = tk.BooleanVar(value=workspace.grouped_maps)
         self.show_toolbar = tk.BooleanVar(value=workspace.show_toolbar)
+        self.advanced = tk.BooleanVar(value=workspace.advanced)
         self.show_output = tk.BooleanVar(value=workspace.show_output)
         self.theme_choice = tk.StringVar(value=workspace.theme)
         self.layout_choice = tk.StringVar(value=workspace.layout)
@@ -1608,6 +1600,7 @@ class App(tk.Tk):
         self.events = []
         self.shown_event_index = None
         self.map_names = {}
+        self.knowledge = None
         self.character_names = []
         self.database_window = None
         self.database_edit_windows = []
@@ -1679,9 +1672,11 @@ class App(tk.Tk):
         view_menu.add_cascade(label="Theme", menu=theme_menu)
         view_menu.add_checkbutton(label="Favorite maps only", variable=self.favorites_only, command=self.fill_maps)
         view_menu.add_checkbutton(label="Map overview", variable=self.show_overview, command=self.toggle_overview)
-        view_menu.add_checkbutton(label="Grouped map explorer", variable=self.grouped_maps, command=self.toggle_map_view)
+        view_menu.add_checkbutton(label="Map tree by chapter", variable=self.grouped_maps, command=self.toggle_map_view)
         view_menu.add_checkbutton(label="Toolbar", variable=self.show_toolbar, command=self.toggle_toolbar)
         view_menu.add_checkbutton(label="Output panel", variable=self.show_output, command=self.toggle_output)
+        view_menu.add_checkbutton(label="Advanced (evidence, raw bytes, storage detail)", variable=self.advanced,
+                                  command=self.toggle_advanced)
         view_menu.add_command(label="Keyboard shortcuts...", command=self.open_shortcuts)
         layout_menu = tk.Menu(view_menu, tearoff=False)
         for value, label in (("classic", "Classic (palette in the Tiles tab)"),
@@ -1761,7 +1756,7 @@ class App(tk.Tk):
         self.forward_button = ttk.Button(map_nav, text="Forward →", command=lambda: self.navigate_history(False))
         self.forward_button.pack(side="left", padx=2)
         self.update_map_history()
-        ttk.Checkbutton(left, text="Group by bank / pack", variable=self.grouped_maps,
+        ttk.Checkbutton(left, text="Group by chapter", variable=self.grouped_maps,
                         command=self.toggle_map_view).pack(anchor="w")
         self.map_view_container = ttk.Frame(left)
         self.map_view_container.pack(fill="both", expand=True)
@@ -1956,7 +1951,11 @@ class App(tk.Tk):
         self.trigger_combo = ttk.Combobox(trigger_controls, textvariable=self.trigger_choice, state="readonly")
         self.trigger_combo.pack(fill="x", padx=4, pady=4)
         ttk.Button(trigger_controls, text="Apply trigger", command=self.apply_trigger).pack(anchor="w", padx=4)
-        ttk.Label(trigger_controls, text="Automatic and parallel events can repeat. Hit triggers require a character event. Changes may break story logic.",
+        self.trigger_help = tk.StringVar()
+        ttk.Label(trigger_controls, textvariable=self.trigger_help, wraplength=310).pack(anchor="w", padx=4)
+        self.trigger_choice.trace_add("write", lambda *_: self.trigger_help.set(
+            START_HELP.get(getattr(self, "trigger_values", {}).get(self.trigger_choice.get()), "")))
+        ttk.Label(trigger_controls, text="Events that start by themselves or in the background can repeat. Walk-into starts need a character event. Changes may break story logic.",
                   wraplength=310).pack(anchor="w", padx=4, pady=4)
         ttk.Button(events, text="Appearance conditions...", command=self.open_appearance).pack(anchor="w", pady=4)
         ttk.Button(events, text="Movement settings...", command=self.open_movement).pack(anchor="w", pady=4)
@@ -2136,6 +2135,9 @@ class App(tk.Tk):
                     name = " ".join(map_names[ident].get("en", "").split())
                     if name:
                         map_labels[key] = name
+        knowledge = Knowledge(project.source, context)
+        for key, ref in project.maps.items():
+            map_labels.setdefault(key, fallback_map_name(ref.map_id))
         self.cancel_rectangle()
         if self.database_window is not None and self.database_window.winfo_exists():
             self.database_window.destroy()
@@ -2150,6 +2152,7 @@ class App(tk.Tk):
         self.tile_animation.animations = {}
         self.animation_note.set("Select a map to inspect animated tiles")
         self.project, self.path, self.current = project, path, None
+        self.knowledge = knowledge
         self.command_clipboard = None
         self.clear_tile_selection()
         self.cancel_palette_drag()
@@ -2284,6 +2287,7 @@ class App(tk.Tk):
                          show_event_sprites=self.show_event_sprites.get(), show_toolbar=self.show_toolbar.get(),
                          layout=self.layout_choice.get(), show_output=self.show_output.get(),
                          shortcuts=dict(self.shortcut_overrides),
+                         advanced=self.advanced.get(),
                          zoom=self.zoom_factor, width=width if width >= 320 else previous.width,
                          height=height if height >= 240 else previous.height)
 
@@ -2426,6 +2430,7 @@ class App(tk.Tk):
         self.layout_choice.set(defaults.layout)
         self.show_output.set(defaults.show_output)
         self.toggle_output()
+        self.advanced.set(defaults.advanced)
         self.shortcut_overrides = {}
         self.bind_shortcuts()
         self.zoom.set(f"{defaults.zoom}\u00d7")
@@ -2439,6 +2444,15 @@ class App(tk.Tk):
         self.geometry(f"{width}x{height}")
         self.update_idletasks()
         self.save_workspace_now()
+
+    def toggle_advanced(self):
+        """Show or hide technical detail everywhere it is optional."""
+        if self.grouped_maps.get():
+            self.map_tree.refresh()
+        window = self.database_window
+        if window is not None and window.winfo_exists() and hasattr(window, "set_advanced"):
+            window.set_advanced(self.advanced.get())
+        self.status.set("Advanced detail shown" if self.advanced.get() else "Simple view")
 
     def toggle_map_view(self):
         if self.grouped_maps.get():

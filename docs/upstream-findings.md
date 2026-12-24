@@ -190,3 +190,19 @@ Owner stop log: `Spell 451 execution requires its native family owner` (formatio
 - **FFArchitect:**
   - Monster listings show the AI's choices.
   - The formation browser shows each formation's sweep verdict.
+
+## U14 Direction words in script listings (FFOracle) — open (found 2026-12-24)
+
+- **Observation:** FFOracle 0.52.0 describes facing and walk steps as 0 = down, 1 = up
+  (`docs/formats/events.md`: "facing @+0x36 (0..3 = D/U/L/R)", "0x00–0x07 walk
+  D/U/L/R"; `ffd/titles/dimensions/scripts.py` `DIRECTION`). FFArchitect labels 0 = up,
+  1 = down.
+- **Evidence for 0 = up:** FFSeraph's step table (`src/field_collision.cpp`:
+  `steps[] {{0,-1},{0,1},{-1,0},{1,0},…}` indexed by facing; y grows downwards), which
+  plays the whole campaign; and retail map `0:0:200` event 4, where the player is walked
+  from the cell left of an actor with steps `01 03` (down, right) and then `10`, ending
+  on the cell that needs no walking in the script's fourth case (reference 8, below the
+  actor): only "face up" looks at the actor from there. MEDIUM: not run on the ARM oracle.
+- **Proposal:** FFOracle corrects the two doc lines and `DIRECTION` after an ARM check
+  of `SetCharaLookDir`. FFArchitect keeps its labels meanwhile (`games/ffd/wording.py`).
+

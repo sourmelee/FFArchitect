@@ -7,7 +7,7 @@ from .annotations import label, display, bank_number_choices
 
 
 def map_label(app, key):
-    return label(app.project, "map:" + key, app.map_names.get(key, "Unnamed map"), key)
+    return label(app.project, "map:" + key, app.map_names.get(key) or "Map " + key.rsplit(":", 1)[-1], key)
 
 
 def event_label(app, index):

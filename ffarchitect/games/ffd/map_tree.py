@@ -1,4 +1,6 @@
-"""Bank/pack map hierarchy. Native identity remains the full map key."""
+"""Map tree: chapters (map groups), then maps. Native identity remains the full map key.
+
+The pack level is storage detail and shows only with Advanced on."""
 from __future__ import annotations
 
 from tkinter import ttk
@@ -13,6 +15,12 @@ def group_maps(maps, keys):
         groups.setdefault(ref.group, {}).setdefault(ref.pack, []).append(key)
     return {bank: {pack: packs[pack] for pack in sorted(packs)}
             for bank, packs in sorted(groups.items())}
+
+
+def chapter_label(knowledge, bank, count):
+    """``Chapter 1: Dawn (123)``; the bank number alone when the chapter has no title."""
+    title = knowledge.chapter(bank) if knowledge is not None else ""
+    return f"{title} ({count})" if title else f"Bank {bank} ({count})"
 
 
 class MapTree(ttk.Frame):
@@ -48,19 +56,23 @@ class MapTree(ttk.Frame):
             return
         groups = group_maps(self.app.project.maps, self.app.map_keys)
         filtered = bool(self.app.filter.get().strip() or self.app.favorites_only.get())
+        knowledge = getattr(self.app, "knowledge", None)
+        advanced = bool(getattr(self.app, "advanced", None) and self.app.advanced.get())
         for bank, packs in groups.items():
             parent = f"bank:{bank}"
-            if parent not in self.seen_groups:
+            if parent not in self.seen_groups and (len(groups) == 1 or advanced):
                 self.expanded.add(parent)
             self.seen_groups.add(parent)
             count = sum(map(len, packs.values()))
-            self.tree.insert("", "end", iid=parent, text=f"Bank {bank} ({count})",
+            self.tree.insert("", "end", iid=parent, text=chapter_label(knowledge, bank, count),
                              open=filtered or parent in self.expanded)
             for pack, keys in packs.items():
-                branch = f"pack:{bank}:{pack}"
-                self.seen_groups.add(branch)
-                self.tree.insert(parent, "end", iid=branch, text=f"Pack {pack} ({len(keys)})",
-                                 open=filtered or branch in self.expanded)
+                branch = parent
+                if advanced:
+                    branch = f"pack:{bank}:{pack}"
+                    self.seen_groups.add(branch)
+                    self.tree.insert(parent, "end", iid=branch, text=f"Pack {pack} ({len(keys)})",
+                                     open=filtered or branch in self.expanded)
                 for key in keys:
                     favorite = entry(self.app.project, "map:" + key)["favorite"]
                     text = ("★ " if favorite else "") + map_label(self.app, key)
@@ -71,6 +83,11 @@ class MapTree(ttk.Frame):
         current = self.app.current
         node = "map:" + current.ref.key if current else ""
         if node and self.tree.exists(node):
+            parent = self.tree.parent(node)
+            while parent:
+                self.tree.item(parent, open=True)
+                self.expanded.add(parent)
+                parent = self.tree.parent(parent)
             self.tree.selection_set(node)
             self.tree.see(node)
         else:

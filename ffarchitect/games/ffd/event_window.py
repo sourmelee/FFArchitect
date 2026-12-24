@@ -16,19 +16,10 @@ from PIL import ImageTk
 
 from .command_list import CASE, ELSE, IF, LABEL, NO, TAIL, YES_NO, structure
 from .event_commands import COMPARISONS, command_fields
+from .wording import START_HELP, TRIGGER_LABELS
 
 CONTAINERS = (IF, YES_NO, ELSE, NO, CASE)
-TRIGGERS = {
-    0: "Called by an event or the engine",
-    1: "Action button in front",
-    2: "Player hits active event actor",
-    3: "Moving event actor hits player",
-    4: "Automatic while conditions hold",
-    5: "Parallel while conditions hold",
-    6: "Player finishes a step inside rectangle",
-    7: "Player is in rectangle (every frame)",
-    8: "Action button inside rectangle",
-}
+TRIGGERS = TRIGGER_LABELS
 MOVEMENT = {1: "Stand still", 2: "Wander within rectangle", 3: "Wander freely"}
 FACING = {0: "Up", 1: "Down", 2: "Left", 3: "Right"}
 TIMER_MODES = {0: "within [t, t+15)", 1: "outside [t, t+15)", 2: "at least t+15",
@@ -162,12 +153,16 @@ class EventWindow(tk.Toplevel):
         self.graphic_button = ttk.Button(graphic, text="Change graphic...",
                                          command=lambda: self.via_app("open_sprite"))
         self.graphic_button.pack(anchor="w", pady=(4, 0))
-        trigger = ttk.LabelFrame(left, text="Trigger", padding=4)
+        trigger = ttk.LabelFrame(left, text="Starts", padding=4)
         trigger.pack(fill="x", pady=2)
         self.trigger = tk.StringVar()
         self.trigger_combo = ttk.Combobox(trigger, textvariable=self.trigger, state="readonly", width=40)
         self.trigger_combo.pack(fill="x")
-        ttk.Button(trigger, text="Apply trigger", command=self.apply_trigger).pack(anchor="w", pady=(4, 0))
+        self.trigger_help = tk.StringVar()
+        ttk.Label(trigger, textvariable=self.trigger_help, wraplength=280).pack(anchor="w")
+        self.trigger.trace_add("write", lambda *_: self.trigger_help.set(
+            START_HELP.get(getattr(self, "trigger_values", {}).get(self.trigger.get()), "")))
+        ttk.Button(trigger, text="Apply", command=self.apply_trigger).pack(anchor="w", pady=(4, 0))
         movement = ttk.LabelFrame(left, text="Movement", padding=4)
         movement.pack(fill="x", pady=2)
         self.movement = tk.StringVar()

@@ -4,7 +4,26 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+### Added
+
+- Map tree by chapter: map groups carry their scenario titles from FFOracle's names
+  service ("Chapter 1: Dawn (123)") and maps hang directly under them; the pack level shows
+  only with Advanced on. The tree is the default for new workspaces, and it opens the
+  chapter of the current map. Maps without a name in the game data are listed as
+  "Map 301" instead of "Unnamed map".
+- **View → Advanced**: a simple default view; storage detail (and, as the work goes on,
+  evidence labels, raw bytes and research tools) shows only with Advanced on. Saved in the
+  workspace.
+- `games/ffd/knowledge.py`: one place for what FFOracle 0.49+ knows about the open source
+  (chapter titles, song and sound labels, system texts); older FFOracle checkouts degrade
+  to no names.
+
 ### Changed
+
+- Start conditions use FFOracle's plain words (owner decision 2026-12-24): "Talk to or
+  examine", "Step on", "By itself", "In the background" and so on, each with a one-line
+  explanation under the choice in the Events dock and the event window. Directions keep
+  FFArchitect's labels (0 = up); see upstream finding U14.
 
 - Modular split, step 1 (FFSentinel roadmap A1, owner decision 2026-12-24): shared editor
   parts moved to `ffarchitect/core/` (11 modules, no game or FFOracle imports) and

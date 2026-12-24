@@ -134,6 +134,13 @@ class Shell(tk.Tk):
     # ---- construction -----------------------------------------------------
     def __init__(self, workspace_path=None, game=None):
         super().__init__()
+        try:
+            self.start(workspace_path, game)
+        except BaseException:
+            tk.Tk.destroy(self)              # a window that failed to start must not stay on the screen
+            raise
+
+    def start(self, workspace_path, game):
         guard_theme_changed(self)
         self.game = game if game is not None else games.default_module()
         self.next_window = None             # (game, "source" | "project", path): see gui.main
@@ -277,7 +284,7 @@ class Shell(tk.Tk):
 
     def build_menus(self):
         """File and Edit, the module's own menus, then View, Research (with Advanced on) and Help."""
-        menu = tk.Menu(self)
+        menu = tk.Menu(self, tearoff=False)          # Tk 8.6 gives it a tear-off entry otherwise
         self.menu_bar = menu
         self.menu_shortcuts = []
 

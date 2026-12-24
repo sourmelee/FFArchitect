@@ -6,7 +6,7 @@
 - Images in Git show only the editor's own interface; captures with game graphics or logos stay local (owner rule, all repositories, 2026-12-22).
 - Keep experimental structural authoring separate from verified production operations. No unrestricted relocation or unsupported release authorization.
 - Distinguish structural verification, FFDeus original-engine observations, retail-device tests, FFLmod and FFSeraph observations. Passing process/tests are not passing gameplay checkpoints.
-- Prefer small coherent commits, pinned evidence and synthetic fixtures. Verify locally (`tools/run_ci_tests.py`, gated retail suite, oracle checks); hosted CI is not used by owner decision and must not be relied on. Do not claim verification on a platform you did not run.
+- Prefer small coherent commits, pinned evidence and synthetic fixtures. Verify locally (`tools/run_ci_tests.py`, also with Tk 8.6 as on Windows, gated retail suite, oracle checks); hosted CI is not used by owner decision and must not be relied on. Do not claim verification on a platform you did not run. Before you ask the owner to run something, say what it will do on their screen and how long it takes.
 - Use main for reviewed coherent changes; do not force-push. Preserve interrupted work and check HEAD before writing; milestone branches may stage tests. Ask before merging pull requests or major architecture changes.
 - Read HANDOFF.md, docs/compatibility.md and docs/verification.md before changing authoring or verification. Document actual results and blockers after each milestone.
 

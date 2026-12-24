@@ -51,6 +51,14 @@ All notable changes are recorded using Keep a Changelog categories.
 - Jumping to a command from a formation's references or a map check opens the event window at
   that command instead of the command tools window.
 
+### Fixed
+
+- **FFArchitect starts on Windows again.** 0.4.0 stopped with `unknown option "-label"` on every
+  Python with Tk 8.6, which includes the usual Windows ones, and left an empty window behind.
+- The Windows test run no longer opens its windows on the screen: it uses a hidden desktop, says
+  so before it starts, shows its progress and ends when its console is closed. A window that
+  fails to start now fails its test; before, the tests were counted as skipped.
+
 ## [0.4.0] - 2026-12-24
 
 Menus closer to RPG Maker, editing inside the event window, and a shared window with one module per game.

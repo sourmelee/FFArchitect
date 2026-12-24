@@ -65,6 +65,35 @@ def stub_module(window=None):
                             (("Stub project", "*.ffarchitect"),), window)
 
 
+class StartTests(unittest.TestCase):
+    def setUp(self):
+        try:
+            tk.Tk().destroy()
+        except tk.TclError as exc:
+            self.skipTest(str(exc))
+
+    def test_menu_titles_come_first_with_every_tk(self):
+        """Tk 8.6 gives a menu a tear-off entry unless told not to; the menu bar must have none."""
+        window = StubWindow(Path(tempfile.gettempdir()) / "ffarchitect-no-such-workspace.json", stub_module())
+        self.addCleanup(window.destroy)
+        window.withdraw()
+        self.assertEqual(window.menu_labels(), ["File", "Edit", "Stub", "View", "Help"])
+        for index in range(window.menu_bar.index("end") + 1):
+            self.assertEqual(window.menu_bar.type(index), "cascade")
+
+    def test_a_window_that_cannot_start_does_not_stay(self):
+        made = []
+
+        class Broken(StubWindow):
+            def build_menus(self):
+                made.append(self)
+                raise tk.TclError("broken")
+        with self.assertRaisesRegex(tk.TclError, "broken"):
+            Broken(Path(tempfile.gettempdir()) / "ffarchitect-no-such-workspace.json", stub_module())
+        with self.assertRaises(tk.TclError):
+            made[0].winfo_exists()
+
+
 class ShellTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()

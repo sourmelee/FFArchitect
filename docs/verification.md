@@ -104,7 +104,16 @@ billing limit, not a test failure). Those red runs carry no information;
 disabling Actions in the repository settings silences them.
 
 **Windows:** `tools\run_windows_tests.bat` (double-click; it runs the suite on
-the installed Python 3.11 and 3.12 and writes `local\windows-tests.log`).
+the installed Python 3.11 and 3.12 and writes `local\windows-tests.log`). The tests
+open and close hundreds of windows, so on Windows they run on a hidden desktop of
+their own (`tools/hidden_desktop.py`): nothing appears on the screen, and closing the
+console stops them. `python tools\run_ci_tests.py --show` runs them on the screen.
+**Always run the suite with Tk 8.6 too**: Python on Windows has it, while a `uv` Python on
+Linux has Tk 9.0, which numbers menu entries differently. 0.4.0 did not start with
+Tk 8.6 because of that, and the tests counted the failed windows as "skipped"; with a
+display, a Tk error is now a failure. 2026-12-24: 526 tests pass (3 skipped) with a
+Windows Python 3.11.9 and Tk 8.6.12 under Wine 9.0, on the hidden desktop, and with
+Tk 8.6.14 on Linux. That is not a run on Windows itself.
 2026-12-08 on Windows 11 build 26300: Python 3.11.9 and 3.12.0 (Tk 8.6, Pillow
 10.4.0, NumPy 2.0.0) each passed 324 tests, 2 skipped (3.12 after the owner
 installed NumPy and Pillow). The known `<<ThemeChanged>>` Tk messages after window

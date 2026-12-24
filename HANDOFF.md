@@ -111,6 +111,9 @@ changed database value or replaced command was tried in the game.
    526 synthetic tests (3 skipped; Linux/Xvfb, CPython 3.12.16); every 1.2.0 map taken apart; 3,333 random changes found,
    put back and taken over, also through a built folder; 1.1.9 against 1.2.0. **Not run:** Windows.
 
+**Windows start failure, fixed 2026-12-24:** since the menus by task, the window did not start with Tk 8.6 (Windows);
+   all Linux runs had used Tk 9.0. See `docs/verification.md`, "Windows": run the suite with Tk 8.6 as well.
+
 Not started, in the owner's order: insert/delete/move commands. A second game module (split step 4) waits for the owner.
 
 Environment notes for agents: the device shell needs delete permission before git can

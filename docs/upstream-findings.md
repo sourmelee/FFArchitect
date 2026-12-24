@@ -191,18 +191,38 @@ Owner stop log: `Spell 451 execution requires its native family owner` (formatio
   - Monster listings show the AI's choices.
   - The formation browser shows each formation's sweep verdict.
 
-## U14 Direction words in script listings (FFOracle) — open (found 2026-12-24)
+## U14 Direction words in script listings (FFOracle) — applied (FFOracle `b6fc622`, 2026-12-24)
 
-- **Observation:** FFOracle 0.52.0 describes facing and walk steps as 0 = down, 1 = up
-  (`docs/formats/events.md`: "facing @+0x36 (0..3 = D/U/L/R)", "0x00–0x07 walk
-  D/U/L/R"; `ffd/titles/dimensions/scripts.py` `DIRECTION`). FFArchitect labels 0 = up,
-  1 = down.
-- **Evidence for 0 = up:** FFSeraph's step table (`src/field_collision.cpp`:
-  `steps[] {{0,-1},{0,1},{-1,0},{1,0},…}` indexed by facing; y grows downwards), which
-  plays the whole campaign; and retail map `0:0:200` event 4, where the player is walked
-  from the cell left of an actor with steps `01 03` (down, right) and then `10`, ending
-  on the cell that needs no walking in the script's fourth case (reference 8, below the
-  actor): only "face up" looks at the actor from there. MEDIUM: not run on the ARM oracle.
-- **Proposal:** FFOracle corrects the two doc lines and `DIRECTION` after an ARM check
-  of `SetCharaLookDir`. FFArchitect keeps its labels meanwhile (`games/ffd/wording.py`).
+- **Observation:** FFOracle 0.52.0 described facing and walk steps as 0 = down, 1 = up
+  (`docs/formats/events.md`, `ffd/titles/dimensions/scripts.py` `DIRECTION`). FFArchitect
+  labels 0 = up, 1 = down.
+- **ARM check (owner request, 2026-12-24):** the library's own table
+  `FieldClass::s_MoveDirToMoves` is dx (0, 0, −1, 1, −1, −1, 1, 1), dy (−1, 1, 0, 0, −1, 1,
+  −1, 1); `CommandToMoveDir` returns walk command 0x00–0x07 as the direction,
+  `CommandToMoveDirOfLook` gives 0–3 for face commands 0x10–0x13, `WalkCommandToDirCommand`
+  makes the up diagonals (4, 6) face 0 and the down diagonals (5, 7) face 1, and
+  `SetCharaLookDir` stores the direction in chara word +0x60, the word event header byte
+  +0x36 is copied into. Identical on the 1.1.9 and 1.2.0 libraries. HIGH. FFSeraph's step
+  table and retail map `0:0:200` event 4 agree.
+- **Result:** FFArchitect's labels were right and stay. FFOracle now has
+  `ffd/field/directions.py`, `tools/direction_oracle.py`, vectors and corrected docs and
+  script words (its contradictions #84); the four diagonal walks are named as FFArchitect
+  names them.
+
+## U15 Frequency, opacity and altitude action commands (FFOracle) — open (found 2026-12-24)
+
+- **Observation:** the two apps also name other `0x68` action commands differently.
+  FFOracle (`docs/formats/events.md`, script words): 0x0c / 0x0d actor fade out / in,
+  0x20–0x24 opacity, 0x2a–0x2d animation speed. FFArchitect (`games/ffd/event_commands.py`
+  `WALK`): 0x0c / 0x0d move up / down in altitude, 0x20–0x24 movement frequency,
+  0x2a–0x2d opacity.
+- **First native look (not a full check):** on the 1.2.0 library, with a blank chara and no
+  `field_constant` table, `CommandToFrequency` reaches for its table on 0x20–0x23 and
+  `CommandToAlpha` on 0x2a–0x2d, while `CommandToSpeed` does on 0x25–0x28;
+  `CommandToAction` gives 0x0c and 0x0d their own actions (7 and 8; the library has a
+  `MoveCharaActionOfFly`). This supports FFArchitect's frequency and opacity labels
+  (MEDIUM) and leaves 0x0c / 0x0d undecided (LOW).
+- **Proposal:** a proper oracle family with a synthetic `field_constant` table (values
+  written, chara words read back), then correct whichever side is wrong. Not done: the
+  owner asked for the direction words only.
 

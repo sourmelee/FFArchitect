@@ -85,3 +85,18 @@ class ChapterLabelTests(unittest.TestCase):
         self.assertEqual(TRIGGER_LABELS[6], "Step on")
         self.assertEqual(set(TRIGGER_LABELS), set(START_HELP), "every start condition has a help line")
         self.assertEqual((DIRECTIONS[0], DIRECTIONS[1]), ("Up", "Down"))    # FFSeraph step table; see U14
+
+    def test_walk_and_face_labels_agree_with_fforacle_directions(self):
+        try:
+            from ffd.field import directions
+        except ImportError:
+            self.skipTest("FFOracle before ffd.field.directions (b6fc622)")
+        from ffarchitect.games.ffd.event_commands import WALK
+        from ffarchitect.games.ffd.wording import DIRECTIONS
+        labels = dict(WALK)
+        for command in range(8):
+            self.assertEqual(labels[command], "Walk " + directions.name(directions.walk_direction(command)))
+        for command in range(0x10, 0x14):
+            self.assertEqual(labels[command], "Face " + directions.name(directions.face_direction(command)))
+        self.assertEqual({number: name.lower() for number, name in DIRECTIONS.items()}, directions.FACING)
+

@@ -38,8 +38,11 @@ Done and pushed, in order:
 5. **Menus by task**, brush and structure management in Tools, Research menu and raw
    event listing behind **View → Advanced** (`Workspace.advanced`).
 
-Findings: (a) FFOracle's direction words (0 = down) disagree with FFSeraph's step table
-and a retail script; FFArchitect keeps 0 = up (upstream finding U14, open, MEDIUM).
+Findings: (a) FFOracle's direction words (0 = down) were wrong: an ARM check of the
+library's step table and walk / face routines on both libraries gives 0 = up, as FFArchitect
+labels it. FFOracle is corrected (`b6fc622`, `tools/direction_oracle.py`); upstream finding
+U14 is applied. U15 (open) lists the frequency, opacity and altitude commands the two apps
+still name differently, with a first native look that favours FFArchitect on two of three.
 (b) Item 0 holds item type 26; the old limit was 25. (c) The schema names timed-status
 bits 14 and 15, which the editor had hidden.
 

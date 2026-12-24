@@ -59,7 +59,8 @@ All notable changes are recorded using Keep a Changelog categories.
 - Start conditions use FFOracle's plain words (owner decision 2026-12-24): "Talk to or
   examine", "Step on", "By itself", "In the background" and so on, each with a one-line
   explanation under the choice in the Events dock and the event window. Directions keep
-  FFArchitect's labels (0 = up); see upstream finding U14.
+  FFArchitect's labels (0 = up): an ARM check confirmed them and FFOracle was corrected
+  (upstream finding U14, FFOracle `b6fc622`).
 
 - Modular split, step 1 (FFSentinel roadmap A1, owner decision 2026-12-24): shared editor
   parts moved to `ffarchitect/core/` (11 modules, no game or FFOracle imports) and

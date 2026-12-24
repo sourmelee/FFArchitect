@@ -129,7 +129,7 @@ changed database value or replaced command was tried in the game.
    All other event edits stay keyed by the place in that list, so every event operation works on new events unchanged;
    `delete_event` moves the keyed edits and the event names along. Tile, brush and encounter code identifies a map by
    `digest(m.source)`, event code by `digest(m.raw)`. Builds write the whole event section of such a map
-   (`_resize_map`). Window: `event_adding.py`; undo kind `events` (the map's edits and event names before and after).
+   (`_rewrite_map`). Window: `event_adding.py`; undo kind `events` (the map's edits and event names before and after).
    Compare: kind `events`, takeable within one source folder. Project format 14, operation `event_list`.
    576 synthetic tests (Tk 9.0 and 8.6 on Linux, a Windows Python 3.11.9 under Wine); nine retail checks on the 1.2.0 files, the new one on every map;
    the 1.2.0 library's map loader on 37 changed maps; a new character, a new place, a copied and a deleted event in
@@ -140,7 +140,22 @@ changed database value or replaced command was tried in the game.
    Project format 15, operation `new_messages`. FFSeraph needed no change: it takes the count from the file. 586 synthetic
    tests (Tk 9.0 and 8.6 on Linux, a Windows Python under Wine); the retail check on 1.1.9 and 1.2.0; new lines, a new question and both answers in
    FFSeraph 0.3.5 on Linux. **Not run:** real Windows, the original game, other languages.
-   Next by owner decision: new and resized maps with doors, new database records; then a tiny original
+15. **New maps, sizes, map properties, doors** (`docs/map-editor.md`): `map_records.py` (mixin; the parts `like`, `size`, `properties`
+   of a map's edit). `Project.source_maps` are the maps of the files; `Project.maps` adds the edits with `like` (a new
+   map, `MapRef.like`), so undoing an edit also takes the map away. **`MapData.source` of a new map are the bytes of the map it
+   was made from**; `base_chunk` puts size and properties on them, then comes the list of events. Command and event
+   origins of a new map name that map of the files (`Project.file_map`). A map grows at the right and bottom; the
+   fill is one tile word, and what differs after a second size becomes painted cells. `Project.effective_chunk` is
+   the whole map as built; `map_pack_writer.insert_chunk` adds a map to pack and index. `doors.py` (`add_door`, `way_back`,
+   `ways_to`): Set variables 2:0 to 2:8 and Call common event 260, `event_commands.is_travel`. Window:
+   `map_editing.py`, `map_dialogs.py`; undo kind `maps` = states of every map of the step. Compare kinds `map` and `settings`.
+   Project format 16; operations `new_maps`, `map_size` (FFSeraph) and `map_properties` (in place, original game too).
+   An empty event list (`structure: []`) is a value, not "unchanged": test with `is not None`. 611 synthetic tests (Tk 9.0 and
+   8.6 on Linux, a Windows Python 3.11.9 under Wine); all retail checks on 1.2.0, the two new ones on 1.1.9 too; the 1.2.0
+   library's map loader on a build of 1,709 maps, 30 of them new; new map, copy, size and doors both ways in FFSeraph 0.3.5
+   on Linux; random editing with undo, redo, saving and opening.
+   **FFSeraph needed no change.** **Not run:** real Windows, the original game.
+   Next by owner decision: new database records; then a tiny original
    game as proof, kept local (not in Git).
 
 **Windows start failure, fixed 2026-12-24:** since the menus by task, the window did not start with Tk 8.6 (Windows);

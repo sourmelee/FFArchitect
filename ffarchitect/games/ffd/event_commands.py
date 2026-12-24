@@ -136,6 +136,16 @@ def work_variable(label: str, offset: int, size: int = 2) -> Field:
                  reference="work_variable")
 
 
+TRAVEL = 260                           # the common event that takes the party to another place
+
+
+def is_travel(packet: bytes) -> bool:
+    """The values for common event 260: Set variables with bank 2, variables 0 to 8 in order. The game's 4,550
+    commands of this form all belong to it."""
+    return len(packet) == 57 and packet[:3] == b"\x6b\x02\x09" and all(
+        packet[3 + 6 * i:5 + 6 * i] == bytes((0, i)) for i in range(9))
+
+
 def command_fields(packet: bytes) -> tuple[Field, ...]:
     """Fields whose layout and safe edit boundary are known; never infer lengths from fmt."""
     if not packet:
@@ -524,6 +534,16 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
             fields.append(Field("Operation", 7, 2, 0, 8, CALCULATE, True))
         if packet[1] in (9, 10) and not packet[2] & 0x20:
             fields.append(Field("Constant value", 13, 4, -2147483648, 2147483647, signed=True))
+        return tuple(fields)
+    if is_travel(packet):
+        fields = [Field("Map ID", 5, 4, 0, 32767, signed=True, reference="maps"),
+                  Field("Layer", 11, 4, 0, 255, signed=True), Field("X coordinate", 17, 4, 0, 1023, signed=True),
+                  Field("Y coordinate", 23, 4, 0, 1023, signed=True),
+                  Field("Facing", 29, 4, 0, 3, DIRECTIONS, True),
+                  Field("Sound (0 = none)", 35, 4, 0, 32767, signed=True),
+                  Field("Open the door that starts this", 41, 4, 0, 1, YES_NO, True),
+                  Field("Fade out", 47, 4, 0, 1, YES_NO, True),
+                  Field("Remember this place as the way out of the dungeon", 53, 4, 0, 1, YES_NO, True)]
         return tuple(fields)
     if op == 0x6b and len(packet) >= 3 and packet[1] <= 5 and len(packet) == 3 + packet[2] * 6:
         fields = []

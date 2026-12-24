@@ -240,15 +240,28 @@ class UsageScanner:
         self.stamps, self.found, self.failed = {}, {}, {}
         self.drivers, self.map_drivers = None, {}
         self.packets = {}                           # distinct command -> targets
-        self.places = {}
-        for key, ref in project.maps.items():
+        self.maps, self.places = None, {}
+        self.read_places()
+
+    def read_places(self):
+        """Maps by chapter and number. A new or deleted map changes what the commands of its chapter lead to."""
+        maps = self.project.maps
+        if self.maps is maps:
+            return
+        self.maps, old, self.places = maps, self.places, {}
+        for key, ref in maps.items():
             self.places.setdefault((ref.group, ref.map_id), key)
+        changed = {place[0] for place, _key in old.items() ^ self.places.items()}
+        for key in [key for key in self.stamps if key not in maps or maps[key].group in changed]:
+            for table in (self.stamps, self.found, self.failed, self.map_drivers):
+                table.pop(key, None)
 
     def stamp(self, key):
         edit = self.project.edits.get(key)
         return hashlib.sha256(repr(sorted(edit.items())).encode()).digest() if edit else b""
 
     def stale(self) -> list:
+        self.read_places()
         return [key for key in self.project.maps if self.stamps.get(key) != self.stamp(key)]
 
     def steps(self):

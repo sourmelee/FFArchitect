@@ -16,6 +16,7 @@ ANDROID_120_OBB_SHA256 = "04646b37020e0764e8000543efb230b9bc53fa070ca4dc8d8bc360
 # form.bin is the same file in both releases (from the owner's OBBs, 2026-12-24).
 ANDROID_119_FORM_SHA256 = "1c435448ac9be9142a3f477e5b4a7e161134b723f56db491eb645fbf8a90f3b6"
 CORE_OPERATIONS = frozenset({"build", "fixed_map_tiles", "fixed_event_fields", "encounter_areas", "event_scripts", "event_list", "new_messages",
+                             "map_properties", "map_size", "new_maps",
                              "fixed_event_packets", "fixed_database_fields",
                              "existing_english_messages"})
 CHARACTER_OPERATION = "fixed_character_fields"
@@ -54,7 +55,8 @@ OBSERVED_RELEASES = (
         behavioral_differences="unknown",
         supported_editor_features=("fixed_map_tiles", "fixed_event_fields", "fixed_event_packets",
                                    "fixed_database_fields", "existing_english_messages",
-                                   "fixed_character_fields", "encounter_areas", "formation_records"),
+                                   "fixed_character_fields", "encounter_areas", "formation_records",
+                                   "map_properties"),
         evidence="103 core assets and character data separately match FFDeus's documented OBB; runtime compatibility remains unverified.",
     ),
     AndroidRelease(
@@ -71,7 +73,8 @@ OBSERVED_RELEASES = (
         behavioral_differences="libjniproxy.so differs from 1.1.9; ScriptEncount ARM behaviour agrees on both",
         supported_editor_features=("fixed_map_tiles", "fixed_event_fields", "fixed_event_packets",
                                    "fixed_database_fields", "existing_english_messages",
-                                   "fixed_character_fields", "encounter_areas", "formation_records"),
+                                   "fixed_character_fields", "encounter_areas", "formation_records",
+                                   "map_properties"),
         evidence="Core fingerprint and character data checked against the owner's 1.2.0 extract 2026-12-08; runtime compatibility remains unverified.",
     ),
 )

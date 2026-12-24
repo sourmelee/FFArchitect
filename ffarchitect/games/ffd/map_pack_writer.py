@@ -65,6 +65,46 @@ def replace_chunk(index: bytes, pack: bytes, pack_index: int, chunk_index: int,
     return new_index, new_pack
 
 
+def insert_chunk(index: bytes, pack: bytes, pack_index: int, map_id: int, chunk: bytes) -> tuple[bytes, bytes]:
+    """A new index and pack with one more map, before the first map with a higher ID; neither input is changed."""
+    original = decode_map_pack(index, pack, pack_index)
+    original.encode_unchanged()
+    if original.trailing:
+        raise ValueError("The map pack has data after its last map")
+    if parse_android_map_engine(chunk) is None:
+        raise ValueError("The new map's header is invalid")
+    decode_event_map(chunk).encode_unchanged()
+    count_width, id_width, size_width, _ = index[4:8]
+    if type(map_id) is not int or not 0 <= map_id < 1 << (8 * id_width - 1) or len(chunk) >= 1 << (8 * size_width):
+        raise ValueError("The new map does not fit into the index")
+    packs = checked_index(index, "map index")
+    if any(map_id == ident for records in packs for ident, _offset, _size in records):
+        raise ValueError(f"The chapter has a map {map_id} already")
+    before = len(original.chunks)
+    for at, other in enumerate(original.chunks):
+        if other.map_id > map_id:
+            before = at
+            break
+    count_at = 8 + sum(count_width + len(records) * (id_width + size_width) for records in packs[:pack_index])
+    if len(original.chunks) + 1 >= 1 << (8 * count_width):
+        raise ValueError("The map pack is full")
+    at = count_at + count_width + before * (id_width + size_width)
+    new_index = (index[:count_at] + (len(original.chunks) + 1).to_bytes(count_width, "big") + index[count_at + count_width:at]
+                 + map_id.to_bytes(id_width, "big") + len(chunk).to_bytes(size_width, "big") + index[at:])
+    parts = [c.data for c in original.chunks]
+    parts.insert(before, chunk)
+    new_pack = b"".join(parts)
+    reread = decode_map_pack(new_index, new_pack, pack_index)
+    reread.encode_unchanged()
+    idents = [c.map_id for c in original.chunks]
+    idents.insert(before, map_id)
+    others = checked_index(new_index, "map index")
+    if ([c.data for c in reread.chunks] != parts or [c.map_id for c in reread.chunks] != idents or reread.trailing
+            or others[:pack_index] + others[pack_index + 1:] != packs[:pack_index] + packs[pack_index + 1:]):
+        raise ValueError("Map pack verification failed")
+    return new_index, new_pack
+
+
 def write_replacement(*, index_path: Path, pack_path: Path, pack_index: int,
                       chunk_index: int, replacement: bytes, expected_index_sha256: str,
                       expected_pack_sha256: str, expected_chunk_sha256: str,

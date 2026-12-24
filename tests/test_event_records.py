@@ -229,7 +229,7 @@ class ProjectTests(Base):
         project.paint(KEY, 0, 3, 3, 77)
         project.build(self.root / "build")
         report = json.loads((self.root / "build" / "ffarchitect-compatibility.json").read_text())
-        self.assertEqual((report["target"], report["project_format"], len(report["structural_changes"])), ("ffseraph", 15, 2))
+        self.assertEqual((report["target"], report["project_format"], len(report["structural_changes"])), ("ffseraph", 16, 2))
         built = Project(self.root / "build")
         self.assertEqual(contents(built), contents(project))
         self.assertEqual(built.map(KEY).tile(0, 3, 3), 77)
@@ -337,9 +337,9 @@ class WindowTests(Base):
         self.assertEqual((self.project.edits, app.undo_stack), ({}, []))
         labels = lambda menu: [menu.entrycget(i, "label") for i in range(menu.index("end") + 1) if menu.type(i) == "command"]
         self.assertEqual(labels(app.build_event_menu(0, 0, None)),
-                         ["New character here", "New place to step on or examine here", "Paste event here",
-                          "Move the selected event here"])
-        self.assertEqual(labels(app.build_event_menu(1, 1, 0))[::3], ["Edit event...", "Paste event here", "Delete event"])
+                         ["New character here", "New place to step on or examine here", "New door here...",
+                          "Paste event here", "Move the selected event here"])
+        self.assertEqual(labels(app.build_event_menu(1, 1, 0))[::4], ["Edit event...", "Paste event here"])
         self.assertEqual((app.event_at(1, 1), app.event_at(0, 0)), (0, None))
         self.asked.return_value = True
         app.move_event_to(0, 0)

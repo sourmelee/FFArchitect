@@ -16,11 +16,12 @@ from .pickers import choose_label
 
 FAMILIES = {
     "btlbg": "Battle background",
+    "mc": "Tileset",
     "fldchr": "Character sheet",
     "mon": "Monster sheet",
     "sysimg": "System image",
 }
-PATTERN = re.compile(r"(btlbg|fldchr|mon|sysimg)([0-9]{1,6})_([0-9]{1,6})(_1)?\.(dat|png)", re.ASCII)
+PATTERN = re.compile(r"(btlbg|mc|fldchr|mon|sysimg)([0-9]{1,6})_([0-9]{1,6})(_1)?\.(dat|png)", re.ASCII)
 MAX_FILES = 100000
 MAX_ASSETS = 20000
 

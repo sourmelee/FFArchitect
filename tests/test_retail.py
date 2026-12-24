@@ -39,13 +39,13 @@ from ffarchitect.games.ffd.command_list import structure
 from ffarchitect.games.ffd.command_palette import STRUCTURES, without_destinations
 from ffarchitect.games.ffd.database_fields import TABLES as DATABASE_TABLES, body_offset
 from ffarchitect.games.ffd.encounter_references import AREA, COMMAND, STORY, scan_formation_references
-from ffarchitect.games.ffd.event_commands import command_fields, name, update_fields, validate_change
+from ffarchitect.games.ffd.event_commands import command_fields, is_travel, name, update_fields, validate_change
 from ffarchitect.games.ffd.event_ir import decode_event_map
 from ffarchitect.games.ffd.event_script import Command, Fragment, Script, slot_of
-from ffarchitect.games.ffd import encounters, event_records, formations, shops
+from ffarchitect.games.ffd import doors, encounters, event_records, formations, map_records, shops
 from ffarchitect.games.ffd.formation_layout import record_layout
 from ffarchitect.games.ffd.messages import append_story_record, message_slots
-from ffarchitect.games.ffd.project import Project
+from ffarchitect.games.ffd.project import Project, parse_android_map_engine
 
 SNAPSHOT = {"maps": 1679, "events": 18833, "packets": 166863, "opcodes": 88,
             "start_battle_packets": 15, "story_call_sites": 421, "resolved_call_sites": 374,
@@ -337,7 +337,8 @@ class _RetailRelease:
                 if packets in seen:
                     continue
                 seen.add(packets)
-                branches |= {without_destinations(p) for p in packets if p and p[0] in (0x3b, 0x3d)}
+                branches |= {without_destinations(p) for p in packets
+                             if p and (p[0] in (0x3b, 0x3d) or is_travel(p))}
                 commands = [Command(packet, str(block)) for block, packet in enumerate(packets)]
                 rows = structure(packets, slots=True)
                 places = [i for i, row in enumerate(rows) if row.kind in ("command", "if", "yes-no", "end-script")]
@@ -354,6 +355,52 @@ class _RetailRelease:
             self.assertTrue(any(command_fields(p) == fields and
                                 update_fields(shape, {field.name: field.read(p) for field in fields}) == p
                                 for p in branches if len(p) == len(shape)), title)
+
+    def test_every_map_takes_another_size_and_other_properties(self):
+        """Every map of the game grows and shrinks with everything on it in place, and becomes an empty one; its
+        header values read and write back. What the sizes rest on: at most 63,750 tiles, sides of at most 255."""
+        most, widest = 0, 0
+        for map_key, (m, event_map) in self.event_maps().items():
+            raw, info = m.raw, m.info
+            most, widest = max(most, info["w"] * info["h"]), max(widest, info["w"], info["h"])
+            with self.subTest(map=map_key):
+                values = map_records.read_properties(raw, info)
+                self.assertEqual(map_records.with_properties(raw, info, values), raw)
+                if m.ref.map_id == 10000:
+                    continue
+                turned = {**values, "song": 255 - values["song"], "teleport": 1 - values["teleport"], "start": (1, 0, 0, 3),
+                          "tileset_1": (5, 2), "name": 351}
+                other = map_records.with_properties(raw, info, turned)
+                self.assertEqual((map_records.read_properties(other, info), len(other)), (turned, len(raw)))
+                if not any(tiles for tiles, _a, _b in info["layer_flags"]):
+                    continue
+                w, h = info["w"], info["h"]
+                larger = map_records.with_size(raw, info, w + 3, h + 2, 5)
+                grown = parse_android_map_engine(larger)
+                same = {name: value for name, value in info.items() if name not in ("w", "h")}
+                self.assertEqual({name: grown[name] for name in same}, same)
+                self.assertEqual(map_records.with_size(larger, grown, w, h, 0), raw)
+                empty = map_records.with_size(raw, info, 20, 15, 5, True)
+                self.assertEqual((parse_android_map_engine(empty)["encount_areas"], empty[24]), ([], 0))
+                for made in (larger, empty):
+                    self.assertEqual([event.header for event in decode_event_map(made).events],
+                                     [event.header for event in event_map.events])
+        self.assertEqual((most, widest), (map_records.MOST_TILES, map_records.LONGEST_SIDE))
+
+    def test_doors_are_made_like_the_games_own(self):
+        """The values for common event 260 have one form, and the next call after them is always that event."""
+        found, plain = Counter(), 0
+        for _key, (_m, event_map) in self.event_maps().items():
+            for event in event_map.events:
+                packets = [packet.data for packet in event.packets]
+                for block, packet in enumerate(packets):
+                    if is_travel(packet):
+                        after = next((p for p in packets[block + 1:] if p[:1] == b"\x66"), b"")
+                        found[after[3:5].hex()] += 1
+                if event.header[7:9] == b"\1\6" and len(packets) == 2 and is_travel(packets[0]):
+                    self.assertEqual(packets[1], doors.TRAVEL.parts[0])
+                    plain += 1
+        self.assertEqual((dict(found), plain), ({"0104": 4550}, 1480))
 
     def test_every_event_can_be_copied_and_deleted(self):
         """What new events rest on: the game's own lists have at most 155 events and 60 characters, unique rising

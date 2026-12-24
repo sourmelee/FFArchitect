@@ -10,6 +10,7 @@ from test_project import fixture
 from ffarchitect.games.ffd import comparison as C
 from ffarchitect.games.ffd.android_versions import CORE_OPERATIONS, AndroidAssessment
 from ffarchitect.games.ffd.command_list import COMMAND, ELSE, IF, TAIL, YES_NO, structure
+from ffarchitect.games.ffd.event_commands import is_travel
 from ffarchitect.games.ffd.command_palette import STRUCTURES, is_offered
 from ffarchitect.games.ffd.event_ir import decode_event_map
 from ffarchitect.games.ffd.event_script import (Command, Fragment, Script, Slot, fragment, jumps_into, slot_of, whole)
@@ -351,7 +352,7 @@ class ProjectScriptTests(unittest.TestCase):
         self.insert()
         self.project.build(self.root / "build")
         report = json.loads((self.root / "build" / "ffarchitect-compatibility.json").read_text())
-        self.assertEqual((report["target"], report["project_format"], len(report["structural_changes"])), ("ffseraph", 15, 1))
+        self.assertEqual((report["target"], report["project_format"], len(report["structural_changes"])), ("ffseraph", 16, 1))
         self.assertEqual(self.packets(Project(self.root / "build")), [wait(9), *self.first])
         folder = self.root / "test"
         self.assertEqual(sorted(self.project.build_for_test(folder)), ["mpk0_0.dat", "mpkh0.dat"])
@@ -373,6 +374,9 @@ class ProjectScriptTests(unittest.TestCase):
             made.insert(Slot(before=0), fragment([Command(entry.packet), *map(Command, entry.parts)]))
             self.project.set_script(KEY, 0, made)
             kinds = [row.kind for row in structure(self.packets())]
+            if is_travel(entry.packet):
+                self.assertEqual((kinds[:2], len(entry.parts)), (["command"] * 2, 1))
+                continue
             self.assertIn(kinds[0], (IF, YES_NO))
             self.assertEqual(ELSE in kinds or "no" in kinds, bool(entry.parts), entry.title)
 

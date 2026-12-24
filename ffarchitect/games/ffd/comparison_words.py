@@ -17,12 +17,12 @@ from .wording import TRIGGER_LABELS, _sentence
 NOTHING = "(not there)"
 SECTIONS = {"maps": "Maps and events", "database": "Database", "battles": "Battles", "messages": "Messages",
             "notes": "Names and notes", "files": "Files"}
-MAP_KINDS = ("map", "map data", "tiles", "rate", "areas", "events")
+MAP_KINDS = ("map", "settings", "map data", "tiles", "rate", "areas", "events")
 EVENT_KINDS = ("event", "place", "start", "conditions", "sprite", "movement", "commands", "command")
 TITLES = {"rate": "Encounter rate", "areas": "Encounter areas", "place": "Position", "start": "How it starts",
           "conditions": "Conditions", "sprite": "Graphic", "movement": "Movement", "event": "Other event data",
           "monsters": "Monsters", "script": "Battle script", "auto": "Auto-battle", "battle": "The battle",
-          "text": "Text", "commands": "The whole command list", "events": "The whole list of events", "speaker": "Speaker", "message": "The message", "record": "Other record data"}
+          "text": "Text", "commands": "The whole command list", "events": "The whole list of events", "settings": "Size and properties", "speaker": "Speaker", "message": "The message", "record": "Other record data"}
 
 
 def _s16(raw, at):
@@ -151,6 +151,11 @@ class Words:
     def short(self, change, value) -> str:
         """One line for the list."""
         kind = change.kind
+        if kind == "map" and value not in (None, True):
+            return f"made from {self.namer.name(('map', value.like))} [{value.like}], {value.size[0]} × {value.size[1]} tiles"
+        if kind == "settings":
+            return f"{value.size[0]} × {value.size[1]} tiles" + (
+                ", other properties" if change.before.size == change.after.size else "")
         if kind in ("file", "map"):
             return NOTHING if not value else "different" if change.before and change.after else "there"
         if value is None:
@@ -190,7 +195,7 @@ class Words:
     def lines(self, change, value) -> list[str]:
         """Everything about one side."""
         kind, where = change.kind, change.where
-        if kind in ("file", "map") or value is None:
+        if kind in ("file", "map", "settings") or value is None:
             return [self.short(change, value)] if kind != "note" else []
         if kind == "tiles":
             return [f"{x}, {y}: tile {self.tile(word)}" for (x, y), word in value.items()]
@@ -312,7 +317,14 @@ class Words:
             return field_title(FIELDS[change.where[0]][change.where[2]])
         if change.kind == "file":
             return "This file is not taken apart here; only that it differs is known."
-        if change.kind in ("map data", "event", "record", "map", "message") and not change.can_take_over:
+        if change.kind == "map data":
+            return "Size and properties are taken over together, in their own line. FFArchitect cannot change the rest."
+        if change.kind == "map" and change.can_take_over:
+            return "A map that was made in a project comes and goes as a whole, with its tiles and events."
+        if change.kind == "settings":
+            return ("Takes over the size and everything in the map's properties"
+                    + (", and with another size the painted tiles." if change.before.size != change.after.size else "."))
+        if change.kind in ("event", "record", "map", "message") and not change.can_take_over:
             return "FFArchitect cannot change this yet; it can only be looked at."
         if change.kind == "events":
             return ("Events were added or deleted. This line takes over all events of the map with everything about "

@@ -13,6 +13,7 @@ from .annotations import display as annotation_name, entry as annotation_entry
 from .catalogs import map_label
 from .chip_properties import ChipInspector, inspect_chip
 from .destination_picker import tileset_sheet
+from .map_dialogs import palette_image
 from .project import digest
 
 
@@ -55,9 +56,9 @@ class MapPanel:
         if self.grouped_maps.get():
             self.map_tree.refresh()
 
-    def annotate_map(self):
-        if self.current:
-            key = self.current.ref.key
+    def annotate_map(self, key=None):
+        if key or self.current:
+            key = key or self.current.ref.key
             edit_annotation(self, "map:" + key, map_label(self, key))
 
     def map_usages(self):
@@ -184,15 +185,8 @@ class MapPanel:
             if sheet is None:
                 self.tile_label.config(text="This map has no tileset in this slot.")
                 return
-            image, tile_size = sheet
-            columns = image.width // tile_size
-            cell = self.palette_cell = tile_size          # native size: no resampling
-            palette = Image.new("RGBA", (16 * cell, 16 * cell), (0, 0, 0, 255))
-            for tile in range(256):
-                x, y = tile % columns * tile_size, tile // columns * tile_size
-                if y + tile_size <= image.height:
-                    part = image.crop((x, y, x + tile_size, y + tile_size))
-                    palette.alpha_composite(part, ((tile % 16) * cell, (tile // 16) * cell))
+            cell = self.palette_cell = sheet[1]          # native size: no resampling
+            palette = palette_image(sheet)
             self.palette_photo = ImageTk.PhotoImage(palette, master=self.palette_canvas)
             self.palette_canvas.configure(width=16 * cell, height=min(16 * cell, 256),
                                           scrollregion=(0, 0, 16 * cell, 16 * cell))

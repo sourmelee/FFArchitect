@@ -18,7 +18,7 @@ import re
 from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 
-from . import encounters, event_records, formations, script_edits
+from . import encounters, event_records, formations, map_records, script_edits
 from .command_palette import without_destinations
 from .database_fields import FIELDS, TABLES, record_offsets, source_file
 from .event_ir import decode_event_map
@@ -39,6 +39,7 @@ OPERATIONS = {"tiles": "fixed_map_tiles", "rate": encounters.OPERATION, "areas":
               "place": "fixed_event_fields", "start": "fixed_event_fields", "conditions": "fixed_event_fields",
               "sprite": "fixed_event_fields", "movement": "fixed_event_fields", "command": "fixed_event_packets",
               "commands": script_edits.OPERATION, "events": event_records.OPERATION,
+              "map": map_records.NEW_OPERATION, "settings": map_records.PROPERTY_OPERATION,
               "field": "fixed_database_fields", "text": "existing_english_messages",
               "speaker": "existing_english_messages", "message": NEW_OPERATION, "battle": formations.OPERATION,
               "monsters": formations.OPERATION, "script": formations.OPERATION, "auto": formations.OPERATION,
@@ -49,7 +50,8 @@ OPERATIONS = {"tiles": "fixed_map_tiles", "rate": encounters.OPERATION, "areas":
 class Change:
     """One difference. ``where`` by kind:
 
-    tiles (map, layer): {(x, y): word} on both sides · map data (map, name) · map (map): only on one side ·
+    tiles (map, layer): {(x, y): word} on both sides · map data (map, name) · map (map): only on one side, or new
+    on both but made from different maps · settings (map): size and properties together ·
     events (map): the whole list of events with everything about them, when events were added or deleted ·
     rate, areas (map) · event (map, left index, right index): only on one side, or its other header bytes ·
     place, start, conditions, sprite, movement (map, index) · command (map, index, left block, right block) ·
@@ -68,6 +70,8 @@ class Change:
 
     @property
     def can_take_over(self) -> bool:
+        if self.kind == "map":              # only a project's own maps can come and go
+            return all(side is None or isinstance(side, OwnMap) for side in (self.before, self.after))
         return self.kind in OPERATIONS and not (self.kind == "command" and (
             None in self.where or len(self.before) != len(self.after)))
 
@@ -76,6 +80,21 @@ class Change:
 class EventList:
     """The events of a map on one side: their numbers, and what the project keeps about them (JSON)."""
     numbers: tuple
+    stored: str
+
+
+@dataclass(frozen=True)
+class OwnMap:
+    """A new map of a project: the map it was made from, its size, and everything the project keeps of it (JSON)."""
+    like: str
+    size: tuple
+    stored: str
+
+
+@dataclass(frozen=True)
+class Settings:
+    """Size and properties of a map on one side (JSON); with the painted tiles when the sizes differ."""
+    size: tuple
     stored: str
 
 
@@ -88,6 +107,21 @@ def event_list(project, m) -> EventList:
     return EventList(tuple(event_records.number_of(event.header) for event in events),
                      json.dumps({name: edit.get(name) or ({} if name != "structure" else None) for name in EVENT_PARTS},
                                 sort_keys=True))
+
+
+def map_side(project, key):
+    """None: there is no such map; True: a map of the files; else the project's own map."""
+    ref = project.maps.get(key)
+    if ref is None or not ref.like:
+        return True if ref is not None else None
+    info = project.map(key).info
+    return OwnMap(ref.like, (info["w"], info["h"]), json.dumps(project.edits[key], sort_keys=True))
+
+
+def map_settings(project, m, tiles: bool) -> Settings:
+    edit = project.edits.get(m.ref.key) or {}
+    kept = {"size": edit.get("size"), "properties": edit.get("properties"), **({"cells": edit.get("cells", {})} if tiles else {})}
+    return Settings((m.info["w"], m.info["h"]), json.dumps(kept, sort_keys=True))
 
 
 def without_edits(project):
@@ -129,6 +163,11 @@ def map_changes(key, left, right) -> list[Change]:
     found = []
     if a.raw != b.raw:
         one, two = map_properties(a), map_properties(b)
+        if left.source == right.source:
+            sides = [map_settings(side, m, (a.info["w"], a.info["h"]) != (b.info["w"], b.info["h"]))
+                     for side, m in ((left, a), (right, b))]
+            if sides[0] != sides[1]:
+                found.append(Change("settings", (key,), *sides))
         found += [Change("map data", (key, name), one.get(name), two.get(name))
                   for name in dict.fromkeys((*one, *two)) if one.get(name) != two.get(name)]
     same_size = (a.info["w"], a.info["h"]) == (b.info["w"], b.info["h"])
@@ -365,7 +404,8 @@ class Comparison:
     def _keys(self) -> list:
         """Maps that can differ."""
         if self.same_folder:
-            return [key for key in self.right.maps if key in self.left.edits or key in self.right.edits]
+            both = {**self.left.maps, **self.right.maps}
+            return [key for key in both if key in self.left.edits or key in self.right.edits]
         return sorted(self.left.maps.keys() | self.right.maps.keys(), key=lambda key: tuple(map(int, key.split(":"))))
 
     def _same_pack(self, name) -> bool:
@@ -375,8 +415,8 @@ class Comparison:
 
     def _map(self, key) -> list[Change]:
         left, right = self.left.maps.get(key), self.right.maps.get(key)
-        if left is None or right is None:
-            return [Change("map", (key,), left is not None, right is not None)]
+        if left is None or right is None or left.like != right.like:
+            return [Change("map", (key,), map_side(self.left, key), map_side(self.right, key))]
         if (not self.same_folder and key not in self.left.edits and key not in self.right.edits
                 and left == right and self._same_pack(left.filename)):
             return []
@@ -529,11 +569,41 @@ def _operation(change):
     return OPERATIONS[change.kind]
 
 
+def _take_map(project, key, value) -> None:
+    if project.is_new_map(key):
+        project.delete_map(key)
+    if value is None:
+        return
+    edit = json.loads(value.stored)
+    project.load_new_maps({key: edit}, 16)
+    if any(project.edits[key][name] != edit[name] for name in ("chunk_hash", "index_hash")):
+        raise ValueError(f"Map {value.like}, which map {key} was made from, is another one in this project's files")
+    project.edits[key] = edit
+    m = project.map(key)
+    project._check_list(m, project.structure(m))
+    project.effective_chunk(m)
+
+
+def _take_settings(project, key, value) -> None:
+    project._store_edit(key, {**project._checked_edit(project.map(key)), **json.loads(value.stored)})
+    m = project.map(key)
+    if outside := project.outside(m, m.info["w"], m.info["h"]):
+        raise ValueError(f"On map {key} these would lie outside: " + "; ".join(outside) + ". Take over the map's events and areas too")
+    project.effective_chunk(m)
+
+
 def _take_over(project, changes):
     commands, records, messages, battles, listed = {}, {}, {}, [], []
     lists = {change.where[0] for change in changes if change.kind == "events"}
-    for change in changes:
+    for change in sorted(changes, key=lambda change: ("map", "settings").index(change.kind)
+                         if change.kind in ("map", "settings") else 2):
         kind, where, value = change.kind, change.where, change.before
+        if kind == "map":
+            _take_map(project, where[0], value)
+            continue
+        if kind == "settings":
+            _take_settings(project, where[0], value)
+            continue
         if kind == "events":                      # with everything about the events of that side
             m = project.map(where[0])
             project._store_edit(where[0], {**project._checked_edit(m), **json.loads(value.stored)})

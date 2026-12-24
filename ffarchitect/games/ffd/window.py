@@ -22,6 +22,7 @@ from .event_adding import EventAdding
 from .event_panel import EventPanel
 from .graphics import Graphics
 from .knowledge import Knowledge, fallback_map_name
+from .map_editing import MapEditing
 from .map_overview import MapOverview
 from .map_panel import MapPanel
 from .map_tree import MapTree
@@ -32,7 +33,7 @@ from .tools_panel import ToolsPanel
 from .wording import START_HELP
 
 
-class App(MapPanel, BrushPanel, EventPanel, EventAdding, ToolsPanel, AuthoringPanel, PlaytestPanel, Shell):
+class App(MapPanel, MapEditing, BrushPanel, EventPanel, EventAdding, ToolsPanel, AuthoringPanel, PlaytestPanel, Shell):
     EDIT_TABLES = ("edits", "database_edits", "message_edits", "formation_edits", "annotations")
 
     TOOLBAR = (
@@ -61,7 +62,7 @@ class App(MapPanel, BrushPanel, EventPanel, EventAdding, ToolsPanel, AuthoringPa
         "FFArchitect fingerprints it: the Android 1.1.9 and 1.2.0 cores enable in-place editing; "
         "any other folder opens read-only.",
         "Targets: retail-1.1.9 and retail-1.2.0 allow length-preserving edits the original game "
-        "can load; FFSeraph will allow structural creation (planned); inspect is read-only. "
+        "can load; new events, messages and maps are for FFSeraph; inspect is read-only. "
         "The status bar shows the active target and the evidence behind the current tool.",
         "Your files are never modified. Edits live in an FFArchitect project file, and builds "
         "write a new folder (or a new main.obb) at a location you choose.",
@@ -127,6 +128,7 @@ class App(MapPanel, BrushPanel, EventPanel, EventAdding, ToolsPanel, AuthoringPa
         self.events = []
         self.shown_event_index = None
         self.map_names = {}
+        self.game_map_names = ()
         self.knowledge = None
         self.character_names = []
         self.database_window = None
@@ -196,6 +198,10 @@ class App(MapPanel, BrushPanel, EventPanel, EventAdding, ToolsPanel, AuthoringPa
         ttk.Button(map_tools, text="Name / notes...", command=self.annotate_map).pack(side="left", padx=2)
         ttk.Button(map_tools, text="Where used...", command=self.map_usages).pack(side="left", padx=2)
         ttk.Button(map_tools, text="★", width=3, command=self.toggle_map_favorite).pack(side="left")
+        map_tools = ttk.Frame(left)
+        map_tools.pack(fill="x", pady=(2, 0))
+        ttk.Button(map_tools, text="New map...", command=self.new_map).pack(side="left", padx=2)
+        ttk.Button(map_tools, text="Properties...", command=self.edit_map_properties).pack(side="left", padx=2)
         ttk.Checkbutton(left, text="Favorites only", variable=self.favorites_only,
                         command=self.fill_maps).pack(anchor="w")
         map_nav = ttk.Frame(left)
@@ -218,7 +224,9 @@ class App(MapPanel, BrushPanel, EventPanel, EventAdding, ToolsPanel, AuthoringPa
         map_scroll.pack(side="right", fill="y")
         self.maps.pack(side="left", fill="both", expand=True)
         self.maps.bind("<<ListboxSelect>>", self.select_map)
+        self.maps.bind("<Button-3>", self.map_menu)
         self.map_tree = MapTree(self.map_view_container, self)
+        self.map_tree.tree.bind("<Button-3>", self.map_menu)
         self.tree_hint = ttk.Label(self.map_view_container, text="Double-click or Enter to open", wraplength=200)
         self.overview = MapOverview(left, self)
         self.overview.pack(side="bottom", fill="x", pady=4)
@@ -588,21 +596,19 @@ class App(MapPanel, BrushPanel, EventPanel, EventAdding, ToolsPanel, AuthoringPa
         assets = AssetSource(raw_dir=str(project.source))
         context = DataContext(assets)
         map_labels = {}
-        character_names = []
+        map_names, character_names = [], []
         raw = assets.get("system_message.msd") or assets.get("system_message.dat")
         if raw:
             names = parse_system_message_msd(raw)
-            map_names = names.get("MapName", [])
+            map_names = [" ".join(record.get("en", "").split()) for record in names.get("MapName", [])]
             character_names = names.get("Character", [])
             for key, ident in project.map_name_ids().items():
-                if 0 < ident < len(map_names):
-                    name = " ".join(map_names[ident].get("en", "").split())
-                    if name:
-                        map_labels[key] = name
+                if 0 < ident < len(map_names) and map_names[ident]:
+                    map_labels[key] = map_names[ident]
         knowledge = Knowledge(project.source, context)
         for key, ref in project.maps.items():
             map_labels.setdefault(key, fallback_map_name(ref.map_id))
-        return assets, context, map_labels, character_names, knowledge, bool(raw and map_names and character_names)
+        return assets, context, map_labels, character_names, knowledge, map_names, bool(raw and map_names and character_names)
 
     def close_panels(self):
         self.playtest_cell = None
@@ -627,7 +633,7 @@ class App(MapPanel, BrushPanel, EventPanel, EventAdding, ToolsPanel, AuthoringPa
 
     def show_project(self, prepared):
         project = self.project
-        assets, context, map_labels, character_names, knowledge, named = prepared
+        assets, context, map_labels, character_names, knowledge, self.game_map_names, named = prepared
         self.knowledge = knowledge
         self.command_clipboard = self.script_clipboard = self.event_clipboard = None
         self.clear_tile_selection()
@@ -707,6 +713,8 @@ class App(MapPanel, BrushPanel, EventPanel, EventAdding, ToolsPanel, AuthoringPa
             self.project.edits.pop(key, None)
             if value is not None:
                 self.project.edits[key] = copy.deepcopy(value)
+        elif kind == "maps":
+            self.restore_maps(*((new, old) if reverse else (old, new)))
         elif kind == "events":
             if self.event_state(key) != (new if reverse else old):
                 raise ValueError("The map changed since this history entry")
@@ -747,6 +755,10 @@ class App(MapPanel, BrushPanel, EventPanel, EventAdding, ToolsPanel, AuthoringPa
             raise ValueError(f"Unknown history action: {kind}")
 
     def restored(self, kind, key):
+        if kind in ("maps", "compared"):
+            self.maps_changed(self.restored_maps if kind == "maps" else tuple(self.project.maps))
+        if kind == "maps":
+            return
         if kind == "events":
             self.events_changed(key)
         if kind in ("messages", "message", "compared"):

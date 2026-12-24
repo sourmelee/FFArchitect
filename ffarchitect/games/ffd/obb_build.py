@@ -237,7 +237,8 @@ def _build_obb(*, original: Path, source: Path, destination: Path,
                           else {"fixed_database_fields"} if name == "boot_data.dat"
                           else {"existing_english_messages"} if name.endswith(".msd")
                           else {"formation_records"} if name == "form.bin"
-                          else {"fixed_map_tiles", "fixed_event_fields", "fixed_event_packets", "encounter_areas"})
+                          else {"fixed_map_tiles", "fixed_event_fields", "fixed_event_packets", "encounter_areas",
+                                "map_properties"})
             if not operations & assessment.operations:
                 raise ValueError(f"Source does not authorize changes to {name}")
             declared[name] = (item, entries[archive_key])

@@ -9,13 +9,13 @@ it. The operands are then ordinary fields of ``event_commands.command_fields``.
 Commands whose protected bytes are not understood well enough to start from (If,
 yes / no, choices, battles, shops, captions, actor properties and graphics) are not
 offered as a replacement; existing ones stay editable. ``STRUCTURES`` are If and yes / no with
-everything that belongs to them; they and commands of any size can be inserted (``script_edits``).
+everything that belongs to them, and the pair of commands that takes the party to another place; they and commands of any size can be inserted (``script_edits``).
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .event_commands import category, command_fields, update_fields, validate_change
+from .event_commands import TRAVEL, category, command_fields, update_fields, validate_change
 
 PLAYER_EVENT_ID = 125          # field_constant.dat byte 0x0b (FFOracle field_constant.md); 5,929 retail uses
 
@@ -166,6 +166,11 @@ NEXT, NOTHING = bytes.fromhex("3f0003"), bytes.fromhex("3f0003")
 class Structure(Entry):
     """A first command, edited like any other, and what follows it; destinations count from the first command."""
     parts: tuple[bytes, ...] = ()
+    group: str = ""                     # the category to show it in, when not that of its first command
+
+    @property
+    def category(self) -> str:
+        return self.group or category(self.packet)
 
     def size_text(self) -> str:
         return f"{1 + len(self.parts)} command{'s' if self.parts else ''}"
@@ -192,6 +197,11 @@ def _structures():
          "Checks how many of an item the party has.", "Item ID")
     found.append(Structure("Ask yes or no", bytes.fromhex("3b 00 00 0e 00 02"), "Shows a question; one branch for yes, one for "
                            "no or cancel.", ("Message ID (signed)",), parts=(NEXT, NOTHING)))
+    # The pair of commands of the game's own doors: the values, then the common event that takes the party there.
+    travel = b"\x6b\x02\x09" + b"".join(i.to_bytes(2, "big") + (i == 7).to_bytes(4, "big") for i in range(9))
+    found.append(Structure("Go to another place", travel, "Takes the party to a tile of another map, or of this one, "
+                           "with a fade, as the game's own doors do.", ("Map ID",),
+                           parts=(b"\x66\x01\x00" + TRAVEL.to_bytes(2, "big") + b"\0\0",), group="Map"))
     return tuple(found)
 
 

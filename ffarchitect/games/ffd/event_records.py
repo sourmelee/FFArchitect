@@ -81,10 +81,10 @@ class EventRecords:
     def structure(self, m) -> list:
         """The map's events in order: a number for an event of the files, a stored record for a new one."""
         stored = (self.edits.get(m.ref.key) or {}).get("structure")
-        return list(stored) if stored else list(range(len(decode_event_map(m.source).events)))
+        return list(stored) if stored is not None else list(range(len(decode_event_map(m.source).events)))
 
-    def _structured(self, key: str, source: bytes, stored) -> bytes:
-        """The map's bytes with the stored list of events in place."""
+    def _structured(self, key: str, source: bytes, stored, base: bytes) -> bytes:
+        """``base``, the map before its events, with the stored list of events in place."""
         events, found = decode_event_map(source).events, []
         for entry in stored:
             if type(entry) is int:
@@ -94,7 +94,7 @@ class EventRecords:
             else:
                 record = record_from_json(entry)
                 found.append((record.header, [command.packet for command in record.commands]))
-        return with_events(source, found)
+        return with_events(base, found)
 
     def event_origin(self, m, event_index: int) -> str | None:
         """None for an event of the map's own files, else the event (``map:event``) a new one was made from."""
@@ -106,12 +106,12 @@ class EventRecords:
         entry = self.structure(m)[event_index]
         if type(entry) is int:
             count = len(decode_event_map(m.source).events[entry].packets)
-            return [f"{m.ref.key}:{entry}:{block}" for block in range(count)]
+            return [f"{self.file_map(m)}:{entry}:{block}" for block in range(count)]
         return [origin for _packet, origin in entry["commands"]]
 
     def source_header(self, origin: str) -> bytes:
         match = re.fullmatch(r"(\d+:\d+:\d+):(\d+)", origin) if isinstance(origin, str) else None
-        if match is None or match[1] not in self.maps:
+        if match is None or match[1] not in self.source_maps:
             raise ValueError(f"There is no event {origin} in the source files")
         events = decode_event_map(self.map(match[1]).source).events
         if int(match[2]) >= len(events):
@@ -125,14 +125,14 @@ class EventRecords:
         if type(event_index) is not int or not 0 <= event_index < len(events):
             raise ValueError("Event index is outside the map")
         entry = self.structure(m)[event_index]
-        origin = f"{key}:{entry}" if type(entry) is int else entry["from"]
+        origin = f"{self.file_map(m)}:{entry}" if type(entry) is int else entry["from"]
         return EventCopy(origin, events[event_index].header, tuple(self.event_script(m, event_index)), key)
 
     def empty_event(self, kind: int, near: str | None = None) -> EventCopy:
         """A new event without commands or conditions, made from the game's commonest event of its kind."""
         cache = self.__dict__.setdefault("_event_forms", {})
         if kind not in cache:
-            keys = sorted(self.maps, key=lambda key: (key != near, self.maps[key].map_id == COMMON_EVENTS))
+            keys = sorted(self.source_maps, key=lambda key: (key != near, self.source_maps[key].map_id == COMMON_EVENTS))
             for key in keys:
                 events = decode_event_map(self.map(key).source).events
                 index = next((i for i, event in enumerate(events) if form_of(event.header) == FORMS[kind]), None)

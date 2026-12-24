@@ -18,7 +18,7 @@ from .catalogs import event_label, formation_catalogue, map_label
 from .command_palette import FLOW_OPS, HINTS, PLAYER_EVENT_ID, Structure, is_replacement
 from .database import bind_form_scroll, choice_value, named_choices
 from .destination_picker import choose_destination, direct_transfer
-from .event_commands import (category, command_fields, description, has_no_operands, layout_summary, name,
+from .event_commands import (category, command_fields, description, has_no_operands, is_travel, layout_summary, name,
                              update_fields)
 from .event_references import block_choices
 from .event_script import Command, fragment
@@ -218,10 +218,15 @@ class CommandFields:
             if result is None:
                 return
             # Draft only; normal Apply retains all existing validation and history.
+            if is_travel(self.shown_packet):    # the layer that the party walks on there
+                m = next(self.project.map(key) for key, ref in self.project.maps.items()
+                         if (ref.group, ref.map_id) == (self.project.maps[self.key].group, result[0]))
+                fields, result = (*fields, "Layer"), (*result, m.info["spawn_layer"])
             for field, value in zip(fields, result):
                 variable, options = self.variables[field]
                 variable.set(next((label for label, ident in (options or {}).items() if ident == value), str(value)))
-            self.choice_notes.set("Destination selected in candidate map bank. Apply to commit; layer and facing unchanged.")
+            self.choice_notes.set("Destination selected in candidate map bank. Apply to commit; "
+                                  + ("facing" if "Layer" in fields else "layer and facing") + " unchanged.")
         except (OSError, ValueError, KeyError, IndexError) as exc:
             self.app.error(exc)
 

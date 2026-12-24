@@ -2,7 +2,7 @@
 
 [Documentation home](README.md) · [Getting started](getting-started.md) · [Event editor](event-editor.md)
 
-FFArchitect edits existing Android map cells, not map dimensions or new map records. All write operations require the matched source profile described in [compatibility](compatibility.md). Preview features are available without granting write authorization.
+FFArchitect paints existing maps, makes [new ones and changes their size](#new-maps-sizes-and-doors). All write operations require the matched source profile described in [compatibility](compatibility.md). Preview features are available without granting write authorization.
 
 ## Your first map edit
 
@@ -42,6 +42,67 @@ sash to resize it.
 
 The tile palette shows each tile at its native size (32 px for retail
 tilesets) in a 16 × 16 grid; scroll it with the wheel or its scrollbar.
+
+## New maps, sizes and doors
+
+Right-click a map in the map list, or use **New map...** and **Properties...** above it.
+
+**New map...** makes a map in the chapter of the map you start from:
+
+- **An empty map** has the size you choose, one tile everywhere on the lowest layer, no events and no encounters. It
+  takes the tilesets, songs and backgrounds of the map you start from; change them in its properties.
+- **A copy** (also **Copy this map...**) has everything the first map has in the project now.
+- The **number** is what doors and other commands use, so it cannot change later. The editor suggests one that no
+  chapter uses. The name is for the editor.
+
+**Properties...** holds what belongs to the whole map:
+
+| Group | What it does |
+|---|---|
+| Name | The editor's own name; the name in the game, one of the game's list; whether it shows when the party arrives |
+| Size | Width and height, 1 to 255 tiles each and at most 63,750 together, the largest the game has |
+| When a command gives no place on this map | Where the party then stands, on which layer, facing where |
+| Tilesets | Two of the game's tilesets. A tileset can only be taken away when no tile of it is on the map |
+| Music | The song on the map and in battles |
+| Battle background | On land and on water, and whether the tile under the party decides |
+| Leaving | Whether Teleport works |
+
+A map grows and shrinks at its **right and bottom edges**, so everything on it stays where it is. New tiles are the one
+you choose; the layers above stay empty. Events and encounter areas must fit: the editor names those that would lie
+outside, so you can move them first. It also says when doors of other maps lead to a part that is cut off.
+
+**Doors.** In the Events layer, right-click a tile and choose **New door here...**, then the map and the tile it leads
+to. The next dialog asks where the party faces, for a sound and a fade, and offers to **make the way back**: a second
+door behind the party that leads to the tile in front of the first one. Both are ordinary places to step on, with the
+two commands that the game's own doors have. In the event window the same pair is **Go to another place** when you
+insert a command.
+
+**Delete map** takes a map that you made out again, after naming the doors that lead to it. The game's own maps stay.
+
+What to know:
+
+- Everything here is one step of Undo, a door with its way back too.
+- A new map can only start from a map of its chapter, and a door only leads to maps of the same chapter, as in the game.
+- Other names than the game's own cannot be shown in the game yet.
+- **New maps and other sizes are for FFSeraph**: test play and FFSeraph builds have them, and builds for the original
+  game refuse the project. The editor says so before the first such change. Changed properties alone keep every file's
+  size and go into builds for the original game too. Project format 16.
+- **Compare** shows new maps and the size and properties of others, and puts them back or takes them over.
+
+### What was checked
+
+2026-12-24, on Linux:
+
+- **The files** (Corpus): every map of 1.1.9 and 1.2.0 was made larger and smaller again without losing a byte, became an empty
+  map, and had its properties changed and changed back. All 4,550 places where the game takes the party somewhere with
+  this pair of commands have the form that New door makes; 1,480 events are exactly such a door.
+- **The game's own loader** (Oracle): the 1.2.0 library read a build with 30 new maps and other sizes, properties and
+  doors on more, 1,709 maps in all, as written.
+- **In the game** (Runtime, FFSeraph 0.3.5): a door in Lux's item shop led to a new empty map and another one back. A
+  copy of the shop, made larger, had its shopkeeper and could be walked on in the new part, and its door led back.
+  FFSeraph needed no change.
+- **Not run:** the original game, also for changed properties; Windows itself for this change; what every single
+  property does in the game.
 
 ## Grouped map explorer
 

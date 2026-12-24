@@ -36,6 +36,9 @@ says why and leaves the project as it was. Undo elsewhere takes back your last s
 When an event has commands added, removed or resized, **The whole command list** stands above them. That line can be put
 back or taken over; it brings all commands of the event. A changed value of a single command can still go alone.
 
+**The map** with "made from ..." is a new map, and **Size and properties** stand together in one line; both can be put
+back or taken over. The size only goes when the events of the project fit on it.
+
 When events were added or deleted, **The whole list of events** stands above the map's events. It can be put back or
 taken over between versions of the same folder and brings every event of the map with it; a single added or deleted
 event cannot go alone.

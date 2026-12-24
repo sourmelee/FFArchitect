@@ -19,7 +19,7 @@ from typing import Mapping
 from ffd.maps.android import parse_android_map_engine
 
 from .database_edits import DatabaseEdits
-from . import encounters, event_records, formations, messages, script_edits
+from . import encounters, event_records, formations, map_records, messages, script_edits
 from .android_versions import assess_android
 from .annotations import EMPTY, validate_annotation, load_annotations
 from .appearance import validate_appearance
@@ -66,6 +66,7 @@ class MapRef:
     offset: int
     size: int
     index_hash: str
+    like: str = ""             # a new map (``map_records``): the map of the files it was made from, whose bytes these are
 
     @property
     def key(self) -> str:
@@ -79,7 +80,8 @@ class MapRef:
 @dataclass
 class MapData:
     """``raw`` is the map with the project's list of events in place (``event_records``); ``source`` are the bytes
-    of the file. They are the same unless events were added or deleted, and always the same before the events."""
+    of the file (``map_records`` for a new map). They are the same unless events were added or deleted, or the map has
+    another size or other properties; ``info`` and ``offsets`` belong to ``raw``."""
     ref: MapRef
     raw: bytes
     info: dict
@@ -189,15 +191,15 @@ GAME = "ffd"                      # the game module's key, stored in project fil
 
 
 class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations.FormationEdits, script_edits.ScriptEdits,
-              event_records.EventRecords):
+              event_records.EventRecords, map_records.MapRecords):
     def __init__(self, source: Path):
         self.source = Path(source).resolve(strict=True)
         if not self.source.is_dir():
             raise ValueError("Choose an extracted Android asset directory")
         self.android = assess_android(self.source)
         self._loading = False
-        self.maps = self._index()
-        if not self.maps:
+        self.source_maps = self._index()
+        if not self.source_maps:
             raise ValueError("No map records found; select an extracted Android asset folder")
         self.edits: dict[str, dict] = {}
         self.database_edits: dict[str, dict] = {}
@@ -265,6 +267,9 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             raw = stream.read(ref.size)
         if len(raw) != ref.size:
             raise ValueError(f"Truncated map {key}")
+        source, edit = raw, self.edits.get(key) or {}
+        if edit.get("size") or edit.get("properties"):
+            raw = map_records.base_chunk(source, edit)
         info = parse_android_map_engine(raw)
         if not info or not (1 <= info["w"] <= 1024 and 1 <= info["h"] <= 1024):
             raise ValueError(f"Map {key} has an unsupported header")
@@ -282,8 +287,8 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
                 pos += cells * (2 + bool(plane_a) + bool(plane_b))
         if pos > event_start:
             raise ValueError(f"Map {key} tile planes overlap the event section")
-        stored = (self.edits.get(key) or {}).get("structure")
-        return MapData(ref, self._structured(key, raw, stored) if stored else raw, info, offsets, raw)
+        stored = edit.get("structure")
+        return MapData(ref, raw if stored is None else self._structured(key, source, stored, raw), info, offsets, source)
 
     def map_name_ids(self) -> dict[str, int]:
         """Read the signed name ID from each indexed map header."""
@@ -300,7 +305,8 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
                 raw = stream.read(2)
                 if len(raw) != 2:
                     raise ValueError(f"Truncated map name header: {key}")
-                result[key] = int.from_bytes(raw, "big", signed=True)
+                own = (self.edits.get(key) or {}).get("properties") or {}
+                result[key] = own.get("name", int.from_bytes(raw, "big", signed=True))
         finally:
             for stream in streams.values():
                 stream.close()
@@ -311,15 +317,17 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
         if edit and (edit["chunk_hash"] != digest(m.source) or edit["index_hash"] != m.ref.index_hash):
             raise ValueError(f"Source map {m.ref.key} changed since it was edited")
         if edit:
-            edit.setdefault("structure", None)
+            for name in ("structure", *map_records.OWN):
+                edit.setdefault(name, None)
         return edit or {"chunk_hash": digest(m.source), "index_hash": m.ref.index_hash,
                         "cells": {}, "events": {}, "triggers": {}, "commands": {}, "sprites": {},
-                        "appearance": {}, "movement": {}, "encounters": None, "scripts": {}, "structure": None}
+                        "appearance": {}, "movement": {}, "encounters": None, "scripts": {}, "structure": None,
+                        "like": m.ref.like or None, "size": None, "properties": None}
 
     def _store_edit(self, key: str, edit: dict) -> None:
         if (edit["cells"] or edit["events"] or edit["triggers"] or edit["commands"]
                 or edit["sprites"] or edit["appearance"] or edit["movement"] or edit["encounters"] or edit["scripts"]
-                or edit.get("structure")):
+                or edit.get("structure") is not None or any(edit.get(name) for name in map_records.OWN)):
             self.edits[key] = edit
         else:
             self.edits.pop(key, None)
@@ -674,7 +682,8 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
         if path == self.source or self.source in path.parents:
             raise ValueError("Save the project outside the original asset folder")
         edits = {key: {name: value for name, value in edit.items()
-                       if name not in ("encounters", "scripts", "structure") or value}
+                       if name not in ("encounters", "scripts", "structure", *map_records.OWN) or value
+                       or name == "structure" and value is not None}
                  for key, edit in self.edits.items()}
         data = {"format": "ffarchitect", "version": 10, "game": GAME, "source": str(self.source), "edits": edits,
                 "database_edits": self.database_edits, "message_edits": self.message_edits}
@@ -690,6 +699,8 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             data["version"] = 14
         if any("new" in edit for edit in self.message_edits.values()):
             data["version"] = 15
+        if any(name in edit for edit in edits.values() for name in map_records.OWN):
+            data["version"] = 16
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, name = tempfile.mkstemp(prefix=".ffarchitect-", suffix=".tmp", dir=path.parent)
         try:
@@ -705,7 +716,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
     def load(cls, path: Path) -> "Project":
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         if (not isinstance(data, dict) or data.get("format") != "ffarchitect"
-                or type(data.get("version")) is not int or data["version"] not in range(1, 16)):
+                or type(data.get("version")) is not int or data["version"] not in range(1, 17)):
             raise ValueError("Unsupported FFArchitect project format")
         if data.get("game", GAME) != GAME:         # absent in files from before 2026-12-24
             raise ValueError("This project belongs to another game module")
@@ -713,12 +724,14 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             raise ValueError("Invalid project source or edits")
         project = cls(Path(data["source"]))
         project._loading = True
+        project.load_new_maps(data["edits"], data["version"])
         for key, edit in data["edits"].items():
             if key not in project.maps or not isinstance(edit, dict) or not isinstance(edit.get("cells"), dict):
                 raise ValueError(f"Invalid map edit {key}")
             m = project.map(key)
-            if edit.get("chunk_hash") != digest(m.raw) or edit.get("index_hash") != m.ref.index_hash:
+            if edit.get("chunk_hash") != digest(m.source) or edit.get("index_hash") != m.ref.index_hash:
                 raise ValueError(f"Source map or index changed: {key}")
+            project.load_map_record(key, edit, data["version"])
             project.load_structure(key, edit.get("structure"), data["version"])
             m = project.map(key)
             layers = {}
@@ -816,13 +829,21 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
     def _resized_maps(self) -> list[str]:
         """Maps that are written anew, with the pack and the index they are in."""
         return [key for key, edit in self.edits.items()
-                if edit["scripts"] or edit.get("structure") or self._other_areas(key)]
+                if edit["scripts"] or edit.get("structure") is not None or edit.get("like") or edit.get("size")
+                or self._other_areas(key)]
 
     def structural_changes(self) -> list[str]:
         """Why this project is for FFSeraph: changes that make a file longer or shorter, in words."""
-        found = [f"Map {key} has another number of encounter areas" for key in self.edits if self._other_areas(key)]
+        found = [f"Map {key} is new, made from map {edit['like']}" for key, edit in self.edits.items() if edit.get("like")]
+        found += [f"Map {key} has another number of encounter areas" for key, edit in self.edits.items()
+                  if not edit.get("like") and self._other_areas(key)]
         for key, edit in self.edits.items():
-            if edit.get("structure"):
+            if edit.get("like"):
+                continue
+            if edit.get("size"):
+                source = parse_android_map_engine(self.map(key).source)
+                found.append(f"Map {key} has {edit['size']['w']} × {edit['size']['h']} tiles instead of {source['w']} × {source['h']}")
+            if edit.get("structure") is not None:
                 new = sum(type(entry) is not int for entry in edit["structure"])
                 gone = len(decode_event_map(self.map(key).source).events) - len(edit["structure"]) + new
                 found += [f"Map {key} has {count} {what} event{'s' if count != 1 else ''}"
@@ -859,8 +880,12 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
                 required.add(encounters.OPERATION)
             if edit["scripts"]:
                 required.add(script_edits.OPERATION)
-            if edit.get("structure"):
+            if edit.get("structure") is not None and not edit.get("like"):
                 required.add(event_records.OPERATION)
+            for name, operation in (("like", map_records.NEW_OPERATION), ("size", map_records.SIZE_OPERATION),
+                                    ("properties", map_records.PROPERTY_OPERATION)):
+                if edit.get(name):
+                    required.add(operation)
         for filename in self.database_edits:
             required.add("fixed_character_fields" if filename == "chara_set.dat"
                          else "fixed_database_fields")
@@ -894,7 +919,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
         copied = Project(staged)
         if copied.android != self.android:
             raise ValueError("Copied Android source assessment differs from the opened project")
-        if copied.maps != self.maps:
+        if copied.source_maps != self.source_maps:
             raise ValueError("Source map indexes changed since the project was opened")
         copied.edits = copy.deepcopy(self.edits)
         copied.load_database_edits(self.database_edits, 5)
@@ -903,80 +928,27 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
         report = all_map_findings(copied) if findings else []
         changed_files = self._changed_files()
         original_files = {filename: (staged / filename).read_bytes() for filename in changed_files}
+        rewritten = self._resized_maps()
         for key, edit in self.edits.items():
             if key not in copied.maps:
                 raise ValueError(f"Map {key} is missing from copied source")
             m = copied.map(key)
             if digest(m.source) != edit["chunk_hash"] or m.ref.index_hash != edit["index_hash"]:
                 raise ValueError(f"Source map or index changed: {key}")
-            path = staged / m.ref.filename
-            expected = bytearray(m.source)
-            if edit.get("structure"):       # the whole list of events is written below, with the map's new size
-                edit = {**edit, "events": {}, "triggers": {}, "sprites": {}, "appearance": {}, "movement": {},
-                        "commands": {}}
-            with path.open("r+b") as stream:
-                for cell, tile in edit["cells"].items():
-                    layer, x, y = map(int, cell.split(":"))
-                    pos = m.cell_offset(layer, x, y)
-                    expected[pos:pos + 2] = tile.to_bytes(2, "little")
-                    stream.seek(m.ref.offset + pos)
-                    stream.write(tile.to_bytes(2, "little"))
-                if edit["events"] or edit["triggers"] or edit["sprites"] or edit["appearance"] or edit["movement"]:
-                    offsets = event_offsets(m.raw)
-                    for event, coords in edit["events"].items():
-                        pos = offsets[int(event)] + 2
-                        expected[pos:pos + 2] = bytes(coords)
-                        stream.seek(m.ref.offset + pos)
-                        stream.write(bytes(coords))
-                    for event, trigger in edit["triggers"].items():
-                        pos = offsets[int(event)] + 8
-                        expected[pos] = trigger
-                        stream.seek(m.ref.offset + pos)
-                        stream.write(bytes([trigger]))
-                    for event, (model, variant) in edit["sprites"].items():
-                        pos = offsets[int(event)] + 0x2b
-                        sprite = model.to_bytes(2, "big") + bytes([variant])
-                        expected[pos:pos + 3] = sprite
-                        stream.seek(m.ref.offset + pos)
-                        stream.write(sprite)
-                    for event, encoded in edit["appearance"].items():
-                        pos = offsets[int(event)] + 9
-                        data = bytes.fromhex(encoded)
-                        validate_appearance(m.raw[pos:pos + 31], data)
-                        expected[pos:pos + 31] = data
-                        stream.seek(m.ref.offset + pos)
-                        stream.write(data)
-                    for event, values in edit["movement"].items():
-                        source_event = int(event)
-                        pos = offsets[source_event]
-                        validate_movement(m.raw, pos, values)
-                        for offset, value in zip(MOVEMENT_OFFSETS, values):
-                            expected[pos + offset] = value
-                            stream.seek(m.ref.offset + pos + offset)
-                            stream.write(bytes([value]))
-                for address, encoded in edit["commands"].items():
-                    event, block = map(int, address.split(":"))
-                    pos, length = command_offsets(m.raw, event)[block]
-                    packet = bytes.fromhex(encoded)
-                    validate_stored(m.raw[pos:pos + length], packet)
-                    expected[pos:pos + length] = packet
-                    stream.seek(m.ref.offset + pos)
-                    stream.write(packet)
-                if edit["encounters"]:
-                    now = self.encounters(m)
-                    writes = [(encounters.RATE_AT, bytes([now.rate]))]
-                    if len(now.areas) == len(m.info["encount_areas"]):
-                        writes.append((encounters.table_offset(m) + 1, b"".join(area.encode() for area in now.areas)))
-                    for pos, data in writes:
-                        expected[pos:pos + len(data)] = data
-                        stream.seek(m.ref.offset + pos)
-                        stream.write(data)
+            if key in rewritten:
+                continue
+            chunk = self.effective_chunk(m)
+            if len(chunk) != m.ref.size:
+                raise OSError(f"Verification failed while writing map {key}")
+            with (staged / m.ref.filename).open("r+b") as stream:
+                stream.seek(m.ref.offset)
+                stream.write(chunk)
                 stream.flush()
                 stream.seek(m.ref.offset)
-                if stream.read(m.ref.size) != expected:
+                if stream.read(m.ref.size) != chunk:
                     raise OSError(f"Verification failed while writing map {key}")
-        for key in self._resized_maps():
-            self._resize_map(staged, key)
+        for key in rewritten:
+            self._rewrite_map(staged, key)
         for filename in copied.formation_edits:
             data = copied.effective_formation_file()
             (staged / filename).write_bytes(data)
@@ -997,32 +969,41 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
                 raise OSError(f"Verification failed while writing messages {filename}")
         return changed_files, original_files, report
 
-    def _resize_map(self, staged: Path, key: str) -> None:
-        """Give a map of the written copy its new areas and command lists: pack and index together."""
-        from .map_pack_writer import replace_chunk
-        ref = self.maps[key]
+    def effective_chunk(self, m: MapData) -> bytes:
+        """The whole map with every edit of the project, as it is built."""
+        edit, raw = self._checked_edit(m), bytearray(self.effective_events(m))
+        for cell, tile in edit["cells"].items():
+            pos = m.cell_offset(*map(int, cell.split(":")))
+            raw[pos:pos + 2] = tile.to_bytes(2, "little")
+        if not edit["encounters"]:
+            return bytes(raw)
+        now = self.encounters(m)
+        raw[encounters.RATE_AT] = now.rate
+        return encounters.with_areas(bytes(raw), encounters.table_offset(m), len(m.info["encount_areas"]), now.areas)
+
+    def _rewrite_map(self, staged: Path, key: str) -> None:
+        """Put a map of another size, or a new one, into the written copy: pack and index together."""
+        from .map_pack_writer import insert_chunk, replace_chunk
+        ref, m = self.maps[key], self.map(key)
         index_path, pack_path = staged / f"mpkh{ref.group}.dat", staged / ref.filename
         index, pack = index_path.read_bytes(), pack_path.read_bytes()
-        entries = checked_index(index, index_path.name)[ref.pack]
-        number = next(i for i, (map_id, _offset, _size) in enumerate(entries) if map_id == ref.map_id)
-        _map_id, offset, size = entries[number]
-        chunk = pack[offset:offset + size]
-        source, edit = self.map(key), self.edits[key]
-        areas = self.encounters(source).areas
-        events = self.effective_events(source)
-        start = int.from_bytes(chunk[:4], "big") + 4
-        if chunk[:4] != events[:4] or (not edit.get("structure") and chunk[:start] + events[start:] != with_scripts(
-                chunk, {int(event): [bytes.fromhex(packet) for packet, _origin in stored]
-                        for event, stored in edit["scripts"].items()})):
+        chunk = self.effective_chunk(m)
+        written, tiles = parse_android_map_engine(chunk), self.tile_snapshot(m)
+        cells = m.info["w"] * m.info["h"]
+        if ((written["w"], written["h"], written["layer_flags"]) != (m.info["w"], m.info["h"], m.info["layer_flags"])
+                or len(written["encount_areas"]) != len(self.encounters(m).areas)
+                or _event_contents(chunk) != _event_contents(self.effective_events(m))
+                or any(int.from_bytes(chunk[at:at + 2], "little") != tiles.tile(layer, *map(int, cell.split(":")[1:]))
+                       for cell in self._checked_edit(m)["cells"] for layer in [int(cell.split(":")[0])]
+                       for at in [m.cell_offset(layer, *map(int, cell.split(":")[1:]))])
+                or any(offset is not None and offset + 2 * cells > len(chunk) for offset in m.offsets)):
             raise OSError(f"Verification failed while writing map {key}")
-        longer = chunk[:start] + events[start:]
-        if self._other_areas(key):
-            longer = encounters.with_areas(longer, encounters.table_offset(source), len(source.info["encount_areas"]), areas)
-        written = parse_android_map_engine(longer)
-        if (len(written["encount_areas"]) != len(areas)
-                or _event_contents(longer) != _event_contents(self.effective_events(source))):
-            raise OSError(f"Verification failed while writing map {key}")
-        new_index, new_pack = replace_chunk(index, pack, ref.pack, number, longer, digest(chunk))
+        if ref.like:
+            new_index, new_pack = insert_chunk(index, pack, ref.pack, ref.map_id, chunk)
+        else:
+            entries = checked_index(index, index_path.name)[ref.pack]
+            number = next(i for i, (map_id, _offset, _size) in enumerate(entries) if map_id == ref.map_id)
+            new_index, new_pack = replace_chunk(index, pack, ref.pack, number, chunk, digest(m.source))
         index_path.write_bytes(new_index)
         pack_path.write_bytes(new_pack)
         if index_path.read_bytes() != new_index or pack_path.read_bytes() != new_pack:
@@ -1064,7 +1045,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             report = {
                 "format": "ffarchitect-compatibility-report/1",
                 "editor_version": __version__,
-                "project_format": 15,
+                "project_format": 16,
                 "fforacle_version": oracle_version,
                 "fforacle_revision": None,
                 "android_version": self.android.release_id,

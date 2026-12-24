@@ -8,14 +8,14 @@ from tkinter import ttk
 from PIL import Image
 
 from .catalogs import map_label
-from .event_commands import command_fields
+from .event_commands import command_fields, is_travel
 from ...core.map_surface import ChunkedSurface
 from .pickers import choose_label
 from .project import digest
 
 
 def direct_transfer(packet):
-    return (len(packet) == 12 and packet[0] == 0x41 and
+    return is_travel(packet) or (len(packet) == 12 and packet[0] == 0x41 and
             {"Map ID", "X coordinate", "Y coordinate"}.issubset(
                 f.name for f in command_fields(packet)))
 

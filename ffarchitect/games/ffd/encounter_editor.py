@@ -121,6 +121,14 @@ class EncounterEditor(Authoring):
             self.load(self.key, keep=True)
         self.show_target()
 
+    def maps_changed(self):
+        """Maps came, went or have another size: read the list again."""
+        self.sizes, self.edited, self.m = None, (), None
+        if self.key not in self.project.maps:
+            self.key = self.now = None
+            self.surface.clear()
+        self.refresh()
+
     def read_size(self, m):
         now = self.project.encounters(m)
         self.sizes[m.ref.key] = len(now.areas), now.rate

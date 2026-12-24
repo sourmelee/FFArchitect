@@ -13,10 +13,22 @@ All notable changes are recorded using Keep a Changelog categories.
 - **New messages**: **New message...** at a Show message or yes / no command writes one and uses it at
   once; the message editor adds them too. They follow the bank's own, so no number changes. For
   FFSeraph. Project format 15.
-- Compare puts the whole list of events of a map back or takes it over, and new messages too.
+- **New maps** (map list, right-click or **New map...**): empty ones of any size up to the game's largest, or
+  copies. **Map properties**: size, name in the game, music, tilesets, battle backgrounds, default place,
+  Teleport. **New door here...** makes a door to another map and, when wanted, the way back;
+  **Go to another place** inserts the same commands into any event. New maps and sizes are for FFSeraph,
+  properties for the original game too. Project format 16.
+- Compare puts the whole list of events of a map back or takes it over, and new messages, new maps, and a
+  map's size and properties too.
+
+### Fixed
+
+- Deleting the only event of a map was silently lost.
 
 ### Changed
 
+- The values of the game's doors have names in the event window (map, tile, facing, sound, fade) and can be chosen
+  on the map.
 - A right-click on the map in the Events layer opens a menu; **Move the selected event here** moves at once.
 
 ## [0.5.0] - 2026-12-24

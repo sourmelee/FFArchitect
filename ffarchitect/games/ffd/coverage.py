@@ -51,6 +51,7 @@ def _both(*evidence: Evidence) -> dict[str, tuple[Evidence, ...]]:
 RETAIL_TEST = "tests/test_retail.py::"
 EVENT_GUIDE = "doc:event-editor.md#what-was-checked"
 GUIDE = "doc:shops-encounters-battles.md#what-was-checked"
+MAP_GUIDE = "doc:map-editor.md#what-was-checked"
 _round_trip = Evidence("Corpus", (RETAIL_TEST + "test_every_event_section_and_editable_packet_round_trips",))
 
 FEATURES: tuple[Feature, ...] = (
@@ -70,6 +71,24 @@ FEATURES: tuple[Feature, ...] = (
                                   Evidence("Runtime", (GUIDE,), "FFSeraph 0.3.5 on Linux"),
                                   Evidence("Synthetic", ("tests/test_encounters.py",)))},
             notes="The map, its pack and the index change size, so builds for the original game refuse it."),
+    Feature("map-properties", "Map", "Name, music, tilesets, battle backgrounds and default place of a map",
+            operation="map_properties",
+            targets=_both(Evidence("Corpus", (RETAIL_TEST + "test_every_map_takes_another_size_and_other_properties",),
+                                   "every map's header values read and write back in place"),
+                          Evidence("Synthetic", ("tests/test_map_records.py",))),
+            notes="What a changed value does in the original game was not run."),
+    Feature("map-size", "Map", "Make a map larger or smaller", operation="map_size",
+            targets={"ffseraph": (Evidence("Oracle", (MAP_GUIDE,), "native LoadMapInfo reads maps with another size"),
+                                  Evidence("Corpus", (RETAIL_TEST + "test_every_map_takes_another_size_and_other_properties",)),
+                                  Evidence("Runtime", (MAP_GUIDE,), "FFSeraph 0.3.5 on Linux"),
+                                  Evidence("Synthetic", ("tests/test_map_records.py",)))},
+            notes="The map, its pack and the index change size, so builds for the original game refuse it."),
+    Feature("new-maps", "Map", "New maps and copies, doors between maps", operation="new_maps",
+            targets={"ffseraph": (Evidence("Oracle", (MAP_GUIDE,), "native LoadMapInfo reads new maps from their pack"),
+                                  Evidence("Corpus", (RETAIL_TEST + "test_doors_are_made_like_the_games_own",)),
+                                  Evidence("Runtime", (MAP_GUIDE,), "FFSeraph 0.3.5 on Linux"),
+                                  Evidence("Synthetic", ("tests/test_map_records.py",)))},
+            notes="The pack and the index get one more map, so builds for the original game refuse it."),
     Feature("shops", "Events", "Change what shops sell", operation="fixed_event_packets",
             targets={**_both(Evidence("Corpus", (RETAIL_TEST + "test_every_shop_round_trips",)),
                              Evidence("Synthetic", ("tests/test_shops.py", "tests/test_authoring_windows.py"))),

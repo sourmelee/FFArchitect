@@ -7,6 +7,7 @@ switches keep their RPG Maker name.
 from __future__ import annotations
 
 from .command_palette import PLAYER_EVENT_ID
+from .event_commands import command_fields, is_travel
 from .usages import BATTLE, SOUND_KIND, TREASURE, WARP, _operands
 
 INN = 264
@@ -127,6 +128,9 @@ def change_words(packet: bytes, names=nameless, known=None) -> str:
     if op == 0x03:
         source = reference_words(get("Reference target"), get("P2"), get("K"), get("I"), names)
         return f"Set {named('variable', get('Bank'), get('Index'), names)} {CALCULATE.get(get('Operation'), '?=')} {source}"
+    if is_travel(packet):
+        place, x, y = (field.read(packet) for field in command_fields(packet) if field.name in ("Map ID", "X coordinate", "Y coordinate"))
+        return f"Destination: {names(('place', place)) or f'map {place}'} at {x},{y}"
     if op == 0x6b:
         bank = get("Bank")
         pairs = [f"{get(name)} = {get('Value ' + name[6:])}" for name in args if name.startswith("Index ")]

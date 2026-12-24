@@ -105,7 +105,7 @@ class ScriptEdits:
     def _check_script(self, m, commands) -> None:
         if len(commands) > MAX_COMMANDS:
             raise ValueError("An event cannot have more commands")
-        maps = {m.ref.key: m}
+        maps = {self.file_map(m): m}
         for block, command in enumerate(commands):
             self.check_command(command, maps)
             for ref in local_branch_references(command.packet):
@@ -132,7 +132,7 @@ class ScriptEdits:
         """The command of the source files at ``map:event:block``."""
         from .project import command_offsets
         match = re.fullmatch(r"(\d+:\d+:\d+):(\d+):(\d+)", origin) if isinstance(origin, str) else None
-        if match is None or match[1] not in self.maps:
+        if match is None or match[1] not in self.source_maps:
             raise ValueError(f"There is no command {origin} in the source files")
         maps = {} if maps is None else maps
         if match[1] not in maps:

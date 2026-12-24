@@ -1,6 +1,7 @@
 """The Final Fantasy Dimensions window: the shared shell with FFD's docks, menus and tools."""
 from __future__ import annotations
 
+import copy
 import tkinter as tk
 from tkinter import ttk
 
@@ -131,6 +132,7 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, AuthoringPanel, Playtest
         self.message_windows = []
         self.command_windows = []
         self.command_clipboard = None
+        self.script_clipboard = None        # (event_script.Fragment, map key)
         self.property_windows = []
         self.verification_window = None
         self.dialogue_window = None
@@ -608,7 +610,7 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, AuthoringPanel, Playtest
         project = self.project
         assets, context, map_labels, character_names, knowledge, named = prepared
         self.knowledge = knowledge
-        self.command_clipboard = None
+        self.command_clipboard = self.script_clipboard = None
         self.clear_tile_selection()
         self.cancel_palette_drag()
         self.tile_brush = None
@@ -680,6 +682,12 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, AuthoringPanel, Playtest
         elif kind == "command":
             self.project.set_command(key, location[0], location[1], value, expected_hash=location[2],
                                      expected_current=new if reverse else old, replace=True)
+        elif kind == "commands":
+            if self.project.edits.get(key) != (new if reverse else old):
+                raise ValueError("The map changed since this history entry")
+            self.project.edits.pop(key, None)
+            if value is not None:
+                self.project.edits[key] = copy.deepcopy(value)
         elif kind == "sprite":
             self.project.set_event_sprite(key, location[0], *value, expected_hash=location[1],
                                           expected_current=new if reverse else old)

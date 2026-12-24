@@ -87,6 +87,8 @@ def command_number_choices(project, packet, field):
         return bank_number_choices(project, "variable", 2)
     if field.name == "Switch number" and len(packet) == 8 and packet[0] == 0x04:
         return bank_number_choices(project, "switch", int.from_bytes(packet[2:4], "big", signed=True))
+    if len(packet) == 26 and packet[0] == 0x3d and field.name in ("Switch number", "Variable number"):
+        return bank_number_choices(project, field.name.split()[0].lower(), int.from_bytes(packet[6:8], "big", signed=True))
     if field.name == "Destination variable":
         if len(packet) == 5 and packet[0] == 0x67:
             return bank_number_choices(project, "variable", packet[1])

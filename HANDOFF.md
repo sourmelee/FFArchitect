@@ -111,10 +111,21 @@ changed database value or replaced command was tried in the game.
    526 synthetic tests (3 skipped; Linux/Xvfb, CPython 3.12.16); every 1.2.0 map taken apart; 3,333 random changes found,
    put back and taken over, also through a built folder; 1.1.9 against 1.2.0. **Not run:** Windows.
 
+12. **Inserting, deleting and moving commands** (`docs/event-editor.md`): `event_script.py` is the list (`Script`: commands
+   and marks; the order of marks at one place decides whether a new command belongs to a branch; a jump to the next
+   command stays one), `script_edits.py` the project side (mixin; map edit key `scripts`, format 13; falls back to
+   in-place edits when every place and size is as in the source; calls on the map that start inside the event follow),
+   `script_editing.py` the window side. `command_list.structure(..., slots=True)` gives the empty rows.
+   `command_palette.STRUCTURES` are If and yes / no with their branches. Undo entries of kind `commands` hold the map's
+   edits before and after. Compare has a takeable change `commands` for the whole list. Only targets FFSeraph.
+   561 synthetic tests (Tk 9.0 and 8.6 on Linux, and a Windows Python 3.11.9 under Wine); the retail check of every command list on 1.1.9 and 1.2.0; the map loading routine of the 1.2.0 library
+   on 60 changed maps; If (switch, variable, item), yes / no, messages and a route in FFSeraph 0.3.5 on Linux.
+   **Not run:** real Windows, the original game, the OBB rebuild.
+
 **Windows start failure, fixed 2026-12-24:** since the menus by task, the window did not start with Tk 8.6 (Windows);
    all Linux runs had used Tk 9.0. See `docs/verification.md`, "Windows": run the suite with Tk 8.6 as well.
 
-Not started, in the owner's order: insert/delete/move commands. A second game module (split step 4) waits for the owner.
+The owner's feature list of 2026-12-24 is done. A second game module (split step 4) waits for the owner.
 
 Environment notes for agents: the device shell needs delete permission before git can
 update the mounted checkout (a refused pull leaves `.git/index.lock` and half the files;
@@ -1199,7 +1210,7 @@ semantic diagnostics and compatibility profiles without implying that partial
 checks establish compatibility. Investigate lossless structural event and map
 serialization and relocation, building on the read-only event IR. Inserting commands or changing their
 packet sizes requires source-preserving encoding, map-pack/index resizing and
-branch-target handling; do not infer them from advisory opcode `fmt` strings.
+branch-target handling (done for FFSeraph builds, see item 12); do not infer them from advisory opcode `fmt` strings.
 Investigate operation-specific references before enabling any new event; the
 experimental pack writer is not evidence that insertion is safe. New message
 records, native token/resource limits and runtime-bank selection still need

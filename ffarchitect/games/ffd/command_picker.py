@@ -1,24 +1,25 @@
 """Choose a command by category or name, as in RPG Maker's command list.
 
-Release builds write in place, so only commands of the block's size can be chosen;
-the others can be shown, greyed, with the size they need.
+Release builds write in place, so a replacement has the block's size; the others can be shown and chosen too,
+which makes the project one for FFSeraph. For inserting (no length) everything is offered, If and yes / no too.
 """
 from __future__ import annotations
 
 import tkinter as tk
 from tkinter import ttk
 
-from .command_palette import ENTRIES
+from .command_palette import ENTRIES, STRUCTURES
 from .event_commands import CATEGORIES
 from .ffseraph_support import stops as seraph_stops
 
 
-def matching_entries(length: int, query: str = "", every: bool = False):
+def matching_entries(length: int | None, query: str = "", every: bool = False):
     """[(category, [entries])] in the editor's category order; every search word must match."""
     words = query.casefold().split()
     result = []
     for group in CATEGORIES:
-        found = [entry for entry in ENTRIES if entry.category == group and (every or entry.fits(length))
+        found = [entry for entry in (ENTRIES if length is not None else (*STRUCTURES, *ENTRIES))
+                 if entry.category == group and (length is None or every or entry.fits(length))
                  and all(word in f"{entry.title} {group} {entry.hint}".casefold() for word in words)]
         if found:
             result.append((group, found))
@@ -28,7 +29,7 @@ def matching_entries(length: int, query: str = "", every: bool = False):
 class CommandPicker(tk.Toplevel):
     def __init__(self, parent, length):
         super().__init__(parent)
-        self.title("Replace command")
+        self.title("Insert a command" if length is None else "Replace command")
         self.transient(parent)
         self.geometry("620x560")
         self.minsize(460, 360)
@@ -44,8 +45,9 @@ class CommandPicker(tk.Toplevel):
         self.entry = ttk.Entry(row, textvariable=self.query)
         self.entry.pack(side="left", fill="x", expand=True, padx=6)
         self.every = tk.BooleanVar(self, value=False)
-        ttk.Checkbutton(outer, text="Show commands that do not fit", variable=self.every,
-                        command=self.fill).pack(anchor="w", pady=(4, 0))
+        if length is not None:
+            ttk.Checkbutton(outer, text="Show commands of another size (only for FFSeraph)", variable=self.every,
+                            command=self.fill).pack(anchor="w", pady=(4, 0))
         buttons = ttk.Frame(outer)
         buttons.pack(side="bottom", fill="x", pady=(6, 0))
         ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="right")
@@ -81,7 +83,7 @@ class CommandPicker(tk.Toplevel):
         for group, found in matching_entries(self.length, self.query.get(), self.every.get()):
             parent = self.tree.insert("", "end", text=group, open=True)
             for entry in found:
-                fits = entry.fits(self.length)
+                fits = self.length is None or entry.fits(self.length)
                 item = self.tree.insert(parent, "end", text=entry.title, values=(entry.size_text(),),
                                         tags=() if fits else ("unfit",))
                 self.entries[item] = entry
@@ -94,16 +96,19 @@ class CommandPicker(tk.Toplevel):
     def show_detail(self, _event=None):
         entry = self.selected()
         size = f"{self.length} byte{'s' if self.length != 1 else ''}"
-        if entry is None:
+        if entry is None and self.length is None:
+            self.detail.set("" if self.entries else "No command matches.")
+        elif entry is None:
             self.detail.set(f"This block has {size}. A build writes in place, so only a command of "
                             "the same size can take it." if self.entries else
                             f"No command matches for a block of {size}.")
-        elif not entry.fits(self.length):
-            self.detail.set(f"{entry.hint} It needs {entry.size_text()}; this block has {size}.")
+        elif self.length is not None and not entry.fits(self.length):
+            self.detail.set(f"{entry.hint} It has {entry.size_text()} and this block {size}, so the map changes its size: "
+                            "the project is then for FFSeraph, not for the original game.")
         else:
             self.detail.set(entry.hint + (" FFSeraph does not run this command yet."
                                           if seraph_stops(entry.packet[0]) else ""))
-        self.choose_button.configure(state="normal" if entry is not None and entry.fits(self.length) else "disabled")
+        self.choose_button.configure(state="normal" if entry is not None else "disabled")
 
     def focus_tree(self):
         items = list(self.entries)
@@ -115,14 +120,14 @@ class CommandPicker(tk.Toplevel):
 
     def accept(self, _event=None):
         entry = self.selected()
-        if entry is None or not entry.fits(self.length):
+        if entry is None:
             return
         self.result = entry
         self.destroy()
 
 
-def choose_command(parent, length):
-    """The palette entry chosen for a block of ``length`` bytes, or None."""
+def choose_command(parent, length=None):
+    """The palette entry chosen for a block of ``length`` bytes, or for a new one; None when cancelled."""
     dialog = CommandPicker(parent, length)
     dialog.grab_set()
     parent.wait_window(dialog)

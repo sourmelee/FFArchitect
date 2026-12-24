@@ -21,7 +21,8 @@ values. A click on a change shows both sides below, with the lines that differ m
 
 - **Tiles:** the map twice, scrolled together, with the changed places framed. **Next place** jumps from one to the next.
 - **Graphics and monsters:** their pictures.
-- **Commands:** in the words of the event window, with every value under them.
+- **Commands:** in the words of the event window, with every value under them. Commands behind an inserted or deleted
+  one still count as equal when they only have other numbers.
 
 **Open** or a double-click goes to the place in the editor. **Save as a list...** writes all changes to a Markdown text,
 handy for release notes. The list contains texts of the game where you changed them.
@@ -32,7 +33,10 @@ Select changes or whole branches (Ctrl and Shift select several) and press **Put
 with another version. That is one step of **Undo**, and it is all or nothing: if one change cannot be made, the window
 says why and leaves the project as it was. Undo elsewhere takes back your last step; this takes back any step.
 
-Some differences can only be looked at, because FFArchitect cannot make them yet: added, removed or longer commands,
+When an event has commands added, removed or resized, **The whole command list** stands above them. That line can be put
+back or taken over; it brings all commands of the event. A changed value of a single command can still go alone.
+
+Some differences can only be looked at, because FFArchitect cannot make them yet:
 map sizes, songs and tilesets, and names inside `boot_data.dat`. They appear only when you compare with other files.
 
 ## What it covers

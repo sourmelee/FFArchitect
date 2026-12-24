@@ -73,10 +73,14 @@ class WorkspaceTests(unittest.TestCase):
             red, green, blue = (v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in parts)
             return 0.2126 * red + 0.7152 * green + 0.0722 * blue
 
+        plain, own = tk.Canvas(root), tk.Canvas(root, background="#252a32")
         # each theme also after another one: ttk keeps the old settings of a theme it shares
         for theme in (*THEMES, *reversed(THEMES)):
             apply_theme(root, theme)
             style = ttk.Style(root)
+            for canvas in (plain, tk.Canvas(root)):         # there before the theme, and made after it
+                self.assertEqual(str(canvas.cget("background")), style.lookup(".", "background"))
+            self.assertEqual(str(own.cget("background")), "#252a32")
             for widget, back, states in (
                     ("Treeview", "background", ((), ("selected",), ("selected", "focus"))),
                     ("TEntry", "fieldbackground", ((), ("focus",))), ("TSpinbox", "fieldbackground", ((), ("focus",))),

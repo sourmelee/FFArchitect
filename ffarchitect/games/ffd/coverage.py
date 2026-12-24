@@ -49,6 +49,7 @@ def _both(*evidence: Evidence) -> dict[str, tuple[Evidence, ...]]:
 
 
 RETAIL_TEST = "tests/test_retail.py::"
+EVENT_GUIDE = "doc:event-editor.md#what-was-checked"
 GUIDE = "doc:shops-encounters-battles.md#what-was-checked"
 _round_trip = Evidence("Corpus", (RETAIL_TEST + "test_every_event_section_and_editable_packet_round_trips",))
 
@@ -77,6 +78,13 @@ FEATURES: tuple[Feature, ...] = (
             targets=_both(_round_trip, Evidence("Synthetic", ("tests/test_command_templates.py",)))),
     Feature("event-packets", "Events", "Replace same-length command packets", operation="fixed_event_packets",
             targets=_both(_round_trip, Evidence("Synthetic", ("tests/test_command_sequences.py",)))),
+    Feature("event-scripts", "Events", "Insert, delete, move and copy commands; commands of another size",
+            operation="event_scripts",
+            targets={"ffseraph": (Evidence("Oracle", (EVENT_GUIDE,), "native LoadMapInfo reads 60 maps with changed lists"),
+                                  Evidence("Corpus", (RETAIL_TEST + "test_every_command_list_can_change",)),
+                                  Evidence("Runtime", (EVENT_GUIDE,), "FFSeraph 0.3.5 on Linux"),
+                                  Evidence("Synthetic", ("tests/test_event_script.py", "tests/test_event_window.py")))},
+            notes="The map, its pack and the index change size, so builds for the original game refuse it."),
     Feature("event-branches", "Events", "Jump and RandomJump destinations with graph preview",
             operation="fixed_event_fields",
             targets=_both(_round_trip, Evidence("Synthetic", (

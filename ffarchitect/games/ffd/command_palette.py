@@ -8,7 +8,8 @@ it. The operands are then ordinary fields of ``event_commands.command_fields``.
 
 Commands whose protected bytes are not understood well enough to start from (If,
 yes / no, choices, battles, shops, captions, actor properties and graphics) are not
-offered; existing ones stay editable. Inserting and deleting blocks is separate work.
+offered as a replacement; existing ones stay editable. ``STRUCTURES`` are If and yes / no with
+everything that belongs to them; they and commands of any size can be inserted (``script_edits``).
 """
 from __future__ import annotations
 
@@ -46,9 +47,10 @@ class Entry:
             return self.packet[:4] + bytes([length - 5]) + bytes([0x0b]) * (length - 5)
         return self.packet
 
-    def start(self, length: int, block: int = 0, actor: int = PLAYER_EVENT_ID) -> bytes:
-        """A new command for block ``block``: actors start as ``actor``, destinations as the next block."""
-        packet = self.shape(length)
+    def start(self, length: int | None, block: int = 0, actor: int = PLAYER_EVENT_ID) -> bytes:
+        """A new command for block ``block``: actors start as ``actor``, destinations as the next block.
+        ``length`` None: the command's own size."""
+        packet = self.packet if length is None else self.shape(length)
         values = {}
         for field in command_fields(packet):
             if field.reference == "events":
@@ -157,6 +159,43 @@ for _entry in ENTRIES:
     HINTS.setdefault(_entry.packet[0], _entry.hint)
 HINTS[0x3f] = "Goes on at another block of this event."
 
+NEXT, NOTHING = bytes.fromhex("3f0003"), bytes.fromhex("3f0003")
+
+
+@dataclass(frozen=True)
+class Structure(Entry):
+    """A first command, edited like any other, and what follows it; destinations count from the first command."""
+    parts: tuple[bytes, ...] = ()
+
+    def size_text(self) -> str:
+        return f"{1 + len(self.parts)} command{'s' if self.parts else ''}"
+
+    def fits(self, length: int) -> bool:
+        return False                    # only for inserting
+
+
+def _structures():
+    """If and yes / no, with and without the second branch. Both second branches start with a command that does
+    nothing, because an empty one has no place of its own."""
+    found = []
+    def both(title, start, hint, *ask):
+        found.append(Structure(title, bytes.fromhex(start + "00 01"), hint, ask))
+        found.append(Structure(f"{title}, with Else", bytes.fromhex(start + "00 02"), hint + " With an Else.", ask,
+                               parts=(NEXT, NOTHING)))
+    for bank in range(6):
+        both(f"If switch (bank {bank})", f"3d 00 00 01 00 00 00 {bank:02x} 00 00 00 00 08 02 00 00 00 00 00 00 00 01 00 00 ",
+             "Runs the commands inside only when a switch is on, or off.", "Switch number")
+    for bank in range(4):
+        both(f"If variable (bank {bank})", f"3d 00 01 03 00 00 00 {bank:02x} 00 00 00 00 04 0a 00 00 00 00 00 00 00 00 00 00 ",
+             "Compares a variable with a number.", "Variable number")
+    both("If item held", "3d 00 02 07 00 00 00 03 00 00 00 00 04 0a 00 00 00 00 00 00 00 01 00 04 ",
+         "Checks how many of an item the party has.", "Item ID")
+    found.append(Structure("Ask yes or no", bytes.fromhex("3b 00 00 0e 00 02"), "Shows a question; one branch for yes, one for "
+                           "no or cancel.", ("Message ID (signed)",), parts=(NEXT, NOTHING)))
+    return tuple(found)
+
+
+STRUCTURES = _structures()
 FLOW_OPS = (0x3b, 0x3c, 0x3d, 0x3f, 0x40, 0x57, 0x66)
 
 
@@ -176,6 +215,31 @@ def is_replacement(original: bytes, packet: bytes) -> bool:
                 return True
         except ValueError:
             continue
+    return False
+
+
+def without_destinations(packet: bytes) -> bytes:
+    """``packet`` with its local destinations cleared: they follow the command list, not the command."""
+    from .event_references import local_branch_references
+    result = bytearray(packet)
+    for ref in local_branch_references(packet):
+        result[ref.operand_offset:ref.operand_offset + 2] = b"\0\0"
+    return bytes(result)
+
+
+def is_offered(packet: bytes) -> bool:
+    """True for a palette command of any size, or the first command of a structure, with valid operands."""
+    plain = without_destinations(packet)
+    if is_replacement(plain, plain):
+        return True
+    for entry in STRUCTURES:
+        shape = without_destinations(entry.packet)
+        if len(shape) == len(plain) and command_fields(shape) == (fields := command_fields(plain)):
+            try:
+                if update_fields(shape, {field.name: field.read(plain) for field in fields}) == plain:
+                    return True
+            except ValueError:
+                continue
     return False
 
 

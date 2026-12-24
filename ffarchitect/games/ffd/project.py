@@ -19,13 +19,13 @@ from typing import Mapping
 from ffd.maps.android import parse_android_map_engine
 
 from .database_edits import DatabaseEdits
-from . import encounters, formations
+from . import encounters, formations, script_edits
 from .android_versions import assess_android
 from .annotations import EMPTY, validate_annotation, load_annotations
 from .appearance import validate_appearance
 from .command_palette import is_replacement, validate_stored
 from .event_commands import is_operand_change, validate_block_targets, validate_change
-from .event_ir import decode_event_map
+from .event_ir import decode_event_map, with_scripts
 from .map_pack_ir import checked_index
 from .messages import MessageEdits
 from .validation import all_map_findings
@@ -144,6 +144,10 @@ def event_offsets(raw: bytes) -> list[int]:
     return offsets
 
 
+def _event_contents(raw: bytes) -> list:
+    return [(event.header, [packet.data for packet in event.packets]) for event in decode_event_map(raw).events]
+
+
 def command_offsets(raw: bytes, event_index: int) -> list[tuple[int, int]]:
     offsets = event_offsets(raw)
     if type(event_index) is not int or not 0 <= event_index < len(offsets):
@@ -178,7 +182,7 @@ def validate_movement(raw, pos, values):
 GAME = "ffd"                      # the game module's key, stored in project files
 
 
-class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations.FormationEdits):
+class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations.FormationEdits, script_edits.ScriptEdits):
     def __init__(self, source: Path):
         self.source = Path(source).resolve(strict=True)
         if not self.source.is_dir():
@@ -300,11 +304,11 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             raise ValueError(f"Source map {m.ref.key} changed since it was edited")
         return edit or {"chunk_hash": digest(m.raw), "index_hash": m.ref.index_hash,
                         "cells": {}, "events": {}, "triggers": {}, "commands": {}, "sprites": {},
-                        "appearance": {}, "movement": {}, "encounters": None}
+                        "appearance": {}, "movement": {}, "encounters": None, "scripts": {}}
 
     def _store_edit(self, key: str, edit: dict) -> None:
         if (edit["cells"] or edit["events"] or edit["triggers"] or edit["commands"]
-                or edit["sprites"] or edit["appearance"] or edit["movement"] or edit["encounters"]):
+                or edit["sprites"] or edit["appearance"] or edit["movement"] or edit["encounters"] or edit["scripts"]):
             self.edits[key] = edit
         else:
             self.edits.pop(key, None)
@@ -485,6 +489,8 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             raise ValueError("Source map index changed; reopen the event")
         offsets = command_offsets(m.raw, event_index)
         edit = self._checked_edit(m)
+        if str(event_index) in edit["scripts"]:
+            return self._set_script_commands(key, m, event_index, changes, replace)
         commands = edit["commands"].copy()
         applied, seen = [], set()
         for block_index, packet, expected_current in changes:
@@ -600,7 +606,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
         if not edit:
             return m.raw
         self._checked_edit(m)
-        if not any(edit[key] for key in ("events", "triggers", "commands", "sprites", "appearance", "movement")):
+        if not any(edit[key] for key in ("events", "triggers", "commands", "sprites", "appearance", "movement", "scripts")):
             return m.raw
         raw = bytearray(m.raw)
         offsets = event_offsets(m.raw)
@@ -628,7 +634,10 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             packet = bytes.fromhex(encoded)
             validate_stored(m.raw[pos:pos + length], packet)
             raw[pos:pos + length] = packet
-        return bytes(raw)
+        if not edit["scripts"]:
+            return bytes(raw)
+        return with_scripts(bytes(raw), {int(event): [bytes.fromhex(packet) for packet, _origin in stored]
+                                         for event, stored in edit["scripts"].items()})
 
     def inspect_event_map(self, key: str):
         """Inspect the effective event section without enabling structural edits."""
@@ -653,7 +662,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
         path = Path(path).resolve()
         if path == self.source or self.source in path.parents:
             raise ValueError("Save the project outside the original asset folder")
-        edits = {key: {name: value for name, value in edit.items() if name != "encounters" or value}
+        edits = {key: {name: value for name, value in edit.items() if name not in ("encounters", "scripts") or value}
                  for key, edit in self.edits.items()}
         data = {"format": "ffarchitect", "version": 10, "game": GAME, "source": str(self.source), "edits": edits,
                 "database_edits": self.database_edits, "message_edits": self.message_edits}
@@ -663,6 +672,8 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
         if self.formation_edits or any("encounters" in edit for edit in edits.values()):
             data["version"] = 12
             data["formation_edits"] = self.formation_edits
+        if any("scripts" in edit for edit in edits.values()):
+            data["version"] = 13
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, name = tempfile.mkstemp(prefix=".ffarchitect-", suffix=".tmp", dir=path.parent)
         try:
@@ -678,7 +689,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
     def load(cls, path: Path) -> "Project":
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         if (not isinstance(data, dict) or data.get("format") != "ffarchitect"
-                or type(data.get("version")) is not int or data["version"] not in range(1, 13)):
+                or type(data.get("version")) is not int or data["version"] not in range(1, 14)):
             raise ValueError("Unsupported FFArchitect project format")
         if data.get("game", GAME) != GAME:         # absent in files from before 2026-12-24
             raise ValueError("This project belongs to another game module")
@@ -762,6 +773,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
                 if data["version"] < 12:
                     raise ValueError(f"Invalid encounter edits for {key}")
                 project.set_encounters(key, encounters.Encounters.from_json(edit["encounters"]))
+            project.load_scripts(key, edit.get("scripts", {}), data["version"])
         project.load_database_edits(data.get("database_edits", {}), data["version"])
         project.load_message_edits(data.get("message_edits", {}), data["version"])
         project.load_formation_edits(data.get("formation_edits", {}), data["version"])
@@ -778,14 +790,21 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
                       | {f"mpkh{self.maps[key].group}.dat" for key in self._resized_maps()}
                       | set(self.database_edits) | set(self.message_edits) | set(self.formation_edits))
 
+    def _other_areas(self, key) -> bool:
+        """True when a map has another number of encounter areas than in the source."""
+        now = self.edits[key]["encounters"]
+        return bool(now) and len(now["areas"]) != len(self.map(key).info["encount_areas"])
+
     def _resized_maps(self) -> list[str]:
-        """Maps with another number of encounter areas than in the source."""
-        return [key for key, edit in self.edits.items() if edit["encounters"]
-                and len(edit["encounters"]["areas"]) != len(self.map(key).info["encount_areas"])]
+        """Maps that are written anew, with the pack and the index they are in."""
+        return [key for key, edit in self.edits.items() if edit["scripts"] or self._other_areas(key)]
 
     def structural_changes(self) -> list[str]:
         """Why this project is for FFSeraph: changes that make a file longer or shorter, in words."""
-        found = [f"Map {key} has another number of encounter areas" for key in self._resized_maps()]
+        found = [f"Map {key} has another number of encounter areas" for key in self.edits if self._other_areas(key)]
+        for key, edit in self.edits.items():
+            for event in sorted(edit["scripts"], key=int):
+                found.append(f"Event entry {event} of map {key} has another list of commands")
         if self.formation_edits:
             source = self.formations_of_source()
             for bank, records in self.formations().items():
@@ -810,6 +829,8 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
                 required.add("fixed_event_packets")
             if edit["encounters"]:
                 required.add(encounters.OPERATION)
+            if edit["scripts"]:
+                required.add(script_edits.OPERATION)
         for filename in self.database_edits:
             required.add("fixed_character_fields" if filename == "chara_set.dat"
                          else "fixed_database_fields")
@@ -920,7 +941,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
                 if stream.read(m.ref.size) != expected:
                     raise OSError(f"Verification failed while writing map {key}")
         for key in self._resized_maps():
-            self._resize_areas(staged, key)
+            self._resize_map(staged, key)
         for filename in copied.formation_edits:
             data = copied.effective_formation_file()
             (staged / filename).write_bytes(data)
@@ -941,8 +962,8 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
                 raise OSError(f"Verification failed while writing messages {filename}")
         return changed_files, original_files, report
 
-    def _resize_areas(self, staged: Path, key: str) -> None:
-        """Give a map of the written copy its new list of encounter areas: pack and index together."""
+    def _resize_map(self, staged: Path, key: str) -> None:
+        """Give a map of the written copy its new areas and command lists: pack and index together."""
         from .map_pack_writer import replace_chunk
         ref = self.maps[key]
         index_path, pack_path = staged / f"mpkh{ref.group}.dat", staged / ref.filename
@@ -951,16 +972,21 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
         number = next(i for i, (map_id, _offset, _size) in enumerate(entries) if map_id == ref.map_id)
         _map_id, offset, size = entries[number]
         chunk = pack[offset:offset + size]
-        source, areas = self.map(key), encounters.Encounters.from_json(self.edits[key]["encounters"]).areas
-        longer = encounters.with_areas(chunk, encounters.table_offset(source), len(source.info["encount_areas"]), areas)
+        source, edit = self.map(key), self.edits[key]
+        areas = self.encounters(source).areas
+        longer = with_scripts(chunk, {int(event): [bytes.fromhex(packet) for packet, _origin in stored]
+                                      for event, stored in edit["scripts"].items()})
+        if self._other_areas(key):
+            longer = encounters.with_areas(longer, encounters.table_offset(source), len(source.info["encount_areas"]), areas)
         written = parse_android_map_engine(longer)
-        if len(written["encount_areas"]) != len(areas):
-            raise OSError(f"Verification failed while writing the encounter areas of map {key}")
+        if (len(written["encount_areas"]) != len(areas)
+                or _event_contents(longer) != _event_contents(self.effective_events(source))):
+            raise OSError(f"Verification failed while writing map {key}")
         new_index, new_pack = replace_chunk(index, pack, ref.pack, number, longer, digest(chunk))
         index_path.write_bytes(new_index)
         pack_path.write_bytes(new_pack)
         if index_path.read_bytes() != new_index or pack_path.read_bytes() != new_pack:
-            raise OSError(f"Verification failed while writing the encounter areas of map {key}")
+            raise OSError(f"Verification failed while writing map {key}")
 
     def build_for_test(self, folder: Path, previous=()) -> list[str]:
         """Write the edited assets for a test play into a temporary ``folder``; returns the changed files.
@@ -998,7 +1024,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             report = {
                 "format": "ffarchitect-compatibility-report/1",
                 "editor_version": __version__,
-                "project_format": 12,
+                "project_format": 13,
                 "fforacle_version": oracle_version,
                 "fforacle_revision": None,
                 "android_version": self.android.release_id,

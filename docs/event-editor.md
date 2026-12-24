@@ -2,7 +2,7 @@
 
 [Documentation home](README.md) · [Map editor](map-editor.md) · [Project safety](projects-and-builds.md)
 
-Existing event and command editing is fixed-layout. The editor preserves packet counts, order, protected bytes and unsupported fields. Inspect the event and choose the correct record before making changes.
+Values of events and commands are changed in place: protected bytes and unsupported fields stay as they are. Commands can also be [inserted, deleted, moved and copied](#inserting-deleting-and-moving-commands), for FFSeraph. Inspect the event and choose the correct record before making changes.
 
 ## Event window
 
@@ -47,22 +47,48 @@ and opens [Find usages](finding-things.md#find-usages) there; **Listen...** appe
 for songs, jingles and sounds. **Where is this event used...** at the bottom of the
 window finds the commands that move, show, change or call the event.
 
+### Inserting, deleting and moving commands
+
+The ◆ rows without text are the places at the end of a branch and of the event.
+
+- **Insert...** (Ins), or a double-click on a ◆, opens the list of commands with a search. The new command goes before
+  the selected row. It is a draft first: set its values under the list and choose **Insert**, or **Cancel**. **If**
+  (switch, variable, item held; with or without Else) and **Ask yes or no** come with their branches.
+- **Delete** (Del), **Cut**, **Copy**, **Paste** (Ctrl+X, C, V) and **Move up**, **Move down** (Alt+Up, Alt+Down) work on
+  the selected rows. Ctrl or Shift selects several. An If or yes / no always goes as a whole; select its **Else** row
+  and delete it to drop only that branch. Moving goes row by row, into a branch and out of it again.
+- A copy can be pasted into another event or map of the same project. That is also the way to a second shop, battle or
+  other command that the list does not offer. Its event and message numbers stay the same and can mean something else
+  on another map; the window reminds you.
+- **Number of steps...** makes the route of a Move actor command longer or shorter, 1 to 32 steps. New steps are pauses.
+
+Jumps, branches and calls from other events on the map go on leading to the same commands; only their numbers change.
+A command put before the destination of a jump also runs after that jump. When something leads to a deleted command, the
+window says so first, and it goes on with the next command. A few calls read the starting block from a variable; for
+an event that is called like that the window warns, because it cannot correct such a number.
+
+**Nothing (goes on with the next block)** is a jump to the next block. A new Else starts with one, because the game's
+format has no place for an empty Else; it can stay there.
+
+**This is for FFSeraph.** The map gets longer or shorter, so the project is then for FFSeraph: test play and builds for
+FFSeraph work, builds for the original game do not ([targets](shops-encounters-battles.md)). The window says so
+before the first such change. When every command has its old place and size again, for example after Undo, the project
+fits the original game again. Such projects use project format 13.
+
 ### Replacing a command
 
-**Replace command...** opens a list of commands by category, with a search. A build
-writes release files in place, so only commands of exactly the block's size can be
-chosen; **Show commands that do not fit** lists the others with the size they need.
-The new command starts as a draft: values that have no safe default (which event,
+**Replace command...** opens the same list for the selected block. A command of exactly the block's size also fits
+builds for the original game, which are written in place; **Show commands of another size** offers the others, for
+FFSeraph. The new command starts as a draft: values that have no safe default (which event,
 map, item, song, ...) are empty until chosen, an actor starts as the event itself or
 the player, and a destination as the next block. **Do nothing** switches a 3-byte
 command off. Undo brings the old command back.
 
 Every command on offer has an opcode, length and fixed bytes that the game's own
-events use (checked on the 1.2.0 files), but a changed event has not been tried in
-the game. Replacing a command that decides what runs next (If, yes / no, choice,
-jump, call, end) asks for confirmation. If, yes / no, choice, battle, shop, caption,
-actor graphic and actor property commands cannot be put in; existing ones stay
-editable. Commands cannot be inserted, deleted or moved yet. A project with a
+events use (checked on the 1.2.0 files). Replacing a command that decides what runs next (If, yes / no, choice,
+jump, call, end) asks for confirmation. Choice, battle, shop, caption,
+actor graphic and actor property commands are not on offer; existing ones stay
+editable and can be copied. A project with a
 replaced command needs this FFArchitect or a later one.
 
 One event window is open at a time; it follows edits and closes when the map or
@@ -199,7 +225,7 @@ duration, amplitudes, periods, wait and listed actors. Open shop (0x4F)
 edits the title, the entry count (later slots are cleared by the game) and
 the item or spell IDs; the shop type stays protected. **Tools → Shops...** is
 the easier way ([guide](shops-encounters-battles.md#shops)).
-Command count, order, packet lengths and unlisted bytes are preserved;
+Editing a value preserves command count, order, packet lengths and unlisted bytes;
 even supported changes can alter or break story progression.
 Undo/Redo operates per pencil tile, entire fill or rectangle, event move,
 trigger, appearance, movement, command, database form or message change; history is session-only.
@@ -366,6 +392,21 @@ verify passability, event state, runtime bank or actual transfer execution.
 
 The battle of a Start battle command is chosen from the battles of the map's chapter, with their monsters shown. To
 change the battle itself, see [Shops, random encounters and battles](shops-encounters-battles.md).
+
+## What was checked
+
+Inserting, deleting, moving and copying, 2026-12-24 on Linux with the 1.2.0 extract:
+
+- **The files** (Corpus): all 8,391 different command lists of the game come out unchanged when nothing is changed, and
+  again after a command was put in at a random row and deleted. Every If and yes / no on offer has the form of
+  commands in the game's own events.
+- **The original game's own reading code** (Oracle, 1.2.0 library, `tools/oracle_checks.py --check map-areas`): a test
+  build with 175 changed events on 60 maps loads as written, all 1,679 map headers. This covers the loading routine,
+  not the event sections themselves or how the game finds resized files in its archive, so such builds stay for FFSeraph.
+- **In the game** (Runtime, FFSeraph 0.3.5): the item shop of Lux got an If with Else for a switch, a variable and an
+  item, a yes / no question, messages and a five-step route in front of its shop command. Both branches of each If and
+  both answers ran as shown in the window, and the shop opened after them.
+- **Not run:** real Windows, a phone or the original game; changed common events in the game.
 
 ## Drafts and diagnostics
 

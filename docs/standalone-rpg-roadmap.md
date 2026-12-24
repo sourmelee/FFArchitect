@@ -38,8 +38,7 @@ step from editor to runtime before expanding scope.
 - Keep retail preservation and original-game authoring separate.
 - Never package commercial assets or private source data in a distributed game.
 - Do not claim runtime support from synthetic editor tests alone.
-- No arbitrary command insertion, reference relocation or executable game
-  packaging until the relevant serialization and runtime evidence exists.
+- No executable game packaging until the relevant serialization and runtime evidence exists.
 - Upstream implementation and platform support require separate review.
 - Prioritize an isolated playtest launcher and reproducible evidence over
   speculative extensions to the game format.

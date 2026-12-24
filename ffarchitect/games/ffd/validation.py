@@ -103,26 +103,27 @@ def appearance_findings(header: bytes) -> tuple[Finding, ...]:
 
 
 def _map_findings(project, keys) -> list[dict]:
-    from .project import command_offsets, event_offsets
+    from .event_ir import decode_event_map
+    from .project import event_offsets
 
     findings = []
     for key in sorted(keys):
         try:
             m = project.map(key)
-            effective = project.effective_events(m)
-            offsets = event_offsets(m.raw)
+            effective = decode_event_map(project.effective_events(m)).events
+            offsets, sources = event_offsets(m.raw), {key: m}
         except (OSError, ValueError, KeyError, IndexError) as exc:
             raise ValueError(f"Cannot inspect map {key}: {exc}") from exc
         for event_index, event_pos in enumerate(offsets):
             event_id = int.from_bytes(m.raw[event_pos:event_pos + 2], "big")
             original_appearance = {f.code for f in appearance_findings(m.raw[event_pos:event_pos + 63])}
-            for issue in appearance_findings(effective[event_pos:event_pos + 63]):
+            for issue in appearance_findings(effective[event_index].header):
                 findings.append({**asdict(issue), "map": key, "event_index": event_index,
                                  "event_id": event_id, "block_index": None,
                                  "origin": "preexisting" if issue.code in original_appearance else "introduced"})
-            for block_index, (pos, length) in enumerate(command_offsets(m.raw, event_index)):
-                original = m.raw[pos:pos + length]
-                packet = effective[pos:pos + length]
+            for block_index, command in enumerate(project.event_script(m, event_index)):
+                packet = command.packet
+                original = project.origin_packet(command.origin, sources) if command.origin is not None else b""
                 introduced = {f.code for f in introduced_command_findings(original, packet)}
                 issues = list(command_findings(packet))
                 issues.extend(f for f in introduced_command_findings(original, packet)

@@ -50,6 +50,25 @@ class EventMap:
         return result
 
 
+def with_scripts(raw: bytes, scripts: dict) -> bytes:
+    """A map chunk with other command lists: ``scripts`` = {event index: packets}. Everything else stays."""
+    decoded = decode_event_map(raw)
+    out = bytearray(decoded.prefix + bytes([len(decoded.events)]))
+    for index, event in enumerate(decoded.events):
+        packets = scripts.get(index, [packet.data for packet in event.packets])
+        if len(packets) > 65535 or any(len(packet) > 255 for packet in packets):
+            raise ValueError("Invalid command list")
+        out += event.header + len(packets).to_bytes(2, "big")
+        for packet in packets:
+            out.append(len(packet))
+            out += packet
+    result = bytes(out) + decoded.trailing
+    again = decode_event_map(result)
+    if any([packet.data for packet in again.events[index].packets] != list(packets) for index, packets in scripts.items()):
+        raise ValueError("The command lists could not be verified")
+    return result
+
+
 def decode_event_map(raw: bytes) -> EventMap:
     if not isinstance(raw, bytes) or len(raw) < 5:
         raise ValueError("Truncated map event section")

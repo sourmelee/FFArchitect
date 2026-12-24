@@ -1,6 +1,7 @@
 """The Events dock and the windows it opens."""
 from __future__ import annotations
 
+import copy
 from tkinter import messagebox
 
 from PIL import Image, ImageTk
@@ -225,6 +226,24 @@ class EventPanel:
         if window is not None and not window.confirm_discard():
             return self.raise_tool_window("event") or window
         return self.keep_tool_window("event", EventWindow(self, index))
+
+    def edit_script(self, key, event_index, change):
+        """Change an event's command list as one undo step: ``change(script)`` works on the open list and returns
+        the command to select. Returns that, or None when nothing changed."""
+        m = self.project.map(key)
+        before = copy.deepcopy(self.project.edits.get(key))
+        old = self.project.event_script(m, event_index)
+        script = self.project.open_script(m, event_index)
+        at = change(script)
+        self.project.set_script(key, event_index, script, expected=old)
+        after = copy.deepcopy(self.project.edits.get(key))
+        if after == before:
+            return None
+        self.remember(("commands", key, (), before, after))
+        if self.current and self.current.ref.key == key:
+            selection = self.event_list.curselection()
+            self.load_events(selection[0] if selection else None)
+        return at
 
     def open_commands(self):
         if self.current and self.event_list.curselection():

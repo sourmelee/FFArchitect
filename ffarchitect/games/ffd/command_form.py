@@ -3,27 +3,30 @@
 ``CommandFields`` is the behaviour (fields, choices, draft, apply); a window or frame
 mixes it in and supplies the widgets. ``CommandForm`` is the frame inside the event
 window: it edits the selected block in place and can put another command of the same
-size in its place (``command_palette``).
+size in its place (``command_palette``). In a project for FFSeraph the new command can have another size,
+and the form also holds a new command before it is inserted (``show_new``).
 """
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import messagebox, simpledialog, ttk
 
 from ...core.mask_dialog import open_mask
 from .annotations import command_number_choices
 from .battle_editor import choose_battle
 from .catalogs import event_label, formation_catalogue, map_label
-from .command_palette import FLOW_OPS, HINTS, PLAYER_EVENT_ID, is_replacement
+from .command_palette import FLOW_OPS, HINTS, PLAYER_EVENT_ID, Structure, is_replacement
 from .database import bind_form_scroll, choice_value, named_choices
 from .destination_picker import choose_destination, direct_transfer
 from .event_commands import (category, command_fields, description, has_no_operands, layout_summary, name,
                              update_fields)
 from .event_references import block_choices
+from .event_script import Command, fragment
 from .ffseraph_support import describe as seraph_describe, stops as seraph_stops
 from .naming import SOUND_BANKS
 from .pickers import choose_into, message_choices
 from .project import digest
+from .script_edits import MAX_STEPS, with_steps
 from .usages import packet_targets
 from .validation import (COMMON_EVENT_MAP, UNCHECKED_ACTOR_OPS, Finding, actor_findings,
                          introduced_branch_findings, introduced_command_findings, rectangle_findings)
@@ -134,11 +137,12 @@ class CommandFields:
             options = {f"-1: {special}": -1, **options}
         return options, ""
 
-    def show_fields(self, packet, ask=()):
+    def show_fields(self, packet, ask=(), destinations=True):
         """Lay out the operands of ``packet``; those named in ``ask`` start empty."""
         self.shown_packet = packet
         width = getattr(self, "choice_width", 32)
-        for row, field in enumerate(command_fields(packet)):
+        for row, field in enumerate(field for field in command_fields(packet)
+                                    if destinations or field.reference != "block"):
             label = ttk.Label(self.field_contents, text=field.name)
             label.grid(row=row, column=0, sticky="w", padx=4)
             bind_form_scroll(self.field_canvas, label)
@@ -260,6 +264,11 @@ class CommandFields:
         before = b"\xff" * len(new) if replacing else old
         findings = replacement_findings(self.packets, index, old) if replacing else ()
         findings += introduced_command_findings(old, new) + introduced_branch_findings(self.packets, index, old, new)
+        return findings + self.place_findings(before, new)
+
+    def place_findings(self, before, new):
+        """What a command needs from the map it is on."""
+        findings = ()
         if new and new[0] in UNCHECKED_ACTOR_OPS:
             findings += actor_findings(before, new, [ident for ident in self.actor_choices.values()
                                                      if ident != PLAYER_EVENT_ID])
@@ -303,8 +312,10 @@ class CommandForm(CommandFields, ttk.Frame):
 
     choice_width = 48
 
-    def __init__(self, parent, app, event_index, open_tools):
+    def __init__(self, parent, app, event_index, open_tools, window=None):
+        """``window``: the event window (``script_editing.ScriptEditing``), for changes of the list itself."""
         super().__init__(parent)
+        self.window, self.new = window, None      # new = (slot, palette entry) of a command not inserted yet
         self.app, self.project, self.key, self.event_index = app, app.project, app.current.ref.key, event_index
         self.open_tools = open_tools
         from ...core.themes import bold_font
@@ -322,6 +333,7 @@ class CommandForm(CommandFields, ttk.Frame):
         self.revert_button.pack(side="left", padx=4)
         self.replace_button = ttk.Button(buttons, text="Replace command...", command=self.replace)
         self.replace_button.pack(side="left")
+        self.steps_button = ttk.Button(buttons, text="Number of steps...", command=self.change_steps)
         self.message_button = ttk.Button(buttons, text="Open message...", command=self.open_message)
         self.destination_button = ttk.Button(buttons, text="Choose on map...", command=self.browse_destination)
         ttk.Button(buttons, text="More tools...", command=self.more_tools).pack(side="right")
@@ -351,11 +363,7 @@ class CommandForm(CommandFields, ttk.Frame):
 
     def show(self, index, packet=None, ask=()):
         """Show block ``index`` (None: nothing selected), or ``packet`` as a draft in its place."""
-        self.clear_fields()
-        self.choice_notes.set("")
-        self.active_index = index
-        for button in (self.message_button, self.destination_button, self.listen_button, self.usage_button):
-            button.pack_forget()
+        self.start_showing(index)
         if index is None:
             self.title.set("")
             self.detail.set("Select a command to edit it here.")
@@ -368,10 +376,7 @@ class CommandForm(CommandFields, ttk.Frame):
         self.show_fields(packet, ask)
         self.title.set(f"◆ {name(packet)}" + (f"  (replaces {name(current)}, not applied yet)" if replacing else ""))
         self.detail.set("\n".join(self.detail_lines(index, packet)))
-        if names_story_message(packet):
-            self.message_button.pack(side="left", padx=4)
-        if direct_transfer(packet):
-            self.destination_button.pack(side="left", padx=4)
+        self.show_helpers(packet)
         if not replacing:
             self.show_targets(packet)
         for button, usable in ((self.apply_button, replacing or command_fields(packet)),
@@ -379,6 +384,103 @@ class CommandForm(CommandFields, ttk.Frame):
                                (self.replace_button, current)):
             button.configure(state="normal" if usable else "disabled")
         self.field_canvas.yview_moveto(0)
+
+    def start_showing(self, index):
+        self.clear_fields()
+        self.choice_notes.set("")
+        self.active_index, self.new = index, None
+        self.apply_button.configure(text="Apply")
+        self.revert_button.configure(text="Revert")
+        for button in (self.steps_button, self.message_button, self.destination_button, self.listen_button,
+                       self.usage_button):
+            button.pack_forget()
+
+    def show_helpers(self, packet):
+        if self.window is not None and packet[:1] == b"\x68" and len(packet) == 5 + packet[4]:
+            self.steps_button.pack(side="left", padx=4)
+        if names_story_message(packet):
+            self.message_button.pack(side="left", padx=4)
+        if direct_transfer(packet):
+            self.destination_button.pack(side="left", padx=4)
+
+    def show_new(self, slot, entry, packet=None, ask=None):
+        """A new command as a draft; Insert puts it in at ``slot``."""
+        at = len(self.packets) if slot.before is None else slot.before
+        if packet is None:
+            packet = entry.start(None, at - 1, self.usual_actor())
+        self.start_showing(None)
+        self.new = slot, entry
+        self.show_fields(packet, entry.ask if ask is None else ask, not isinstance(entry, Structure))
+        self.title.set(f"◆ {entry.title}  (new, not inserted yet)")
+        where = (f"Goes before block {slot.before}." if slot.before is not None else
+                 "Goes to the end of this branch." if slot.inside is not None else "Goes to the end of the event.")
+        self.detail.set("\n".join(line for line in (
+            entry.hint, "FFSeraph does not run this command yet." if seraph_stops(packet[0]) else "", where) if line))
+        self.show_helpers(packet)
+        self.apply_button.configure(state="normal", text="Insert")
+        self.revert_button.configure(state="normal", text="Cancel")
+        self.replace_button.configure(state="disabled")
+        self.field_canvas.yview_moveto(0)
+
+    def usual_actor(self) -> int:
+        """The actor a new command starts with: this event when it is a character, or the player."""
+        event = self.app.events[self.event_index]
+        own = event["type"] == 0 and event["event_id"] in self.actor_choices.values()
+        return event["event_id"] if own else PLAYER_EVENT_ID
+
+    def has_fields(self):
+        return bool(self.variables)
+
+    def has_draft(self):
+        return self.new is not None or super().has_draft()
+
+    def change_steps(self):
+        """A longer or shorter route; new steps are pauses."""
+        now = self.shown_packet[4]
+        count = simpledialog.askinteger("Number of steps", f"Steps of the route (1 to {MAX_STEPS}):", initialvalue=now,
+                                        minvalue=1, maxvalue=MAX_STEPS, parent=self.winfo_toplevel())
+        if count is None or count == now:
+            return
+        try:
+            packet = with_steps(self.draft_packet(), count)
+        except ValueError as exc:
+            self.app.error(exc)
+            return
+        if self.new is not None:
+            self.show_new(*self.new, packet, ())
+        else:
+            self.show(self.active_index, packet)
+
+    def apply(self):
+        """An operand change or a command of the same size as before; others change the list."""
+        if self.new is None and not (self.is_replacing() and len(self.shown_packet) != len(self.packets[self.active_index])):
+            super().apply()
+            return
+        try:
+            if self.app.project is not self.project:
+                raise ValueError("Project changed since this dialog was opened")
+            packet = self.draft_packet()
+            index, old = self.active_index, b"" if self.new is not None else self.packets[self.active_index]
+            findings = introduced_command_findings(old, packet) + self.place_findings(b"\xff" * len(packet), packet)
+            if self.new is None:
+                findings = replacement_findings(self.packets, index, old) + findings
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.app.error(exc)
+            return
+        questions = [finding.message for finding in findings]
+        if self.new is not None:
+            slot, entry = self.new
+            what = (fragment([Command(packet), *map(Command, entry.parts)]) if isinstance(entry, Structure)
+                    else Command(packet))
+            self.window.insert_new(slot, what, name(packet), questions)
+            return
+        origin = None
+        if old[0] == packet[0] == 0x68:              # the same command with another number of steps
+            origin = self.project.event_script(self.project.map(self.key), self.event_index)[index].origin
+        def change(script):
+            script.replace(index, Command(packet, origin))
+            return index, index + 1
+        self.window.change_commands(change, f"Replaced block {index}", questions)
 
     def show_targets(self, packet):
         """Offer Find usages for each thing the applied command names, and Listen for a sound."""
@@ -435,10 +537,13 @@ class CommandForm(CommandFields, ttk.Frame):
         return [line for line in lines if line]
 
     def revert(self):
+        new, self.new = self.new, None
         self.show(self.active_index)
+        if new is not None and self.window is not None:
+            self.window.show_selected()
 
     def replace(self):
-        """Pick another command of the same size; it becomes a draft until applied."""
+        """Pick another command; it becomes a draft until applied."""
         if self.active_index is None or not self.packets[self.active_index]:
             return
         if not self.confirm_discard_draft():
@@ -448,9 +553,8 @@ class CommandForm(CommandFields, ttk.Frame):
         entry = choose_command(self.winfo_toplevel(), len(self.packets[index]))
         if entry is None or self.active_index != index:
             return
-        event = self.app.events[self.event_index]
-        own = event["event_id"] if event["type"] == 0 and event["event_id"] in self.actor_choices.values() else None
-        packet = entry.start(len(self.packets[index]), index, PLAYER_EVENT_ID if own is None else own)
+        length = len(self.packets[index])
+        packet = entry.start(length if entry.fits(length) else None, index, self.usual_actor())
         self.show(index, packet, entry.ask)
         self.choice_notes.set("Draft: set the values, then Apply. Undo brings the old command back.")
 
@@ -461,9 +565,11 @@ class CommandForm(CommandFields, ttk.Frame):
 
     def refresh(self, selected):
         """After any change to the event: keep an unapplied draft whose command is still the same."""
-        index, before = self.active_index, self.packets
-        keep = self.has_draft() and index == selected
+        index, before, new = self.active_index, self.packets, self.new
+        keep = index is not None and index == selected and self.has_draft()
         self.load_event()
+        if new is not None and self.packets == before:
+            return
         if keep and index < len(self.packets) and self.packets[index] == before[index]:
             return
         self.show(selected if selected is not None and selected < len(self.packets) else None)

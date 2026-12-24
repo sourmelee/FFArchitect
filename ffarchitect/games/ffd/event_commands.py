@@ -471,12 +471,29 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
                      for i in range(packet[2]))
     if op == 0x3d and len(packet) == 26:
         fields = []
+        # The reference on the left, GetReference(target, p2, k, i) (FFOracle events.md, ARM-verified): switch and
+        # variable banks are k, their numbers i; an item is p2 and k = 3 the number held.
+        bank = int.from_bytes(packet[6:8], "big", signed=True)
+        if not packet[1] & 7:
+            if packet[3] == 1 and 0 <= bank < len(FLAG_COUNTS):
+                fields.append(Field("Switch number", 8, 4, 0, FLAG_COUNTS[bank] - 1, signed=True))
+            elif packet[3] == 3 and 0 <= bank < len(VARIABLE_COUNTS):
+                fields.append(Field("Variable number", 8, 4, 0, VARIABLE_COUNTS[bank] - 1, signed=True))
+            elif packet[3] == 7 and bank == 3:
+                fields.append(Field("Item ID", 4, 2, 0, 639, signed=True, reference="items"))
+        if packet[3] == 1 and packet[13] == 2 and not packet[1] & 0x38:
+            fields.append(Field("The switch is", 18, 4, 0, 1, ((0, "Off"), (1, "On")), True))
         if packet[3] in (9, 10) and not packet[1] & 4:
             fields.append(Field("Left constant", 8, 4, -2147483648, 2147483647, signed=True))
         if packet[13] in (9, 10) and not packet[1] & 0x20:
-            fields.append(Field("Right constant", 18, 4, -2147483648, 2147483647, signed=True))
+            # Named after the left side when that is one variable or item; then the fields read as a sentence.
+            title = {"Variable number": "Number to compare with", "Item ID": "How many"}.get(
+                fields[0].name if fields else "", "Right constant")
+            fields.append(Field(title, 18, 4, -2147483648, 2147483647, signed=True))
         if not packet[1] & 0x40:
-            fields.append(Field("Comparison", 22, 2, 0, 8, COMPARISONS, True))
+            comparison = Field("Comparison", 22, 2, 0, 8, COMPARISONS, True)
+            fields.insert(1 if fields and fields[0].name in ("Switch number", "Variable number", "Item ID") else
+                          len(fields), comparison)
         return tuple(fields)
     if op == 0x50 and len(packet) in (22, 23):
         # Retail packets are 23 bytes; ScriptEncount never reads the last byte

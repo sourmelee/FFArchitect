@@ -6,6 +6,10 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- **Insert, delete, move, cut, copy and paste event commands** in the event window, also If with Else
+  and yes / no with their branches; commands of another size in **Replace command...**; routes with
+  another number of steps. Jumps, branches and calls follow. This changes the size of the map, so it
+  is for FFSeraph; the window says so first. Project format 13.
 - **Compare** (Tools): every change against the original files, the last saved version, another
   project or another extracted folder, with both sides shown (maps next to each other for tiles);
   puts selected changes back, or takes them over from the other version, in one undo step; saves
@@ -40,7 +44,7 @@ All notable changes are recorded using Keep a Changelog categories.
 ### Changed
 
 - The Dark theme is readable everywhere: list rows were white behind light text, disabled
-  buttons, tabs, arrows and edges stayed light.
+  buttons, tabs, arrows, edges and the space behind value fields stayed light.
 - The Battles window replaces the formation browser and its session drafts; its References tab
   is **Where is it used...** (Find usages).
 - An Open shop command may name more goods than the original one did.

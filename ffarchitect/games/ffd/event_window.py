@@ -5,8 +5,8 @@ structured ◆ command list (``command_list.structure``). The selected command i
 edited under the list (``command_form.CommandForm``) and can give its place to
 another command of the same size (``command_palette``); conditions and movement
 are forms in the window (``event_forms``). Every Apply goes through the project's
-guarded operations and undo. FFD events have a single page; the window does not
-suggest otherwise. Commands are not inserted, deleted or moved.
+guarded operations and undo. Commands are inserted, deleted, moved and copied with
+``script_editing``. FFD events have a single page; the window does not suggest otherwise.
 """
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ from .command_form import CommandForm
 from .command_words import named, nameless
 from .event_commands import COMPARISONS, command_fields
 from .event_forms import AppearanceForm, MovementForm
+from .script_editing import ScriptEditing
 from .wording import START_HELP, TRIGGER_LABELS
 
 CONTAINERS = (IF, YES_NO, ELSE, NO, CASE)
@@ -93,8 +94,9 @@ def with_message_text(rows, packets, lookup, limit=110):
     """Rows whose Show message / yes-no text names the message (``lookup(id)`` -> label or None)."""
     result = []
     for row in rows:
-        ident = message_id(packets[row.block]) if row.block is not None and row.block < len(packets) else None
-        label = lookup(ident) if ident is not None and ident >= 0 and row.kind != LABEL else None
+        shown = row.block is not None and row.block < len(packets) and row.kind not in (LABEL, TAIL)
+        ident = message_id(packets[row.block]) if shown else None
+        label = lookup(ident) if ident is not None and ident >= 0 else None
         if label:
             text = label if len(label) <= limit else label[:limit - 1] + "…"
             verb = "Show message" if packets[row.block][0] == 0x00 else "Ask yes or no"
@@ -111,7 +113,7 @@ def is_dark(widget) -> bool:
     return (red + green + blue) / 3 < 0x8000
 
 
-class EventWindow(tk.Toplevel):
+class EventWindow(ScriptEditing, tk.Toplevel):
     """The open event's page. ``app.tool_window('event')`` keeps one at a time."""
 
     def __init__(self, app, event_index):
@@ -227,15 +229,17 @@ class EventWindow(tk.Toplevel):
     def _build_commands(self, right):
         bar = ttk.Frame(right)
         bar.pack(fill="x")
-        ttk.Label(bar, text="Select a command to edit it below.").pack(side="left")
+        ttk.Label(bar, text="Select a command to edit it below; double-click a ◆ to insert one.").pack(side="left")
         ttk.Button(bar, text="Collapse all", command=lambda: self.expand(False)).pack(side="right")
         ttk.Button(bar, text="Expand all", command=lambda: self.expand(True)).pack(side="right", padx=4)
         ttk.Button(bar, text="Branch graph...", command=self.open_graph).pack(side="right")
+        tools = ttk.Frame(right)
+        tools.pack(fill="x")
         split = ttk.Panedwindow(right, orient="vertical")
         split.pack(fill="both", expand=True, pady=4)
         frame = ttk.Frame(split)
         split.add(frame, weight=3)
-        self.tree = ttk.Treeview(frame, columns=("block",), show="tree headings", selectmode="browse", height=8)
+        self.tree = ttk.Treeview(frame, columns=("block",), show="tree headings", selectmode="extended", height=8)
         self.tree.heading("#0", text="◆ Command")
         self.tree.heading("block", text="Block")
         self.tree.column("#0", width=640, stretch=True)
@@ -253,11 +257,12 @@ class EventWindow(tk.Toplevel):
             self.tree.tag_configure(name, foreground=colours[dark])
         self.tree.tag_configure("structure", foreground=CATEGORY_COLOURS["Flow"][dark])
         self.tree.tag_configure(LABEL, foreground=CATEGORY_COLOURS["Wait"][dark])
-        self.tree.bind("<Double-Button-1>", lambda _event: self.edit_selected())
+        self.build_editing(tools)
+        self.tree.bind("<Double-Button-1>", self.double_click)
         self.tree.bind("<Return>", lambda _event: self.edit_selected())
         editor = ttk.LabelFrame(split, text="Selected command", padding=6)
         split.add(editor, weight=2)
-        self.command_form = CommandForm(editor, self.app, self.event_index, self.open_tools)
+        self.command_form = CommandForm(editor, self.app, self.event_index, self.open_tools, self)
         self.command_form.pack(fill="both", expand=True)
         self.tree.bind("<<TreeviewSelect>>", self.show_selected)
 
@@ -332,9 +337,9 @@ class EventWindow(tk.Toplevel):
             self.graphic.set(f"Model {event['chara_img']}, variant {event['chara_var']}: no sheet shown ({exc}).")
 
     def fill_commands(self):
-        selected = self.selected_block()
+        selected, chosen = self.selected_block(), self.selected_row()
         self.tree.delete(*self.tree.get_children())
-        self.rows = with_message_text(structure(self.packets(), self.names), self.packets(), self.message_label)
+        self.rows = with_message_text(structure(self.packets(), self.names, slots=True), self.packets(), self.message_label)
         self.items = {}
         parents = [""]          # parents[d]: tree parent of rows at depth d
         for index, row in enumerate(self.rows):
@@ -345,15 +350,18 @@ class EventWindow(tk.Toplevel):
                 tag, prefix = "structure", ""
             else:
                 tag, prefix = (row.category or "Other / unknown"), "◆ "
-            block = "" if row.block is None else str(row.block)
+            block = "" if row.block is None or row.kind == TAIL and row.depth else str(row.block)
             item = self.tree.insert(parent, "end", text=prefix + row.text, values=(block,), tags=(tag,), open=True)
             self.items[item] = index
             del parents[row.depth + 1:]
             if row.kind in CONTAINERS:
                 parents.append(item)
-        if selected is None or not self.select_block(selected):
+        if chosen is not None and chosen.kind == TAIL:
+            self.select_place(chosen)
+        elif selected is None or not self.select_block(selected):
             if self.command_form.active_index is not None:
                 self.select_block(self.command_form.active_index)
+        self.update_editing()
 
     def names(self, target):
         """Names for the listing; a map or battle number belongs to the map's own pack group."""
@@ -381,36 +389,62 @@ class EventWindow(tk.Toplevel):
     def row_of(self, item):
         return self.rows[self.items[item]] if item in self.items else None
 
-    def selected_block(self):
+    def selected_row(self):
+        """The row that is selected alone."""
         selection = self.tree.selection() if self.rows else ()
-        row = self.row_of(selection[0]) if selection else None
-        return row.block if row is not None else None
+        return self.row_of(selection[0]) if len(selection) == 1 else None
+
+    def selected_block(self):
+        """The selected command; None for several, and for a ◆ where one can be inserted."""
+        row = self.selected_row()
+        return row.block if row is not None and row.kind != TAIL else None
 
     def select_block(self, block):
         for item, index in self.items.items():
             row = self.rows[index]
-            if row.block == block and row.kind not in (LABEL,):
-                parent = self.tree.parent(item)
-                while parent:
-                    self.tree.item(parent, open=True)
-                    parent = self.tree.parent(parent)
-                self.tree.selection_set(item)
-                self.tree.focus(item)
-                self.tree.see(item)
+            if row.block == block and row.kind not in (LABEL, TAIL):
+                self.select_item(item)
                 return True
         return False
+
+    def select_place(self, row):
+        """Select the ◆ that is like ``row``."""
+        for item, index in self.items.items():
+            other = self.rows[index]
+            if other.kind == TAIL and (other.block, other.closes, other.depth) == (row.block, row.closes, row.depth):
+                self.select_item(item)
+                return True
+        return False
+
+    def show_item(self, item):
+        parent = self.tree.parent(item)
+        while parent:
+            self.tree.item(parent, open=True)
+            parent = self.tree.parent(parent)
+        self.tree.see(item)
+
+    def select_item(self, item):
+        self.show_item(item)
+        self.tree.selection_set(item)
+        self.tree.focus(item)
 
     def show_selected(self, _event=None):
         block = self.selected_block()
         if block is not None and block >= len(self.packets()):
             block = None               # the row after the last command
+        self.update_editing()
         form = self.command_form
         if block == form.active_index:
+            if block is None and form.new is None:
+                form.detail.set(self.selection_text())
             return
         if not form.confirm_discard_draft():
-            self.select_block(form.active_index)
+            if form.active_index is not None:
+                self.select_block(form.active_index)
             return
         form.show(block)
+        if block is None:
+            form.detail.set(self.selection_text())
 
     def set_advanced(self, _advanced):
         """The Advanced switch changed: show or hide raw bytes and storage detail."""
@@ -440,9 +474,21 @@ class EventWindow(tk.Toplevel):
         self.app.trigger_choice.set(self.trigger.get())
         self.app.apply_trigger()
 
+    def double_click(self, event):
+        """Edit the command, or insert one at a ◆."""
+        if self.tree.identify_row(event.y):
+            self.edit_selected()
+
     def edit_selected(self):
-        """Double-click or Enter in the list: go to the first value of the command."""
+        """Double-click or Enter in the list: go to the first value of the command; at a ◆ insert one."""
+        row = self.selected_row()
+        if row is not None and row.kind == TAIL:
+            self.insert_command()
+            return None
         self.show_selected()
+        return self.focus_first_field()
+
+    def focus_first_field(self):
         for widget in self.command_form.field_contents.winfo_children():
             if isinstance(widget, (ttk.Combobox, ttk.Spinbox)):
                 widget.focus_set()

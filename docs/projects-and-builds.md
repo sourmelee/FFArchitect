@@ -28,7 +28,7 @@ The reviewed core is associated with Android 1.1.9/code 119; the 103-file gate i
    `ffseraph_walk.exe`. This is a map explorer, not the running story or a
    validation of event behavior; it does not display event actors.
 
-Existing projects in formats 1–9 remain readable. Unannotated saves use project format 10; projects with annotations use format 11, projects with changed encounters or battles format 12. Older FFArchitect versions may not open newer files. Changing source map, index or database bytes invalidates affected edits. Start a new project against a different source rather than forcing old edits onto it.
+Existing projects in formats 1–9 remain readable. Unannotated saves use project format 10; projects with annotations use format 11, projects with changed encounters or battles format 12, projects with inserted, deleted or moved commands format 13. Older FFArchitect versions may not open newer files. Changing source map, index or database bytes invalidates affected edits. Start a new project against a different source rather than forcing old edits onto it.
 
 Unapplied command, database, event property, position, trigger and message drafts block save/build where supported. Apply or discard them before proceeding. Undo history is session-local (up to 100 operations), not a persistent version history.
 
@@ -123,5 +123,5 @@ The shareable summary excludes local paths and raw artifacts. See
 | Bounded FFDeus checkpoint | Specific reproduced original-engine experiment | All edits or device compatibility |
 | CI | Automated model and GUI regressions for a pinned code snapshot | Retail visual fidelity or full-story compatibility |
 
-The structural pack research API is separate from regular editing. It does not authorize creation, deletion or relocation of maps, events or commands.
+The structural pack research API is separate from regular editing. It does not authorize creation, deletion or relocation of maps or events.
 

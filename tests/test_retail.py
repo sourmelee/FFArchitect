@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import filecmp
 import os
+import random
 import sys
 import tempfile
 import unittest
@@ -34,10 +35,13 @@ sys.path.insert(0, str(oracle_root()))
 
 from ffarchitect.games.ffd.android_versions import CHARACTER_OPERATION, CORE_OPERATIONS, FORMATION_OPERATION, assess_android
 from ffarchitect.games.ffd.battle_calls import driver_ids, event_id
+from ffarchitect.games.ffd.command_list import structure
+from ffarchitect.games.ffd.command_palette import STRUCTURES, without_destinations
 from ffarchitect.games.ffd.database_fields import TABLES as DATABASE_TABLES, body_offset
 from ffarchitect.games.ffd.encounter_references import AREA, COMMAND, STORY, scan_formation_references
 from ffarchitect.games.ffd.event_commands import command_fields, name, update_fields, validate_change
 from ffarchitect.games.ffd.event_ir import decode_event_map
+from ffarchitect.games.ffd.event_script import Command, Fragment, Script, slot_of
 from ffarchitect.games.ffd import encounters, formations, shops
 from ffarchitect.games.ffd.formation_layout import record_layout
 from ffarchitect.games.ffd.messages import message_slots
@@ -301,6 +305,35 @@ class _RetailRelease:
                 parts = comparison.map_properties(m)
                 self.assertEqual((parts["Width"], parts["Height"]), (m.info["w"], m.info["h"]))
                 self.assertEqual(comparison.map_changes(key, same, self.project), [])
+
+    def test_every_command_list_can_change(self):
+        """Every event as a list that can grow: nothing changes by itself, and a new command can go at any row and out
+        again. The structures FFArchitect offers have the form of the game's own commands."""
+        source, seen, branches = random.Random(3), set(), set()
+        new = Fragment((Command(b"\x32\x00\x1e"),), ())
+        for map_key, (_m, event_map) in self.event_maps().items():
+            for index, event in enumerate(event_map.events):
+                packets = tuple(packet.data for packet in event.packets)
+                if packets in seen:
+                    continue
+                seen.add(packets)
+                branches |= {without_destinations(p) for p in packets if p and p[0] in (0x3b, 0x3d)}
+                commands = [Command(packet, str(block)) for block, packet in enumerate(packets)]
+                rows = structure(packets, slots=True)
+                places = [i for i, row in enumerate(rows) if row.kind in ("command", "if", "yes-no", "end-script")]
+                with self.subTest(map=map_key, event=index):
+                    script = Script(commands)
+                    self.assertEqual(script.commands(), commands)
+                    at = script.insert(slot_of(rows, source.choice(places), len(packets)), new)
+                    script = Script(script.commands())
+                    script.delete(at, at + 1)
+                    self.assertEqual(script.commands(), commands)
+        self.assertGreater(len(seen), 8000)
+        for title, shape in {(entry.title.split(",")[0], without_destinations(entry.packet)) for entry in STRUCTURES}:
+            fields = command_fields(shape)
+            self.assertTrue(any(command_fields(p) == fields and
+                                update_fields(shape, {field.name: field.read(p) for field in fields}) == p
+                                for p in branches if len(p) == len(shape)), title)
 
     def test_every_shop_round_trips(self):
         places, failed = shops.scan_shops(self.project)

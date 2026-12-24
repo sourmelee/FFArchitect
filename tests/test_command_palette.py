@@ -131,9 +131,8 @@ class PickerTests(unittest.TestCase):
         titles = {entry.title: item for item, entry in dialog.entries.items()}
         dialog.tree.selection_set(titles["Show message"])
         dialog.show_detail()
-        self.assertIn("needs 8 bytes", dialog.detail.get())
-        dialog.accept()
-        self.assertTrue(dialog.winfo_exists())
+        self.assertIn("It has 8 bytes and this block 3 bytes", dialog.detail.get())
+        self.assertIn("for FFSeraph, not for the original game", dialog.detail.get())
         dialog.query.set("collision")
         dialog.focus_tree()
         dialog.accept()

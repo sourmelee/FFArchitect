@@ -47,9 +47,13 @@ class Row:
     text: str
     block: int | None = None        # packet index shown by this row, if any
     category: str = ""
+    # Only with ``slots``: the last block + 1 of what the row stands for, and for the empty row at the end of
+    # a structure the command that closes there.
+    end: int | None = None
+    closes: int | None = None
 
 
-def _plain_jump(packet: bytes) -> int | None:
+def plain_jump(packet: bytes) -> int | None:
     if len(packet) == 3 and packet[0] == 0x3f:
         return int.from_bytes(packet[1:3], "big", signed=True)
     return None
@@ -102,7 +106,7 @@ def command_text(packet: bytes, packets_len: int | None = None, names=nameless, 
         return "(empty block)"
     if packet[0] == 0x3d and (condition := condition_words(packet, names)):
         return f"If {condition}"
-    if packet[0] == 0x3f and (dest := _plain_jump(packet)) is not None:
+    if packet[0] == 0x3f and (dest := plain_jump(packet)) is not None:
         return "End event (jump past the last block)" if dest == packets_len else f"Jump to block {dest}"
     if packet[0] == 0x40:
         dests = [ref.destination_block for ref in local_branch_references(packet)]
@@ -120,16 +124,32 @@ def command_text(packet: bytes, packets_len: int | None = None, names=nameless, 
     return f"{name(packet)}: {summary}" if summary else name(packet)
 
 
-def structure(packets, names=nameless) -> list[Row]:
-    """Rows for ``packets``; every packet index appears in exactly one row. ``names``: see ``command_words``."""
+def folded_branches(packets) -> set[tuple[int, int]]:
+    """(source block, destination) of the branches that :func:`structure` shows as nesting."""
+    folded = set()
+    structure(packets, folded=folded)
+    return folded
+
+
+def structure(packets, names=nameless, slots=False, folded=None) -> list[Row]:
+    """Rows for ``packets``; every packet index appears in exactly one row. ``names``: see ``command_words``.
+
+    ``slots`` adds an empty row at the end of every structure's body, where commands can be inserted, and the
+    extent of each row. ``folded`` collects what :func:`folded_branches` returns.
+    """
     packets = tuple(packets)
     count = len(packets)
     constants = work_constants(packets)
-    folded: set[tuple[int, int]] = set()    # (source block, destination) explained by nesting
+    folded = set() if folded is None else folded        # (source block, destination) explained by nesting
     rows: list[Row] = []
 
-    def emit(depth, kind, text, block=None):
-        rows.append(Row(depth, kind, text, block, category(packets[block]) if block is not None else ""))
+    def emit(depth, kind, text, block=None, end=None):
+        rows.append(Row(depth, kind, text, block, category(packets[block]) if block is not None else "",
+                        end if slots else None))
+
+    def tail(depth, block, closes=None):
+        if slots:
+            rows.append(Row(depth, TAIL, "◆", block, closes=closes))
 
     def parse(lo: int, hi: int, depth: int) -> None:
         i = lo
@@ -140,30 +160,36 @@ def structure(packets, names=nameless) -> list[Row]:
             target = _target(packet, kind) if kind else None
             if target is not None and i < target <= hi:
                 is_if = op == 0x3d
+                jump = plain_jump(packets[target - 1]) if target - 1 > i else None
+                both = jump is not None and target < jump <= hi
                 emit(depth, IF if is_if else YES_NO,
-                     command_text(packet, count, names) if is_if else f"Ask yes or no: {operand_summary(packet)}", i)
+                     command_text(packet, count, names) if is_if else f"Ask yes or no: {operand_summary(packet)}", i,
+                     jump if both else target)
                 folded.add((i, target))
-                jump = _plain_jump(packets[target - 1]) if target - 1 > i else None
-                if jump is not None and target < jump <= hi:
+                if both:
                     folded.add((target - 1, jump))
                     if not is_if:
                         rows.append(Row(depth, CASE, ": When Yes"))
                     parse(i + 1, target - 1, depth + 1)
-                    rows.append(Row(depth, ELSE if is_if else NO, ": Else" if is_if else ": When No / cancel",
-                                    target - 1, category(packets[target - 1])))
+                    tail(depth + 1, target - 1)
+                    emit(depth, ELSE if is_if else NO, ": Else" if is_if else ": When No / cancel", target - 1, jump)
                     parse(target, jump, depth + 1)
+                    tail(depth + 1, jump, target - 1)
                     rows.append(Row(depth, END, ": End"))
                     i = jump
                 else:
                     if not is_if:
                         rows.append(Row(depth, CASE, ": When Yes"))
                     parse(i + 1, target, depth + 1)
+                    tail(depth + 1, target, i)
                     if not is_if:
                         rows.append(Row(depth, NO, ": When No / cancel (continues below)"))
                     rows.append(Row(depth, END, ": End"))
                     i = target
                 continue
-            emit(depth, COMMAND, command_text(packet, count, names, constants[i]), i)
+            emit(depth, COMMAND, "Nothing (goes on with the next block)" if plain_jump(packet) == i + 1 and
+                 (depth or i + 1 < count) else
+                 command_text(packet, count, names, constants[i]), i, i + 1)
             i += 1
 
     parse(0, count, 0)
@@ -173,11 +199,13 @@ def structure(packets, names=nameless) -> list[Row]:
     labelled = sorted({ref.destination_block
                        for i, packet in enumerate(packets)
                        for ref in local_branch_references(packet)
-                       if (i, ref.destination_block) not in folded and 0 <= ref.destination_block <= count})
+                       if (i, ref.destination_block) not in folded and 0 <= ref.destination_block <= count
+                       and not (packet[0] == 0x3f and ref.destination_block == i + 1 < count)})
     result: list[Row] = []
     pending = set(labelled)
+    last = {row.block: row for row in rows if row.kind == TAIL and row.closes is None and row.block == count}
     for row in rows:
-        if row.block in pending:
+        if row.block in pending and (row.kind != TAIL or row is last.get(row.block)):
             pending.discard(row.block)
             result.append(Row(row.depth, LABEL, f"■ Block {row.block}" if row.block < count else "■ End of script",
                               row.block))

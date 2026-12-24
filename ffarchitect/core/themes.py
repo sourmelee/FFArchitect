@@ -52,6 +52,10 @@ def clam_colours(style, dark, bg, fg, field):
     style.map("TNotebook.Tab", background=[("selected", bg), ("", trough)], lightcolor=[("selected", light), ("", shade)])
 
 
+# What a canvas without a colour of its own has: Tk's defaults and the themes below.
+PLAIN_BACKGROUNDS = ("#d9d9d9", "SystemButtonFace", "#eeeeee", "#292d32")
+
+
 def apply_theme(root, name):
     if name not in THEMES:
         raise ValueError("Unknown editor theme")
@@ -78,7 +82,8 @@ def apply_theme(root, name):
         for option, value in (("background", field), ("foreground", fg),
                               ("selectBackground", select), ("selectForeground", fg)):
             root.option_add(f"*{widget}.{option}", value, 80)
-    root.option_add("*Menu.background", bg, 80)
+    for widget in ("Menu", "Canvas", "Toplevel"):              # a canvas with its own colour names it itself
+        root.option_add(f"*{widget}.background", bg, 80)
     root.option_add("*Menu.foreground", fg, 80)
 
     def visit(widget):
@@ -87,6 +92,9 @@ def apply_theme(root, name):
                              selectbackground=select, selectforeground=fg)
             if isinstance(widget, (tk.Text, tk.Entry)):
                 widget.configure(insertbackground=fg)
+        elif isinstance(widget, tk.Canvas):
+            if str(widget.cget("background")) in PLAIN_BACKGROUNDS:
+                widget.configure(background=bg)
         elif isinstance(widget, (tk.Toplevel, tk.Menu)):
             widget.configure(background=bg)
             if isinstance(widget, tk.Menu):

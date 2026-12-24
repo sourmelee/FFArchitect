@@ -9,6 +9,7 @@ from PIL import Image
 from test_project import fixture
 from ffarchitect.games.ffd.android_versions import AndroidAssessment, CORE_OPERATIONS
 from ffarchitect.games.ffd.command_list import structure
+from ffarchitect.games.ffd.command_palette import ENTRIES, STRUCTURES
 from ffarchitect.games.ffd.event_window import condition_lines, message_id, movement_line, with_message_text
 from ffarchitect.games.ffd.project import Project
 
@@ -82,7 +83,7 @@ class EventWindowTests(unittest.TestCase):
         self.assertEqual([tree.item(i, "text") for i in top][:1], ["◆ Wait: Frames 30"])
         if_item = top[1]
         self.assertTrue(tree.item(if_item, "text").startswith("◆ "))
-        self.assertEqual([tree.item(i, "text") for i in tree.get_children(if_item)], ["◆ Wait: Frames 2"])
+        self.assertEqual([tree.item(i, "text") for i in tree.get_children(if_item)], ["◆ Wait: Frames 2", "◆"])
         self.assertEqual(tree.item(top[2], "text"), ": End")
         self.assertEqual(tree.item(top[-1], "values"), ("4",))     # tail row after the last block
         self.assertIs(app.open_event_window(0), window)
@@ -128,6 +129,148 @@ class EventWindowTests(unittest.TestCase):
         app.undo()
         self.assertEqual(self.packets()[0], PACKETS[0])
         self.assertEqual(form.variables["Frames"][0].get(), "30")
+
+    # ---- inserting, deleting and moving ---------------------------------------
+    def choose(self, title):
+        entry = next(e for e in (*STRUCTURES, *ENTRIES) if e.title == title)
+        patcher = patch("ffarchitect.games.ffd.command_picker.choose_command", return_value=entry)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def answer(self, value=True):
+        patcher = patch("tkinter.messagebox.askokcancel", return_value=value)
+        asked = patcher.start()
+        self.addCleanup(patcher.stop)
+        return asked
+
+    def state(self, window):
+        return {key for key, button in window.edit_buttons.items() if str(button["state"]) == "normal"}
+
+    def select_place(self, window, depth):
+        window.select_place(next(row for row in window.rows if row.kind == "end-script" and row.depth == depth))
+        window.show_selected()
+
+    def test_insert_is_a_draft_first(self):
+        app, window = self.open_window()
+        form, asked = window.command_form, self.answer()
+        self.choose("Wait")
+        self.select_place(window, 1)
+        window.edit_selected()                                   # as a double-click on the ◆ inside the If
+        self.assertIn("not inserted yet", form.title.get())
+        self.assertEqual(self.packets(), PACKETS)
+        self.assertTrue(window.has_draft())
+        form.revert()
+        self.assertFalse(window.has_draft())
+        window.edit_selected()
+        form.variables["Frames"][0].set("77")
+        form.apply()
+        self.assertIn("for FFSeraph", asked.call_args.args[1])
+        self.assertEqual(self.packets(), [PACKETS[0], IF_TO_3[:-1] + b"\x04", PACKETS[2], bytes.fromhex("32 00 4d"), PACKETS[3]])
+        self.assertEqual((window.selected_block(), form.active_index, window.has_draft()), (3, 3, False))
+        app.undo()
+        self.assertEqual((self.packets(), app.project.edits), (PACKETS, {}))
+        app.redo()
+        self.assertEqual(len(self.packets()), 5)
+        self.assertEqual(asked.call_count, 1)
+        window.select_block(0)
+        self.choose("End event")
+        window.insert_command()                                  # nothing to set: goes in at once
+        self.assertEqual(self.packets()[0], b"\x57")
+        self.assertEqual(asked.call_count, 1)                     # said once per project
+
+    def test_structures_and_required_values(self):
+        app, window = self.open_window()
+        self.answer()
+        self.choose("If switch (bank 0), with Else")
+        window.select_block(0)
+        window.insert_command()
+        form = window.command_form
+        self.assertFalse([name for name in form.variables if "block" in name.lower()])
+        with patch.object(app, "error") as error:
+            form.apply()
+        self.assertIn("Switch number", str(error.call_args.args[0]))
+        form.variables["Switch number"][0].set("5")
+        form.apply()
+        self.assertEqual([row.kind for row in window.rows[:7]],
+                         ["if", "end-script", "else", "command", "end-script", "end", "command"])
+        self.assertEqual(window.chosen_range(), (0, 3))
+        self.assertEqual(self.state(window), {"insert", "delete", "cut", "copy", "down"})
+        window.tree.selection_set(next(item for item, i in window.items.items() if window.rows[i].kind == "else"))
+        window.show_selected()
+        self.assertEqual(self.state(window), {"insert", "delete"})
+        window.delete_commands()
+        self.assertEqual(self.packets()[0][-2:], b"\x00\x01")
+        self.assertEqual(len(self.packets()), 5)
+
+    def test_no_means_no(self):
+        app, window = self.open_window()
+        asked = self.answer(False)
+        window.select_block(1)
+        window.show_selected()
+        window.delete_commands()
+        self.assertIn("Delete 2 commands", asked.call_args.args[1])
+        self.assertEqual((self.packets(), app.undo_stack), (PACKETS, []))
+        self.choose("Wait")
+        window.insert_command()
+        window.command_form.apply()
+        self.assertEqual(self.packets(), PACKETS)
+        self.assertTrue(window.has_draft())                      # the draft stays
+        window.command_form.revert()
+
+    def test_cut_copy_paste_and_move(self):
+        app, window = self.open_window()
+        asked = self.answer()
+        self.assertNotIn("paste", self.state(window))
+        window.select_block(1)
+        window.show_selected()
+        window.cut_commands()
+        self.assertEqual(self.packets(), [PACKETS[0], PACKETS[3]])
+        window.select_block(0)
+        window.paste_commands()
+        self.assertEqual(self.packets(), [IF_TO_3[:-1] + b"\x02", PACKETS[2], PACKETS[0], PACKETS[3]])
+        self.assertEqual(window.chosen_range(), (0, 2))
+        window.move_commands(1)
+        self.assertEqual(self.packets(), PACKETS)
+        self.assertEqual(app.project.edits, {})                  # all as in the files again
+        self.assertEqual(window.chosen_range(), (1, 3))
+        app.script_clipboard = app.script_clipboard[0], "0:0:8"
+        asked.reset_mock()
+        window.paste_commands()
+        self.assertIn("from map 0:0:8", asked.call_args.args[1])
+        for _ in range(4):
+            app.undo()
+        self.assertEqual(self.packets(), PACKETS)
+
+    def test_replace_with_another_size_and_number_of_steps(self):
+        app, window = self.open_window()
+        self.answer()
+        self.choose("Move actor")
+        window.select_block(0)
+        window.show_selected()
+        form = window.command_form
+        form.replace()
+        steps = form.shown_packet[4]
+        with patch("tkinter.simpledialog.askinteger", return_value=steps + 2):
+            form.change_steps()
+        form.apply()
+        self.assertEqual((self.packets()[0][0], self.packets()[0][4]), (0x68, steps + 2))
+        self.assertEqual(self.packets()[1:], PACKETS[1:])
+        with patch("tkinter.simpledialog.askinteger", return_value=1):
+            form.change_steps()
+        form.apply()
+        self.assertEqual(len(self.packets()[0]), 6)
+
+    def test_several_commands_are_selected_together(self):
+        app, window = self.open_window()
+        self.answer()
+        items = list(window.items)
+        window.tree.selection_set(items[0], items[2])            # the first Wait and the one inside the If
+        window.show_selected()
+        self.assertIsNone(window.command_form.active_index)
+        self.assertEqual(window.chosen_range(), (0, 3))
+        self.assertEqual(window.command_form.detail.get(), "3 commands selected, blocks 0 to 2.")
+        window.delete_commands()
+        self.assertEqual(self.packets(), [PACKETS[3]])
 
     def test_leaving_a_draft_asks_first(self):
         app, window = self.open_window()

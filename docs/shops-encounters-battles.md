@@ -15,8 +15,9 @@ refuses is explained and taken back. **Game → Test play** (F9) shows the resul
 | Monsters and positions of a battle, its script, the Auto-battle switch | Folder, `main.obb`, test play |
 | **More or fewer encounter areas** | Folder and test play, for **FFSeraph** |
 | **More or fewer monsters in a battle, new battles** | Folder and test play, for **FFSeraph** |
+| **Inserted, deleted, moved or resized [event commands](event-editor.md#inserting-deleting-and-moving-commands)** | Folder and test play, for **FFSeraph** |
 
-The last two make a file longer or shorter. The line at the bottom of each window then says that the project is for
+The last three make a file longer or shorter. The line at the bottom of each window then says that the project is for
 FFSeraph and why, the build report says `"target": "ffseraph"` with the reasons, and **Build main.obb** refuses it.
 Undoing those changes makes the project fit the original game again.
 
@@ -32,7 +33,8 @@ Open shop command in an event, and the same shop often stands in several events.
   only to the selected one.
 - **Change title...** picks another message of the chapter. A double-click on a place opens the event.
 
-A shop cannot change from items to magic, and a new shop needs a new command, which FFArchitect cannot insert yet.
+A shop cannot change from items to magic. For a new shop, copy an Open shop command in one event and paste it in another
+([event editor](event-editor.md#inserting-deleting-and-moving-commands)); that is for FFSeraph.
 
 ## Random encounters
 

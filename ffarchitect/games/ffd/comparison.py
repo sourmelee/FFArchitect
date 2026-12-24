@@ -17,9 +17,11 @@ import re
 from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 
-from . import encounters, formations
+from . import encounters, formations, script_edits
+from .command_palette import without_destinations
 from .database_fields import FIELDS, TABLES, record_offsets, source_file
 from .event_ir import decode_event_map
+from .event_references import local_branch_references
 from .messages import _text, message_slots
 from .project import MOVEMENT_OFFSETS
 
@@ -34,6 +36,7 @@ CHARACTER_BODY = 41
 OPERATIONS = {"tiles": "fixed_map_tiles", "rate": encounters.OPERATION, "areas": encounters.OPERATION,
               "place": "fixed_event_fields", "start": "fixed_event_fields", "conditions": "fixed_event_fields",
               "sprite": "fixed_event_fields", "movement": "fixed_event_fields", "command": "fixed_event_packets",
+              "commands": script_edits.OPERATION,
               "field": "fixed_database_fields", "text": "existing_english_messages",
               "speaker": "existing_english_messages", "battle": formations.OPERATION,
               "monsters": formations.OPERATION, "script": formations.OPERATION, "auto": formations.OPERATION,
@@ -47,6 +50,7 @@ class Change:
     tiles (map, layer): {(x, y): word} on both sides · map data (map, name) · map (map): only on one side ·
     rate, areas (map) · event (map, left index, right index): only on one side, or its other header bytes ·
     place, start, conditions, sprite, movement (map, index) · command (map, index, left block, right block) ·
+    commands (map, index): the whole list, when places or sizes differ ·
     field (table, id, field index) · record (table, id): only on one side, or its bytes without a field · text, speaker, message (bank, id) ·
     battle, monsters, script, auto (bank, number) · note (annotation key) · file (name)
     """
@@ -126,7 +130,8 @@ def map_changes(key, left, right) -> list[Change]:
         found.append(Change("areas", (key,), one.areas, two.areas))
     raws = left.effective_events(a), right.effective_events(b)
     if raws[0] != raws[1]:
-        found += event_changes(key, *map(decode_event_map, raws))
+        found += event_changes(key, *map(decode_event_map, raws),
+                               lambda i, j: (tuple(left.event_script(a, i)), tuple(right.event_script(b, j))))
     return found
 
 
@@ -142,8 +147,10 @@ def different_cells(tiles, layer, same_source) -> list:
 
 def pairs(one, two) -> list[tuple]:
     """Aligned (left index, right index); None where one side has no counterpart."""
-    if len(one) == len(two):
-        return [(i, i) for i in range(len(one))]
+    return [(i, i) for i in range(len(one))] if len(one) == len(two) else _pairs(one, two)
+
+
+def _pairs(one, two) -> list[tuple]:
     found = []
     for tag, a0, a1, b0, b1 in SequenceMatcher(None, one, two, autojunk=False).get_opcodes():
         both = min(a1 - a0, b1 - b0)
@@ -152,7 +159,30 @@ def pairs(one, two) -> list[tuple]:
     return found
 
 
-def event_changes(key, one, two) -> list[Change]:
+def command_pairs(one, two) -> list[tuple]:
+    """Aligned (left block, right block, left command with the right side's destinations, right command). A command
+    that only leads to the same command under another number is equal."""
+    if [len(packet) for packet in one] == [len(packet) for packet in two]:
+        return [(i, i, a, b) for i, (a, b) in enumerate(zip(one, two))]
+    aligned, number, now = _pairs([without_destinations(p) for p in one], [without_destinations(p) for p in two]), {}, len(two)
+    for i, j in reversed(aligned):               # a removed command: the next one there is
+        now = now if j is None else j
+        if i is not None:
+            number[i] = now
+    number[len(one)] = len(two)
+    found = []
+    for i, j in aligned:
+        before = None if i is None else bytearray(one[i])
+        if i is not None and j is not None:
+            for ref in local_branch_references(one[i]):
+                if ref.destination_block in number:
+                    before[ref.operand_offset:ref.operand_offset + 2] = number[ref.destination_block].to_bytes(2, "big")
+        found.append((i, j, None if before is None else bytes(before), None if j is None else two[j]))
+    return found
+
+
+def event_changes(key, one, two, scripts=None) -> list[Change]:
+    """``scripts(left index, right index)``: the two command lists as :class:`~.event_script.Command` tuples."""
     found = []
     for i, j in pairs([event.header[:2] for event in one.events], [event.header[:2] for event in two.events]):
         if i is None or j is None:
@@ -169,8 +199,9 @@ def event_changes(key, one, two) -> list[Change]:
         if any(a[at] != b[at] for at in range(63) if at not in own):
             found.append(Change("event", (key, i, j), a, b))
         left, right = ([packet.data for packet in event.packets] for event in (one.events[i], two.events[j]))
-        for m, n in pairs(left, right):
-            before, after = left[m] if m is not None else None, right[n] if n is not None else None
+        if [len(packet) for packet in left] != [len(packet) for packet in right] and scripts is not None:
+            found.append(Change("commands", (key, j), *scripts(i, j)))
+        for m, n, before, after in command_pairs(left, right):
             if before != after:
                 found.append(Change("command", (key, j, m, n), before, after))
     if one.trailing != two.trailing:
@@ -449,6 +480,22 @@ def take_over(project, changes) -> None:
         project._loading = False
 
 
+def adopted(project, commands) -> list:
+    """Commands of another project as commands of this one: from its own files, or offered by FFArchitect."""
+    found, maps = [], {}
+    for block, command in enumerate(commands):
+        for origin in dict.fromkeys((command.origin, None)):
+            try:
+                project.check_command(replace(command, origin=origin), maps)
+            except ValueError:
+                continue
+            found.append(replace(command, origin=origin))
+            break
+        else:
+            raise ValueError(f"Command {block} of the list is not in this project's game files")
+    return found
+
+
 def _operation(change):
     if change.kind == "field" and change.where[0] == "characters":
         return "fixed_character_fields"
@@ -474,6 +521,8 @@ def _take_over(project, changes):
             project.set_event_sprite(*where, int.from_bytes(value[:2], "big"), value[2])
         elif kind == "movement":
             project.set_movement(*where, value)
+        elif kind == "commands":
+            project.set_script(*where, adopted(project, value))
         elif kind == "command":
             commands.setdefault(where[:2], []).append((where[3], value, change.after))
         elif kind == "field":
@@ -486,7 +535,10 @@ def _take_over(project, changes):
             project.set_annotation(where[0], dict(value or EMPTY))
         else:
             battles.append(change)                # after the maps: they may stop using a new battle
+    whole = {change.where for change in changes if change.kind == "commands"}
     for where, packets in commands.items():
+        if where in whole:                         # already there with the whole list
+            continue
         project.set_commands(*where, packets, replace=True)
     for where, values in records.items():
         project.set_database_values(*where, {**project.database_values(*where), **values})

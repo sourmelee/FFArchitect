@@ -1,14 +1,14 @@
 """The changes of :mod:`comparison` in words, with the names of the open project."""
 from __future__ import annotations
 
-from .command_list import command_text
+from .command_list import TAIL, command_text, structure
 from .command_words import record
 from .database_fields import FIELDS, field_title
 from .database_forms import mask_summary, short_title
 from .encounters import average_steps
 from .event_commands import command_fields
 from .event_forms import MOVEMENT_GROUPS
-from .event_window import condition_lines, message_id
+from .event_window import condition_lines, message_id, with_message_text
 from .naming import Namer
 from .shops import TABLES as SHOP_TABLES, is_shop, read_stock
 from .usages import KINDS
@@ -18,11 +18,11 @@ NOTHING = "(not there)"
 SECTIONS = {"maps": "Maps and events", "database": "Database", "battles": "Battles", "messages": "Messages",
             "notes": "Names and notes", "files": "Files"}
 MAP_KINDS = ("map", "map data", "tiles", "rate", "areas")
-EVENT_KINDS = ("event", "place", "start", "conditions", "sprite", "movement", "command")
+EVENT_KINDS = ("event", "place", "start", "conditions", "sprite", "movement", "commands", "command")
 TITLES = {"rate": "Encounter rate", "areas": "Encounter areas", "place": "Position", "start": "How it starts",
           "conditions": "Conditions", "sprite": "Graphic", "movement": "Movement", "event": "Other event data",
           "monsters": "Monsters", "script": "Battle script", "auto": "Auto-battle", "battle": "The battle",
-          "text": "Text", "speaker": "Speaker", "message": "The message", "record": "Other record data"}
+          "text": "Text", "commands": "The whole command list", "speaker": "Speaker", "message": "The message", "record": "Other record data"}
 
 
 def _s16(raw, at):
@@ -168,6 +168,8 @@ class Words:
         if kind in ("record", "event", "message", "monsters", "battle"):
             return flat("; ".join(self.lines(change, value))) if kind in ("monsters", "message") else (
                 "there" if None in (change.before, change.after) else f"{self.different(change)} bytes differ")
+        if kind == "commands":
+            return f"{len(value)} command{'s' if len(value) != 1 else ''}"
         if kind == "command":
             return self.command(change, value)
         return flat((" " if kind in ("text", "speaker") else "; ").join(self.lines(change, value)))
@@ -210,6 +212,11 @@ class Words:
             return [f"{name} [{model}:{variant}]" if name else f"Character graphic {model}:{variant}"]
         if kind == "movement":
             return self.movement_lines(value)
+        if kind == "commands":
+            packets = [command.packet for command in value]
+            rows = with_message_text(structure(packets, self.names(change)), packets,
+                                     self.namer.messages(int(where[0].split(":")[0])).get)
+            return ["    " * row.depth + row.text for row in rows if row.kind != TAIL]
         if kind == "command":
             return self.command_lines(change, value)
         if kind == "field":
@@ -302,8 +309,11 @@ class Words:
             return "This file is not taken apart here; only that it differs is known."
         if change.kind in ("map data", "event", "record", "map", "message") and not change.can_take_over:
             return "FFArchitect cannot change this yet; it can only be looked at."
+        if change.kind == "commands":
+            return ("Takes over every command of the event. When commands have other sizes or places than in the "
+                    "game's files, the project is for FFSeraph.")
         if change.kind == "command" and not change.can_take_over:
-            return "Adding, removing and resizing commands is not possible yet; this can only be looked at."
+            return "Added, removed and resized commands are taken over with the whole command list."
         return ""
 
 

@@ -34,11 +34,10 @@ class ScriptEdits:
         if stored is not None:
             return commands_from_json(stored)
         from .project import command_offsets
-        found = []
+        found, origins = [], self._origins(m, event_index)
         for block, (pos, length) in enumerate(command_offsets(m.raw, event_index)):
             changed = edit["commands"].get(f"{event_index}:{block}")
-            found.append(Command(m.raw[pos:pos + length] if changed is None else bytes.fromhex(changed),
-                                 f"{m.ref.key}:{event_index}:{block}"))
+            found.append(Command(m.raw[pos:pos + length] if changed is None else bytes.fromhex(changed), origins[block]))
         return found
 
     def script_calls(self, m, event_index: int) -> tuple[dict, list[str]]:
@@ -138,7 +137,7 @@ class ScriptEdits:
         maps = {} if maps is None else maps
         if match[1] not in maps:
             maps[match[1]] = self.map(match[1])
-        raw = maps[match[1]].raw
+        raw = maps[match[1]].source
         places = command_offsets(raw, int(match[2]))
         if int(match[3]) >= len(places):
             raise ValueError(f"There is no command {origin} in the source files")

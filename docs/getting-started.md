@@ -104,7 +104,7 @@ Choose Light, Dark or Classic through View → Theme; the choice is remembered i
 | Middle drag | Pan map |
 | Mouse wheel / Shift+wheel | Vertical / horizontal map scrolling |
 | Right-click in Tiles | Pick tile |
-| Right-click in Events | Draft selected event's position; apply using Move event |
+| Right-click in Events | Menu: new event, paste event, move the selected event here |
 
 ## Troubleshooting
 

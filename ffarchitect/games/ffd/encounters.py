@@ -128,7 +128,7 @@ class EncounterEdits:
         self._require_writable(OPERATION)
         from .project import digest
         m = self.map(key)
-        if expected_hash is not None and digest(m.raw) != expected_hash:
+        if expected_hash is not None and digest(m.source) != expected_hash:
             raise ValueError("Source map changed since it was opened; select it again")
         original = source_encounters(m)
         if expected_current is not None and self.encounters(m) != expected_current:

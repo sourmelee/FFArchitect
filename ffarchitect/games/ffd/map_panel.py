@@ -118,7 +118,7 @@ class MapPanel:
         try:
             m = self.project.map(self.map_keys[selection[0]])
             edit = self.project.edits.get(m.ref.key)
-            if edit and (digest(m.raw) != edit["chunk_hash"] or m.ref.index_hash != edit["index_hash"]):
+            if edit and (digest(m.source) != edit["chunk_hash"] or m.ref.index_hash != edit["index_hash"]):
                 raise ValueError("The source map changed since editing")
             self.current = m
             self.hidden_layers.clear()
@@ -676,7 +676,7 @@ class MapPanel:
         try:
             word = None if self.tile_tool.get() == "Select" else self.selected_word()
             self.rectangle_start = (x, y, int(self.layer.get()), word,
-                                    digest(self.current.raw), self.current.ref.key)
+                                    digest(self.current.source), self.current.ref.key)
             self.preview_rectangle(event)
         except (OSError, ValueError) as exc:
             self.error(exc)
@@ -727,7 +727,7 @@ class MapPanel:
             if key != self.current.ref.key or str(layer) != self.layer.get() or not self.layer_visible(layer):
                 raise ValueError("Selection is not on the visible active layer")
             current = self.project.map(key)
-            if digest(current.raw) != source_hash or current.ref.index_hash != self.current.ref.index_hash:
+            if digest(current.source) != source_hash or current.ref.index_hash != self.current.ref.index_hash:
                 raise ValueError("Source map changed; select it again")
             width, height = x2-x1+1, y2-y1+1
             if width * height > MAX_BRUSH_CELLS:
@@ -772,12 +772,8 @@ class MapPanel:
     def canvas_pick(self, event):
         if self.tabs.select() == str(self.palette_tab):
             self.pick(event)
-        elif self.current and self.event_list.curselection():
-            x, y = self.coords(event)
-            if 0 <= x < min(256, self.current.info["w"]) and 0 <= y < min(256, self.current.info["h"]):
-                self.event_x.set(str(x))
-                self.event_y.set(str(y))
-                self.status.set(f"Draft event position {x}, {y}; choose Move event to apply.")
+        elif self.current and self.tabs.select() == str(self.event_tab):
+            self.event_menu(event)
 
     def open_chip_inspector(self, word=None, cell=None):
         if not self.current:
@@ -846,7 +842,7 @@ class MapPanel:
         try:
             layer = int(self.layer.get())
             changes = self.project.fill(self.current.ref.key, layer, x, y, self.selected_word(),
-                                        expected_hash=digest(self.current.raw))
+                                        expected_hash=digest(self.current.source))
             if not changes:
                 self.status.set("Fill made no changes.")
                 return

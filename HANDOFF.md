@@ -122,6 +122,21 @@ changed database value or replaced command was tried in the game.
    on 60 changed maps; If (switch, variable, item), yes / no, messages and a route in FFSeraph 0.3.5 on Linux.
    **Not run:** the original game, the OBB rebuild.
 
+13. **New, copied and deleted events** (after 0.5.0; `docs/event-editor.md`): `event_records.py` (mixin). A map edit's
+   `structure` lists the map's events: a number = event of the files, a record `{from, header, commands}` = new event,
+   made from an event of the files (only number, position, start, conditions, graphic and movement may differ).
+   **`Project.map()` returns the map with that list in place (`MapData.raw`); `MapData.source` are the file's bytes.**
+   All other event edits stay keyed by the place in that list, so every event operation works on new events unchanged;
+   `delete_event` moves the keyed edits and the event names along. Tile, brush and encounter code identifies a map by
+   `digest(m.source)`, event code by `digest(m.raw)`. Builds write the whole event section of such a map
+   (`_resize_map`). Window: `event_adding.py`; undo kind `events` (the map's edits and event names before and after).
+   Compare: kind `events`, takeable within one source folder. Project format 14, operation `event_list`.
+   576 synthetic tests (Tk 9.0 and 8.6 on Linux, a Windows Python 3.11.9 under Wine); nine retail checks on the 1.2.0 files, the new one on every map;
+   the 1.2.0 library's map loader on 37 changed maps; a new character, a new place, a copied and a deleted event in
+   FFSeraph 0.3.5 on Linux. **Not run:** real Windows, the original game, 1.1.9, saves made on a map before a deletion.
+   Next by owner decision: new dialogue, new and resized maps with doors, new database records; then a tiny original
+   game as proof, kept local (not in Git).
+
 **Windows start failure, fixed 2026-12-24:** since the menus by task, the window did not start with Tk 8.6 (Windows);
    all Linux runs had used Tk 9.0. See `docs/verification.md`, "Windows": run the suite with Tk 8.6 as well.
    Confirmed the same day: the owner's Windows 11 run of `d17d53d` passed 561 tests on Python 3.11.9 and 3.12.0. This

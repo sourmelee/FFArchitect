@@ -13,11 +13,12 @@ as every editor, all or none.
 from __future__ import annotations
 
 import copy
+import json
 import re
 from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 
-from . import encounters, formations, script_edits
+from . import encounters, event_records, formations, script_edits
 from .command_palette import without_destinations
 from .database_fields import FIELDS, TABLES, record_offsets, source_file
 from .event_ir import decode_event_map
@@ -31,12 +32,13 @@ CONDITIONS = slice(9, 40)
 # Header bytes that have a part of their own; the others together are the "event data".
 OWN_BYTES = {2, 3, 8, *range(9, 40), *range(0x2b, 0x2e)}
 CHARACTER_BODY = 41
+EVENT_KINDS = ("event", "place", "start", "conditions", "sprite", "movement", "commands", "command")
 
 # kind -> the operation that taking it over needs; the other kinds can only be looked at
 OPERATIONS = {"tiles": "fixed_map_tiles", "rate": encounters.OPERATION, "areas": encounters.OPERATION,
               "place": "fixed_event_fields", "start": "fixed_event_fields", "conditions": "fixed_event_fields",
               "sprite": "fixed_event_fields", "movement": "fixed_event_fields", "command": "fixed_event_packets",
-              "commands": script_edits.OPERATION,
+              "commands": script_edits.OPERATION, "events": event_records.OPERATION,
               "field": "fixed_database_fields", "text": "existing_english_messages",
               "speaker": "existing_english_messages", "battle": formations.OPERATION,
               "monsters": formations.OPERATION, "script": formations.OPERATION, "auto": formations.OPERATION,
@@ -48,6 +50,7 @@ class Change:
     """One difference. ``where`` by kind:
 
     tiles (map, layer): {(x, y): word} on both sides · map data (map, name) · map (map): only on one side ·
+    events (map): the whole list of events with everything about them, when events were added or deleted ·
     rate, areas (map) · event (map, left index, right index): only on one side, or its other header bytes ·
     place, start, conditions, sprite, movement (map, index) · command (map, index, left block, right block) ·
     commands (map, index): the whole list, when places or sizes differ ·
@@ -67,6 +70,24 @@ class Change:
     def can_take_over(self) -> bool:
         return self.kind in OPERATIONS and not (self.kind == "command" and (
             None in self.where or len(self.before) != len(self.after)))
+
+
+@dataclass(frozen=True)
+class EventList:
+    """The events of a map on one side: their numbers, and what the project keeps about them (JSON)."""
+    numbers: tuple
+    stored: str
+
+
+EVENT_PARTS = ("structure", "commands", *event_records.BY_EVENT)
+
+
+def event_list(project, m) -> EventList:
+    edit = project.edits.get(m.ref.key) or {}
+    events = decode_event_map(project.effective_events(m)).events
+    return EventList(tuple(event_records.number_of(event.header) for event in events),
+                     json.dumps({name: edit.get(name) or ({} if name != "structure" else None) for name in EVENT_PARTS},
+                                sort_keys=True))
 
 
 def without_edits(project):
@@ -129,6 +150,8 @@ def map_changes(key, left, right) -> list[Change]:
     if one.areas != two.areas:
         found.append(Change("areas", (key,), one.areas, two.areas))
     raws = left.effective_events(a), right.effective_events(b)
+    if left.source == right.source and left.structure(a) != right.structure(b):
+        found.append(Change("events", (key,), event_list(left, a), event_list(right, b)))
     if raws[0] != raws[1]:
         found += event_changes(key, *map(decode_event_map, raws),
                                lambda i, j: (tuple(left.event_script(a, i)), tuple(right.event_script(b, j))))
@@ -147,7 +170,7 @@ def different_cells(tiles, layer, same_source) -> list:
 
 def pairs(one, two) -> list[tuple]:
     """Aligned (left index, right index); None where one side has no counterpart."""
-    return [(i, i) for i in range(len(one))] if len(one) == len(two) else _pairs(one, two)
+    return [(i, i) for i in range(len(one))] if list(one) == list(two) else _pairs(one, two)
 
 
 def _pairs(one, two) -> list[tuple]:
@@ -504,8 +527,18 @@ def _operation(change):
 
 def _take_over(project, changes):
     commands, records, messages, battles = {}, {}, {}, []
+    lists = {change.where[0] for change in changes if change.kind == "events"}
     for change in changes:
         kind, where, value = change.kind, change.where, change.before
+        if kind == "events":                      # with everything about the events of that side
+            m = project.map(where[0])
+            project._store_edit(where[0], {**project._checked_edit(m), **json.loads(value.stored)})
+            m = project.map(where[0])
+            project._check_list(m, project.structure(m))
+            decode_event_map(project.effective_events(m))
+            continue
+        if where[0] in lists and kind in EVENT_KINDS:
+            continue
         if kind == "tiles":
             project._paint_layers(project.map(where[0]), [(where[1], x, y, word) for (x, y), word in value.items()])
         elif kind in ("rate", "areas"):
@@ -537,7 +570,7 @@ def _take_over(project, changes):
             battles.append(change)                # after the maps: they may stop using a new battle
     whole = {change.where for change in changes if change.kind == "commands"}
     for where, packets in commands.items():
-        if where in whole:                         # already there with the whole list
+        if where in whole or where[0] in lists:                         # already there with the whole list
             continue
         project.set_commands(*where, packets, replace=True)
     for where, values in records.items():

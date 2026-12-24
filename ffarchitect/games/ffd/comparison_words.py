@@ -17,12 +17,12 @@ from .wording import TRIGGER_LABELS, _sentence
 NOTHING = "(not there)"
 SECTIONS = {"maps": "Maps and events", "database": "Database", "battles": "Battles", "messages": "Messages",
             "notes": "Names and notes", "files": "Files"}
-MAP_KINDS = ("map", "map data", "tiles", "rate", "areas")
+MAP_KINDS = ("map", "map data", "tiles", "rate", "areas", "events")
 EVENT_KINDS = ("event", "place", "start", "conditions", "sprite", "movement", "commands", "command")
 TITLES = {"rate": "Encounter rate", "areas": "Encounter areas", "place": "Position", "start": "How it starts",
           "conditions": "Conditions", "sprite": "Graphic", "movement": "Movement", "event": "Other event data",
           "monsters": "Monsters", "script": "Battle script", "auto": "Auto-battle", "battle": "The battle",
-          "text": "Text", "commands": "The whole command list", "speaker": "Speaker", "message": "The message", "record": "Other record data"}
+          "text": "Text", "commands": "The whole command list", "events": "The whole list of events", "speaker": "Speaker", "message": "The message", "record": "Other record data"}
 
 
 def _s16(raw, at):
@@ -170,6 +170,8 @@ class Words:
                 "there" if None in (change.before, change.after) else f"{self.different(change)} bytes differ")
         if kind == "commands":
             return f"{len(value)} command{'s' if len(value) != 1 else ''}"
+        if kind == "events":
+            return f"{len(value.numbers)} event{'s' if len(value.numbers) != 1 else ''}"
         if kind == "command":
             return self.command(change, value)
         return flat((" " if kind in ("text", "speaker") else "; ").join(self.lines(change, value)))
@@ -212,6 +214,9 @@ class Words:
             return [f"{name} [{model}:{variant}]" if name else f"Character graphic {model}:{variant}"]
         if kind == "movement":
             return self.movement_lines(value)
+        if kind == "events":
+            other = (change.after if value is change.before else change.before).numbers
+            return [f"Event {number}" + ("" if number in other else "  (only here)") for number in value.numbers]
         if kind == "commands":
             packets = [command.packet for command in value]
             rows = with_message_text(structure(packets, self.names(change)), packets,
@@ -309,6 +314,11 @@ class Words:
             return "This file is not taken apart here; only that it differs is known."
         if change.kind in ("map data", "event", "record", "map", "message") and not change.can_take_over:
             return "FFArchitect cannot change this yet; it can only be looked at."
+        if change.kind == "events":
+            return ("Events were added or deleted. This line takes over all events of the map with everything about "
+                    "them; a project with another list of events is for FFSeraph.")
+        if change.kind == "event" and None in (change.before, change.after):
+            return "Added and deleted events are taken over with the whole list of events."
         if change.kind == "commands":
             return ("Takes over every command of the event. When commands have other sizes or places than in the "
                     "game's files, the project is for FFSeraph.")

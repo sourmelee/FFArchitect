@@ -12,11 +12,13 @@ from ffd.text.system_message import parse_system_message_msd
 from ... import games
 from ...core.map_surface import ZOOM_FACTORS, ChunkedSurface
 from ...core.sound_player import SoundPlayer
+from ...core.tooltips import Tooltip
 from ...shell import Draft, Shell
 from .annotation_gui import browse_annotations
 from .annotations import entry as annotation_entry
 from .authoring_panel import WINDOWS as AUTHORING_WINDOWS, AuthoringPanel
 from .brush_panel import BrushPanel
+from .event_adding import EventAdding
 from .event_panel import EventPanel
 from .graphics import Graphics
 from .knowledge import Knowledge, fallback_map_name
@@ -30,7 +32,7 @@ from .tools_panel import ToolsPanel
 from .wording import START_HELP
 
 
-class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, AuthoringPanel, PlaytestPanel, Shell):
+class App(MapPanel, BrushPanel, EventPanel, EventAdding, ToolsPanel, AuthoringPanel, PlaytestPanel, Shell):
     EDIT_TABLES = ("edits", "database_edits", "message_edits", "formation_edits", "annotations")
 
     TOOLBAR = (
@@ -133,6 +135,7 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, AuthoringPanel, Playtest
         self.command_windows = []
         self.command_clipboard = None
         self.script_clipboard = None        # (event_script.Fragment, map key)
+        self.event_clipboard = None         # event_records.EventCopy
         self.property_windows = []
         self.verification_window = None
         self.dialogue_window = None
@@ -358,7 +361,23 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, AuthoringPanel, Playtest
         ttk.Button(event_nav, text="Find event...", command=self.find_event).pack(side="left", padx=2)
         ttk.Button(event_nav, text="Locate on map", command=self.locate_event).pack(side="left", padx=2)
         ttk.Button(event_nav, text="Name...", command=self.annotate_event).pack(side="left", padx=2)
-        ttk.Button(events, text="Edit event...", command=self.open_event_window).pack(anchor="w", pady=(2, 4))
+        actions, more = ttk.Frame(events), ttk.Frame(events)
+        actions.pack(fill="x", pady=(2, 0))
+        more.pack(fill="x", pady=(2, 4))
+        ttk.Button(actions, text="Edit event...", command=self.open_event_window).pack(side="left", padx=2)
+        self.event_buttons = {}
+        for key, text, command, hint in (
+                ("new", "New...", self.choose_new_event, "A new event at the tile last pointed at; "
+                 "or right-click a tile of the map"),
+                ("duplicate", "Duplicate", self.duplicate_event, "A copy of the selected event beside it"),
+                ("copy", "Copy", self.copy_event, "Copy the selected event; paste it with a right-click on a tile, "
+                 "also on another map"),
+                ("paste", "Paste", self.paste_event, "Put the copied event at the tile last pointed at"),
+                ("delete", "Delete", self.delete_event, "Take the selected event off the map")):
+            row = actions if key in ("new", "duplicate") else more
+            self.event_buttons[key] = button = ttk.Button(row, text=text, command=command)
+            button.pack(side="left", padx=2)
+            Tooltip(button, hint)
         ttk.Checkbutton(events, text="Show actor graphics on map", variable=self.show_event_sprites,
                         command=self.draw_event_markers).pack(anchor="w")
         ttk.Label(events, textvariable=self.event_sprite_note, wraplength=320).pack(anchor="w")
@@ -376,8 +395,8 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, AuthoringPanel, Playtest
         ttk.Label(event_controls, text="Y").pack(side="left")
         ttk.Entry(event_controls, textvariable=self.event_y, width=5).pack(side="left", padx=3)
         ttk.Button(event_controls, text="Move event", command=self.move_event).pack(side="left", padx=4)
-        ttk.Label(events, text="Right-click a map tile to set the selected event's draft position; "
-                  "Move event applies it. Middle-drag pans the map.", wraplength=320).pack(anchor="w")
+        ttk.Label(events, text="Right-click a map tile for a new event, to paste one or to move the selected "
+                  "event there. Middle-drag pans the map.", wraplength=320).pack(anchor="w")
         ttk.Label(events, text="Moving an event also moves its trigger rectangle and actor spawn; story logic may change.",
                   wraplength=320).pack(anchor="w")
         trigger_controls = ttk.LabelFrame(events, text="When does this event start?")
@@ -610,7 +629,7 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, AuthoringPanel, Playtest
         project = self.project
         assets, context, map_labels, character_names, knowledge, named = prepared
         self.knowledge = knowledge
-        self.command_clipboard = self.script_clipboard = None
+        self.command_clipboard = self.script_clipboard = self.event_clipboard = None
         self.clear_tile_selection()
         self.cancel_palette_drag()
         self.tile_brush = None
@@ -688,6 +707,10 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, AuthoringPanel, Playtest
             self.project.edits.pop(key, None)
             if value is not None:
                 self.project.edits[key] = copy.deepcopy(value)
+        elif kind == "events":
+            if self.event_state(key) != (new if reverse else old):
+                raise ValueError("The map changed since this history entry")
+            self.set_event_state(key, value)
         elif kind == "sprite":
             self.project.set_event_sprite(key, location[0], *value, expected_hash=location[1],
                                           expected_current=new if reverse else old)
@@ -718,6 +741,8 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, AuthoringPanel, Playtest
             raise ValueError(f"Unknown history action: {kind}")
 
     def restored(self, kind, key):
+        if kind == "events":
+            self.events_changed(key)
         if self.current and (self.current.ref.key == key or kind == "compared"):
             selection = self.event_list.curselection()
             selected = selection[0] if selection else None

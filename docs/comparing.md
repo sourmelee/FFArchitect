@@ -36,6 +36,10 @@ says why and leaves the project as it was. Undo elsewhere takes back your last s
 When an event has commands added, removed or resized, **The whole command list** stands above them. That line can be put
 back or taken over; it brings all commands of the event. A changed value of a single command can still go alone.
 
+When events were added or deleted, **The whole list of events** stands above the map's events. It can be put back or
+taken over between versions of the same folder and brings every event of the map with it; a single added or deleted
+event cannot go alone.
+
 Some differences can only be looked at, because FFArchitect cannot make them yet:
 map sizes, songs and tilesets, and names inside `boot_data.dat`. They appear only when you compare with other files.
 

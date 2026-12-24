@@ -94,6 +94,39 @@ replaced command needs this FFArchitect or a later one.
 One event window is open at a time; it follows edits and closes when the map or
 project changes. FFD events have a single page.
 
+## New events, copies and deleted events
+
+In the **Events** dock, or with a right-click on a tile of the map while the Events layer is shown:
+
+- **New...** makes an event without commands at the tile: **a character**, which the player talks to, or **a place to
+  step on or examine**, which has no graphic. Its window opens, and everything about it is edited as for any other
+  event: graphic, how it starts, conditions, movement, commands.
+- **Duplicate** puts a copy of the selected event beside it. **Copy** and **Paste** do the same over any distance, also
+  onto another map of the project; right-click the tile to paste there. On another map the event, message and switch
+  numbers in its commands stay the same and can mean something else; the editor reminds you.
+- **Delete** takes the selected event off the map. When commands of other events on the map move it, show it or call
+  it, the editor lists them first: the original game stops at some commands whose character is missing.
+- **Move the selected event here** in the right-click menu replaces the old right-click that only filled in a position.
+
+Each of these is one step of Undo. New events are marked **· new** in the list.
+
+What to know:
+
+- A new event is the last one of the map and gets the next free number (125 is the player's and is skipped).
+- A new event is always made from one of the game's own events: the copied one, or for **New...** the commonest plain
+  character or place of the game's files, with its conditions switched off. The bytes of an event that FFArchitect does
+  not understand are taken from there and never invented. A new character starts with the graphic of that event;
+  choose another with **Change graphic...**.
+- The rectangle of an event keeps its size; a new place is one tile.
+- A map can have 255 events and 63 characters (the game has 64 places for characters, and the player needs one).
+- Common events (map 10000) are the same in every chapter and cannot be added or deleted here.
+- After deleting, the events below move up one entry. Their numbers stay, and so do their names and edits.
+
+**This is for FFSeraph**, like [inserted commands](#inserting-deleting-and-moving-commands): the map changes its size,
+so test play and FFSeraph builds work and builds for the original game refuse the project. The editor says so before
+the first such change. Such projects use project format 14. **Compare** shows added and deleted events and puts the
+whole list of events of a map back, or takes it over from another version of the same folder.
+
 ## Editing events and commands
 
 In **Events**, select an event from the list or click its cyan rectangle on
@@ -250,7 +283,7 @@ The message editor can search existing messages by text and speaker.
 The sprite browser shows a representative preview for each selection.
 Use Find event and Locate on map to navigate, double-click an event list
 entry to open commands, middle-drag to pan, and right-click a tile in Event
-mode to draft the selected event's position (apply with Move event).
+mode for a menu with new events, pasting and moving the selected event there.
 Raw numeric input remains available where encoded IDs or runtime references
 are unresolved.
 
@@ -403,11 +436,18 @@ Inserting, deleting, moving and copying, 2026-12-24 on Linux with the 1.2.0 extr
 - **The original game's own reading code** (Oracle, 1.2.0 library, `tools/oracle_checks.py --check map-areas`): a test
   build with 175 changed events on 60 maps loads as written, all 1,679 map headers. This covers the loading routine,
   not the event sections themselves or how the game finds resized files in its archive, so such builds stay for FFSeraph.
+- **New, copied and deleted events** (2026-12-24): on every map of the 1.2.0 files that has events, copies of its first
+  and last event went in and a random event went out, with all others unchanged (Corpus); the game's own lists have at
+  most 155 events and 60 characters, with unique rising numbers. The 1.2.0 library's map loading routine reads a test
+  build with another list of events on 37 maps, all 1,679 map headers (Oracle; the same limits as above). In FFSeraph
+  0.3.5 the item shop of Lux got a new character with a message, a new place with a message and a copy of the
+  shopkeeper, and lost the shopkeeper herself: the character spoke, the place answered a step, the copy opened the
+  shop and the counter was empty (Runtime).
 - **In the game** (Runtime, FFSeraph 0.3.5): the item shop of Lux got an If with Else for a switch, a variable and an
   item, a yes / no question, messages and a five-step route in front of its shop command. Both branches of each If and
   both answers ran as shown in the window, and the shop opened after them.
-- **Not run:** a phone or the original game; changed common events in the game. On Windows only the automated tests
-  ran (they pass, 2026-12-24).
+- **Not run:** a phone or the original game; changed common events in the game; a save made on a map before events
+  were deleted there. On Windows only the automated tests ran (those of 0.5.0 pass; new events were not run there).
 
 ## Drafts and diagnostics
 

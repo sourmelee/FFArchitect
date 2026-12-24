@@ -83,3 +83,15 @@ checks that starting it loads neither FFOracle nor FFD code.
 | 2 | Event dialogs and FFD panels out of `gui.py`; module-provided docks, menus and tool windows; generic pickers and library storage in `core/` | As step 1, plus a shell test that opens the window with a stub module | **Done 2026-12-24** (457 synthetic tests, CPython 3.12.16, Linux; 11 retail tests on the 1.2.0 extract; Windows and 3.11 not run) |
 | 3 | Game key in the project file and workspace; game picker when more than one module is registered | Old project files load unchanged | **Done 2026-12-24** (same runs) |
 | 4 | A second module, read-only (FFSentinel roadmap A5) | Its edition is explorable | Waits for the owner |
+
+### Step 4 candidate: Final Fantasy V for Android (proposal, 2026-12-24)
+
+FFOracle reads this edition through FFSentinel's readers (`ffd/titles/ff5/`, without Tk): 582 maps with their
+events and encounter areas, 7,433 events with 81,668 commands in words, 21 record tables from a schema with
+confidence labels, formations, shops, 12 languages of text, 1,861 pictures, 264 sound files. A read-only module
+could offer from that: the map tree and map view with events, the event window as a reader, Database forms
+without Apply, messages, the sound test, Search everything and Find usages. The game runs FFD's event design
+with a 70-byte event record and its own additions, so FFD's readers must not be pointed at it (they return wrong
+rows without an error): the module needs its own project class. Not possible yet: editing (no build path was
+verified, and no runtime plays the result: FFSeraph runs FFD only), saves, battle, animation. The map view has
+to move from `games/ffd/` to `core/` first.

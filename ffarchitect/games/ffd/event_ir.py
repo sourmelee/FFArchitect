@@ -50,6 +50,28 @@ class EventMap:
         return result
 
 
+def with_events(raw: bytes, events) -> bytes:
+    """A map chunk with another list of events: ``events`` = (header, packets) each. Everything else stays."""
+    decoded = decode_event_map(raw)
+    events = [(bytes(header), [bytes(packet) for packet in packets]) for header, packets in events]
+    if len(events) > 255:
+        raise ValueError("Too many event records")
+    out = bytearray(decoded.prefix + bytes([len(events)]))
+    for header, packets in events:
+        if len(header) != 63 or len(packets) > 65535 or any(len(packet) > 255 for packet in packets):
+            raise ValueError("Invalid event record")
+        out += header + len(packets).to_bytes(2, "big")
+        for packet in packets:
+            out.append(len(packet))
+            out += packet
+    result = bytes(out) + decoded.trailing
+    again = decode_event_map(result)
+    if ([(event.header, [packet.data for packet in event.packets]) for event in again.events] != events
+            or again.trailing != decoded.trailing):
+        raise ValueError("The list of events could not be verified")
+    return result
+
+
 def with_scripts(raw: bytes, scripts: dict) -> bytes:
     """A map chunk with other command lists: ``scripts`` = {event index: packets}. Everything else stays."""
     decoded = decode_event_map(raw)

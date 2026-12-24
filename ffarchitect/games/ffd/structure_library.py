@@ -79,7 +79,7 @@ def map_layout_identity(m):
 def validate_cross_map(entry, original, destination):
     """Require the original source snapshot and exact raw layer configuration."""
     from .project import digest
-    context = original.ref.key, digest(original.raw), original.ref.index_hash
+    context = original.ref.key, digest(original.source), original.ref.index_hash
     if context != entry.context:
         raise ValueError("Original structure map or index changed")
     if map_layout_identity(original) != map_layout_identity(destination):

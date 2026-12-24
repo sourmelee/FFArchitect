@@ -48,7 +48,7 @@ class MultilayerBrushTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError,"attribute or effect"):
                         map_layout_identity(replace(b,raw=bytes(changed)))
                 with self.assertRaises(ValueError):
-                    validate_cross_map(entry,replace(a,raw=a.raw+b"x"),b)
+                    validate_cross_map(entry,replace(a,raw=a.raw+b"x",source=a.raw+b"x"),b)
                 with self.assertRaises(ValueError):
                     validate_cross_map(entry,a,replace(b,offsets=[b.offsets[0],None]))
 

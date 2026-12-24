@@ -4,6 +4,18 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+### Added
+
+- **New events, copies and deleted events** (Events dock, right-click on the map): a new character or a new
+  place to step on or examine, Duplicate, Copy and Paste also onto another map, Delete with a list of the
+  commands that still use the event. A new event is edited like any other. This changes the size of the
+  map, so it is for FFSeraph; the editor says so first. Project format 14.
+- Compare puts the whole list of events of a map back or takes it over.
+
+### Changed
+
+- A right-click on the map in the Events layer opens a menu; **Move the selected event here** moves at once.
+
 ## [0.5.0] - 2026-12-24
 
 Starts on Windows again. Everyday tools (find usages, names for switches and variables, sound test, search), test play

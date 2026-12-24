@@ -66,8 +66,8 @@ class AuthoringPanel:
         old = self.project.encounters(m)
         if new == old:
             return None
-        self.project.set_encounters(key, new, expected_hash=digest(m.raw), expected_current=old)
-        return "encounters", key, (digest(m.raw),), old, new
+        self.project.set_encounters(key, new, expected_hash=digest(m.source), expected_current=old)
+        return "encounters", key, (digest(m.source),), old, new
 
     def author_shop(self, places, packets):
         """``places`` with their current packets become ``packets``, all or none."""

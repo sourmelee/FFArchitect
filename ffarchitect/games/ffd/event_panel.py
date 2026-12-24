@@ -104,6 +104,9 @@ class EventPanel:
         self.load_events(self.shown_event_index)
 
     def load_events(self, selected=None, preserve_position=True, preserve_trigger=True):
+        fresh = self.project.map(self.current.ref.key)
+        if fresh.raw != self.current.raw:            # events were added or deleted
+            self.current = fresh
         draft_position = draft_trigger = None
         if selected is not None and selected == self.shown_event_index and selected < len(self.events):
             event = self.events[selected]
@@ -125,12 +128,14 @@ class EventPanel:
         result = parse_android_event_pack(self.project.effective_events(self.current))
         self.events = result["events"]
         self.set_text(self.event_text, f"Event parse error: {result['parse_error']}" if result["parse_error"] else "")
+        new = [type(entry) is not int for entry in self.project.structure(self.current)]
         for index, event in enumerate(self.events):
             name = TRIGGER_LABELS.get(event["boot"], "Unrecognized trigger")
-            self.event_list.insert("end", f"{event_label(self, index)} — {name}")
+            self.event_list.insert("end", f"{event_label(self, index)} — {name}{' · new' if new[index] else ''}")
         if selected is not None and selected < len(self.events):
             self.event_list.selection_set(selected)
         self.draw_event_markers()
+        self.update_event_actions()
         window = self.tool_window("event")
         if window is not None:
             window.refresh()
@@ -143,6 +148,7 @@ class EventPanel:
                 self.trigger_choice.set(draft_trigger)
 
     def show_event(self, _event=None):
+        self.update_event_actions()
         if not self.event_list.curselection():
             self.event_preview.configure(image="")
             self.event_preview.image = None

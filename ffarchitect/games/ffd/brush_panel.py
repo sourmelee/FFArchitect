@@ -33,7 +33,7 @@ class BrushPanel:
                     or not self.layer_visible(selected_layer)):
                 raise ValueError("Selection is not on the visible active layer")
             current = self.project.map(key)
-            if digest(current.raw) != source_hash or current.ref.index_hash != self.current.ref.index_hash:
+            if digest(current.source) != source_hash or current.ref.index_hash != self.current.ref.index_hash:
                 raise ValueError("Source map changed; select it again")
             layers = [i for i, offset in enumerate(current.offsets)
                       if offset is not None and self.layer_visible(i)]
@@ -109,7 +109,7 @@ class BrushPanel:
             self.error(exc)
 
     def structure_context(self, m):
-        return m.ref.key, digest(m.raw), m.ref.index_hash
+        return m.ref.key, digest(m.source), m.ref.index_hash
 
     def validate_saved_structure(self, entry, m, *, fresh=True):
         context = self.structure_context(m)
@@ -473,10 +473,10 @@ class BrushPanel:
             layer = int(self.layer.get())
             key = self.current.ref.key
             fresh = self.project.map(key)
-            if digest(fresh.raw) != digest(self.current.raw) or fresh.ref.index_hash != self.current.ref.index_hash:
+            if digest(fresh.source) != digest(self.current.source) or fresh.ref.index_hash != self.current.ref.index_hash:
                 raise ValueError("Source map changed; select it again")
             if isinstance(self.tile_brush, LayerBrush):
-                if self.layer_brush_source != (key, digest(fresh.raw), fresh.ref.index_hash):
+                if self.layer_brush_source != (key, digest(fresh.source), fresh.ref.index_hash):
                     raise ValueError("Multilayer clipboard is restricted to its original map snapshot")
                 if self.saved_structure is not None:
                     self.validate_saved_structure(self.saved_structure, fresh)
@@ -489,12 +489,12 @@ class BrushPanel:
                                                    fresh.offsets, self.layer_visible, **options)
                 self.tile_brush.changes(x, y, fresh.info, fresh_sheets, fresh.offsets,
                                         self.layer_visible, **options)
-                applied = self.project.paint_layers(key, changes, expected_hash=digest(fresh.raw),
+                applied = self.project.paint_layers(key, changes, expected_hash=digest(fresh.source),
                                                     expected_index_hash=fresh.ref.index_hash)
                 if not applied:
                     self.status.set("Structure stamp made no changes.")
                     return
-                self.remember(("multilayer stamp", key, (digest(fresh.raw), fresh.ref.index_hash), applied, None))
+                self.remember(("multilayer stamp", key, (digest(fresh.source), fresh.ref.index_hash), applied, None))
                 self.clear_tile_selection()
                 self.render_map()
                 self.status.set(f"Stamped {len(applied)} cells across layers; one undo step.")
@@ -505,7 +505,7 @@ class BrushPanel:
                                                mirror_x=self.brush_mirror_x.get(),
                                                mirror_y=self.brush_mirror_y.get(),
                                                skip_empty=self.brush_skip_empty.get())
-            applied = self.project.paint_many(key, layer, changes, expected_hash=digest(fresh.raw))
+            applied = self.project.paint_many(key, layer, changes, expected_hash=digest(fresh.source))
             if not applied:
                 self.status.set("Stamp made no changes.")
                 return

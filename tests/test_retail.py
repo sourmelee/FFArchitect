@@ -42,7 +42,7 @@ from ffarchitect.games.ffd.encounter_references import AREA, COMMAND, STORY, sca
 from ffarchitect.games.ffd.event_commands import command_fields, name, update_fields, validate_change
 from ffarchitect.games.ffd.event_ir import decode_event_map
 from ffarchitect.games.ffd.event_script import Command, Fragment, Script, slot_of
-from ffarchitect.games.ffd import encounters, formations, shops
+from ffarchitect.games.ffd import encounters, event_records, formations, shops
 from ffarchitect.games.ffd.formation_layout import record_layout
 from ffarchitect.games.ffd.messages import message_slots
 from ffarchitect.games.ffd.project import Project
@@ -334,6 +334,49 @@ class _RetailRelease:
             self.assertTrue(any(command_fields(p) == fields and
                                 update_fields(shape, {field.name: field.read(p) for field in fields}) == p
                                 for p in branches if len(p) == len(shape)), title)
+
+    def test_every_event_can_be_copied_and_deleted(self):
+        """What new events rest on: the game's own lists have at most 155 events and 60 characters, unique rising
+        numbers below 255, and plain events of both kinds to start from. On every map a copy of its first and
+        last event and a new empty one go in, and a deleted one goes out, with the others untouched."""
+        project, source = self.project, random.Random(11)
+        project._loading = True                        # the source was checked when the project was opened
+        self.addCleanup(setattr, project, "_loading", False)
+        self.addCleanup(project.edits.clear)
+        most = [0, 0]
+        for kind in (event_records.CHARACTER, event_records.PLACE):
+            origin, header = project.empty_event(kind).origin, project.empty_event(kind).header
+            self.assertEqual(event_records.form_of(header), event_records.FORMS[kind])
+            self.assertEqual(event_records.form_of(project.source_header(origin)), event_records.FORMS[kind])
+        for map_key, (m, event_map) in self.event_maps().items():
+            events = [(event.header, [packet.data for packet in event.packets]) for event in event_map.events]
+            numbers = [event_records.number_of(header) for header, _packets in events]
+            most = [max(most[0], len(events)), max(most[1], sum(header[7] == 0 for header, _packets in events))]
+            with self.subTest(map=map_key):
+                self.assertEqual(numbers, sorted(set(numbers)))
+                self.assertTrue({header[7] for header, _packets in events} <= {0, 1})
+                if m.ref.map_id == event_records.COMMON_EVENTS or not events:
+                    continue
+                self.assertLess(numbers[-1], event_records.HIGHEST_NUMBER)
+                expected = list(events)
+                for index in dict.fromkeys((0, len(events) - 1)):
+                    if events[index][0][7] == 0 and most[1] >= event_records.MOST_CHARACTERS:
+                        continue
+                    x, y = events[index][0][2:4]
+                    at = project.paste_event(map_key, project.copy_event(map_key, index), x, y)
+                    self.assertEqual(at, len(expected))
+                    header = bytearray(events[index][0])
+                    header[0:2] = (max(event_records.number_of(h) for h, _p in expected) + 1 +
+                                   (max(event_records.number_of(h) for h, _p in expected) == 124)).to_bytes(2, "big")
+                    expected.append((bytes(header), events[index][1]))
+                gone = source.randrange(len(events))
+                project.delete_event(map_key, gone)
+                del expected[gone]
+                made = decode_event_map(project.effective_events(project.map(map_key)))
+                self.assertEqual([(e.header, [p.data for p in e.packets]) for e in made.events], expected)
+                self.assertEqual(made.trailing, event_map.trailing)
+                del project.edits[map_key]
+        self.assertEqual(most, [155, 60])
 
     def test_every_shop_round_trips(self):
         places, failed = shops.scan_shops(self.project)

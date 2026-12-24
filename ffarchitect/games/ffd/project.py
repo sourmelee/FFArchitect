@@ -19,7 +19,7 @@ from typing import Mapping
 from ffd.maps.android import parse_android_map_engine
 
 from .database_edits import DatabaseEdits
-from . import encounters, formations, script_edits
+from . import encounters, event_records, formations, script_edits
 from .android_versions import assess_android
 from .annotations import EMPTY, validate_annotation, load_annotations
 from .appearance import validate_appearance
@@ -78,10 +78,16 @@ class MapRef:
 
 @dataclass
 class MapData:
+    """``raw`` is the map with the project's list of events in place (``event_records``); ``source`` are the bytes
+    of the file. They are the same unless events were added or deleted, and always the same before the events."""
     ref: MapRef
     raw: bytes
     info: dict
     offsets: list[int | None]
+    source: bytes = b""
+
+    def __post_init__(self):
+        self.source = self.source or self.raw
 
     def tile(self, layer: int, x: int, y: int) -> int:
         offset = self.cell_offset(layer, x, y)
@@ -182,7 +188,8 @@ def validate_movement(raw, pos, values):
 GAME = "ffd"                      # the game module's key, stored in project files
 
 
-class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations.FormationEdits, script_edits.ScriptEdits):
+class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations.FormationEdits, script_edits.ScriptEdits,
+              event_records.EventRecords):
     def __init__(self, source: Path):
         self.source = Path(source).resolve(strict=True)
         if not self.source.is_dir():
@@ -275,7 +282,8 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
                 pos += cells * (2 + bool(plane_a) + bool(plane_b))
         if pos > event_start:
             raise ValueError(f"Map {key} tile planes overlap the event section")
-        return MapData(ref, raw, info, offsets)
+        stored = (self.edits.get(key) or {}).get("structure")
+        return MapData(ref, self._structured(key, raw, stored) if stored else raw, info, offsets, raw)
 
     def map_name_ids(self) -> dict[str, int]:
         """Read the signed name ID from each indexed map header."""
@@ -300,15 +308,18 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
 
     def _checked_edit(self, m: MapData) -> dict:
         edit = self.edits.get(m.ref.key)
-        if edit and (edit["chunk_hash"] != digest(m.raw) or edit["index_hash"] != m.ref.index_hash):
+        if edit and (edit["chunk_hash"] != digest(m.source) or edit["index_hash"] != m.ref.index_hash):
             raise ValueError(f"Source map {m.ref.key} changed since it was edited")
-        return edit or {"chunk_hash": digest(m.raw), "index_hash": m.ref.index_hash,
+        if edit:
+            edit.setdefault("structure", None)
+        return edit or {"chunk_hash": digest(m.source), "index_hash": m.ref.index_hash,
                         "cells": {}, "events": {}, "triggers": {}, "commands": {}, "sprites": {},
-                        "appearance": {}, "movement": {}, "encounters": None, "scripts": {}}
+                        "appearance": {}, "movement": {}, "encounters": None, "scripts": {}, "structure": None}
 
     def _store_edit(self, key: str, edit: dict) -> None:
         if (edit["cells"] or edit["events"] or edit["triggers"] or edit["commands"]
-                or edit["sprites"] or edit["appearance"] or edit["movement"] or edit["encounters"] or edit["scripts"]):
+                or edit["sprites"] or edit["appearance"] or edit["movement"] or edit["encounters"] or edit["scripts"]
+                or edit.get("structure")):
             self.edits[key] = edit
         else:
             self.edits.pop(key, None)
@@ -371,7 +382,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
     def paint_many(self, key: str, layer: int, changes,
                    expected_hash: str | None = None) -> list[tuple[int, int, int, int]]:
         m = self.map(key)
-        if expected_hash is not None and digest(m.raw) != expected_hash:
+        if expected_hash is not None and digest(m.source) != expected_hash:
             raise ValueError("Source map changed since it was opened; select it again")
         return self._paint_many(m, layer, changes)
 
@@ -383,7 +394,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
         or redo is possible if any touched cell or source identity changed.
         """
         m = self.map(key)
-        if digest(m.raw) != expected_hash or m.ref.index_hash != expected_index_hash:
+        if digest(m.source) != expected_hash or m.ref.index_hash != expected_index_hash:
             raise ValueError("Source map or index changed; reopen the map")
         changes = tuple(changes)
         if expected_current is not None:
@@ -399,7 +410,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
              expected_hash: str | None = None) -> list[tuple[int, int, int, int]]:
         self._require_writable("fixed_map_tiles")
         m = self.map(key)
-        if expected_hash is not None and digest(m.raw) != expected_hash:
+        if expected_hash is not None and digest(m.source) != expected_hash:
             raise ValueError("Source map changed since it was opened; select it again")
         edit = self._checked_edit(m)
         width, height = m.info["w"], m.info["h"]
@@ -607,7 +618,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             return m.raw
         self._checked_edit(m)
         if not any(edit[key] for key in ("events", "triggers", "commands", "sprites", "appearance", "movement", "scripts")):
-            return m.raw
+            return m.raw                # with the project's list of events, when it has one
         raw = bytearray(m.raw)
         offsets = event_offsets(m.raw)
         for event, coords in edit["events"].items():
@@ -647,14 +658,14 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
     def tile_snapshot(self, m: MapData) -> TileSnapshot:
         """Check edit provenance once, then freeze a copy of the sparse edits."""
         edit = self.edits.get(m.ref.key)
-        if edit and (edit["chunk_hash"] != digest(m.raw) or edit["index_hash"] != m.ref.index_hash):
+        if edit and (edit["chunk_hash"] != digest(m.source) or edit["index_hash"] != m.ref.index_hash):
             raise ValueError(f"Source map {m.ref.key} changed since it was edited")
         return TileSnapshot(m.raw, m.info["w"], m.info["h"], tuple(m.offsets),
                             MappingProxyType(dict(edit["cells"]) if edit else {}))
 
     def effective_tile(self, m: MapData, layer: int, x: int, y: int) -> int:
         edit = self.edits.get(m.ref.key)
-        if edit and (edit["chunk_hash"] != digest(m.raw) or edit["index_hash"] != m.ref.index_hash):
+        if edit and (edit["chunk_hash"] != digest(m.source) or edit["index_hash"] != m.ref.index_hash):
             raise ValueError(f"Source map {m.ref.key} changed since it was edited")
         return edit["cells"].get(f"{layer}:{x}:{y}", m.tile(layer, x, y)) if edit else m.tile(layer, x, y)
 
@@ -662,7 +673,8 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
         path = Path(path).resolve()
         if path == self.source or self.source in path.parents:
             raise ValueError("Save the project outside the original asset folder")
-        edits = {key: {name: value for name, value in edit.items() if name not in ("encounters", "scripts") or value}
+        edits = {key: {name: value for name, value in edit.items()
+                       if name not in ("encounters", "scripts", "structure") or value}
                  for key, edit in self.edits.items()}
         data = {"format": "ffarchitect", "version": 10, "game": GAME, "source": str(self.source), "edits": edits,
                 "database_edits": self.database_edits, "message_edits": self.message_edits}
@@ -674,6 +686,8 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             data["formation_edits"] = self.formation_edits
         if any("scripts" in edit for edit in edits.values()):
             data["version"] = 13
+        if any("structure" in edit for edit in edits.values()):
+            data["version"] = 14
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, name = tempfile.mkstemp(prefix=".ffarchitect-", suffix=".tmp", dir=path.parent)
         try:
@@ -689,7 +703,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
     def load(cls, path: Path) -> "Project":
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         if (not isinstance(data, dict) or data.get("format") != "ffarchitect"
-                or type(data.get("version")) is not int or data["version"] not in range(1, 14)):
+                or type(data.get("version")) is not int or data["version"] not in range(1, 15)):
             raise ValueError("Unsupported FFArchitect project format")
         if data.get("game", GAME) != GAME:         # absent in files from before 2026-12-24
             raise ValueError("This project belongs to another game module")
@@ -703,6 +717,8 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             m = project.map(key)
             if edit.get("chunk_hash") != digest(m.raw) or edit.get("index_hash") != m.ref.index_hash:
                 raise ValueError(f"Source map or index changed: {key}")
+            project.load_structure(key, edit.get("structure"), data["version"])
+            m = project.map(key)
             layers = {}
             for cell, tile in edit["cells"].items():
                 if not isinstance(cell, str) or not re.fullmatch(r"\d+:\d+:\d+", cell):
@@ -797,12 +813,18 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
 
     def _resized_maps(self) -> list[str]:
         """Maps that are written anew, with the pack and the index they are in."""
-        return [key for key, edit in self.edits.items() if edit["scripts"] or self._other_areas(key)]
+        return [key for key, edit in self.edits.items()
+                if edit["scripts"] or edit.get("structure") or self._other_areas(key)]
 
     def structural_changes(self) -> list[str]:
         """Why this project is for FFSeraph: changes that make a file longer or shorter, in words."""
         found = [f"Map {key} has another number of encounter areas" for key in self.edits if self._other_areas(key)]
         for key, edit in self.edits.items():
+            if edit.get("structure"):
+                new = sum(type(entry) is not int for entry in edit["structure"])
+                gone = len(decode_event_map(self.map(key).source).events) - len(edit["structure"]) + new
+                found += [f"Map {key} has {count} {what} event{'s' if count != 1 else ''}"
+                          for count, what in ((new, "new"), (gone, "deleted")) if count]
             for event in sorted(edit["scripts"], key=int):
                 found.append(f"Event entry {event} of map {key} has another list of commands")
         if self.formation_edits:
@@ -831,6 +853,8 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
                 required.add(encounters.OPERATION)
             if edit["scripts"]:
                 required.add(script_edits.OPERATION)
+            if edit.get("structure"):
+                required.add(event_records.OPERATION)
         for filename in self.database_edits:
             required.add("fixed_character_fields" if filename == "chara_set.dat"
                          else "fixed_database_fields")
@@ -875,10 +899,13 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             if key not in copied.maps:
                 raise ValueError(f"Map {key} is missing from copied source")
             m = copied.map(key)
-            if digest(m.raw) != edit["chunk_hash"] or m.ref.index_hash != edit["index_hash"]:
+            if digest(m.source) != edit["chunk_hash"] or m.ref.index_hash != edit["index_hash"]:
                 raise ValueError(f"Source map or index changed: {key}")
             path = staged / m.ref.filename
-            expected = bytearray(m.raw)
+            expected = bytearray(m.source)
+            if edit.get("structure"):       # the whole list of events is written below, with the map's new size
+                edit = {**edit, "events": {}, "triggers": {}, "sprites": {}, "appearance": {}, "movement": {},
+                        "commands": {}}
             with path.open("r+b") as stream:
                 for cell, tile in edit["cells"].items():
                     layer, x, y = map(int, cell.split(":"))
@@ -974,8 +1001,13 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
         chunk = pack[offset:offset + size]
         source, edit = self.map(key), self.edits[key]
         areas = self.encounters(source).areas
-        longer = with_scripts(chunk, {int(event): [bytes.fromhex(packet) for packet, _origin in stored]
-                                      for event, stored in edit["scripts"].items()})
+        events = self.effective_events(source)
+        start = int.from_bytes(chunk[:4], "big") + 4
+        if chunk[:4] != events[:4] or (not edit.get("structure") and chunk[:start] + events[start:] != with_scripts(
+                chunk, {int(event): [bytes.fromhex(packet) for packet, _origin in stored]
+                        for event, stored in edit["scripts"].items()})):
+            raise OSError(f"Verification failed while writing map {key}")
+        longer = chunk[:start] + events[start:]
         if self._other_areas(key):
             longer = encounters.with_areas(longer, encounters.table_offset(source), len(source.info["encount_areas"]), areas)
         written = parse_android_map_engine(longer)
@@ -1024,7 +1056,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             report = {
                 "format": "ffarchitect-compatibility-report/1",
                 "editor_version": __version__,
-                "project_format": 13,
+                "project_format": 14,
                 "fforacle_version": oracle_version,
                 "fforacle_revision": None,
                 "android_version": self.android.release_id,

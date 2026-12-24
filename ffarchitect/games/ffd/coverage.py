@@ -85,6 +85,12 @@ FEATURES: tuple[Feature, ...] = (
                                   Evidence("Runtime", (EVENT_GUIDE,), "FFSeraph 0.3.5 on Linux"),
                                   Evidence("Synthetic", ("tests/test_event_script.py", "tests/test_event_window.py")))},
             notes="The map, its pack and the index change size, so builds for the original game refuse it."),
+    Feature("event-list", "Events", "New events, copies of events, deleted events", operation="event_list",
+            targets={"ffseraph": (Evidence("Oracle", (EVENT_GUIDE,), "native LoadMapInfo reads maps with another list of events"),
+                                  Evidence("Corpus", (RETAIL_TEST + "test_every_event_can_be_copied_and_deleted",)),
+                                  Evidence("Runtime", (EVENT_GUIDE,), "FFSeraph 0.3.5 on Linux"),
+                                  Evidence("Synthetic", ("tests/test_event_records.py",)))},
+            notes="The map, its pack and the index change size, so builds for the original game refuse it."),
     Feature("event-branches", "Events", "Jump and RandomJump destinations with graph preview",
             operation="fixed_event_fields",
             targets=_both(_round_trip, Evidence("Synthetic", (

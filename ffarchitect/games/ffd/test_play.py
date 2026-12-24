@@ -69,8 +69,8 @@ def without_chunk(raw: bytes, name: str) -> bytes:
 def decode_save(raw: bytes) -> dict:
     """The save as FFOracle reads it; ValueError with a plain reason when it cannot start a test.
 
-    ASST (gameplay assists were used, FFSeraph 0.2+) is unknown to FFOracle's reader and is left
-    out; the assists themselves follow the copied gameplay settings.
+    ASST (gameplay assists were used, FFSeraph 0.2+) is left out, because FFOracle before `3c036eb`
+    refuses it; the assists themselves follow the copied gameplay settings.
     """
     from ffd.formats import ffseraph_save
     save = ffseraph_save.decode(without_chunk(raw, "ASST"))

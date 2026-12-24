@@ -209,7 +209,7 @@ Owner stop log: `Spell 451 execution requires its native family owner` (formatio
   script words (its contradictions #84); the four diagonal walks are named as FFArchitect
   names them.
 
-## U16 Assist mark in FFSeraph saves (FFOracle) — open, 2026-12-24
+## U16 Assist mark in FFSeraph saves (FFOracle) — applied (FFOracle `3c036eb`, 2026-12-24)
 
 - **Observation (HIGH):** FFSeraph writes a required `ASST` chunk (12-byte chunk header; u32
   version 1, u8 encounters, u8 text speed, u16 zero) once a session has used a gameplay
@@ -218,7 +218,8 @@ Owner stop log: `Spell 451 execution requires its native family owner` (formatio
   needing "a newer reader", so its Save Editor cannot open such a save.
 - **Here:** `games/ffd/test_play.py` leaves the chunk out before FFOracle reads the save;
   the assists of a test follow the copied gameplay settings.
-- **Request:** read, validate and write `ASST` in FFOracle. Then `without_chunk` can go.
+- **Result:** FFOracle reads, checks and writes `ASST`; its Save Editor opens such saves and keeps
+  the mark. `without_chunk` stays for FFOracle checkouts from before this change.
 
 ## U15 Frequency, opacity and altitude action commands (FFOracle) — applied (FFOracle `495097a`, 2026-12-24)
 

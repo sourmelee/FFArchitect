@@ -20,10 +20,12 @@ gathers the event's page in one place, RPG Maker style:
   frequency in place (character events only).
 - **Commands** is a ◆ list coloured by category. If / Else / End and yes/no
   branches are nested when their verified targets allow it (ScriptIf jumps to
-  its target when the condition fails; FFOracle `formats/events.md`), and
-  conditions read as FFOracle's disassembly, for example `If flag(0,1,82) ==
-  bool(0,0,0)`. Any other branch is shown as a jump, with a ■ label row at its
-  destination. Routes read as words ("Move the player: walk down x2, face left").
+  its target when the condition fails; FFOracle `formats/events.md`).
+  Conditions, switches, variables, items, shops, sounds and calls read as words
+  with their names ("If switch 1:82 (Bridge open) is off", "Items: Potion +1",
+  "Treasure: Potion (switch 3:16)"). Any other branch is shown as a jump, with a
+  ■ label row at its destination. Routes read as words too ("Move the player:
+  walk down x2, face left").
   Show message and yes/no rows quote the English text from the
   story bank of the map's pack group, the same bank the message editor uses;
   at runtime the bank follows the active scenario, which differs on a few
@@ -39,6 +41,11 @@ saving ask or refuse while something is not applied. With **View → Advanced** 
 the raw bytes, the operand layout and FFSeraph's support are shown as well.
 **More tools...** opens the command tools window at the same command: filters,
 search, copy and paste of values, templates, sequences and branch navigation.
+
+**Where used** lists what the command refers to (a switch, item, map, sound, ...)
+and opens [Find usages](finding-things.md#find-usages) there; **Listen...** appears
+for songs, jingles and sounds. **Where is this event used...** at the bottom of the
+window finds the commands that move, show, change or call the event.
 
 ### Replacing a command
 

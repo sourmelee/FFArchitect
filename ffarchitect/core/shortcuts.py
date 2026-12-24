@@ -18,6 +18,7 @@ ACTIONS = {
     "redo": ("Redo", "<Control-y>", "history"),
     "copy_selection": ("Copy map selection", "<Control-c>", "history"),
     "activate_stamp": ("Stamp the copied selection", "<Control-v>", "history"),
+    "search": ("Search everything", "<Control-f>", "app"),
     "layer_lower": ("Lower layer", "<F5>", "app"),
     "layer_upper": ("Next upper layer", "<F6>", "app"),
     "layer_event": ("Events", "<F7>", "app"),

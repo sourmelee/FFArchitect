@@ -142,6 +142,7 @@ class DatabaseBrowser(tk.Toplevel):
             tools.pack(fill="x")
             raw_check = ttk.Checkbutton(tools, text="Decoded record as text", variable=raw,
                                         command=lambda k=key: self.show_raw(k))
+            ttk.Button(tools, text="Where used...", command=lambda k=key: self.show_usages(k)).pack(side="left", padx=(0, 4))
             if key in ("magic", "commands", "monsters"):
                 ttk.Button(tools, text="Battle script...",
                            command=lambda k=key: self.open_script(k)).pack(side="left")
@@ -275,6 +276,28 @@ class DatabaseBrowser(tk.Toplevel):
         tabs.select(frame)
         if key in self.views:
             self.load(key)
+
+    def select_record(self, key, ident):
+        """Show one record of a table, clearing a search that hides it."""
+        self.select_section(key)
+        view = self.views[key]
+        view["search"].set("")
+        for row, record in enumerate(view["visible"]):
+            if (record["id"] if isinstance(record, dict) else record.id) == ident:
+                view["rows"].selection_clear(0, "end")
+                view["rows"].selection_set(row)
+                view["rows"].see(row)
+                self.show_row(key)
+                return True
+        raise ValueError(f"Record {ident} is not in this table")
+
+    def show_usages(self, key):
+        """Find usages of the selected record."""
+        view = self.views[key]
+        selection = view["rows"].curselection()
+        if selection:
+            record = view["visible"][selection[0]]
+            self.parent.open_usages((key, record["id"] if isinstance(record, dict) else record.id))
 
     def on_tab(self, _event=None):
         active = self.notebook.select()

@@ -19,6 +19,7 @@ from PIL import ImageTk
 from ...core.themes import bold_font
 from .command_list import CASE, ELSE, IF, LABEL, NO, TAIL, YES_NO, structure
 from .command_form import CommandForm
+from .command_words import named, nameless
 from .event_commands import COMPARISONS, command_fields
 from .event_forms import AppearanceForm, MovementForm
 from .wording import START_HELP, TRIGGER_LABELS
@@ -49,21 +50,25 @@ def _s32(data, offset):
     return int.from_bytes(data[offset:offset + 4], "big", signed=True)
 
 
-def condition_lines(appearance: bytes) -> list[str]:
-    """Enabled appearance conditions in words (31 header bytes from offset 9)."""
+def condition_lines(appearance: bytes, names=nameless) -> list[str]:
+    """Enabled appearance conditions in words (31 header bytes from offset 9); ``names``: see ``command_words``."""
     lines = []
     for offset in (0, 5):
         if appearance[offset]:
             state = "On" if appearance[offset + 4] else "Off"
-            lines.append(f"Switch {appearance[offset + 1]}:{_s16(appearance, offset + 2)} is {state}")
+            what = named("switch", appearance[offset + 1], _s16(appearance, offset + 2), names)
+            lines.append(f"{what[:1].upper()}{what[1:]} is {state}")
     if appearance[10]:
         comparison = dict(COMPARISONS).get(appearance[18], f"comparison {appearance[18]}")
-        lines.append(f"Variable {appearance[11]}:{_s16(appearance, 12)} {comparison.lower()} "
+        what = named("variable", appearance[11], _s16(appearance, 12), names)
+        lines.append(f"{what[:1].upper()}{what[1:]} {comparison.lower()} "
                      f"{_s32(appearance, 14)}")
     if appearance[19]:
-        lines.append(f"Item {_s16(appearance, 20)} in the bag")
+        item = _s16(appearance, 20)
+        lines.append(f"{names(('items', item)) or f'Item {item}'} in the bag")
     if appearance[22]:
-        lines.append(f"Party member {_s16(appearance, 23)}")
+        member = _s16(appearance, 23)
+        lines.append(f"{names(('characters', member)) or f'Character {member}'} in the party")
     if appearance[25]:
         mode = TIMER_MODES.get(appearance[30], f"mode {appearance[30]}")
         lines.append(f"Script timer {mode}, t = {_s32(appearance, 26)}")
@@ -128,6 +133,7 @@ class EventWindow(tk.Toplevel):
         bottom.pack(side="bottom", fill="x", pady=(6, 0))
         ttk.Button(bottom, text="Close", command=self.close).pack(side="right")
         ttk.Button(bottom, text="Locate on map", command=self.locate).pack(side="right", padx=4)
+        ttk.Button(bottom, text="Where is this event used...", command=self.event_usages).pack(side="left")
         panes = ttk.Panedwindow(outer, orient="horizontal")
         panes.pack(fill="both", expand=True, pady=(4, 0))
         left, right = ttk.Frame(panes, width=300), ttk.Frame(panes)
@@ -273,7 +279,7 @@ class EventWindow(tk.Toplevel):
         h = event["header"]
         self.title(f"Event {event['event_id']} — {self.key}")
         self.heading.set(f"{event_label(self.app, self.event_index)} · map {self.key}")
-        self.conditions.set("\n".join(condition_lines(bytes(h[9:40]))))
+        self.conditions.set("\n".join(condition_lines(bytes(h[9:40]), self.names)))
         character = event["type"] == 0
         self.graphic_button.configure(state="normal" if character else "disabled")
         self.show_forms(event, character)
@@ -328,7 +334,7 @@ class EventWindow(tk.Toplevel):
     def fill_commands(self):
         selected = self.selected_block()
         self.tree.delete(*self.tree.get_children())
-        self.rows = with_message_text(structure(self.packets()), self.packets(), self.message_label)
+        self.rows = with_message_text(structure(self.packets(), self.names), self.packets(), self.message_label)
         self.items = {}
         parents = [""]          # parents[d]: tree parent of rows at depth d
         for index, row in enumerate(self.rows):
@@ -348,6 +354,18 @@ class EventWindow(tk.Toplevel):
         if selected is None or not self.select_block(selected):
             if self.command_form.active_index is not None:
                 self.select_block(self.command_form.active_index)
+
+    def names(self, target):
+        """Names for the listing; a map or battle number belongs to the map's own pack group."""
+        kind, *rest = target
+        namer, ref = self.app.namer(), self.app.project.maps[self.key]
+        if kind == "place":
+            key = next((key for key, other in self.app.project.maps.items()
+                        if (other.group, other.map_id) == (ref.group, rest[0])), None)
+            return namer.name(("map", key)) if key else ""
+        if kind == "battle":
+            return namer.name(("formation", ref.group, rest[0]))
+        return namer.name(target)
 
     def message_label(self, ident):
         """``id: speaker — text`` from the map group's story bank (the editor's bank)."""
@@ -453,6 +471,12 @@ class EventWindow(tk.Toplevel):
         block = choose_flow_block(self, self.packets(), self.selected_block())
         if block is not None:
             self.select_block(block)
+
+    def event_usages(self):
+        from .validation import COMMON_EVENT_MAP
+        ident = self.event()["event_id"]
+        common = self.app.project.maps[self.key].map_id == COMMON_EVENT_MAP
+        self.app.open_usages(("common", ident) if common else ("event", self.key, ident))
 
     def locate(self):
         if self.select_in_app():

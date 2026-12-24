@@ -234,6 +234,34 @@ def body_offset(data: bytes, table: str, ident: int) -> int:
     raise ValueError("Database record not found")
 
 
+def record_offsets(data: bytes, table: str) -> dict[int, int]:
+    """{record id: body offset} of a whole table in one pass; deleted slots are left out."""
+    if table == "characters":
+        start, end = struct.unpack_from("<II", data, 4)
+        size, described, sentinel = 41, False, False
+    else:
+        toc, size, described = TABLES[table]
+        start, end = struct.unpack_from("<II", data, toc)
+        sentinel = True
+    if not 0 < start < end <= len(data):
+        raise ValueError("Invalid database section")
+    result, pos = {}, start + 2
+    for ident in range(int.from_bytes(data[start:pos], "big")):
+        if pos >= end:
+            raise ValueError("Truncated database record")
+        if sentinel and data[pos] == 255:
+            pos += 1
+            continue
+        pos += 1 + data[pos]
+        if described:
+            pos += 1 + data[pos]
+        if pos + size > end:
+            raise ValueError("Truncated database body")
+        result[ident] = pos
+        pos += size
+    return result
+
+
 def field_value(data, table, ident, field_index):
     if type(field_index) is not int or not 0 <= field_index < len(FIELDS.get(table, ())):
         raise ValueError("Unsupported database field")

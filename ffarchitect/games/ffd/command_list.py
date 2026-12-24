@@ -21,15 +21,15 @@ The listing never changes or reinterprets bytes; each packet appears exactly onc
 """
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from itertools import groupby
 
-from ffd.events.opcodes import disassemble_script_block
-
+from .annotations import ASSET_TABLES
 from .command_palette import PLAYER_EVENT_ID
+from .command_words import change_words, condition_words, nameless, record
 from .event_commands import WALK, category, command_fields, name
 from .event_references import local_branch_references
+from .usages import work_constants
 
 # Row kinds: command rows carry a block index; structural rows do not
 # except ``else`` (whose block is the folded Jump) and ``label``/``end-script``.
@@ -60,14 +60,16 @@ def _target(packet: bytes, kind: str) -> int | None:
     return refs[0].destination_block if len(refs) == 1 else None
 
 
-def operand_summary(packet: bytes, limit: int = 4) -> str:
-    """Short ``label value`` list of the first editable operands (choices by name)."""
+def operand_summary(packet: bytes, limit: int = 4, names=nameless) -> str:
+    """Short ``label value`` list of the first editable operands (choices and records by name)."""
     parts = []
     for field in command_fields(packet)[:limit]:
         value = field.read(packet)
         label = dict(field.choices).get(value) if field.choices else None
         if field.reference == "events" and value == PLAYER_EVENT_ID:
             label = "the player"
+        elif field.reference in ASSET_TABLES and (value > 0 or field.reference != "items"):
+            label = names((field.reference, value)) or None
         parts.append(f"{field.name} {label if label is not None else value}")
     return ", ".join(parts)
 
@@ -85,22 +87,20 @@ def route_text(packet: bytes) -> str:
     return f"Move {who}: " + (", ".join(steps) or "no steps")
 
 
-_CONDITION = re.compile(r"; ifnot (.+?) -> block -?\d+\s*$")
-
-
-def condition_text(packet: bytes) -> str:
-    """FFOracle's readable ScriptIf condition (the body runs when it holds), or ''."""
-    try:
-        match = _CONDITION.search(disassemble_script_block(packet, version="android"))
-    except (ValueError, IndexError, KeyError):
+def goods_text(packet: bytes, names=nameless, limit: int = 4) -> str:
+    """``Open shop: Knife, Short Sword and 3 more``; '' when nothing for sale can be read."""
+    goods = [record(field.reference, field.read(packet), names) for field in command_fields(packet)
+             if field.reference in ("items", "magic") and field.read(packet) > 0]
+    if not goods:
         return ""
-    return match.group(1) if match else ""
+    more = f" and {len(goods) - limit} more" if len(goods) > limit else ""
+    return "Open shop: " + ", ".join(goods[:limit]) + more
 
 
-def command_text(packet: bytes, packets_len: int | None = None) -> str:
+def command_text(packet: bytes, packets_len: int | None = None, names=nameless, known=None) -> str:
     if not packet:
         return "(empty block)"
-    if packet[0] == 0x3d and (condition := condition_text(packet)):
+    if packet[0] == 0x3d and (condition := condition_words(packet, names)):
         return f"If {condition}"
     if packet[0] == 0x3f and (dest := _plain_jump(packet)) is not None:
         return "End event (jump past the last block)" if dest == packets_len else f"Jump to block {dest}"
@@ -112,16 +112,19 @@ def command_text(packet: bytes, packets_len: int | None = None) -> str:
         refs = local_branch_references(packet)
         if refs:
             return f"Choose an option ({len(refs)} choices; cancel continues)"
-    if route := route_text(packet):
-        return route
-    summary = operand_summary(packet)
+    if packet[0] == 0x4f and (goods := goods_text(packet, names)):
+        return goods
+    if words := route_text(packet) or change_words(packet, names, known):
+        return words
+    summary = operand_summary(packet, names=names)
     return f"{name(packet)}: {summary}" if summary else name(packet)
 
 
-def structure(packets) -> list[Row]:
-    """Rows for ``packets``; every packet index appears in exactly one row."""
+def structure(packets, names=nameless) -> list[Row]:
+    """Rows for ``packets``; every packet index appears in exactly one row. ``names``: see ``command_words``."""
     packets = tuple(packets)
     count = len(packets)
+    constants = work_constants(packets)
     folded: set[tuple[int, int]] = set()    # (source block, destination) explained by nesting
     rows: list[Row] = []
 
@@ -138,7 +141,7 @@ def structure(packets) -> list[Row]:
             if target is not None and i < target <= hi:
                 is_if = op == 0x3d
                 emit(depth, IF if is_if else YES_NO,
-                     command_text(packet, count) if is_if else f"Ask yes or no: {operand_summary(packet)}", i)
+                     command_text(packet, count, names) if is_if else f"Ask yes or no: {operand_summary(packet)}", i)
                 folded.add((i, target))
                 jump = _plain_jump(packets[target - 1]) if target - 1 > i else None
                 if jump is not None and target < jump <= hi:
@@ -160,7 +163,7 @@ def structure(packets) -> list[Row]:
                     rows.append(Row(depth, END, ": End"))
                     i = target
                 continue
-            emit(depth, COMMAND, command_text(packet, count), i)
+            emit(depth, COMMAND, command_text(packet, count, names, constants[i]), i)
             i += 1
 
     parse(0, count, 0)

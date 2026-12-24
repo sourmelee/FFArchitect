@@ -158,6 +158,23 @@ class _RetailRelease:
                 break
         self.assertEqual(sorted(wanted.values()), [])
 
+    def test_find_usages_reads_every_map(self):
+        """The index against counts measured on 2026-12-24 (checked command by command against FFOracle's links)."""
+        from ffarchitect.games.ffd.usages import UsageScanner
+        scanner = UsageScanner(self.project)
+        for _done in scanner.steps():
+            pass
+        index = scanner.index()
+        self.assertEqual((index.maps, index.failures, scanner.stale()), (1679, (), []))
+
+        def uses(kind):
+            return sum(len(index.of(target)) for target in index.targets(kind))
+        self.assertEqual(uses("command"), 166863)
+        self.assertEqual({kind: (len(index.targets(kind)), uses(kind)) for kind in
+                          ("switch", "variable", "map", "common", "song", "sprite")},
+                         {"switch": (853, 24438), "variable": (178, 94720), "map": (1574, 4271),
+                          "common": (19, 7418), "song": (44, 3342), "sprite": (269, 9005)})
+
     def test_every_packet_of_a_described_opcode_matches_its_layout(self):
         """FFOracle's byte-exact layouts must cover every retail packet of their opcodes."""
         from ffarchitect.games.ffd.event_commands import _oracle_layouts

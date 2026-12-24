@@ -75,6 +75,11 @@ class Knowledge:
         """Label of a song (bank 0), jingle (1) or sound effect (2)."""
         return self._ask("sound", bank, number)
 
+    def common_event(self, number: int) -> str:
+        """What FFOracle calls a common event, for example ``treasure`` for 259."""
+        labels = getattr(self.names, "labels", None) if self.names is not None else None
+        return chapter_title((labels or {}).get("common_events", {}).get(str(number), ""))
+
     def system_text(self, table: str, number: int) -> str:
         """An English system text such as ``Character`` 3 or ``MapName`` 12."""
         return self._ask("text", table, number)

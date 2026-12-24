@@ -60,6 +60,11 @@ class MapPanel:
             key = self.current.ref.key
             edit_annotation(self, "map:" + key, map_label(self, key))
 
+    def map_usages(self):
+        """Which events lead to the open map."""
+        if self.current:
+            self.open_usages(("map", self.current.ref.key))
+
     def toggle_map_favorite(self):
         if self.current:
             key = "map:" + self.current.ref.key

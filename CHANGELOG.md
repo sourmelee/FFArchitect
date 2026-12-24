@@ -4,6 +4,27 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+### Added
+
+- **Find usages** (Tools): for 20 kinds of thing (switches, variables, database records, maps,
+  events, messages, sounds, formations, graphics, effects, commands) every map, event and block
+  that uses it and how; a double-click opens the command or record. Chests, warps, battles and
+  inns are followed through the variables they read. Also from **Where used** at a command, in
+  the Database, the map list and the event window.
+- **Switches and variables** (Tools): names and notes for them, shown in command rows,
+  conditions, choosers and searches; a switch set by a chest says so.
+- **Sound test** (Tools) and **Listen...** at commands that play something: songs, jingles and
+  sounds by title, with the chiptune versions. Plays through ffplay, mpv or VLC on the PATH,
+  otherwise in the default player.
+- **Search everything** (Ctrl+F): maps, events, dialogue, database, battles, sounds, notes.
+
+### Changed
+
+- Command rows for conditions, switches, variables, items, shops, sounds and calls are words
+  with names instead of FFOracle's disassembly.
+- Jumping to a command from a formation's references or a map check opens the event window at
+  that command instead of the command tools window.
+
 ## [0.4.0] - 2026-12-24
 
 Menus closer to RPG Maker, editing inside the event window, and a shared window with one module per game.

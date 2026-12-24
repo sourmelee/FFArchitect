@@ -7,7 +7,6 @@ from tkinter import filedialog, messagebox, ttk
 
 from .android_versions import compare_android_sources
 from .annotations import entry as annotation_entry
-from .command_dialog import CommandDialog
 from .database import DatabaseBrowser
 from .message_dialog import MessageDialog
 from .pickers import choose_bank
@@ -45,7 +44,11 @@ class ToolsPanel:
             self.verification_window.lift()
 
     def refresh_annotations(self):
+        self._namer = None
         self.fill_maps()
+        window = self.tool_window("usages")
+        if window is not None:
+            window.names_changed()
         if self.current:
             selected = self.event_list.curselection()
             self.load_events(selected[0] if selected else None)
@@ -137,6 +140,101 @@ class ToolsPanel:
         if self.raise_tool_window("messages") is not None:
             return
         self.keep_tool_window("messages", MessageDialog(self, self.current.ref.group if self.current else 0))
+
+    def usage_scanner(self):
+        """The reader behind Find usages; it keeps what it read while the project stays open."""
+        from .catalogs import formation_catalogue
+        from .usages import UsageScanner
+        if self._usage_scanner is None or self._usage_scanner.project is not self.project:
+            formations = {}
+            try:
+                for group, ident, record in formation_catalogue(self).values():
+                    formations.setdefault(group, {})[ident] = tuple(
+                        enemy["enemy_id"] for enemy in record.get("enemies", ()))
+            except (OSError, ValueError, KeyError, IndexError) as exc:
+                self.output.add("warning", f"Battle formations are missing from Find usages: {exc}")
+            self._usage_scanner = UsageScanner(self.project, formations)
+        return self._usage_scanner
+
+    def namer(self):
+        """Names of the open project's records, switches and so on, read once until a name changes."""
+        from .naming import Namer
+        if self._namer is None or self._namer.project is not self.project:
+            self._namer = Namer(self)
+        return self._namer
+
+    def needs_project(self):
+        if not self.project:
+            messagebox.showinfo("FFArchitect", "Open an extracted folder or project first.", parent=self)
+        return self.project is None
+
+    def open_usages(self, target=None, kind="switch"):
+        """Find usages, at ``target`` when given."""
+        from .usage_window import UsageWindow
+        if self.needs_project():
+            return None
+        window = self.raise_tool_window("usages")
+        if window is None:
+            window = self.keep_tool_window("usages", UsageWindow(self, target[0] if target else kind))
+        if target is not None:
+            window.show(target)
+        return window
+
+    def open_switches(self):
+        """Switches and variables with their names: Find usages, opened at the switches."""
+        window = self.open_usages()
+        if window is not None:
+            window.show(("switch", 0, 0))
+
+    def open_sound_test(self, target=None):
+        from .sound_test import SoundTest
+        if self.needs_project():
+            return None
+        window = self.raise_tool_window("sounds")
+        if window is None:
+            return self.keep_tool_window("sounds", SoundTest(self, target))
+        if target is not None:
+            window.show(target)
+        return window
+
+    def open_search(self):
+        from .search_all import SearchWindow
+        if self.needs_project():
+            return None
+        window = self.raise_tool_window("search")
+        if window is None:
+            return self.keep_tool_window("search", SearchWindow(self))
+        window.entry.focus_set()
+        return window
+
+    def open_target(self, target):
+        """Open what a name stands for: a record, map, event, message, battle or sound."""
+        kind, *rest = target
+        if kind in ("characters", "jobs", "items", "magic", "abilities", "commands", "monsters"):
+            self.open_database(kind)
+            self.database_window.select_record(kind, rest[0])
+        elif kind == "formation":
+            self.open_formation(*rest)
+        elif kind == "map":
+            self.open_map_location(rest[0])
+        elif kind == "entry":
+            if self.open_map_location(rest[0], rest[1]):
+                self.open_event_window(rest[1])
+        elif kind == "message":
+            MessageDialog(self, *rest)
+        elif kind in ("song", "jingle", "sound"):
+            self.open_sound_test(target)
+        else:
+            self.open_usages(target)
+
+    def open_formation(self, bank, ident):
+        from .catalogs import formation_catalogue
+        from .formation_browser import browse_formations
+        catalogue = formation_catalogue(self)
+        current = next((label for label, row in catalogue.items() if row[:2] == (bank, ident)), None)
+        if current is None:
+            raise ValueError(f"Formation {bank}:{ident} is not in form.bin")
+        browse_formations(self, self, catalogue, current)
 
     def check_all_maps(self):
         self.check_edits(all_maps=True)
@@ -273,10 +371,10 @@ class ToolsPanel:
         if block is not None:
             if not 0 <= block < len(self.events[event_index]["scripts"]):
                 raise ValueError(f"The command is no longer available. {stale}")
-            dialog = CommandDialog(self, event_index)
-            dialog.blocks.selection_set(block)
-            dialog.blocks.see(block)
-            dialog.show_block()
+            window = self.open_event_window(event_index)
+            window.tabs.select(0)
+            window.select_block(block)
+            window.show_selected()
         return True
 
     def open_formation_reference(self, report_project, ref):

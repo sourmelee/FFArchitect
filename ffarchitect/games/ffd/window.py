@@ -10,6 +10,7 @@ from ffd.text.system_message import parse_system_message_msd
 
 from ... import games
 from ...core.map_surface import ZOOM_FACTORS, ChunkedSurface
+from ...core.sound_player import SoundPlayer
 from ...shell import Draft, Shell
 from .annotation_gui import browse_annotations
 from .annotations import entry as annotation_entry
@@ -129,6 +130,9 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, PlaytestPanel, Shell):
         self.property_windows = []
         self.verification_window = None
         self.dialogue_window = None
+        self._usage_scanner = None
+        self._namer = None
+        self.sound_player = SoundPlayer()
         self.show_event_sprites = tk.BooleanVar(value=workspace.show_event_sprites)
         self.event_photos = []
         self.event_sprite_note = tk.StringVar(value="")
@@ -180,6 +184,7 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, PlaytestPanel, Shell):
         map_tools = ttk.Frame(left)
         map_tools.pack(fill="x")
         ttk.Button(map_tools, text="Name / notes...", command=self.annotate_map).pack(side="left", padx=2)
+        ttk.Button(map_tools, text="Where used...", command=self.map_usages).pack(side="left", padx=2)
         ttk.Button(map_tools, text="★", width=3, command=self.toggle_map_favorite).pack(side="left")
         ttk.Checkbutton(left, text="Favorites only", variable=self.favorites_only,
                         command=self.fill_maps).pack(anchor="w")
@@ -428,6 +433,11 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, PlaytestPanel, Shell):
         add(tools_menu, "Battle formations...", self.open_formation_browser)
         add(tools_menu, "Tile properties...", self.open_chip_inspector)
         tools_menu.add_separator()
+        add(tools_menu, "Search everything...", self.open_search, "search")
+        add(tools_menu, "Find usages...", self.open_usages)
+        add(tools_menu, "Switches and variables...", self.open_switches)
+        add(tools_menu, "Sound test...", self.open_sound_test)
+        tools_menu.add_separator()
         add(tools_menu, "Search all story dialogue...", self.open_dialogue_search)
         add(tools_menu, "Names and notes...", lambda: browse_annotations(self) if self.project else None)
         tools_menu.add_separator()
@@ -480,6 +490,7 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, PlaytestPanel, Shell):
         return {
             **super().shortcut_commands(),
             "copy_selection": self.copy_tile_selection, "activate_stamp": self.activate_stamp,
+            "search": self.open_search,
             "layer_lower": lambda: self.set_layer_mode("lower"),
             "layer_upper": lambda: self.set_layer_mode("upper"),
             "layer_event": lambda: self.set_layer_mode("event"),
@@ -569,6 +580,9 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, PlaytestPanel, Shell):
         if self.database_window is not None and self.database_window.winfo_exists():
             self.database_window.destroy()
         self.database_window = None
+        for key in ("usages", "sounds", "search"):
+            if (window := self.tool_window(key)) is not None:
+                window.destroy()
         for window in self.message_windows:
             if window.winfo_exists():
                 window.destroy()
@@ -699,6 +713,8 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, PlaytestPanel, Shell):
                     and not self.dialogue_window.can_discard())
 
     def stop_panels(self):
+        if getattr(self, "sound_player", None) is not None:
+            self.sound_player.close()
         if getattr(self, "playtest_process", None) is not None:
             self.stop_playtest()
         if hasattr(self, "tile_animation"):

@@ -74,9 +74,17 @@ the 1.2.0 extract. **Not run:** CPython 3.11, Windows (the owner runs
 `tools\run_windows_tests.bat`), the 1.1.9 extract, ARM oracle checks, any FFSeraph launch, and no
 changed database value or replaced command was tried in the game.
 
-Not started, in the owner's order: find usages, switch and variable names, sound test, search
-everything; then real test play from a save, shop and encounter editors, compare view,
-insert/delete/move commands. A second game module (split step 4) waits for the owner.
+8. **Four tools** (unreleased, `docs/finding-things.md`): find usages (`usages.py`,
+   `usage_window.py`), names (`naming.Namer`, `command_words.py`), sound test (`sound_test.py`,
+   `core/sound_player.py`), search everything (`search_all.py`). `usages.packet_targets` was
+   compared command by command with the links of FFOracle's Script Tools on all 166,863 retail
+   1.2.0 commands: equal, except 19 "song 0" (stop) commands that only FFArchitect lists.
+   `test_retail.py::test_find_usages_reads_every_map` pins the counts. Checked on Linux/Xvfb,
+   CPython 3.12.16, FFOracle `bf4d0b2`: 474 synthetic tests; ffplay started and stopped a retail
+   song with a dummy audio device (nobody listened); mpv, VLC and Windows playback not run.
+
+Not started, in the owner's order: real test play from a save, shop and encounter editors,
+compare view, insert/delete/move commands. A second game module (split step 4) waits for the owner.
 
 Environment notes for agents: the device shell needs delete permission before git can
 update the mounted checkout (a refused pull leaves `.git/index.lock` and half the files;

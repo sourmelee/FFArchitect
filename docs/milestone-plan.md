@@ -270,8 +270,9 @@ loose build folder) is raised with the owner before work around it.
 Status 2026-12-15: started first (owner decision; see
 [the assessment](assessment-2026-12-15.md)). Done: display-only structured
 ◆ listing and the event window (conditions, graphic, trigger, movement and
-the command tree in one place). Open: embedded forms, command palette,
-find usages, structural editing for the `ffseraph` target.
+the command tree in one place). Done 2026-12-24: embedded forms, command
+palette (replacement of equal size), find usages. Open: structural editing for
+the `ffseraph` target.
 
 - FFD's event header (appearance, trigger, movement, appear conditions)
   shown as an RPG Maker event page with a Conditions panel. The UI does not
@@ -283,7 +284,8 @@ find usages, structural editing for the `ffseraph` target.
   delete and reorder with branch and call relocation.
 - Move-route editor for movement and actor ops.
 - Common events browser, including the encounter driver (common event 262).
-- Switch, variable, message and formation "find usages" across the corpus.
+- Find usages across the corpus: done 2026-12-24 for 20 kinds, with switch and
+  variable names, sound test and search everything ([guide](finding-things.md)).
 
 Gate: all 88 retail opcodes named; at least 95% of retail packets with an
 operand schema; every newly editable op has Oracle evidence; every retail

@@ -21,8 +21,10 @@ from .event_commands import (category, command_fields, description, has_no_opera
 from .event_references import block_choices
 from .ffseraph_support import describe as seraph_describe, stops as seraph_stops
 from .formation_browser import browse_formations
+from .naming import SOUND_BANKS
 from .pickers import choose_into, message_choices
 from .project import digest
+from .usages import packet_targets
 from .validation import (COMMON_EVENT_MAP, UNCHECKED_ACTOR_OPS, Finding, actor_findings,
                          introduced_branch_findings, introduced_command_findings, rectangle_findings)
 
@@ -325,6 +327,9 @@ class CommandForm(CommandFields, ttk.Frame):
         self.message_button = ttk.Button(buttons, text="Open message...", command=self.open_message)
         self.destination_button = ttk.Button(buttons, text="Choose on map...", command=self.browse_destination)
         ttk.Button(buttons, text="More tools...", command=self.more_tools).pack(side="right")
+        self.listen_button = ttk.Button(buttons, text="Listen...", command=self.listen)
+        self.usage_menu = tk.Menu(self, tearoff=False)
+        self.usage_button = ttk.Menubutton(buttons, text="Where used", menu=self.usage_menu)
         self.notes_frame = ttk.Frame(self)
         self.notes_frame.pack(side="bottom", fill="x")
         fields = ttk.Frame(self)
@@ -351,8 +356,8 @@ class CommandForm(CommandFields, ttk.Frame):
         self.clear_fields()
         self.choice_notes.set("")
         self.active_index = index
-        self.message_button.pack_forget()
-        self.destination_button.pack_forget()
+        for button in (self.message_button, self.destination_button, self.listen_button, self.usage_button):
+            button.pack_forget()
         if index is None:
             self.title.set("")
             self.detail.set("Select a command to edit it here.")
@@ -369,11 +374,51 @@ class CommandForm(CommandFields, ttk.Frame):
             self.message_button.pack(side="left", padx=4)
         if direct_transfer(packet):
             self.destination_button.pack(side="left", padx=4)
+        if not replacing:
+            self.show_targets(packet)
         for button, usable in ((self.apply_button, replacing or command_fields(packet)),
                                (self.revert_button, replacing or command_fields(packet)),
                                (self.replace_button, current)):
             button.configure(state="normal" if usable else "disabled")
         self.field_canvas.yview_moveto(0)
+
+    def show_targets(self, packet):
+        """Offer Find usages for each thing the applied command names, and Listen for a sound."""
+        ref, places = self.project.maps[self.key], {}
+        for key, other in self.project.maps.items():
+            places.setdefault((other.group, other.map_id), key)
+        self.targets = []
+        for (kind, *rest), _role in packet_targets(packet):
+            if kind == "place":
+                target = ("map", places[ref.group, rest[0]]) if (ref.group, rest[0]) in places else None
+            elif kind == "story":
+                target = "message", ref.group, rest[0]
+            elif kind in ("call", "actor"):
+                here = any(event["event_id"] == rest[0] for event in self.app.events)
+                target = (("event", self.key, rest[0]) if here and ref.map_id != COMMON_EVENT_MAP else
+                          ("common", rest[0]) if kind == "call" else None)
+            else:
+                target = (kind, *rest)
+            if target is not None and target not in self.targets:
+                self.targets.append(target)
+        self.usage_menu.delete(0, "end")
+        namer = self.app.namer()
+        for target in self.targets[:30]:
+            self.usage_menu.add_command(label=" ".join(namer.label(target).split())[:90],
+                                        command=lambda t=target: self.app.open_usages(t))
+        if self.targets:
+            self.usage_button.pack(side="left", padx=4)
+        if any(target[0] in SOUND_BANKS for target in self.targets):
+            self.listen_button.pack(side="left")
+
+    def listen(self):
+        """Hear the drafted song, jingle or sound, applied or not."""
+        kind = next(target[0] for target in self.targets if target[0] in SOUND_BANKS)
+        try:
+            variable, options = self.variables["Audio ID"]
+            self.app.open_sound_test((kind, choice_value(variable.get(), options)))
+        except (KeyError, ValueError) as exc:
+            self.app.error(exc)
 
     def detail_lines(self, index, packet):
         if not packet:

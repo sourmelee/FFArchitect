@@ -2513,8 +2513,8 @@ class EditorTests(unittest.TestCase):
             button.invoke()
             self.assertEqual(app.current.ref.key, "0:0:7")
             self.assertEqual(app.event_list.curselection(), (0,))
-            command = app.command_windows[-1]
-            self.assertEqual(command.blocks.curselection(), (0,))
+            command = app.tool_window("event")
+            self.assertEqual((command.event_index, command.command_form.active_index), (0, 0))
             command.destroy()
             app.project.set_command("0:0:7", 0, 0, bytes.fromhex("2b 00 00 00 01"))
             with patch.object(app, "error") as error:

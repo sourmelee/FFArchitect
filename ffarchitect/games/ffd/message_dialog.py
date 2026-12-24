@@ -1,10 +1,9 @@
-"""The story message editor."""
+"""The story message editor, and the small window for a new message."""
 from __future__ import annotations
 
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from .messages import message_slots
 from .pickers import choose_bank, message_choices
 from .project import digest
 from .search_catalogues import search_dialogue
@@ -22,7 +21,8 @@ class MessageDialog(tk.Toplevel):
         frame = ttk.Frame(self, padding=10)
         frame.pack(fill="both", expand=True)
         ttk.Label(frame, text="English story messages. The runtime bank can differ from the map bank; "
-                  "shared IDs affect every reference. Preserve control tags unless intentionally changing them.",
+                  "shared IDs affect every reference. Preserve control tags unless intentionally changing them. "
+                  "New messages follow the bank's own and are for FFSeraph.",
                   wraplength=650).pack(anchor="w")
         row = ttk.Frame(frame)
         row.pack(fill="x", pady=6)
@@ -38,6 +38,9 @@ class MessageDialog(tk.Toplevel):
         ttk.Button(browse, text="Choose story bank...", command=self.browse_bank).pack(side="left")
         ttk.Button(browse, text="Find in bank...", command=self.browse_message).pack(side="left", padx=6)
         ttk.Button(browse, text="Search all banks...", command=self.browse_all_messages).pack(side="left")
+        self.delete_button = ttk.Button(browse, text="Delete", command=self.delete_message, state="disabled")
+        self.delete_button.pack(side="right")
+        ttk.Button(browse, text="New message", command=self.new_message).pack(side="right", padx=6)
         self.previous = ttk.Button(row, text="Previous", command=lambda: self.move_record(-1), state="disabled")
         self.previous.pack(side="left", padx=2)
         self.next = ttk.Button(row, text="Next", command=lambda: self.move_record(1), state="disabled")
@@ -92,12 +95,54 @@ class MessageDialog(tk.Toplevel):
             self.text.delete("1.0", "end")
             self.text.insert("1.0", values[0])
             self.text.edit_reset()
-            self.info.set(f"Editing bank {bank}, message {ident}; apply before loading another.")
+            count, new = self.project.message_count(bank), self.project.is_new_message(bank, ident)
+            self.info.set(f"Editing bank {bank}, message {ident}{' (new)' if new else ''}; apply before loading another.")
             self.apply_button.configure(state="normal")
             self.previous.configure(state="normal" if ident > 0 else "disabled")
-            self.next.configure(state="normal" if ident + 1 < len(message_slots(raw)) else "disabled")
+            self.next.configure(state="normal" if ident + 1 < count else "disabled")
+            self.delete_button.configure(state="normal" if new and ident == count - 1 else "disabled")
         except (OSError, ValueError, KeyError) as exc:
             self.app.error(exc)
+
+    def refresh(self):
+        """After an undo or a change elsewhere: show what the message is now, or the last one when it is gone."""
+        if not self.loaded or self.app.project is not self.project or self.has_draft():
+            return
+        bank, ident = self.loaded[:2]
+        try:
+            count = self.project.message_count(bank)
+        except (OSError, ValueError, KeyError):
+            return
+        self.ident.set(str(min(ident, max(0, count - 1))))
+        self.bank.set(str(bank))
+        self.load_record(confirm=False)
+
+    def new_message(self):
+        """A new message after the last one of this bank; it is loaded to be written."""
+        if not self.can_discard():
+            return
+        try:
+            bank = int(self.bank.get())
+        except ValueError as exc:
+            self.app.error(exc)
+            return
+        if self.loaded:
+            self.load_record(confirm=False)              # drop the draft that was just given up
+        ident = self.app.add_message(bank, parent=self)
+        if ident is not None and self.winfo_exists():
+            self.bank.set(str(bank))
+            self.ident.set(str(ident))
+            self.load_record(confirm=False)
+            self.speaker.focus_set()
+
+    def delete_message(self):
+        """Only the last new message of a bank: the others would get other numbers."""
+        if not self.loaded or not self.can_discard():
+            return
+        bank, ident = self.loaded[:2]
+        self.load_record(confirm=False)
+        if self.app.remove_message(bank, ident) and self.winfo_exists():
+            self.refresh()
 
     def browse_bank(self):
         if self.app.project is not self.project:
@@ -161,3 +206,43 @@ class MessageDialog(tk.Toplevel):
                 self.app.status.set(f"Edited message {bank}:{ident}")
         except (OSError, ValueError, KeyError) as exc:
             self.app.error(exc)
+
+
+class NewMessageDialog(tk.Toplevel):
+    """Speaker and text of a new message; ``result`` is (text, speaker) or None."""
+
+    def __init__(self, parent, bank, ident):
+        super().__init__(parent)
+        self.title("New message")
+        self.transient(parent)
+        self.geometry("520x320")
+        self.result = None
+        frame = ttk.Frame(self, padding=10)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text=f"It becomes message {ident} of bank {bank}. A line break starts a new line in the "
+                  "game's window.", wraplength=490).pack(anchor="w")
+        ttk.Label(frame, text="Speaker (may stay empty)").pack(anchor="w", pady=(6, 0))
+        self.speaker = ttk.Entry(frame)
+        self.speaker.pack(fill="x")
+        buttons = ttk.Frame(frame)
+        buttons.pack(side="bottom", fill="x", pady=(8, 0))
+        ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="right")
+        ttk.Button(buttons, text="Add message", command=self.accept).pack(side="right", padx=6)
+        ttk.Label(frame, text="Message").pack(anchor="w", pady=(6, 0))
+        self.text = tk.Text(frame, wrap="word", height=6, undo=True)
+        self.text.pack(fill="both", expand=True)
+        self.bind("<Escape>", lambda _event: self.destroy())
+        self.bind("<Control-Return>", self.accept)
+        self.speaker.focus_set()
+
+    def accept(self, _event=None):
+        self.result = self.text.get("1.0", "end-1c"), self.speaker.get()
+        self.destroy()
+        return "break"
+
+
+def ask_new_message(parent, bank, ident):
+    dialog = NewMessageDialog(parent, bank, ident)
+    dialog.grab_set()
+    parent.wait_window(dialog)
+    return dialog.result

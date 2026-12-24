@@ -10,7 +10,10 @@ All notable changes are recorded using Keep a Changelog categories.
   place to step on or examine, Duplicate, Copy and Paste also onto another map, Delete with a list of the
   commands that still use the event. A new event is edited like any other. This changes the size of the
   map, so it is for FFSeraph; the editor says so first. Project format 14.
-- Compare puts the whole list of events of a map back or takes it over.
+- **New messages**: **New message...** at a Show message or yes / no command writes one and uses it at
+  once; the message editor adds them too. They follow the bank's own, so no number changes. For
+  FFSeraph. Project format 15.
+- Compare puts the whole list of events of a map back or takes it over, and new messages too.
 
 ### Changed
 

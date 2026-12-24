@@ -121,7 +121,7 @@ class EventWindow(ScriptEditing, tk.Toplevel):
         self.app = app
         self.key = app.current.ref.key
         self.event_index = event_index
-        self.geometry("1180x780")
+        self.geometry("1270x780")
         self.minsize(860, 560)
         self.command_form = self.movement_form = self.appearance_form = None
         self.rows = []

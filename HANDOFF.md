@@ -134,7 +134,13 @@ changed database value or replaced command was tried in the game.
    576 synthetic tests (Tk 9.0 and 8.6 on Linux, a Windows Python 3.11.9 under Wine); nine retail checks on the 1.2.0 files, the new one on every map;
    the 1.2.0 library's map loader on 37 changed maps; a new character, a new place, a copied and a deleted event in
    FFSeraph 0.3.5 on Linux. **Not run:** real Windows, the original game, 1.1.9, saves made on a map before a deletion.
-   Next by owner decision: new dialogue, new and resized maps with doors, new database records; then a tiny original
+14. **New messages** (`docs/database-and-dialogue.md`): `messages.py` (`add_message`, `remove_message`, only the last unused one; `new` in a
+   bank's edit; the text goes into all six languages), `message_dialog.py` (`NewMessageDialog`), `App.add_message` /
+   `change_messages` in `tools_panel.py`, undo kind `messages`, `CommandForm.new_message`. Compare kind `message` is takeable.
+   Project format 15, operation `new_messages`. FFSeraph needed no change: it takes the count from the file. 586 synthetic
+   tests (Tk 9.0 and 8.6 on Linux, a Windows Python under Wine); the retail check on 1.1.9 and 1.2.0; new lines, a new question and both answers in
+   FFSeraph 0.3.5 on Linux. **Not run:** real Windows, the original game, other languages.
+   Next by owner decision: new and resized maps with doors, new database records; then a tiny original
    game as proof, kept local (not in Git).
 
 **Windows start failure, fixed 2026-12-24:** since the menus by task, the window did not start with Tk 8.6 (Windows);

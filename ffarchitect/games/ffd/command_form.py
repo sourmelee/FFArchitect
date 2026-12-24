@@ -96,6 +96,7 @@ class CommandFields:
         bind_form_scroll(field_canvas, field_canvas)
         bind_form_scroll(field_canvas, self.field_contents)
         self.variables = {}
+        self.controls = {}
         self.initial_values = {}
         self.active_index = None
         self.shown_packet = None
@@ -105,6 +106,7 @@ class CommandFields:
         for widget in self.field_contents.winfo_children():
             widget.destroy()
         self.variables = {}
+        self.controls = {}
         self.initial_values = {}
         self.shown_packet = None
 
@@ -185,6 +187,7 @@ class CommandFields:
                 button.grid(row=row, column=2, padx=4)
                 bind_form_scroll(self.field_canvas, button, focus=True)
             self.variables[field.name] = (var, options)
+            self.controls[field.name] = control
             self.initial_values[field.name] = var.get()
 
     def is_replacing(self):
@@ -250,6 +253,30 @@ class CommandFields:
             MessageDialog(self.app, self.project.maps[self.key].group, ident)
         except (ValueError, KeyError) as exc:
             self.app.error(exc)
+
+    def new_message(self):
+        """Write a new message for this command: it is added to the map's bank and chosen here."""
+        from .message_dialog import ask_new_message
+        try:
+            if self.app.project is not self.project:
+                raise ValueError("Project changed since this dialog was opened")
+            bank = self.project.maps[self.key].group
+            values = ask_new_message(self.winfo_toplevel(), bank, self.project.message_count(bank))
+        except (OSError, ValueError, KeyError) as exc:
+            self.app.error(exc)
+            return None
+        if values is None or (ident := self.app.add_message(bank, values, self.winfo_toplevel())) is None:
+            return None
+        if not self.winfo_exists() or "Message ID (signed)" not in self.variables:
+            return ident
+        variable, _old = self.variables["Message ID (signed)"]
+        choices = message_choices(self.project, bank)
+        self.variables["Message ID (signed)"] = variable, choices
+        if (control := self.controls.get("Message ID (signed)")) is not None:
+            control.configure(values=tuple(choices))
+        variable.set(next(label for label, number in choices.items() if number == ident))
+        self.choice_notes.set("The new message is chosen. Apply or Insert to use it in this command.")
+        return ident
 
     def draft_packet(self):
         """The command as drafted; raises ValueError naming an operand that is still empty."""
@@ -335,6 +362,7 @@ class CommandForm(CommandFields, ttk.Frame):
         self.replace_button.pack(side="left")
         self.steps_button = ttk.Button(buttons, text="Number of steps...", command=self.change_steps)
         self.message_button = ttk.Button(buttons, text="Open message...", command=self.open_message)
+        self.new_message_button = ttk.Button(buttons, text="New message...", command=self.new_message)
         self.destination_button = ttk.Button(buttons, text="Choose on map...", command=self.browse_destination)
         ttk.Button(buttons, text="More tools...", command=self.more_tools).pack(side="right")
         self.listen_button = ttk.Button(buttons, text="Listen...", command=self.listen)
@@ -391,8 +419,8 @@ class CommandForm(CommandFields, ttk.Frame):
         self.active_index, self.new = index, None
         self.apply_button.configure(text="Apply")
         self.revert_button.configure(text="Revert")
-        for button in (self.steps_button, self.message_button, self.destination_button, self.listen_button,
-                       self.usage_button):
+        for button in (self.steps_button, self.message_button, self.new_message_button, self.destination_button,
+                       self.listen_button, self.usage_button):
             button.pack_forget()
 
     def show_helpers(self, packet):
@@ -400,6 +428,8 @@ class CommandForm(CommandFields, ttk.Frame):
             self.steps_button.pack(side="left", padx=4)
         if names_story_message(packet):
             self.message_button.pack(side="left", padx=4)
+            if "Message ID (signed)" in self.variables:
+                self.new_message_button.pack(side="left")
         if direct_transfer(packet):
             self.destination_button.pack(side="left", padx=4)
 

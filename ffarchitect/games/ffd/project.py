@@ -19,7 +19,7 @@ from typing import Mapping
 from ffd.maps.android import parse_android_map_engine
 
 from .database_edits import DatabaseEdits
-from . import encounters, event_records, formations, script_edits
+from . import encounters, event_records, formations, messages, script_edits
 from .android_versions import assess_android
 from .annotations import EMPTY, validate_annotation, load_annotations
 from .appearance import validate_appearance
@@ -688,6 +688,8 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             data["version"] = 13
         if any("structure" in edit for edit in edits.values()):
             data["version"] = 14
+        if any("new" in edit for edit in self.message_edits.values()):
+            data["version"] = 15
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, name = tempfile.mkstemp(prefix=".ffarchitect-", suffix=".tmp", dir=path.parent)
         try:
@@ -703,7 +705,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
     def load(cls, path: Path) -> "Project":
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         if (not isinstance(data, dict) or data.get("format") != "ffarchitect"
-                or type(data.get("version")) is not int or data["version"] not in range(1, 15)):
+                or type(data.get("version")) is not int or data["version"] not in range(1, 16)):
             raise ValueError("Unsupported FFArchitect project format")
         if data.get("game", GAME) != GAME:         # absent in files from before 2026-12-24
             raise ValueError("This project belongs to another game module")
@@ -827,6 +829,10 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
                           for count, what in ((new, "new"), (gone, "deleted")) if count]
             for event in sorted(edit["scripts"], key=int):
                 found.append(f"Event entry {event} of map {key} has another list of commands")
+        for filename, edit in sorted(self.message_edits.items()):
+            if count := len(edit.get("new", ())):
+                bank = filename[3:-4]
+                found.append(f"Message bank {bank} has {count} new message{'s' if count != 1 else ''}")
         if self.formation_edits:
             source = self.formations_of_source()
             for bank, records in self.formations().items():
@@ -860,8 +866,10 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
                          else "fixed_database_fields")
         if self.formation_edits:
             required.add(formations.OPERATION)
-        if self.message_edits:
+        if any(edit["values"] for edit in self.message_edits.values()):
             required.add("existing_english_messages")
+        if any(edit.get("new") for edit in self.message_edits.values()):
+            required.add(messages.NEW_OPERATION)
         for operation in sorted(required):
             self._require_writable(operation)
 
@@ -890,7 +898,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             raise ValueError("Source map indexes changed since the project was opened")
         copied.edits = copy.deepcopy(self.edits)
         copied.load_database_edits(self.database_edits, 5)
-        copied.load_message_edits(self.message_edits, 7)
+        copied.load_message_edits(self.message_edits, 15)
         copied.load_formation_edits(self.formation_edits, 12)
         report = all_map_findings(copied) if findings else []
         changed_files = self._changed_files()
@@ -1056,7 +1064,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             report = {
                 "format": "ffarchitect-compatibility-report/1",
                 "editor_version": __version__,
-                "project_format": 14,
+                "project_format": 15,
                 "fforacle_version": oracle_version,
                 "fforacle_revision": None,
                 "android_version": self.android.release_id,

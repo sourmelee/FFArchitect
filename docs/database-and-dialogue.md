@@ -114,7 +114,39 @@ not previewed. Unapplied drafts must be applied or discarded before saving
 or building. Other languages, system messages, record counts and trailing
 bytes are preserved; changing a message bank on disk invalidates its edits.
 
+## New messages
+
+A new character needs new lines. Two ways:
+
+- **In the event window**, at a Show message or Ask yes or no command: **New message...** asks for speaker and text,
+  adds the message to the chapter of the map and chooses it in the command. **Apply** or **Insert** then uses it.
+- **In the message editor**: **New message** adds an empty one to the bank that is shown. Write it and choose **Apply
+  message**.
+
+What to know:
+
+- New messages follow the bank's own and get the next numbers, so no number of the game changes. For the same reason
+  only the last new message of a bank can be deleted, and only while no command uses it.
+- The text and the speaker are written into all six languages of the new record.
+- A line break in the text is a line break in the game's window. The editor does not check how many lines fit.
+- The bank is that of the map's chapter. At run time the chapter follows the story, which differs on a few maps.
+- **This is for FFSeraph**: a bank with more messages is written to test play and FFSeraph builds, and builds for the
+  original game refuse the project. The editor says so before the first such change. Project format 15.
+- **Compare** shows new messages and puts them back or takes them over.
+
+### What was checked
+
+2026-12-24, on Linux:
+
+- **The files** (Corpus): all 16 banks of 1.1.9 and 1.2.0 take new records, and every record of the game stays as it is.
+- **In the game** (Runtime, FFSeraph 0.3.5): a new character in the item shop of Lux said a new two-line message with a
+  new speaker, asked a new yes / no question and gave a new answer in both branches.
+- **Not run:** the original game, languages other than English, Windows itself for this change.
+
 ## Experimental dialogue authoring
+
+The older, separate way, for drafts with six different languages. For new lines in a project use
+[New messages](#new-messages).
 
 Open an extracted source and select **Authoring → Experimental dialogue
 authoring**. Select a story bank, create and duplicate new records, edit the

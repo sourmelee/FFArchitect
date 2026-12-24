@@ -15,7 +15,7 @@ ANDROID_119_OBB_SHA256 = "32821a2af97dcbf4b5fbe28838c2281091e6d46fa7035907f2fba5
 ANDROID_120_OBB_SHA256 = "04646b37020e0764e8000543efb230b9bc53fa070ca4dc8d8bc360f9a3afb2b3"
 # form.bin is the same file in both releases (from the owner's OBBs, 2026-12-24).
 ANDROID_119_FORM_SHA256 = "1c435448ac9be9142a3f477e5b4a7e161134b723f56db491eb645fbf8a90f3b6"
-CORE_OPERATIONS = frozenset({"build", "fixed_map_tiles", "fixed_event_fields", "encounter_areas", "event_scripts", "event_list",
+CORE_OPERATIONS = frozenset({"build", "fixed_map_tiles", "fixed_event_fields", "encounter_areas", "event_scripts", "event_list", "new_messages",
                              "fixed_event_packets", "fixed_database_fields",
                              "existing_english_messages"})
 CHARACTER_OPERATION = "fixed_character_fields"

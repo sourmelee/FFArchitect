@@ -44,7 +44,7 @@ from ffarchitect.games.ffd.event_ir import decode_event_map
 from ffarchitect.games.ffd.event_script import Command, Fragment, Script, slot_of
 from ffarchitect.games.ffd import encounters, event_records, formations, shops
 from ffarchitect.games.ffd.formation_layout import record_layout
-from ffarchitect.games.ffd.messages import message_slots
+from ffarchitect.games.ffd.messages import append_story_record, message_slots
 from ffarchitect.games.ffd.project import Project
 
 SNAPSHOT = {"maps": 1679, "events": 18833, "packets": 166863, "opcodes": 88,
@@ -209,6 +209,26 @@ class _RetailRelease:
         for path in banks:
             with self.subTest(file=path.name):
                 self.assertGreater(len(message_slots(path.read_bytes())), 0)
+
+    def test_story_messages_take_new_records(self):
+        """Two new messages at the end of each of the 16 banks: every record of the game stays byte for byte."""
+        banks = [path for path in self.source.iterdir()
+                 if path.name.lower().startswith("msg") and path.suffix.lower() in (".msd", ".dat")
+                 and path.stem[3:].isdigit()]
+        self.assertEqual(len(banks), 16)
+        for path in banks:
+            raw = path.read_bytes()
+            slots = message_slots(raw)
+            with self.subTest(file=path.name):
+                self.assertLess(len(slots), 32000)
+                first, made = append_story_record(raw, ("One\nline", "Speaker") * 6)
+                second, made = append_story_record(made, ("", "") * 6)
+                self.assertEqual((first, second), (len(slots), len(slots) + 1))
+                again = message_slots(made)
+                self.assertEqual((again[:-2], len(again)), (slots, len(slots) + 2))
+                end = again[len(slots)][0][0] - len(b"\0\x08One\nline\0\0\x07Speaker\0")
+                self.assertEqual(made[2:end], raw[2:end])
+                self.assertEqual(made[len(made) - (len(raw) - end):] if len(raw) > end else b"", raw[end:])
 
     def test_database_tables_parse_and_bodies_are_in_bounds(self):
         from ffd.characters.parser import parse_chara_set_android

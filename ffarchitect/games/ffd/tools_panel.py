@@ -1,6 +1,8 @@
 """Database, messages, searches, checks and research tools of the FFD window."""
 from __future__ import annotations
 
+import copy
+
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
@@ -128,6 +130,46 @@ class ToolsPanel:
         if not getattr(android, "writable", False):
             return "inspect"
         return "retail-1.2.0" if "1.2.0" in release else "retail-1.1.9" if "1.1.9" in release else "inspect"
+
+    # ---- new messages -------------------------------------------------------------
+    def message_state(self, bank):
+        return copy.deepcopy(self.project.message_edits.get(f"msg{bank}.msd"))
+
+    def change_messages(self, bank, change, text, parent=None):
+        """``change()`` adds or removes a message of ``bank``, as one undo step. Returns its result, or None when
+        nothing changed."""
+        try:
+            if not self.project.structural_changes() and not messagebox.askokcancel(
+                    "New message", "A bank with new messages is for FFSeraph: test play and FFSeraph builds work, "
+                    "builds for the original game do not. Undo takes it back.", parent=parent or self):
+                return None
+            before = self.message_state(bank)
+            result = change()
+            after = self.message_state(bank)
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.error(exc)
+            return None
+        if after == before:
+            return None
+        self.remember(("messages", bank, (), before, after))
+        self.messages_changed()
+        self.status.set(text(result))
+        return result
+
+    def add_message(self, bank, values=("", ""), parent=None):
+        """A new message after the last one of ``bank``; returns its number, or None."""
+        return self.change_messages(bank, lambda: self.project.add_message(bank, values),
+                                    lambda ident: f"New message {bank}:{ident}", parent)
+
+    def remove_message(self, bank, ident) -> bool:
+        return self.change_messages(bank, lambda: (self.project.remove_message(bank, ident), True)[1],
+                                    lambda _done: f"Deleted message {bank}:{ident}") is True
+
+    def messages_changed(self):
+        """Messages were added or removed: names in lists and rows follow."""
+        self._namer = None
+        if (window := self.tool_window("event")) is not None:
+            window.refresh()
 
     def open_messages(self):
         if not self.project:

@@ -23,7 +23,7 @@ from .command_palette import without_destinations
 from .database_fields import FIELDS, TABLES, record_offsets, source_file
 from .event_ir import decode_event_map
 from .event_references import local_branch_references
-from .messages import _text, message_slots
+from .messages import NEW_OPERATION, _text, message_slots
 from .project import MOVEMENT_OFFSETS
 
 READ_FAILURES = (OSError, ValueError, KeyError, IndexError)
@@ -40,7 +40,7 @@ OPERATIONS = {"tiles": "fixed_map_tiles", "rate": encounters.OPERATION, "areas":
               "sprite": "fixed_event_fields", "movement": "fixed_event_fields", "command": "fixed_event_packets",
               "commands": script_edits.OPERATION, "events": event_records.OPERATION,
               "field": "fixed_database_fields", "text": "existing_english_messages",
-              "speaker": "existing_english_messages", "battle": formations.OPERATION,
+              "speaker": "existing_english_messages", "message": NEW_OPERATION, "battle": formations.OPERATION,
               "monsters": formations.OPERATION, "script": formations.OPERATION, "auto": formations.OPERATION,
               "note": None}
 
@@ -277,12 +277,14 @@ def database_changes(left, right) -> list[Change]:
 
 
 def _messages(project, bank):
-    """(data, bounds of the English texts, the project's own texts); raw extracts call the file ``.dat``."""
+    """(data, bounds of the English texts, the project's own texts, its new messages); raw extracts call the file
+    ``.dat``."""
     if not (project.source / f"msg{bank}.msd").is_file():
         data = (project.source / f"msg{bank}.dat").read_bytes()
-        return data, message_slots(data), {}
+        return data, message_slots(data), {}, []
     filename, data = project.message_source(bank)
-    return data, message_slots(data), project.message_edits.get(filename, {}).get("values", {})
+    edit = project.message_edits.get(filename, {})
+    return data, message_slots(data), edit.get("values", {}), [tuple(pair) for pair in edit.get("new", ())]
 
 
 def message_changes(left, right) -> list[Change]:
@@ -294,21 +296,23 @@ def message_changes(left, right) -> list[Change]:
             if sides != [None, None]:
                 found.append(Change("file", (name,), *(side is not None for side in sides)))
             continue
-        (one, slots1, own1), (two, slots2, own2) = sides
+        (one, slots1, own1, new1), (two, slots2, own2, new2) = sides
+        most = max(len(slots1) + len(new1), len(slots2) + len(new2))
         if one == two:
-            idents = sorted(set(map(int, own1)) | set(map(int, own2)))
+            idents = sorted(set(map(int, own1)) | set(map(int, own2)) | set(range(len(slots1), most)))
         else:
-            idents = range(max(len(slots1), len(slots2)))
+            idents = range(most)
         for ident in idents:
             texts = [tuple(own[str(ident)]) if str(ident) in own else tuple(_text(data, at) for at in slots[ident])
-                     if ident < len(slots) else None for data, slots, own in sides]
+                     if ident < len(slots) else new[ident - len(slots)] if ident - len(slots) < len(new) else None
+                     for data, slots, own, new in sides]
             if None in texts:
                 found.append(Change("message", (bank, ident), *texts))
                 continue
             found += [Change(kind, (bank, ident), a, b) for kind, a, b in zip(("text", "speaker"), *texts) if a != b]
         if one != two:
             rest = []
-            for data, slots, _own in sides:
+            for data, slots, _own, _new in sides:
                 raw = bytearray(data)
                 for bounds in reversed([at for record in slots for at in record]):
                     del raw[bounds[0]:bounds[1]]
@@ -526,7 +530,7 @@ def _operation(change):
 
 
 def _take_over(project, changes):
-    commands, records, messages, battles = {}, {}, {}, []
+    commands, records, messages, battles, listed = {}, {}, {}, [], []
     lists = {change.where[0] for change in changes if change.kind == "events"}
     for change in changes:
         kind, where, value = change.kind, change.where, change.before
@@ -563,6 +567,8 @@ def _take_over(project, changes):
         elif kind in ("text", "speaker"):
             texts = messages.setdefault(where, list(project.message_record(*where)))
             texts[kind == "speaker"] = value
+        elif kind == "message":
+            listed.append(change)
         elif kind == "note":
             from .annotations import EMPTY
             project.set_annotation(where[0], dict(value or EMPTY))
@@ -575,8 +581,15 @@ def _take_over(project, changes):
         project.set_commands(*where, packets, replace=True)
     for where, values in records.items():
         project.set_database_values(*where, {**project.database_values(*where), **values})
+    for change in sorted(listed, key=lambda change: change.where):         # new messages, in their order
+        if change.before is not None:
+            if project.add_message(change.where[0], change.before) != change.where[1]:
+                raise ValueError(f"Message {change.where[1]} would get another number here")
     for where, texts in messages.items():
         project.set_message(*where, texts)
+    for change in sorted(listed, key=lambda change: change.where, reverse=True):
+        if change.before is None:                  # after the maps: they may stop using it
+            project.remove_message(*change.where)
     names = {"monsters": "members", "script": "script", "auto": "auto_off"}
     for change in battles:
         new = change.before

@@ -726,6 +726,12 @@ class App(MapPanel, BrushPanel, EventPanel, EventAdding, ToolsPanel, AuthoringPa
         elif kind == "message":
             self.project.set_message(key, location[0], value, expected_hash=location[1],
                                      expected_current=new if reverse else old)
+        elif kind == "messages":
+            if self.message_state(key) != (new if reverse else old):
+                raise ValueError("The messages changed since this history entry")
+            self.project.message_edits.pop(f"msg{key}.msd", None)
+            if value is not None:
+                self.project.message_edits[f"msg{key}.msd"] = copy.deepcopy(value)
         elif kind == "annotation":
             if annotation_entry(self.project, key) != (new if reverse else old):
                 raise ValueError("Annotation changed since this history entry")
@@ -743,6 +749,12 @@ class App(MapPanel, BrushPanel, EventPanel, EventAdding, ToolsPanel, AuthoringPa
     def restored(self, kind, key):
         if kind == "events":
             self.events_changed(key)
+        if kind in ("messages", "message", "compared"):
+            if kind != "message":
+                self.messages_changed()
+            for window in self.message_windows:
+                if window.winfo_exists():
+                    window.refresh()
         if self.current and (self.current.ref.key == key or kind == "compared"):
             selection = self.event_list.curselection()
             selected = selection[0] if selection else None

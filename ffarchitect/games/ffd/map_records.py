@@ -32,7 +32,8 @@ MOST_TILES = 63750                     # the largest of the game's own maps (255
 LAYERS_AT, LAYER_SIZE = 26, 7
 OWN = ("like", "size", "properties")   # the parts of a map's edit that are kept here
 # Header bytes by name: (offset, length, signed). The rest of the header follows the tiles (see ``_places``).
-HEADER = {"name": (6, 2, True), "show_name": (5, 1, False), "song": (18, 1, False), "battle_song": (19, 1, False)}
+HEADER = {"name": (6, 2, True), "show_name": (5, 1, False), "around": (12, 2, True), "song": (18, 1, False),
+          "battle_song": (19, 1, False)}
 PLACES = ("start", "background", "water_background", "tileset_0", "tileset_1", "teleport", "terrain_backgrounds")
 PROPERTIES = (*HEADER, *PLACES)
 
@@ -342,6 +343,11 @@ class MapRecords:
                 raise ValueError("Invalid map property")
             if name in ("song", "battle_song") and not 0 <= value <= 255:
                 raise ValueError("A song number is 0 to 255")
+            if name == "around":
+                slot = value >> 8
+                tileset = changed.get(f"tileset_{slot}", (m.info.get(f"mc_id_slot{slot}", -1), 0))
+                if not 0 <= value <= 0x1ff or value and tileset[0] < 0:
+                    raise ValueError("The tile around the map must be one of its tilesets")
             if name in ("background", "water_background"):
                 self._need_picture("battle background", "btlbg", *value)
             if name == "start":

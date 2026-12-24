@@ -60,7 +60,7 @@ Right-click a map in the map list, or use **New map...** and **Properties...** a
 | Group | What it does |
 |---|---|
 | Name | The editor's own name; the name in the game, one of the game's list or a new one (for FFSeraph); whether it shows when the party arrives |
-| Size | Width and height, 1 to 255 tiles each and at most 63,750 together, the largest the game has |
+| Size | Width and height, 1 to 255 tiles each and at most 63,750 together, the largest the game has; the tile the game repeats **around the map** when the view reaches past its edge |
 | When a command gives no place on this map | Where the party then stands, on which layer, facing where |
 | Tilesets | Two of the game's tilesets. A tileset can only be taken away when no tile of it is on the map |
 | Music | The song on the map and in battles |

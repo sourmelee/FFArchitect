@@ -9,6 +9,17 @@ def names(hexstr):
     return [f.name for f in command_fields(bytes.fromhex(hexstr))]
 
 
+class QuestionTests(unittest.TestCase):
+    def test_the_answer_chosen_at_first(self):
+        packet = bytes.fromhex("3b 00 05 03 00 02")
+        self.assertEqual([f.name for f in command_fields(packet)], ["Message ID (signed)", "Chosen at first"])
+        changed = update_fields(packet, {"Chosen at first": 0})
+        self.assertEqual(changed, bytes.fromhex("3b 00 05 01 00 02"))     # the other bits of the byte stay
+        validate_change(packet, changed)
+        with self.assertRaises(ValueError):
+            update_fields(packet, {"Chosen at first": 2})
+
+
 class ActorCommandTests(unittest.TestCase):
     def test_position_offers_only_set_values_and_names_indirect_ones(self):
         self.assertEqual(names("20 0f 00 05 01 0a 0b 02 00"),

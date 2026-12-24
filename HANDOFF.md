@@ -170,8 +170,14 @@ changed database value or replaced command was tried in the game.
    with undo, redo, saving and opening.
    **FFSeraph needed no change.** **Not run:** real Windows, the original game, a cast of the new spell, the effect of the new ability.
    Jobs, battle commands and characters cannot be added (by number in program and saves).
-   Next by owner decision: a tiny original
-   game as proof, kept local (not in Git).
+17. **The tiny original game** (owner decision; local only, not in Git): state and what was checked in
+   `docs/milestone-plan.md`, M5. It needed four small things here, all in this version: the tile around the map
+   (`map_records.HEADER["around"]`), new characters that block the way and turn to the party (`event_records.FORMS`),
+   the answer chosen at first (0x3b), and nothing for pictures: a complete asset folder with FFOracle's approved Mobile
+   conversions (same file names) opens like any other. Useful for the next game: New Game starts scenario 0 at map
+   0:0:0, event 1, so an own start replaces that script; a scene of its own on arrival is an event that starts by
+   itself with a switch as its condition; switch 0:10 stops the automatic fade-in. Findings for FFSeraph: U18, U19.
+   Not possible yet: changing which cells of a map can be walked on apart from the tile (seen, not asked for).
 
 **Windows start failure, fixed 2026-12-24:** since the menus by task, the window did not start with Tk 8.6 (Windows);
    all Linux runs had used Tk 9.0. See `docs/verification.md`, "Windows": run the suite with Tk 8.6 as well.

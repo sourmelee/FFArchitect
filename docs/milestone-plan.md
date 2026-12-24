@@ -46,7 +46,7 @@ the same day. Step 4 of the split (a second, read-only game module) waits for th
 Owner decisions after 0.5.0 (2026-12-24): next is creating things for FFSeraph builds
 (M5), in this order: new events, new dialogue, new and resized maps with their doors, new
 database records (all done 2026-12-24). Then a tiny original game made in FFArchitect and played in
-FFSeraph as proof; it stays **local only** for now (not in Git). Design of the split:
+FFSeraph as proof (done 2026-12-24, see M5 below); it stays **local only** for now (not in Git). Design of the split:
 [modular-split.md](modular-split.md).
 
 ## 2. Target and evidence labels
@@ -336,6 +336,14 @@ consumer; writes reparse the full table.
 
 Gate: the slice playtests end to end in FFSeraph; any FFSeraph support it
 needs has been agreed with the owner per case.
+
+**Reached 2026-12-24** with "The Lamp of Hollowmere", a small game with its own seven maps, heroes, dialogue, two items
+and four monsters: a village with an inn and a shop, a cave with random battles, chests and a place to rest, a boss
+and an ending. It was made only with FFArchitect's own operations, from a script rather than by hand in the window, over
+a copy of the 1.2.0 files with FFOracle's approved Mobile graphics. In FFSeraph 0.3.6 (built from its tag, on Linux) a
+script played the finished game from New Game to the end and back to the title, in six parts joined by the game's own
+Quick Save, and the screenshots were looked at (Runtime). FFSeraph needed no change; two findings are U18 and U19 in [upstream findings](upstream-findings.md). **Not run:** Windows, a phone,
+the original game. The game is not in Git.
 
 ### Later
 

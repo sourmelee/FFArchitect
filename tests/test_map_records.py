@@ -215,7 +215,7 @@ class ProjectTests(Base):
     # ---- properties --------------------------------------------------------------------
     def test_properties_are_written_in_place(self):
         project, m = self.project, self.project.map(KEY)
-        new = {"name": 300, "show_name": 1, "song": 12, "battle_song": 31, "start": (0, 2, 3, LEFT), "tileset_0": (2, 0),
+        new = {"name": 300, "show_name": 1, "around": 0x105, "song": 12, "battle_song": 31, "start": (0, 2, 3, LEFT), "tileset_0": (2, 0),
                "tileset_1": (1, 0), "background": (3, 1), "water_background": (3, 1), "teleport": 1, "terrain_backgrounds": 1}
         before = project.map_properties(m)
         self.assertEqual(set(before), set(new))
@@ -233,7 +233,7 @@ class ProjectTests(Base):
         self.assertEqual(project.edits, {})
 
     def test_property_values_are_checked(self):
-        for values, text in (({"song": 256}, "0 to 255"), ({"tileset_0": (9, 0)}, "no tileset 9:0"), ({"background": (4, 0)}, "no battle background"),
+        for values, text in (({"song": 256}, "0 to 255"), ({"around": 0x105}, "tile around the map"), ({"around": 512}, "tile around the map"), ({"tileset_0": (9, 0)}, "no tileset 9:0"), ({"background": (4, 0)}, "no battle background"),
                              ({"tileset_0": (-1, 0)}, "Tiles of tileset 0"), ({"start": (0, 4, 0, 0)}, "must lie on the map"),
                              ({"start": (1, 0, 0, 0)}, "Invalid default place"), ({"start": (0, 0, 0)}, "Invalid"),
                              ({"teleport": 2}, "Invalid"), ({"name": -5}, "Invalid"), ({"width": 5}, "Unknown")):

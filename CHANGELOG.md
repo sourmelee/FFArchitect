@@ -14,8 +14,8 @@ All notable changes are recorded using Keep a Changelog categories.
   once; the message editor adds them too. They follow the bank's own, so no number changes. For
   FFSeraph. Project format 15.
 - **New maps** (map list, right-click or **New map...**): empty ones of any size up to the game's largest, or
-  copies. **Map properties**: size, name in the game, music, tilesets, battle backgrounds, default place,
-  Teleport. **New door here...** makes a door to another map and, when wanted, the way back;
+  copies. **Map properties**: size, name in the game, music, tilesets, the tile around the map, battle backgrounds,
+  default place, Teleport. **New door here...** makes a door to another map and, when wanted, the way back;
   **Go to another place** inserts the same commands into any event. New maps and sizes are for FFSeraph,
   properties for the original game too. Project format 16.
 - **New items, spells, monsters and abilities** (Database window): a copy of any record with its own name, used
@@ -24,10 +24,13 @@ All notable changes are recorded using Keep a Changelog categories.
 - Compare puts the whole list of events of a map back or takes it over, and new messages, new maps, a map's
   size and properties, names, descriptions and new records too.
 - `tools/oracle_checks.py --check monster-table`: the original library's own loader over a built folder's monsters.
+- **Ask yes or no**: which answer the hand points at first.
 
 ### Fixed
 
 - Deleting the only event of a map was silently lost.
+- A new character lets nobody walk through it any more, and it turns to the party that speaks to it, like the
+  game's own.
 
 ### Changed
 

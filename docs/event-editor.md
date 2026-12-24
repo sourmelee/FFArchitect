@@ -53,7 +53,8 @@ The ◆ rows without text are the places at the end of a branch and of the event
 
 - **Insert...** (Ins), or a double-click on a ◆, opens the list of commands with a search. The new command goes before
   the selected row. It is a draft first: set its values under the list and choose **Insert**, or **Cancel**. **If**
-  (switch, variable, item held; with or without Else) and **Ask yes or no** come with their branches.
+  (switch, variable, item held; with or without Else) and **Ask yes or no** come with their branches. **Chosen at
+  first** says whether the hand points at Yes or No when the question opens.
 - **Delete** (Del), **Cut**, **Copy**, **Paste** (Ctrl+X, C, V) and **Move up**, **Move down** (Alt+Up, Alt+Down) work on
   the selected rows. Ctrl or Shift selects several. An If or yes / no always goes as a whole; select its **Else** row
   and delete it to drop only that branch. Moving goes row by row, into a branch and out of it again.
@@ -115,8 +116,8 @@ What to know:
 - A new event is the last one of the map and gets the next free number (125 is the player's and is skipped).
 - A new event is always made from one of the game's own events: the copied one, or for **New...** the commonest plain
   character or place of the game's files, with its conditions switched off. The bytes of an event that FFArchitect does
-  not understand are taken from there and never invented. A new character starts with the graphic of that event;
-  choose another with **Change graphic...**.
+  not understand are taken from there and never invented. A new character starts with the graphic of that event
+  (choose another with **Change graphic...**), blocks the way and turns to the party that speaks to it.
 - The rectangle of an event keeps its size; a new place is one tile.
 - A map can have 255 events and 63 characters (the game has 64 places for characters, and the player needs one).
 - Common events (map 10000) are the same in every chapter and cannot be added or deleted here.
@@ -167,7 +168,7 @@ unsupported values are preserved until replaced; the static preview does
 not simulate the selected movement.
 Choose **Event commands...** to browse the event's existing blocks by
 category. Select a block to see its description, raw bytes and adjustable
-operands. Currently supported edits are message and yes/no message IDs,
+operands. Currently supported edits are message and yes/no message IDs, the answer chosen at first,
 selected movement steps, direct switch numbers and actions
 (not their bank), wait and fade durations, direct music, sound and jingle IDs,
 direct money, inventory and HP/MP operands, selected constant and bulk

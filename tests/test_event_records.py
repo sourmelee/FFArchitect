@@ -112,6 +112,10 @@ class ProjectTests(Base):
         with self.assertRaises(ValueError):
             project.set_event_sprite(KEY, place, 3, 0)
 
+    def test_a_new_character_blocks_the_way_and_turns_to_the_party(self):
+        made = header(CHARACTER, 1)
+        self.assertEqual((made[6], made[0x34], made[0x37]), (1, 1, 3))
+
     def test_deleting_moves_the_edits_and_names_of_later_events(self):
         project = self.project
         project.set_trigger(KEY, 0, 8)

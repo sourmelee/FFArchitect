@@ -191,29 +191,36 @@ class SizeFields:
             box.pack(side="left", padx=(4, 12))
             self.size_boxes.append(box)
         ttk.Label(row, text=text).pack(side="left")
-        self.tile_picture = ttk.Label(row)
-        self.tile_picture.pack(side="left", padx=6)
-        self.tile_button = ttk.Button(row, text="Choose...", command=self.choose_tile)
-        self.tile_button.pack(side="left")
-        self.show_tile()
+        self.tile_button = self.tile_field(row, "tile")
 
-    def show_tile(self):
-        try:
-            self.tile_photo = ImageTk.PhotoImage(tile_picture(self.app.assets, self.info, self.tile), master=self)
-            self.tile_picture.configure(image=self.tile_photo)
-        except FAILURES as exc:
-            self.problem.set(str(exc))
+    def tile_field(self, row, name):
+        """The picture of the tile word in attribute ``name``, and a button to choose another."""
+        picture = ttk.Label(row)
+        picture.pack(side="left", padx=6)
+        self.tile_pictures = {**getattr(self, "tile_pictures", {}), name: [picture, None]}
+        button = ttk.Button(row, text="Choose...", command=lambda: self.choose_tile(name))
+        button.pack(side="left")
+        self.show_tiles()
+        return button
 
-    def choose_tile(self):
+    def show_tiles(self):
+        for name, field in self.tile_pictures.items():
+            try:
+                field[1] = ImageTk.PhotoImage(tile_picture(self.app.assets, self.info, getattr(self, name)), master=self)
+                field[0].configure(image=field[1])
+            except FAILURES as exc:
+                self.problem.set(str(exc))
+
+    def choose_tile(self, name="tile"):
         try:
-            word = TileChooser(self, self.app, self.info, self.tile).show()
+            word = TileChooser(self, self.app, self.info, getattr(self, name)).show()
         except FAILURES as exc:
             self.problem.set(str(exc))
             return
         self.grab_set()
         if word is not None:
-            self.tile = word
-            self.show_tile()
+            setattr(self, name, word)
+            self.show_tiles()
 
 
 class NewMapDialog(SizeFields, Dialog):
@@ -287,6 +294,8 @@ class MapPropertiesDialog(SizeFields, Dialog):
         box = self.group("Size", left)
         self.build_size(box, m.info["w"], m.info["h"], m.info, commonest_tile(self.project, m), "New tiles")
         ttk.Label(box, text=EDGE, wraplength=430, justify="left").pack(anchor="w")
+        self.around = now["around"]
+        self.tile_field(self.row(box, "Around the map"), "around")
 
         box = self.group("When a command gives no place on this map", left)
         row = self.row(box)
@@ -363,9 +372,10 @@ class MapPropertiesDialog(SizeFields, Dialog):
         if name.startswith("tileset"):
             slot = name[-1]
             self.info = {**self.info, f"mc_id_slot{slot}": value[0], f"variant_slot{slot}": value[1]}
-            if self.tile >> 8 == int(slot) and value[0] < 0:
-                self.tile = 0
-            self.show_tile()
+            for tile in ("tile", "around") if value[0] < 0 else ():
+                if getattr(self, tile) >> 8 == int(slot):
+                    setattr(self, tile, 0)
+            self.show_tiles()
 
     def choose_picture(self, name, family):
         from .asset_gallery import choose_asset
@@ -386,7 +396,7 @@ class MapPropertiesDialog(SizeFields, Dialog):
         return {"name": " ".join(self.name.get().split()), "size": (whole(self.width, "Width"), whole(self.height, "Height")),
                 "tile": self.tile,
                 "properties": {"name": chosen(self.game_name, self.names, "Name in the game"),
-                               "show_name": int(self.show_name.get()), "start": start,
+                               "show_name": int(self.show_name.get()), "around": self.around, "start": start,
                                "song": chosen(self.song, self.songs, "Music on the map"),
                                "battle_song": chosen(self.battle_song, self.songs, "Music in battle"),
                                "teleport": int(self.teleport.get()), "terrain_backgrounds": int(self.terrain.get()),

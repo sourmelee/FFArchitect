@@ -35,10 +35,11 @@ MOVEMENT_RANGES = (range(1, 4), range(4), range(8), range(5))
 # Header bytes that may differ from the event a new one was made from.
 FREE = frozenset((0, 1, 2, 3, 8, *range(9, 40), 0x2b, 0x2c, 0x2d, *MOVEMENT))
 BY_EVENT = ("events", "triggers", "sprites", "appearance", "movement", "scripts")
-# The commonest forms of the game's own events, free bytes cleared: a character of one tile that stands on its own
-# tile, and a place of one tile. A new empty event is made from the first event of the files that has the form.
+# The commonest forms of the game's own events, free bytes cleared: a character of one tile that has something to say
+# (it blocks the way, and it turns to the party), and a place of one tile. A new empty event is made from the first
+# event of the files that has the form.
 FORMS = {
-    CHARACTER: bytes.fromhex("0000000001010000" + "00" * 32 + "0102020000000000000000020200000200000000000000"),
+    CHARACTER: bytes.fromhex("0000000001010100" + "00" * 32 + "0102020000000000000000020100000300000000000000"),
     PLACE: bytes.fromhex("0000000001010001" + "00" * 55),
 }
 WORDS = {CHARACTER: "character", PLACE: "place"}

@@ -152,7 +152,10 @@ def command_fields(packet: bytes) -> tuple[Field, ...]:
         return ()
     op = packet[0]
     if (op == 0x00 and len(packet) == 8) or (op == 0x3b and len(packet) == 6):
-        return (Field("Message ID (signed)", 1, 2, -32768, 32767, signed=True),)
+        message = Field("Message ID (signed)", 1, 2, -32768, 32767, signed=True)
+        # FFOracle events.md: SetDivergeInfo(0, flags >> 1 & 1, 2, ...), the answer the hand points at first.
+        first = Field("Chosen at first", 3, 1, 0, 1, ((0, "Yes"), (1, "No")), bit_mask=2)
+        return (message,) if op == 0x00 else (message, first)
     if op == 0x02 and len(packet) == 4 and packet[1] in (0, 1):
         # Byte 1 = 0 shows the current name and never reads the ID (every retail use).
         return (Field("Map name", 1, 1, 0, 1, ((0, "Show the current name"),

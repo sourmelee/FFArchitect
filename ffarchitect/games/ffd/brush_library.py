@@ -10,8 +10,9 @@ from pathlib import Path
 import re
 import tempfile
 
-from .tile_brush import TileBrush, MAX_BRUSH_CELLS
+from ...core.tile_brush import TileBrush, MAX_BRUSH_CELLS
 from .chip_properties import chip_records, CONST_SPEED
+from ...core.paths import checkout_root
 
 FORMAT = "ffarchitect.brushes/1"
 MAX_BYTES = 2 * 1024 * 1024
@@ -72,7 +73,7 @@ class SavedBrush:
     def validate_destination(self, info, sheets, source):
         # Validate atlas identity without requiring the brush to fit the
         # current map. Placement still checks bounds and native write gates.
-        from .tile_brush import sheet_identity, check_word
+        from ...core.tile_brush import sheet_identity, check_word
         for word in set(self.brush.words):
             check_word(word,sheets)
         for slot,identity in self.brush.identities:
@@ -199,7 +200,7 @@ def export_brushes(path, entries, *, source, workspace):
     path = Path(path)
     resolved = path.resolve()
     source = Path(source).resolve()
-    checkout = Path(__file__).resolve().parents[1]
+    checkout = checkout_root()
     library = library_path(workspace, source)
     if (path.is_symlink() or resolved.suffix.lower() != ".ffbrush"
             or resolved in (Path(workspace).resolve(), library)
@@ -226,7 +227,7 @@ def library_path(workspace, source):
     path = workspace.with_name("brushes.json")
     lock = path.with_name(path.name + ".lock")
     source = Path(source).resolve()
-    checkout = Path(__file__).resolve().parents[1]
+    checkout = checkout_root()
     for candidate in (path, lock):
         resolved = candidate.resolve()
         if (candidate.is_symlink() or resolved == workspace or resolved == source

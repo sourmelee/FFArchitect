@@ -13,7 +13,7 @@ from ffd.services.tables import SPECS, _links
 
 from .database_fields import FIELDS, TABLES as FIELD_TABLES, body_offset, source_file
 from .graphics import fit_image
-from .mask_dialog import open_mask
+from ...core.mask_dialog import open_mask
 from .pickers import choose_into
 from .annotations import label as annotation_label
 

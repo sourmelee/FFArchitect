@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from time import monotonic
 from PIL import Image
 import tkinter as tk
-from .map_render import chunk_key, chunk_bounds
+from ...core.map_render import chunk_key, chunk_bounds
 from ffd.field.chips import ChipWorld, current_frame, CONST_SPEED
 from .chip_properties import chip_records
 

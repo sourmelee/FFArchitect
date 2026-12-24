@@ -1,6 +1,6 @@
 import unittest
 from test_project import fixture
-from ffarchitect.terrain_overlay import Cell, directional_pass, passage, overlay_image, affected_cells
+from ffarchitect.games.ffd.terrain_overlay import Cell, directional_pass, passage, overlay_image, affected_cells
 
 class TerrainOverlayTests(unittest.TestCase):
     def test_passage_both_directions_and_flags(self):
@@ -44,7 +44,7 @@ class TerrainOverlayTests(unittest.TestCase):
         from PIL import Image
         from test_tile_animation import metadata
         from ffarchitect.gui import App
-        from ffarchitect.project import Project
+        from ffarchitect.games.ffd.project import Project
         try:
             probe=tk.Tk()
         except tk.TclError as exc:
@@ -101,8 +101,8 @@ class TerrainOverlayTests(unittest.TestCase):
         from unittest.mock import patch
         from test_tile_animation import metadata
         from ffarchitect.gui import App
-        from ffarchitect.project import Project,digest
-        from ffarchitect.map_render import upload_region
+        from ffarchitect.games.ffd.project import Project,digest
+        from ffarchitect.core.map_render import upload_region
         try:
             probe=tk.Tk()
         except tk.TclError as exc:
@@ -134,7 +134,7 @@ class TerrainOverlayTests(unittest.TestCase):
                 # on the synthetic fixture's retail authorization.
                 app.project.edits[m.ref.key]={"chunk_hash":digest(m.raw),"index_hash":m.ref.index_hash,
                                              "cells":{"0:3:3":7}}
-                with patch("ffarchitect.terrain_overlay.upload_region",wraps=upload_region) as upload:
+                with patch("ffarchitect.games.ffd.terrain_overlay.upload_region",wraps=upload_region) as upload:
                     ov.queue_cell(3,3)
                     ov.queue_cell(3,3)
                     app.update_idletasks()

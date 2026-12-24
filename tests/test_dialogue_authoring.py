@@ -5,8 +5,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from ffarchitect.dialogue_authoring import DialogueDraft, EMPTY, SUFFIX
-from ffarchitect.messages import append_story_record, message_slots
+from ffarchitect.games.ffd.dialogue_authoring import DialogueDraft, EMPTY, SUFFIX
+from ffarchitect.games.ffd.messages import append_story_record, message_slots
 
 
 class DialogueAuthoringTests(unittest.TestCase):
@@ -58,7 +58,7 @@ class DialogueAuthoringTests(unittest.TestCase):
         dest = self.root / "output"
         assessment = SimpleNamespace(writable=True, operations={"existing_english_messages"},
                                      release_id="synthetic")
-        with patch("ffarchitect.dialogue_authoring.assess_android", return_value=assessment):
+        with patch("ffarchitect.games.ffd.dialogue_authoring.assess_android", return_value=assessment):
             report = self.draft.export(dest)
             with self.assertRaises(ValueError):
                 self.draft.export(dest)
@@ -82,7 +82,7 @@ class DialogueAuthoringTests(unittest.TestCase):
             self.draft.save(self.source / ("draft" + SUFFIX))
         with self.assertRaises(ValueError):
             self.draft.export(self.source / "output")
-        with patch("ffarchitect.dialogue_authoring.assess_android",
+        with patch("ffarchitect.games.ffd.dialogue_authoring.assess_android",
                    return_value=SimpleNamespace(writable=False, operations=set())):
             with self.assertRaises(ValueError):
                 self.draft.export(self.root / "output")
@@ -97,7 +97,7 @@ class DialogueAuthoringTests(unittest.TestCase):
 class DialogueAuthoringGuiTests(unittest.TestCase):
     def test_new_apply_duplicate_and_undo(self):
         import tkinter as tk
-        from ffarchitect.dialogue_gui import DialogueAuthoring
+        from ffarchitect.games.ffd.dialogue_gui import DialogueAuthoring
         try:
             app = tk.Tk()
         except tk.TclError as exc:

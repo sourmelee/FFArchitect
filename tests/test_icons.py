@@ -3,7 +3,7 @@ import tkinter as tk
 import unittest
 from pathlib import Path
 
-from ffarchitect.icons import DRAW, SIZE, icon, ui_scale
+from ffarchitect.core.icons import DRAW, SIZE, icon, ui_scale
 
 
 class IconTests(unittest.TestCase):
@@ -33,8 +33,8 @@ class IconToolbarTests(unittest.TestCase):
         from PIL import Image
         from test_project import fixture
         from ffarchitect.gui import App
-        from ffarchitect.preferences import Workspace, save_workspace
-        from ffarchitect.project import Project
+        from ffarchitect.core.preferences import Workspace, save_workspace
+        from ffarchitect.games.ffd.project import Project
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             source = root / "source"

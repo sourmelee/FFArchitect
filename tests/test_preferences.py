@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from test_project import fixture
-from ffarchitect.preferences import Workspace, load_workspace, save_workspace, window_size
+from ffarchitect.core.preferences import Workspace, load_workspace, save_workspace, window_size
 from ffarchitect.gui import App
 
 
@@ -20,7 +20,7 @@ class WorkspaceTests(unittest.TestCase):
             save_workspace(path, custom)
             self.assertEqual(load_workspace(path), (custom, None))
             before = path.read_bytes()
-            with patch("ffarchitect.preferences.os.replace", side_effect=OSError("interrupted")):
+            with patch("ffarchitect.core.preferences.os.replace", side_effect=OSError("interrupted")):
                 with self.assertRaises(OSError):
                     save_workspace(path, Workspace())
             self.assertEqual(path.read_bytes(), before)
@@ -72,7 +72,7 @@ class WorkspaceTests(unittest.TestCase):
             try:
                 app.withdraw()
                 self.assertEqual(app.theme_choice.get(), "Dark")
-                from ffarchitect.themes import apply_theme
+                from ffarchitect.core.themes import apply_theme
                 for theme in ("Light", "Classic", "Dark"):
                     apply_theme(app, theme)
                 self.assertEqual(app.zoom_factor, 3)
@@ -123,7 +123,7 @@ class LayoutPreferenceTests(unittest.TestCase):
                 self.skipTest(str(exc))
             try:
                 app.withdraw()
-                from ffarchitect.project import Project
+                from ffarchitect.games.ffd.project import Project
                 app.set_project(Project(source))
                 app.maps.selection_set(0)
                 app.select_map()
@@ -155,7 +155,7 @@ class LayoutPreferenceTests(unittest.TestCase):
 
 class ThemeGuardTests(unittest.TestCase):
     def test_theme_changed_broadcast_errors_are_contained(self):
-        from ffarchitect.themes import guard_theme_changed
+        from ffarchitect.core.themes import guard_theme_changed
         try:
             root = tk.Tk()
         except tk.TclError as exc:

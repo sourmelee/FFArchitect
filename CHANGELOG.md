@@ -6,6 +6,15 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Changed
 
+- Modular split, step 1 (FFSentinel roadmap A1, owner decision 2026-12-24): shared editor
+  parts moved to `ffarchitect/core/` (11 modules, no game or FFOracle imports) and
+  everything about Final Fantasy Dimensions to `ffarchitect/games/ffd/` (56 modules). A game
+  registry (`ffarchitect/games`) chooses the module that opens a folder or project. Module
+  code is unchanged apart from import lines and `core.paths.checkout_root()`. Old import
+  paths keep working (`ffarchitect/_legacy.py`). See `docs/modular-split.md`.
+
+### Changed
+
 - FFOracle is found in `FFORACLE_DIR`, then a sibling `FFOracle` folder, then the older
   `Python` folder (`oracle_checkout.py`). Links and the test workflow use the new
   repository `sourmelee/FFOracle`; the pinned revisions are unchanged.

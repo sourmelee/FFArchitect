@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from oracle_checkout import oracle_root  # noqa: E402
 sys.path.insert(0, str(oracle_root()))
-from ffarchitect.themes import guard_theme_changed  # noqa: E402
+from ffarchitect.core.themes import guard_theme_changed  # noqa: E402
 
 
 def unexpected(*args, **kwargs):

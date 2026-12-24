@@ -7,10 +7,10 @@ from unittest.mock import patch
 
 from PIL import Image
 from test_project import fixture
-from ffarchitect.android_versions import AndroidAssessment, CORE_OPERATIONS
-from ffarchitect.command_list import structure
-from ffarchitect.event_window import condition_lines, message_id, movement_line, with_message_text
-from ffarchitect.project import Project
+from ffarchitect.games.ffd.android_versions import AndroidAssessment, CORE_OPERATIONS
+from ffarchitect.games.ffd.command_list import structure
+from ffarchitect.games.ffd.event_window import condition_lines, message_id, movement_line, with_message_text
+from ffarchitect.games.ffd.project import Project
 
 IF_TO_3 = bytes([0x3d]) + bytes(23) + (3).to_bytes(2, "big")
 PACKETS = [bytes.fromhex("32 00 1e"), IF_TO_3, bytes.fromhex("32 00 02"), bytes.fromhex("57")]
@@ -52,7 +52,7 @@ class EventWindowTests(unittest.TestCase):
         source = root / "source"
         fixture(source, packets=PACKETS)
         Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
-        verifier = patch("ffarchitect.project.assess_android",
+        verifier = patch("ffarchitect.games.ffd.project.assess_android",
                          return_value=AndroidAssessment("synthetic-test", True, "Synthetic fixture", CORE_OPERATIONS))
         verifier.start()
         self.addCleanup(verifier.stop)

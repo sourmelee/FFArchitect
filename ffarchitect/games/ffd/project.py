@@ -869,7 +869,7 @@ class Project(DatabaseEdits, MessageEdits):
                 if path.read_bytes() != data:
                     raise OSError(f"Verification failed while writing messages {filename}")
             from ffd import __version__ as oracle_version
-            from . import __version__
+            from ... import __version__
             report = {
                 "format": "ffarchitect-compatibility-report/1",
                 "editor_version": __version__,

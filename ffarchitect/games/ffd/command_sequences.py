@@ -11,6 +11,7 @@ from .brush_library import bounded_bytes, no_duplicates, library_write_lock
 from .command_templates import (CommandTemplate, encode as encode_template, decode as decode_template,
     label, checked_values, check_actor, ACTOR_SIZES)
 from .event_commands import command_fields, update_fields, validate_change
+from ...core.paths import checkout_root
 
 FORMAT = "ffarchitect.command-sequences/1"
 MAX_STEPS = 32
@@ -112,7 +113,7 @@ def sequence_path(workspace, source):
     workspace = Path(workspace).resolve()
     path = workspace.with_name("command-sequences.json")
     source = Path(source).resolve()
-    checkout = Path(__file__).resolve().parents[1]
+    checkout = checkout_root()
     for candidate in (path, path.with_name(path.name + ".lock")):
         resolved = candidate.resolve()
         if (candidate.is_symlink() or resolved == workspace or resolved == source

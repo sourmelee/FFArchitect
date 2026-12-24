@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ffarchitect.playtest import check_formation_assets, formation_arguments, formation_result, map_arguments
+from ffarchitect.games.ffd.playtest import check_formation_assets, formation_arguments, formation_result, map_arguments
 
 
 class PlaytestTests(unittest.TestCase):

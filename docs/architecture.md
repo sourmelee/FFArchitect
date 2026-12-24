@@ -22,24 +22,36 @@ Arrows describe data flow, not a guarantee of runtime compatibility. The origina
 
 ## Modules
 
-| Area | Primary implementation |
+Since 2026-12-24 the package has three parts ([modular split](modular-split.md)):
+
+| Part | Folder | Holds |
+| --- | --- | --- |
+| Editor window | `ffarchitect/gui.py` | Main window, history, the event dialogs (still tied to the FFD module; see the split plan) |
+| Shared core | `ffarchitect/core/` | Icons, tooltips, themes, shortcuts, preferences, Output panel, generic map surface and tile brushes, checkout paths. Imports no game and no FFOracle |
+| Game modules | `ffarchitect/games/` | The registry (`games/__init__.py`) and one package per game. `games/ffd/` is Final Fantasy Dimensions |
+
+Inside `ffarchitect/games/ffd/`:
+
+| Responsibility | Module |
 | --- | --- |
-| Entry point and CLI | `architect.py` |
-| GUI and history | `ffarchitect/gui.py` |
-| Project edits, source checks, builds | `ffarchitect/project.py` |
-| Release and operation gates | `ffarchitect/android_versions.py` |
-| Fixed command operands | `ffarchitect/event_commands.py`, `command_templates.py`, `command_sequences.py` |
-| Branch and call inspection | `ffarchitect/event_references.py`, `flow_view.py` |
-| Event diagnostics | `ffarchitect/validation.py` |
-| Tiles and render updates | `ffarchitect/map_render.py`, `tile_animation.py`, `terrain_overlay.py` |
-| Native chip decoding | `ffarchitect/chip_properties.py` |
-| Tile brushes | `ffarchitect/tile_brush.py`, `brush_library.py`, `brush_preview.py` |
-| Database edits and UI | `ffarchitect/database_fields.py`, `database.py` |
-| Messages | `ffarchitect/messages.py` |
-| Graphics and selectors | `ffarchitect/graphics.py`, `pickers.py` |
-| Workspace and annotations | `ffarchitect/preferences.py`, `annotations.py` |
-| OBB and bounded verification | `ffarchitect/obb_build.py`, `tile_scenario.py`, `verification_gui.py` |
-| Structural pack research | `ffarchitect/map_pack_writer.py` |
+| Project edits, source checks, builds | `project.py` |
+| Release and operation gates | `android_versions.py` |
+| Fixed command operands | `event_commands.py`, `command_templates.py`, `command_sequences.py` |
+| Structured command listing, event window | `command_list.py`, `event_window.py` |
+| Branch and call inspection | `event_references.py`, `flow_view.py` |
+| Event diagnostics | `validation.py` |
+| Tiles and render updates | `tile_animation.py`, `terrain_overlay.py` (generic drawing: `core/map_render.py`, `core/map_surface.py`) |
+| Native chip decoding | `chip_properties.py` |
+| Tile brushes | `brush_library.py`, `brush_preview.py` (model: `core/tile_brush.py`) |
+| Database edits and UI | `database_fields.py`, `database.py` |
+| Messages | `messages.py` |
+| Graphics and selectors | `graphics.py`, `pickers.py` |
+| Annotations | `annotations.py` (workspace: `core/preferences.py`) |
+| OBB and bounded verification | `obb_build.py`, `tile_scenario.py`, `verification_gui.py` |
+| Structural pack research | `map_pack_writer.py` |
+
+Pre-split import paths such as `ffarchitect.event_commands` still resolve
+(`ffarchitect/_legacy.py`); new code uses the new paths.
 
 ## Native data versus editor metadata
 

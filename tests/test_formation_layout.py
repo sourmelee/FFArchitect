@@ -5,8 +5,8 @@ from dataclasses import replace
 from hashlib import sha256
 
 from ffd.formats.form_bin import parse_form_bin_android
-from ffarchitect.formation_draft import FormationDraft, Member
-from ffarchitect.formation_layout import record_layout, preview_member_patch
+from ffarchitect.games.ffd.formation_draft import FormationDraft, Member
+from ffarchitect.games.ffd.formation_layout import record_layout, preview_member_patch
 
 
 def record(enemy, x, y, flag=3):

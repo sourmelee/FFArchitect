@@ -9,9 +9,9 @@ from PIL import Image
 from test_project import fixture
 from ffd.effects.archive import AnmRecord
 from ffd.services.tables import Row
-from ffarchitect.graphics import Graphics, event_frame_geometry
+from ffarchitect.games.ffd.graphics import Graphics, event_frame_geometry
 from ffarchitect.gui import App
-from ffarchitect.project import Project
+from ffarchitect.games.ffd.project import Project
 
 
 class Assets:
@@ -126,7 +126,7 @@ class DatabaseGraphicsTests(unittest.TestCase):
                 app.character_names = [{"en": "First"}, {"en": "Second"}]
                 jobs = [Row(1, "Job", body=bytes([0, 30, 0, 31, 0]))]
                 with patch.object(app.assets, "get", return_value=b"present"), \
-                        patch("ffarchitect.database.parse_chara_set_android", return_value=people), \
+                        patch("ffarchitect.games.ffd.database.parse_chara_set_android", return_value=people), \
                         patch.object(app.context, "rows", return_value=jobs), \
                         patch.object(app.graphics, "database", return_value=(Image.new("RGBA", (1, 1)), "Idle")) as preview:
                     app.open_database()

@@ -17,6 +17,7 @@
 | Guide | What it covers |
 | --- | --- |
 | [Architecture](architecture.md) | Ecosystem, modules, source/write boundaries and preview architecture |
+| [Modular split](modular-split.md) | Shared core, game modules, the registry and the remaining steps |
 | [Ecosystem reuse](ecosystem-reuse.md) | Proposed shared models, diagnostics and evidence contracts |
 | [Standalone RPG roadmap](standalone-rpg-roadmap.md) | Proposed original-game creation, playtest and packaging milestones |
 | [Graphical database roadmap](graphical-database-roadmap.md) | Formation, animation, effects and graphical database authoring |

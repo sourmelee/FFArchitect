@@ -4,13 +4,13 @@ from pathlib import Path
 from unittest.mock import patch
 
 from test_project import fixture
-from ffarchitect.android_versions import AndroidAssessment, CORE_OPERATIONS, CHARACTER_OPERATION
-from ffarchitect.battle_calls import (PARAMS, UNKNOWN, Values, battle_calls, call_target, driver_ids,
+from ffarchitect.games.ffd.android_versions import AndroidAssessment, CORE_OPERATIONS, CHARACTER_OPERATION
+from ffarchitect.games.ffd.battle_calls import (PARAMS, UNKNOWN, Values, battle_calls, call_target, driver_ids,
                                       entry_states, event_id, successors, transfer, unknown_state)
-from ffarchitect.encounter_references import STORY, scan_formation_references, start_battle_formation
-from ffarchitect.event_commands import command_fields, update_fields, validate_change
-from ffarchitect.event_ir import decode_event_map
-from ffarchitect.project import Project
+from ffarchitect.games.ffd.encounter_references import STORY, scan_formation_references, start_battle_formation
+from ffarchitect.games.ffd.event_commands import command_fields, update_fields, validate_change
+from ffarchitect.games.ffd.event_ir import decode_event_map
+from ffarchitect.games.ffd.project import Project
 
 # The retail battle driver's Start battle packet: all operands indirect
 # through work variables 0..6, plus the unread trailing byte.
@@ -110,7 +110,7 @@ class DataFlowTests(unittest.TestCase):
 
 class RetailShapeTests(unittest.TestCase):
     def setUp(self):
-        verifier = patch("ffarchitect.project.assess_android",
+        verifier = patch("ffarchitect.games.ffd.project.assess_android",
                          return_value=AndroidAssessment("synthetic-test", True, "Synthetic fixture",
                                                         CORE_OPERATIONS | {CHARACTER_OPERATION}))
         verifier.start()

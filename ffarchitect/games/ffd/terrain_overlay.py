@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from PIL import Image, ImageDraw, ImageTk
 import tkinter as tk
-from .map_render import upload_region
+from ...core.map_render import upload_region
 from .chip_properties import chip_records, cell_attribute, effective_flags
 
 MODES = ("None", "Passage", "Terrain", "Effects")

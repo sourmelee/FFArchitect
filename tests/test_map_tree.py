@@ -6,9 +6,9 @@ from types import SimpleNamespace
 
 from PIL import Image
 from test_project import fixture
-from ffarchitect.map_tree import group_maps
+from ffarchitect.games.ffd.map_tree import group_maps
 from ffarchitect.gui import App
-from ffarchitect.project import Project
+from ffarchitect.games.ffd.project import Project
 
 
 class MapTreeTests(unittest.TestCase):

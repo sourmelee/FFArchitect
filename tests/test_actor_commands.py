@@ -1,8 +1,8 @@
 """Tier D actor commands: 0x20 set position, 0x5a change graphic, 0x7a change properties."""
 import unittest
 
-from ffarchitect.event_commands import command_fields, update_fields, validate_change
-from ffarchitect.validation import actor_findings
+from ffarchitect.games.ffd.event_commands import command_fields, update_fields, validate_change
+from ffarchitect.games.ffd.validation import actor_findings
 
 
 def names(hexstr):

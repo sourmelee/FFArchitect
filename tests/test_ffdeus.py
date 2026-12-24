@@ -11,12 +11,12 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from ffarchitect.ffdeus import FFDeusError, run_probe
+from ffarchitect.games.ffd.ffdeus import FFDeusError, run_probe
 
 
 class FFDeusTests(unittest.TestCase):
     def setUp(self):
-        revision = patch("ffarchitect.ffdeus._revision", return_value={"revision": "synthetic", "dirty": False})
+        revision = patch("ffarchitect.games.ffd.ffdeus._revision", return_value={"revision": "synthetic", "dirty": False})
         revision.start()
         self.addCleanup(revision.stop)
         self.temp = tempfile.TemporaryDirectory(dir=ROOT)
@@ -64,7 +64,7 @@ class FFDeusTests(unittest.TestCase):
         return execute
 
     def test_command_isolation_and_metadata(self):
-        with patch("ffarchitect.ffdeus.subprocess.run", side_effect=self.mock_run(self.report())) as run:
+        with patch("ffarchitect.games.ffd.ffdeus.subprocess.run", side_effect=self.mock_run(self.report())) as run:
             result = run_probe(**self.kwargs)
         command = run.call_args.args[0]
         options = run.call_args.kwargs
@@ -108,14 +108,14 @@ class FFDeusTests(unittest.TestCase):
             output.write_text(json.dumps(self.report()), encoding="utf-8")
             return SimpleNamespace(returncode=0)
 
-        with patch("ffarchitect.ffdeus.subprocess.run", side_effect=execute):
+        with patch("ffarchitect.games.ffd.ffdeus.subprocess.run", side_effect=execute):
             result = run_probe(**self.kwargs, initial_save_dir=source)
         self.assertEqual((source / "save.bin").read_bytes(), b"save.bin")
         self.assertEqual(dict(result.initial_save_sha256)["save.bin"],
                          hashlib.sha256(b"save.bin").hexdigest())
 
     def test_replay_and_capture_options(self):
-        with patch("ffarchitect.ffdeus.subprocess.run", side_effect=self.mock_run(self.report(), capture=True)) as run:
+        with patch("ffarchitect.games.ffd.ffdeus.subprocess.run", side_effect=self.mock_run(self.report(), capture=True)) as run:
             result = run_probe(**self.kwargs, control_script=self.script, input_bridge=self.bridge,
                                native_graphics=self.native, replay_clock=True, battle_trace=True,
                                capture=True, capture_frames=(2, 9))
@@ -130,7 +130,7 @@ class FFDeusTests(unittest.TestCase):
         self.assertFalse(result.checkpoints_verified)
 
     def test_raw_touch_replay_and_live_controls(self):
-        with patch("ffarchitect.ffdeus.subprocess.run", side_effect=self.mock_run(self.report())) as run:
+        with patch("ffarchitect.games.ffd.ffdeus.subprocess.run", side_effect=self.mock_run(self.report())) as run:
             result = run_probe(**self.kwargs, touch_script=self.script,
                                replay_clock=True, live_status=True)
         command = run.call_args.args[0]
@@ -154,7 +154,7 @@ class FFDeusTests(unittest.TestCase):
             output.write_text(json.dumps(self.report()), encoding="utf-8")
             (self.resources / "resource.dat").write_bytes(b"changed")
             return SimpleNamespace(returncode=0)
-        with patch("ffarchitect.ffdeus.subprocess.run", side_effect=execute):
+        with patch("ffarchitect.games.ffd.ffdeus.subprocess.run", side_effect=execute):
             with self.assertRaisesRegex(FFDeusError, "changed"):
                 run_probe(**self.kwargs, control_script=self.script, input_bridge=self.bridge,
                           initial_save_dir=source, original_obb=self.obb, build_manifest=manifest,
@@ -180,7 +180,7 @@ class FFDeusTests(unittest.TestCase):
             dict(capture=True, capture_frames=(10,)), dict(capture=True, capture_frames=(1, 1)),
             dict(capture=True, capture_frames=(True,)),
         ]
-        with patch("ffarchitect.ffdeus.subprocess.run") as run:
+        with patch("ffarchitect.games.ffd.ffdeus.subprocess.run") as run:
             for case in cases:
                 with self.subTest(case=case), self.assertRaises(ValueError):
                     run_probe(**(self.kwargs | case))
@@ -192,7 +192,7 @@ class FFDeusTests(unittest.TestCase):
         existing.mkdir()
         sentinel = existing / "keep"
         sentinel.write_text("unchanged", encoding="utf-8")
-        with patch("ffarchitect.ffdeus.subprocess.run") as run:
+        with patch("ffarchitect.games.ffd.ffdeus.subprocess.run") as run:
             for target in (existing, self.checkout / "run", self.resources / "run",
                            self.root, self.obb):
                 with self.subTest(target=target), self.assertRaises((ValueError, FFDeusError)):
@@ -216,7 +216,7 @@ class FFDeusTests(unittest.TestCase):
                                  (OSError("cannot launch"), "could not start")):
             with self.subTest(message=message):
                 run_dir = self.root / message.replace(" ", "-")
-                with patch("ffarchitect.ffdeus.subprocess.run", side_effect=(
+                with patch("ffarchitect.games.ffd.ffdeus.subprocess.run", side_effect=(
                         failure if isinstance(failure, Exception) else None),
                         return_value=failure):
                     with self.assertRaisesRegex(FFDeusError, message):
@@ -232,34 +232,34 @@ class FFDeusTests(unittest.TestCase):
         ]
         for index, report in enumerate(cases):
             with self.subTest(report=report):
-                with patch("ffarchitect.ffdeus.subprocess.run", side_effect=self.mock_run(report)):
+                with patch("ffarchitect.games.ffd.ffdeus.subprocess.run", side_effect=self.mock_run(report)):
                     with self.assertRaises(FFDeusError):
                         run_probe(**(self.kwargs | dict(run_dir=self.root / f"bad-{index}")))
         def malformed(command, **kwargs):
             Path(command[command.index("--output") + 1]).write_text("{", encoding="utf-8")
             return SimpleNamespace(returncode=0)
-        with patch("ffarchitect.ffdeus.subprocess.run", side_effect=malformed):
+        with patch("ffarchitect.games.ffd.ffdeus.subprocess.run", side_effect=malformed):
             with self.assertRaisesRegex(FFDeusError, "malformed"):
                 run_probe(**(self.kwargs | dict(run_dir=self.root / "malformed")))
 
     def test_missing_requested_capture_fails_and_early_completion_is_not_verified(self):
-        with patch("ffarchitect.ffdeus.subprocess.run", side_effect=self.mock_run(self.report())):
+        with patch("ffarchitect.games.ffd.ffdeus.subprocess.run", side_effect=self.mock_run(self.report())):
             with self.assertRaisesRegex(FFDeusError, "captures"):
                 run_probe(**self.kwargs, capture=True)
-        with patch("ffarchitect.ffdeus.subprocess.run",
+        with patch("ffarchitect.games.ffd.ffdeus.subprocess.run",
                    side_effect=self.mock_run(self.report(graphics={"presented_frames": 2}))):
             result = run_probe(**(self.kwargs | dict(run_dir=self.root / "early")))
         self.assertEqual(result.presented_frames, 2)
         self.assertFalse(result.checkpoints_verified)
 
     def test_cli_help(self):
-        result = subprocess.run([sys.executable, "-m", "ffarchitect.ffdeus", "--help"],
+        result = subprocess.run([sys.executable, "-m", "ffarchitect.games.ffd.ffdeus", "--help"],
                                 cwd=ROOT, capture_output=True, text=True, check=True)
         self.assertIn("--touch-script", result.stdout)
         self.assertIn("--live-status", result.stdout)
 
     def test_stop_graphics_report(self):
-        with patch("ffarchitect.ffdeus.subprocess.run", side_effect=self.mock_run(self.report(graphics=None))):
+        with patch("ffarchitect.games.ffd.ffdeus.subprocess.run", side_effect=self.mock_run(self.report(graphics=None))):
             result = run_probe(**self.kwargs, graphics="stop")
         self.assertIsNone(result.presented_frames)
         self.assertFalse(result.checkpoints_verified)

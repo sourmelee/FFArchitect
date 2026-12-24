@@ -25,7 +25,7 @@ load-formation
     Runs native ``BattleClass::LoadFormation`` on every formation of the user's
     ``form.bin`` (``--form``, or ``form.bin`` in ``$FFARCHITECT_RETAIL_120`` /
     ``_119``) and compares the loaded members (enemy ID, X, Y, flags) and battle
-    script with the bytes at the offsets ``ffarchitect.formation_layout`` would
+    script with the bytes at the offsets ``ffarchitect.games.ffd.formation_layout`` would
     edit. Formations whose layout FFArchitect refuses are counted separately.
 
 event-layouts
@@ -121,7 +121,7 @@ def check_load_formation(so_path, n=None, seed=None, form=None, banks=None):
     import handover_oracle as HO
     from ffd.formats.form_bin import parse_form_bin_android
     sys.path.insert(0, str(ROOT))
-    from ffarchitect.formation_layout import record_layout
+    from ffarchitect.games.ffd.formation_layout import record_layout
     path = _retail_form(form)
     raw = path.read_bytes()
     catalogue = parse_form_bin_android(raw)
@@ -170,8 +170,8 @@ def _retail_source(source=None):
 def check_map_areas(so_path, n=None, seed=None, source=None, start=0, count=None):
     import event_oracle as EO
     sys.path.insert(0, str(ROOT))
-    from ffarchitect.encounter_references import area_references
-    from ffarchitect.project import Project
+    from ffarchitect.games.ffd.encounter_references import area_references
+    from ffarchitect.games.ffd.project import Project
     project = Project(_retail_source(source))
     oracle = EO.EventOracle(so_path)
     keys = sorted(project.maps)[start:None if count is None else start + count]

@@ -6,8 +6,8 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from PIL import Image
-from ffarchitect.asset_gallery import catalogue, choose_asset
-from ffarchitect.formation_browser import FormationBrowser
+from ffarchitect.games.ffd.asset_gallery import catalogue, choose_asset
+from ffarchitect.games.ffd.formation_browser import FormationBrowser
 
 
 class AssetGalleryTests(unittest.TestCase):
@@ -36,18 +36,18 @@ class AssetGalleryTests(unittest.TestCase):
             (source/"btlbg3_1.png").touch()
             project=SimpleNamespace(source=source)
             app=SimpleNamespace(project=project)
-            with patch("ffarchitect.asset_gallery.choose_label",return_value=None):
+            with patch("ffarchitect.games.ffd.asset_gallery.choose_label",return_value=None):
                 self.assertIsNone(choose_asset(None,app))
             def select(parent,title,choices,current,preview):
                 self.assertEqual(list(choices.values()),["btlbg3_1"])
                 self.assertEqual(choices[current],"btlbg3_1")
                 return current
-            with patch("ffarchitect.asset_gallery.choose_label",side_effect=select):
+            with patch("ffarchitect.games.ffd.asset_gallery.choose_label",side_effect=select):
                 self.assertEqual(choose_asset(None,app,current="btlbg3_1"),"btlbg3_1")
             def change_project(parent,title,choices,current,preview):
                 app.project=object()
                 return next(iter(choices))
-            with patch("ffarchitect.asset_gallery.choose_label",side_effect=change_project):
+            with patch("ffarchitect.games.ffd.asset_gallery.choose_label",side_effect=change_project):
                 with self.assertRaisesRegex(ValueError,"Project changed"):
                     choose_asset(None,app)
 
@@ -70,7 +70,7 @@ class AssetGalleryTests(unittest.TestCase):
             browser.layout_mode.set("Native coordinates")
             browser.draw_layout()
             positions=list(browser.layout_members)
-            with patch("ffarchitect.formation_browser.choose_asset",return_value="btlbg1_0"):
+            with patch("ffarchitect.games.ffd.formation_browser.choose_asset",return_value="btlbg1_0"):
                 browser.choose_background()
             self.assertEqual(browser.background_stem,"btlbg1_0")
             self.assertTrue(browser.canvas.find_withtag("background-reference"))

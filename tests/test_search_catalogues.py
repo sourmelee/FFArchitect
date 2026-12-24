@@ -2,8 +2,8 @@ import unittest
 from unittest.mock import Mock, patch
 from types import SimpleNamespace
 from test_project import fixture
-from ffarchitect.messages import append_story_record
-from ffarchitect.search_catalogues import dialogue_catalogue, command_catalogue
+from ffarchitect.games.ffd.messages import append_story_record
+from ffarchitect.games.ffd.search_catalogues import dialogue_catalogue, command_catalogue
 
 
 class SearchCatalogueTests(unittest.TestCase):

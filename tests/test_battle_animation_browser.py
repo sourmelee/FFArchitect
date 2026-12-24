@@ -5,10 +5,10 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from PIL import Image
 from ffd.effects.archive import AnmRecord
-from ffarchitect.battle_animation_browser import BattleArchive, sequence_keys, key_parts, render_key, BattleAnimationBrowser, timeline_key, timeline_extent, viewport_image, own_character_choices
+from ffarchitect.games.ffd.battle_animation_browser import BattleArchive, sequence_keys, key_parts, render_key, BattleAnimationBrowser, timeline_key, timeline_extent, viewport_image, own_character_choices
 from ffd.effects.anime import AnimeData
-from ffarchitect.graphics import Graphics
-from ffarchitect.database import DatabaseBrowser, TABLE_GROUPS
+from ffarchitect.games.ffd.graphics import Graphics
+from ffarchitect.games.ffd.database import DatabaseBrowser, TABLE_GROUPS
 
 
 def pack(entries):

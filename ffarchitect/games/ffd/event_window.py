@@ -364,7 +364,7 @@ class EventWindow(tk.Toplevel):
         block = self.selected_block()
         if block is None or block >= len(self.packets()):
             return
-        from .gui import CommandDialog
+        from ...gui import CommandDialog
         dialog = CommandDialog(self.app, self.event_index)
         dialog.go_to_block(block)
         return dialog

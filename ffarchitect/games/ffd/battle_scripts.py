@@ -27,6 +27,7 @@ import re
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
+from ...core.paths import checkout_root
 
 BATTLE_SCHEMA = "ffseraph.battle-capabilities/1"
 LINE = re.compile(r"^  ([0-9a-f]{6})  ")
@@ -207,7 +208,7 @@ def parse_formation_sweep(lines) -> dict[tuple[int, int], FormationVerdict]:
 def formation_sweep(root: Path | None = None) -> dict[tuple[int, int], FormationVerdict]:
     """Verdicts from ``FFSERAPH_FORMATION_SWEEP``, else ``local/formation-sweep/``, else the newest
     ``reports/formation-sweep-*.jsonl`` of a sibling ``FFSeraph`` checkout; {} when absent."""
-    root = root or Path(__file__).resolve().parents[1]
+    root = root or checkout_root()
     configured = os.environ.get("FFSERAPH_FORMATION_SWEEP")
     base = Path(configured) if configured else root / "local" / "formation-sweep"
     files = sorted(base.glob("*.jsonl")) if base.is_dir() else [base] if base.is_file() else []

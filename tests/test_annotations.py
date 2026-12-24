@@ -6,12 +6,12 @@ from types import SimpleNamespace
 import json
 
 from test_project import fixture
-from ffarchitect.annotations import (EMPTY, validate_annotation, load_annotations, entry,
+from ffarchitect.games.ffd.annotations import (EMPTY, validate_annotation, load_annotations, entry,
                                       bank_number_choices, command_number_choices)
-from ffarchitect.catalogs import formation_choices, map_label
-from ffarchitect.event_commands import command_fields
-from ffarchitect.project import Project
-from ffarchitect.android_versions import AndroidAssessment, CORE_OPERATIONS
+from ffarchitect.games.ffd.catalogs import formation_choices, map_label
+from ffarchitect.games.ffd.event_commands import command_fields
+from ffarchitect.games.ffd.project import Project
+from ffarchitect.games.ffd.android_versions import AndroidAssessment, CORE_OPERATIONS
 
 
 class AnnotationTests(unittest.TestCase):
@@ -21,7 +21,7 @@ class AnnotationTests(unittest.TestCase):
             source = root / "source"
             raw = fixture(source)
             assessment = AndroidAssessment("test", True, "Synthetic", CORE_OPERATIONS)
-            with patch("ffarchitect.project.assess_android", return_value=assessment):
+            with patch("ffarchitect.games.ffd.project.assess_android", return_value=assessment):
                 project = Project(source)
                 path = root / "test.ffarchitect"
                 project.save(path)

@@ -29,7 +29,7 @@ FFArchitect does not edit either repository on its own. Status: **proposed**,
   writes) and CallEvent 257; weighted random battles roll, branch and join at
   one call. 421 retail calls; 374 resolve statically to constant formations.
 - **Evidence:** retail corpus scan of all 1,679 maps (Corpus, both releases);
-  FFArchitect `ffarchitect/battle_calls.py`.
+  FFArchitect `ffarchitect/games/ffd/battle_calls.py`.
 - **FFOracle:** the convention was already documented (§8.20.1, 386 deduplicated
   sites); the branch-aware reading and per-map count were added.
 - **Correction:** U4's finding was wider than credits: §1 is the whole system-text
@@ -63,7 +63,7 @@ FFArchitect does not edit either repository on its own. Status: **proposed**,
 - **Consequence:** a map's battle bank is a property of progression; static
   tools can only give feasible banks. A formation ID absent from the active
   bank makes `LoadFormation` keep the previous script (handover contract).
-- **FFArchitect:** `ffarchitect/story_banks.py`; References tab and decode
+- **FFArchitect:** `ffarchitect/games/ffd/story_banks.py`; References tab and decode
   census report per-map fit. **Proposed upstream:** FFOracle docs
   (`battles.md`, discoveries) record the 5:3 → 5:0 MoveScenario path and the
   dormant-area rule. **Sent 2026-12-08 (owner approved):** FFOracle

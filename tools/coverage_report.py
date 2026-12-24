@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
 
-from ffarchitect.coverage import TARGETS, matrix, proof_problems  # noqa: E402
+from ffarchitect.games.ffd.coverage import TARGETS, matrix, proof_problems  # noqa: E402
 
 SCHEMA = "ffarchitect.coverage-report/1"
 

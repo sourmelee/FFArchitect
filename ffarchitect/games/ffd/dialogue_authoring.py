@@ -9,6 +9,7 @@ from pathlib import Path
 from .android_versions import assess_android
 from .messages import append_story_record, message_slots, _encoded
 from .project import publish_directory
+from ...core.paths import checkout_root
 
 FORMAT = "ffarchitect.dialogue-draft/1"
 SUFFIX = ".ffdialogue"
@@ -103,7 +104,7 @@ class DialogueDraft:
 
     def _outside(self, path):
         path = Path(path).expanduser().resolve()
-        protected = (self.source, Path(__file__).resolve().parents[1])
+        protected = (self.source, checkout_root())
         if any(path == p or p in path.parents for p in protected):
             raise ValueError("Keep drafts and experimental output outside the source and repository")
         return path

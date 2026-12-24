@@ -15,6 +15,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from oracle_checkout import oracle_root
+from ...core.paths import checkout_root
 
 
 class FFDeusError(RuntimeError):
@@ -286,7 +287,7 @@ def run_probe(*, python: Path | str, checkout: Path | str, library: Path | str,
                             and hashes["original_obb"] ==
                             "32821a2af97dcbf4b5fbe28838c2281091e6d46fa7035907f2fba59e48510778"
                             else None),
-        "revisions": {"ffarchitect": _revision(Path(__file__).resolve().parents[1]),
+        "revisions": {"ffarchitect": _revision(checkout_root()),
                       "fforacle": _revision(oracle), "ffdeus": _revision(checkout_path)},
         "input_sha256": hashes, "resources_sha256": resources_before,
         "initial_saves_sha256": dict(initial_hashes),

@@ -2,7 +2,7 @@
 import struct
 import unittest
 
-from ffarchitect.battle_scripts import (BattleSupport, formation_scripts, make_namer, parse_battle_manifest,
+from ffarchitect.games.ffd.battle_scripts import (BattleSupport, formation_scripts, make_namer, parse_battle_manifest,
                                         record_script, script_listing, support_header)
 
 try:
@@ -97,7 +97,7 @@ if __name__ == "__main__":
 
 class FindingsTests(unittest.TestCase):
     def test_formation_sweep_lines(self):
-        from ffarchitect.battle_scripts import parse_formation_sweep
+        from ffarchitect.games.ffd.battle_scripts import parse_formation_sweep
         verdicts = parse_formation_sweep([
             '{"bank":10,"formation":176,"outcome":"stop","reason":"Battle script palette requires its selected actor","runtime":"0.1.315"}',
             "",
@@ -112,7 +112,7 @@ class FindingsTests(unittest.TestCase):
         import os
         import tempfile
         from pathlib import Path
-        from ffarchitect.battle_scripts import formation_sweep
+        from ffarchitect.games.ffd.battle_scripts import formation_sweep
         with tempfile.TemporaryDirectory() as folder:
             Path(folder, "a.jsonl").write_text('{"bank":1,"formation":2,"outcome":"stop","reason":"x"}\n', encoding="utf-8")
             Path(folder, "b.jsonl").write_text("not json\n", encoding="utf-8")
@@ -130,7 +130,7 @@ class FindingsTests(unittest.TestCase):
         import os
         import tempfile
         from pathlib import Path
-        from ffarchitect.battle_scripts import formation_sweep
+        from ffarchitect.games.ffd.battle_scripts import formation_sweep
         with tempfile.TemporaryDirectory() as folder:
             reports = Path(folder, "FFSeraph", "reports")
             reports.mkdir(parents=True)
@@ -146,7 +146,7 @@ class FindingsTests(unittest.TestCase):
 
     @unittest.skipUnless(HAVE_ORACLE, "FFOracle (ffd) is not importable")
     def test_monster_action_summary(self):
-        from ffarchitect.battle_scripts import action_summary, script_listing
+        from ffarchitect.games.ffd.battle_scripts import action_summary, script_listing
         # TARGET 2; ACTION_RANDOM 90% command 1 / 10% spell 451; END_ACTION
         data = make_bsc([[record(b"\x0a\x02\x65\x02\x5a\x00\x00\x01\x0a\x01\x01\xc3\xff")], [record(b"\xff")]])
         namer = make_namer({"magic": {451: "Spell A"}})

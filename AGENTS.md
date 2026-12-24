@@ -30,6 +30,10 @@ Retail writes stay in-place and length-preserving on fingerprinted releases;
 structural creation belongs to the FFSeraph target (M5). No native formation
 or animation writes yet. Do not silently broaden compatibility or release claims.
 
+## Package layout (2026-12-24)
+
+Shared parts live in `ffarchitect/core/` and must not import a game module or FFOracle. Everything about one game lives in `ffarchitect/games/<game>/`; Final Fantasy Dimensions is `games/ffd/`. Register a game with `ffarchitect.games.register`. Read [docs/modular-split.md](docs/modular-split.md) before moving code between the parts.
+
 ## GUI design
 
 Follow the owner-approved decisions in docs/gui-design.md. Prefer names-first selectors, editor-only aliases, traditional RPG Maker layouts and reversible UI changes. Experimental authoring must be visibly restricted. Do not equate cosmetic labels with verified runtime semantics.

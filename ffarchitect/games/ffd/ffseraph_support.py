@@ -28,6 +28,7 @@ import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+from ...core.paths import checkout_root
 
 IMPLEMENTED, CONDITIONAL, STOPS, PENDING = "implemented", "conditional", "stops", "pending owner"
 SWITCH_END = 'default:throw Unsupported("Unimplemented field opcode'
@@ -63,7 +64,7 @@ def default_checkout() -> Path:
     override = os.environ.get("FFSERAPH_DIR")
     if override:
         return Path(override)
-    return Path(__file__).resolve().parents[2] / "FFSeraph"
+    return checkout_root().parent / "FFSeraph"
 
 
 def parse_runtime(source: str, version: str = "unknown") -> SupportTable:

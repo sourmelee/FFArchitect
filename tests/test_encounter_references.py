@@ -7,12 +7,12 @@ from unittest.mock import patch
 
 from PIL import Image
 from test_project import fixture
-from ffarchitect.android_versions import AndroidAssessment, CORE_OPERATIONS, CHARACTER_OPERATION
-from ffarchitect.encounter_references import (AREA, COMMAND, FormationReference, ReferenceIndex,
+from ffarchitect.games.ffd.android_versions import AndroidAssessment, CORE_OPERATIONS, CHARACTER_OPERATION
+from ffarchitect.games.ffd.encounter_references import (AREA, COMMAND, FormationReference, ReferenceIndex,
                                               area_references, scan_formation_references,
                                               start_battle_formation)
-from ffarchitect.formation_browser import FormationBrowser
-from ffarchitect.project import Project
+from ffarchitect.games.ffd.formation_browser import FormationBrowser
+from ffarchitect.games.ffd.project import Project
 
 
 def start_battle(formation, indirect=0):
@@ -26,7 +26,7 @@ def start_battle(formation, indirect=0):
 
 
 def verified():
-    return patch("ffarchitect.project.assess_android",
+    return patch("ffarchitect.games.ffd.project.assess_android",
                  return_value=AndroidAssessment("synthetic-test", True, "Synthetic fixture",
                                                 CORE_OPERATIONS | {CHARACTER_OPERATION}))
 
@@ -188,12 +188,12 @@ class ReferenceBrowserTests(unittest.TestCase):
             browser.scan_references()
             browser.references.selection_set("1")
             self.app.project.set_command("0:0:7", 0, 1, start_battle(10))
-            with patch("ffarchitect.formation_browser.messagebox.showerror") as error:
+            with patch("ffarchitect.games.ffd.formation_browser.messagebox.showerror") as error:
                 browser.open_reference()
             self.assertIn("no longer current", error.call_args.args[1])
             self.assertEqual(self.app.command_windows, [])
             self.app.set_project(Project(self.source))
-            with patch("ffarchitect.formation_browser.messagebox.showerror") as error:
+            with patch("ffarchitect.games.ffd.formation_browser.messagebox.showerror") as error:
                 browser.open_reference()
             self.assertIn("Project changed", error.call_args.args[1])
             browser.scan_references()

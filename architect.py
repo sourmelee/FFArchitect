@@ -43,7 +43,7 @@ if __name__ == "__main__":
     if args.verify_tile_replays:
         if not all(value is not None for value in replay_options) or any(captures) or args.source or args.destination or args.project:
             parser.error("--verify-tile-replays requires all run paths, OBB reports and --capture-frame")
-        from ffarchitect.tile_scenario import verify_replay_set
+        from ffarchitect.games.ffd.tile_scenario import verify_replay_set
 
         try:
             report = verify_replay_set(expectations=Path(args.verify_tile_replays),
@@ -62,7 +62,7 @@ if __name__ == "__main__":
     if args.compare_tile_checkpoint:
         if not all(captures) or args.source or args.destination or args.project:
             parser.error("--compare-tile-checkpoint requires all three capture paths and no build options")
-        from ffarchitect.tile_scenario import compare_tile_checkpoint, load_checkpoint
+        from ffarchitect.games.ffd.tile_scenario import compare_tile_checkpoint, load_checkpoint
 
         try:
             report = compare_tile_checkpoint(load_checkpoint(args.compare_tile_checkpoint), *map(Path, captures))
@@ -76,7 +76,7 @@ if __name__ == "__main__":
     if args.build_obb:
         if not args.source or not args.destination:
             parser.error("--build-obb requires --source and --destination")
-        from ffarchitect.obb_build import build_obb
+        from ffarchitect.games.ffd.obb_build import build_obb
 
         try:
             report = build_obb(original=args.build_obb, source=args.source,
@@ -89,8 +89,8 @@ if __name__ == "__main__":
     if args.source or args.destination or args.project:
         parser.error("--source, --destination and --project require --build-obb")
     if args.reference_census is not None:
-        from ffarchitect.event_references import reference_census
-        from ffarchitect.project import Project
+        from ffarchitect.games.ffd.event_references import reference_census
+        from ffarchitect.games.ffd.project import Project
 
         try:
             report = reference_census(Project(Path(args.reference_census)))

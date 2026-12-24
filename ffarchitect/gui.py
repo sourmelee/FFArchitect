@@ -17,44 +17,45 @@ from ffd.services.tables import DataContext
 from ffd.text.system_message import parse_system_message_msd
 
 from . import __version__
-from .android_versions import compare_android_sources
-from .database import DatabaseBrowser, bind_form_scroll, choice_value, named_choices
-from .event_commands import CATEGORIES, COMPARISONS, category, command_fields, description, has_no_operands, layout_summary, name, update_fields, clipboard_operands
-from .ffseraph_support import describe as seraph_describe, stops as seraph_stops
-from .playtest import check_formation_assets, formation_arguments, formation_result, map_arguments
-from .event_references import block_choices, event_call, incoming_local_branches, local_branch_references
-from .command_templates import (CommandTemplate, template_path, load_templates, save_templates,
+from .games import default_module, module_for
+from .games.ffd.android_versions import compare_android_sources
+from .games.ffd.database import DatabaseBrowser, bind_form_scroll, choice_value, named_choices
+from .games.ffd.event_commands import CATEGORIES, COMPARISONS, category, command_fields, description, has_no_operands, layout_summary, name, update_fields, clipboard_operands
+from .games.ffd.ffseraph_support import describe as seraph_describe, stops as seraph_stops
+from .games.ffd.playtest import check_formation_assets, formation_arguments, formation_result, map_arguments
+from .games.ffd.event_references import block_choices, event_call, incoming_local_branches, local_branch_references
+from .games.ffd.command_templates import (CommandTemplate, template_path, load_templates, save_templates,
     ALL_SIZES, ACTOR_SIZES, actor_context)
-from .command_sequences import CommandSequence, MAX_STEPS, sequence_path, load_sequences, save_sequences
-from .behavior_presets import compatible_behaviors
-from .graphics import Graphics, fit_image, event_frame_geometry
-from .messages import message_slots
-from .pickers import choose_label, choose_into, choose_bank, message_choices
-from .annotations import entry as annotation_entry, display as annotation_name, label as annotation_label, command_number_choices, bank_number_choices
-from .catalogs import map_label, event_label, formation_catalogue
-from .formation_browser import browse_formations
-from .event_window import EventWindow
-from .destination_picker import direct_transfer, choose_destination, tileset_sheet
-from .search_catalogues import search_dialogue, command_catalogue
-from .flow_view import choose_flow_block
-from .tile_animation import TileAnimationPreview
-from .chip_properties import ChipInspector, inspect_chip
-from .terrain_overlay import TerrainOverlay, MODES
-from .annotation_gui import edit_annotation, browse_annotations
-from .themes import apply_theme, guard_theme_changed, THEMES
-from .map_overview import MapOverview
-from .map_surface import ChunkedSurface, ZOOM_FACTORS
-from .output_panel import OutputPanel
-from .map_tree import MapTree
-from .tile_brush import TileBrush, LayerBrush, MAX_BRUSH_CELLS, palette_rectangle, palette_brush
-from .brush_library import SavedBrush, metadata_identity, library_path, load_library, save_library, relabel_brush, read_brush_document, merge_brushes, export_brushes
-from .brush_preview import brush_thumbnail, structure_thumbnail
-from .structure_library import (SavedStructure, structure_path, load_structures, save_structures,
+from .games.ffd.command_sequences import CommandSequence, MAX_STEPS, sequence_path, load_sequences, save_sequences
+from .games.ffd.behavior_presets import compatible_behaviors
+from .games.ffd.graphics import Graphics, fit_image, event_frame_geometry
+from .games.ffd.messages import message_slots
+from .games.ffd.pickers import choose_label, choose_into, choose_bank, message_choices
+from .games.ffd.annotations import entry as annotation_entry, display as annotation_name, label as annotation_label, command_number_choices, bank_number_choices
+from .games.ffd.catalogs import map_label, event_label, formation_catalogue
+from .games.ffd.formation_browser import browse_formations
+from .games.ffd.event_window import EventWindow
+from .games.ffd.destination_picker import direct_transfer, choose_destination, tileset_sheet
+from .games.ffd.search_catalogues import search_dialogue, command_catalogue
+from .games.ffd.flow_view import choose_flow_block
+from .games.ffd.tile_animation import TileAnimationPreview
+from .games.ffd.chip_properties import ChipInspector, inspect_chip
+from .games.ffd.terrain_overlay import TerrainOverlay, MODES
+from .games.ffd.annotation_gui import edit_annotation, browse_annotations
+from .core.themes import apply_theme, guard_theme_changed, THEMES
+from .games.ffd.map_overview import MapOverview
+from .core.map_surface import ChunkedSurface, ZOOM_FACTORS
+from .core.output_panel import OutputPanel
+from .games.ffd.map_tree import MapTree
+from .core.tile_brush import TileBrush, LayerBrush, MAX_BRUSH_CELLS, palette_rectangle, palette_brush
+from .games.ffd.brush_library import SavedBrush, metadata_identity, library_path, load_library, save_library, relabel_brush, read_brush_document, merge_brushes, export_brushes
+from .games.ffd.brush_preview import brush_thumbnail, structure_thumbnail
+from .games.ffd.structure_library import (SavedStructure, structure_path, load_structures, save_structures,
     relabel_structure, merge_structures, read_structure_document, export_structures, validate_cross_map)
-from .preferences import Workspace, default_path, load_workspace, save_workspace, window_size
-from .mask_dialog import open_mask
-from .project import Project, digest, event_offsets
-from .validation import (COMMON_EVENT_MAP, UNCHECKED_ACTOR_OPS, actor_findings, all_map_findings,
+from .core.preferences import Workspace, default_path, load_workspace, save_workspace, window_size
+from .core.mask_dialog import open_mask
+from .games.ffd.project import Project, digest, event_offsets
+from .games.ffd.validation import (COMMON_EVENT_MAP, UNCHECKED_ACTOR_OPS, actor_findings, all_map_findings,
                          edited_map_findings, introduced_branch_findings, introduced_command_findings,
                          map_findings, rectangle_findings)
 
@@ -1996,7 +1997,7 @@ class App(tk.Tk):
 
     def bind_shortcuts(self):
         """(Re)bind the keymap: RPG Maker-style defaults plus workspace overrides."""
-        from .shortcuts import ACTIONS, merged
+        from .core.shortcuts import ACTIONS, merged
         for sequence in self.bound_shortcuts:
             self.unbind(sequence)
         self.bound_shortcuts = []
@@ -2010,7 +2011,7 @@ class App(tk.Tk):
             menu.entryconfigure(menu.index(label), accelerator=self.shortcut_label(action))
 
     def shortcut_label(self, action):
-        from .shortcuts import display, merged
+        from .core.shortcuts import display, merged
         return display(merged(self.shortcut_overrides)[action])
 
     def _shortcut(self, command):
@@ -2067,8 +2068,8 @@ class App(tk.Tk):
         if self.project is None:
             self.error(ValueError("Open an extracted source or project first"))
             return
-        from .dialogue_authoring import DialogueDraft
-        from .dialogue_gui import DialogueAuthoring
+        from .games.ffd.dialogue_authoring import DialogueDraft
+        from .games.ffd.dialogue_gui import DialogueAuthoring
         bank = choose_bank(self, self, current=self.current.ref.group if self.current else 0)
         if bank is not None:
             try:
@@ -2077,7 +2078,7 @@ class App(tk.Tk):
                 self.error(exc)
 
     def open_verification(self):
-        from .verification_gui import VerificationDialog
+        from .games.ffd.verification_gui import VerificationDialog
         if self.verification_window is None or not self.verification_window.winfo_exists():
             self.verification_window = VerificationDialog(self)
         else:
@@ -2209,20 +2210,21 @@ class App(tk.Tk):
     def open_folder(self):
         if not self.can_discard():
             return
-        path = filedialog.askdirectory(parent=self, title="Select extracted Android assets")
+        path = filedialog.askdirectory(parent=self, title=default_module().source_prompt)
         if path:
             try:
-                self.set_project(Project(Path(path)))
+                self.set_project(module_for(Path(path)).open_source(Path(path)))
             except (OSError, ValueError, KeyError) as exc:
                 self.error(exc)
 
     def open_project(self):
         if not self.can_discard():
             return
-        path = filedialog.askopenfilename(parent=self, filetypes=[("FFArchitect project", "*.ffarchitect"), ("All files", "*")])
+        game = default_module()
+        path = filedialog.askopenfilename(parent=self, filetypes=[*game.project_filetypes, ("All files", "*")])
         if path:
             try:
-                self.set_project(Project.load(Path(path)), Path(path))
+                self.set_project(game.load_project(Path(path)), Path(path))
             except (OSError, ValueError, KeyError, TypeError) as exc:
                 self.error(exc)
 
@@ -2314,8 +2316,8 @@ class App(tk.Tk):
 
     def build_icon_toolbar(self, bar):
         """RPG Maker-style icon toolbar (original 16 px icons, whole-number scale)."""
-        from .icons import icon, ui_scale
-        from .tooltips import Tooltip
+        from .core.icons import icon, ui_scale
+        from .core.tooltips import Tooltip
         scale = ui_scale(float(self.tk.call("tk", "scaling")))
         self.toolbar_buttons = {}
 
@@ -2396,7 +2398,7 @@ class App(tk.Tk):
             return False
 
     def open_shortcuts(self):
-        from .shortcut_dialog import ShortcutDialog
+        from .core.shortcut_dialog import ShortcutDialog
         if self.raise_tool_window("shortcuts") is None:
             self.keep_tool_window("shortcuts", ShortcutDialog(self))
 
@@ -2961,7 +2963,7 @@ class App(tk.Tk):
                 parts.append(f"L{layer} word 0x{word:04X} (slot {word >> 8}, tile {word & 255})")
             except (IndexError, KeyError, ValueError):
                 pass
-        from .battle_calls import event_id
+        from .games.ffd.battle_calls import event_id
         for index, event in enumerate(self.events):
             h = event.get("header") if isinstance(event, dict) else None
             if h and h[2] <= x < h[2] + max(1, h[4]) and h[3] <= y < h[3] + max(1, h[5]):
@@ -2975,7 +2977,7 @@ class App(tk.Tk):
         return self.active_target_for(android)
 
     def update_target_info(self):
-        from .coverage import FEATURES
+        from .games.ffd.coverage import FEATURES
         if not self.project:
             self.target_info.set("")
             return
@@ -4414,8 +4416,8 @@ class App(tk.Tk):
 
     def open_formation_reference(self, report_project, ref):
         """Navigate to a scanned formation reference after re-checking it."""
-        from .encounter_references import AREA, area_references, command_references
-        from .event_ir import decode_event_map
+        from .games.ffd.encounter_references import AREA, area_references, command_references
+        from .games.ffd.event_ir import decode_event_map
         if self.project is not report_project:
             raise ValueError("The project changed since the scan. Scan maps again.")
         m = self.project.map(ref.map_key)

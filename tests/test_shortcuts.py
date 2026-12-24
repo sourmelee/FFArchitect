@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from ffarchitect.shortcuts import (ACTIONS, canonical, display, merged, sequence_from_event, valid_sequence,
+from ffarchitect.core.shortcuts import (ACTIONS, canonical, display, merged, sequence_from_event, valid_sequence,
                                    validate_overrides)
 
 
@@ -46,7 +46,7 @@ class KeymapTests(unittest.TestCase):
 class ShortcutGuiTests(unittest.TestCase):
     def test_rebinding_applies_saves_and_reloads(self):
         from ffarchitect.gui import App
-        from ffarchitect.preferences import Workspace, load_workspace, save_workspace
+        from ffarchitect.core.preferences import Workspace, load_workspace, save_workspace
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "w.json"
             save_workspace(path, Workspace())
@@ -88,7 +88,7 @@ class ShortcutGuiTests(unittest.TestCase):
 
     def test_menu_accelerators_follow_the_keymap(self):
         from ffarchitect.gui import App
-        from ffarchitect.preferences import Workspace, save_workspace
+        from ffarchitect.core.preferences import Workspace, save_workspace
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "w.json"
             save_workspace(path, Workspace(shortcuts={"undo": "<Control-Shift-z>"}))

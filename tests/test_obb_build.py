@@ -8,9 +8,9 @@ from unittest.mock import patch
 
 from test_project import fixture, message_fixture
 from ffd.containers.obb import dict_to_obb, load_obb_as_dict, repack_obb
-from ffarchitect.android_versions import AndroidAssessment, CORE_OPERATIONS, CHARACTER_OPERATION
-from ffarchitect.obb_build import build_obb, _inventory
-from ffarchitect.project import Project
+from ffarchitect.games.ffd.android_versions import AndroidAssessment, CORE_OPERATIONS, CHARACTER_OPERATION
+from ffarchitect.games.ffd.obb_build import build_obb, _inventory
+from ffarchitect.games.ffd.project import Project
 
 
 class ObbBuildTests(unittest.TestCase):
@@ -28,9 +28,9 @@ class ObbBuildTests(unittest.TestCase):
         dict_to_obb(self.payloads, self.archive)
         assessment = AndroidAssessment("synthetic-test", True, "Synthetic fixture",
                                        CORE_OPERATIONS | {CHARACTER_OPERATION})
-        for target, value in (("ffarchitect.project.assess_android", assessment),
-                              ("ffarchitect.obb_build.assess_android", assessment),
-                              ("ffarchitect.obb_build.ORIGINAL_OBB_SHA256",
+        for target, value in (("ffarchitect.games.ffd.project.assess_android", assessment),
+                              ("ffarchitect.games.ffd.obb_build.assess_android", assessment),
+                              ("ffarchitect.games.ffd.obb_build.ORIGINAL_OBB_SHA256",
                                hashlib.sha256(self.archive.read_bytes()).hexdigest())):
             mocked = patch(target, return_value=value) if "assess_android" in target else patch(target, value)
             mocked.start()
@@ -45,8 +45,8 @@ class ObbBuildTests(unittest.TestCase):
         return path
 
     def test_either_release_obb_is_authorized_but_others_are_not(self):
-        from ffarchitect.android_versions import ANDROID_119_OBB_SHA256, ANDROID_120_OBB_SHA256
-        from ffarchitect.obb_build import _authorized
+        from ffarchitect.games.ffd.android_versions import ANDROID_119_OBB_SHA256, ANDROID_120_OBB_SHA256
+        from ffarchitect.games.ffd.obb_build import _authorized
         self.assertTrue(_authorized(ANDROID_119_OBB_SHA256))
         self.assertTrue(_authorized(ANDROID_120_OBB_SHA256))
         self.assertFalse(_authorized("0" * 64))
@@ -142,7 +142,7 @@ class ObbBuildTests(unittest.TestCase):
                 byte = stream.read(1)
                 stream.seek(-1, 2)
                 stream.write(bytes([byte[0] ^ 1]))
-        with patch("ffarchitect.obb_build.repack_obb", side_effect=corrupt):
+        with patch("ffarchitect.games.ffd.obb_build.repack_obb", side_effect=corrupt):
             with self.assertRaisesRegex(ValueError, "payload verification"):
                 build_obb(original=self.archive, source=self.source, destination=output)
         self.assertFalse(output.exists())
@@ -153,7 +153,7 @@ class ObbBuildTests(unittest.TestCase):
         def mutate(original, replacements, path):
             repack_obb(original, replacements, path)
             (self.source / "other.dat").write_bytes(b"changed while building")
-        with patch("ffarchitect.obb_build.repack_obb", side_effect=mutate):
+        with patch("ffarchitect.games.ffd.obb_build.repack_obb", side_effect=mutate):
             with self.assertRaisesRegex(ValueError, "Source folder changed"):
                 build_obb(original=self.archive, source=self.source, destination=output, project=project)
         self.assertFalse(output.exists())

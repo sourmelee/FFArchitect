@@ -3,8 +3,8 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from test_project import fixture
 from test_tile_animation import metadata
-from ffarchitect.chip_properties import chip_records, describe, effective_flags, cell_attribute, ChipInspector, ChipInspection
-from ffarchitect.project import MapData
+from ffarchitect.games.ffd.chip_properties import chip_records, describe, effective_flags, cell_attribute, ChipInspector, ChipInspection
+from ffarchitect.games.ffd.project import MapData
 
 
 class ChipPropertiesTests(unittest.TestCase):

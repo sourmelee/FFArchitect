@@ -24,7 +24,7 @@ the local raw and proper extracted collections byte-for-byte: 15 map indexes,
 message payloads. Sorted normalized names, each followed by a NUL and its
 32-byte SHA-256, yield the aggregate SHA-256
 `122784bcc186a616e39b2bb3f2164bae0ff5aa19df691466c2169f3cf418b9e5`.
-`ffarchitect/android_versions.py` rehashes the complete selected set before
+`ffarchitect/games/ffd/android_versions.py` rehashes the complete selected set before
 edits and builds. Missing, added, ambiguous or different selected files
 remain inspection-only. The staged build is reassessed before publication.
 
@@ -75,7 +75,7 @@ the current checks.
 ## Cross-collection fingerprint evidence
 
 The read-only fingerprint comparator (`compare_android_sources` in
-`ffarchitect/android_versions.py`, also in the Edit menu) hashes selected map
+`ffarchitect/games/ffd/android_versions.py`, also in the Edit menu) hashes selected map
 indexes, map packs, `boot_data.dat` and story/system message banks. It compares
 `.dat` and `.msd` message names as aliases because FFOracle's proper-mode
 extraction renames these bytes without conversion (HIGH:
@@ -102,7 +102,7 @@ contents.
 
 ## Current diagnostic coverage
 
-`ffarchitect/validation.py` provides stable finding codes and evidence for
+`ffarchitect/games/ffd/validation.py` provides stable finding codes and evidence for
 selected hazards in edited maps or, through the all-map inspector, every
 indexed map. It distinguishes preexisting
 from introduced issues: nonpositive screen-fade and flash durations; an empty
@@ -234,7 +234,7 @@ encoding bounds, not established native memory limits. Native tokens, safe
 resource limits, bank selection and execution are not verified; no project,
 GUI or OBB authoring path enables new records yet.
 
-`ffarchitect/event_references.py` exposes explicitly encoded signed local block
+`ffarchitect/games/ffd/event_references.py` exposes explicitly encoded signed local block
 destinations for recognized layouts of opcodes 0x3d, 0x3f, 0x40, 0x3b and
 0x3c (HIGH for these operands: FFOracle `ffd/field/vm_vars.py` `script_if`,
 `vm_ops.py` `run_vm_op` and `dialog_ops.py` `run_dialog_op`, ARM-verified
@@ -301,7 +301,7 @@ no unindexed trailing pack bytes observed). Index chunk sizes produce offsets
 as cumulative sums (HIGH: FFOracle `ffd/maps/mobile.py` `parse_mpkh_index`).
 The representation retains any unindexed pack tail and the entire index,
 including unknown bytes, and its `encode_unchanged` still rejects edits.
-Separately, `ffarchitect/map_pack_writer.py` can replace a hash-bound map
+Separately, `ffarchitect/games/ffd/map_pack_writer.py` can replace a hash-bound map
 chunk with a different-sized, parseable chunk, update its index size and
 atomically publish the pair. Synthetic checks cover offsets, field overflow,
 other chunks and trailing bytes. A local isolated test appended one byte to

@@ -11,7 +11,8 @@ import tempfile
 from .brush_library import (SavedBrush, bounded_bytes, decode as decode_brush,
     encode as encode_brush, hash_field, library_write_lock, metadata_identity,
     no_duplicates, text_field)
-from .tile_brush import LayerBrush, MAX_BRUSH_CELLS
+from ...core.tile_brush import LayerBrush, MAX_BRUSH_CELLS
+from ...core.paths import checkout_root
 
 FORMAT = "ffarchitect.structures/1"
 MAX_ENTRIES = 128
@@ -143,7 +144,7 @@ def structure_path(workspace, source):
     workspace = Path(workspace).resolve()
     path = workspace.with_name("structures.json")
     source = Path(source).resolve()
-    checkout = Path(__file__).resolve().parents[1]
+    checkout = checkout_root()
     for candidate in (path, path.with_name(path.name + ".lock")):
         resolved = candidate.resolve()
         if (candidate.is_symlink() or resolved == workspace or resolved == source
@@ -213,7 +214,7 @@ def export_structures(path, entries, *, source, workspace):
     path = Path(path)
     resolved = path.resolve()
     source = Path(source).resolve()
-    checkout = Path(__file__).resolve().parents[1]
+    checkout = checkout_root()
     library = structure_path(workspace, source)
     if (path.is_symlink() or resolved.suffix.lower() != ".ffstructure"
             or resolved in (Path(workspace).resolve(), library)

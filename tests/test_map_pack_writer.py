@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 
 from test_project import fixture
-from ffarchitect.map_pack_ir import checked_index, decode_map_pack
-from ffarchitect.map_pack_writer import replace_chunk, write_replacement
+from ffarchitect.games.ffd.map_pack_ir import checked_index, decode_map_pack
+from ffarchitect.games.ffd.map_pack_writer import replace_chunk, write_replacement
 
 
 def sha(data):

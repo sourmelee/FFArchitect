@@ -27,7 +27,7 @@ Ctrl+1 / Ctrl+2 / Ctrl+3 set the zoom. The status bar shows the map key, the
 cell under the pointer, the active layer's tile word (slot and tile) and any
 event there, plus the active target (`retail-1.1.9`, `retail-1.2.0` or
 inspect-only) with the strongest evidence label of the current editing mode
-(from the coverage matrix in `ffarchitect/coverage.py`).
+(from the coverage matrix in `ffarchitect/games/ffd/coverage.py`).
 
 The default **RPG Maker** layout docks the tile palette at the top of the left
 pane, above the map browser, as in RPG Maker 2003, with an icon toolbar for

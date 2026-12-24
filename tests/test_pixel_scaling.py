@@ -9,7 +9,7 @@ from oracle_checkout import oracle_root
 sys.path.insert(0, str(oracle_root()))
 
 from PIL import Image
-from ffarchitect.graphics import fit_image, integer_scale
+from ffarchitect.games.ffd.graphics import fit_image, integer_scale
 
 
 def checker(width, height):

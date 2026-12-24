@@ -5,8 +5,8 @@ from pathlib import Path
 from unittest.mock import patch
 from types import SimpleNamespace
 
-from ffarchitect.verification_profile import load_profile, save_profile, profile_data, SUFFIX
-from ffarchitect.verification_runner import TileRunConfig, check_tile_environment
+from ffarchitect.games.ffd.verification_profile import load_profile, save_profile, profile_data, SUFFIX
+from ffarchitect.games.ffd.verification_runner import TileRunConfig, check_tile_environment
 
 
 class VerificationSetupTests(unittest.TestCase):
@@ -52,15 +52,15 @@ class VerificationSetupTests(unittest.TestCase):
             save_profile(self.config.output_parent / "arbitrary.json", self.config)
 
     def test_preflight_checks_known_fingerprints_and_replay(self):
-        from ffarchitect.tile_scenario import ORIGINAL_LIBRARY_SHA256, ORIGINAL_OBB_SHA256
-        with patch("ffarchitect.verification_runner._sha256",
+        from ffarchitect.games.ffd.tile_scenario import ORIGINAL_LIBRARY_SHA256, ORIGINAL_OBB_SHA256
+        with patch("ffarchitect.games.ffd.verification_runner._sha256",
                    side_effect=lambda p: ORIGINAL_LIBRARY_SHA256 if p == self.config.library else ORIGINAL_OBB_SHA256), \
-                patch("ffarchitect.verification_runner.assess_android",
+                patch("ffarchitect.games.ffd.verification_runner.assess_android",
                       return_value=SimpleNamespace(operations={"fixed_map_tiles"})), \
-                patch("ffarchitect.verification_runner._revision", return_value={"revision": "a" * 40, "dirty": False}), \
-                patch("ffarchitect.verification_runner._resource_hashes",
+                patch("ffarchitect.games.ffd.verification_runner._revision", return_value={"revision": "a" * 40, "dirty": False}), \
+                patch("ffarchitect.games.ffd.verification_runner._resource_hashes",
                       return_value={x: "hash" for x in ("moogle.png", "r_chocobo.png", "person.anmb2")}), \
-                patch("ffarchitect.verification_runner.shutil.disk_usage", return_value=SimpleNamespace(free=1000000)):
+                patch("ffarchitect.games.ffd.verification_runner.shutil.disk_usage", return_value=SimpleNamespace(free=1000000)):
             self.assertEqual(check_tile_environment(self.config)["status"], "pass")
             self.config.control_script.write_text("[1]", encoding="utf-8")
             report = check_tile_environment(self.config)

@@ -3,8 +3,8 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from test_project import fixture
 from test_tile_animation import metadata
-from ffarchitect.project import Project, MapData, digest
-from ffarchitect.terrain_overlay import layer_cells
+from ffarchitect.games.ffd.project import Project, MapData, digest
+from ffarchitect.games.ffd.terrain_overlay import layer_cells
 
 
 class TileSnapshotTests(unittest.TestCase):
@@ -23,7 +23,7 @@ class TileSnapshotTests(unittest.TestCase):
 
     def test_large_edited_scan_hashes_once(self):
         project,m = self.make_map()
-        with patch("ffarchitect.project.digest", wraps=digest) as hashed:
+        with patch("ffarchitect.games.ffd.project.digest", wraps=digest) as hashed:
             snapshot = project.tile_snapshot(m)
             words = [snapshot.tile(0,x,y) for y in range(256) for x in range(256)]
             self.assertEqual(len(words),65536)
@@ -53,7 +53,7 @@ class TileSnapshotTests(unittest.TestCase):
 
     def test_overlay_large_scan_uses_one_validation(self):
         project,m = self.make_map()
-        with patch("ffarchitect.project.digest", wraps=digest) as hashed:
+        with patch("ffarchitect.games.ffd.project.digest", wraps=digest) as hashed:
             cells, warnings = layer_cells(project, SimpleNamespace(get=metadata().get), m, 0)
             self.assertEqual(len(cells),65536)
             self.assertFalse(warnings)

@@ -7,6 +7,7 @@ from dataclasses import fields
 from pathlib import Path
 
 from .verification_runner import TileRunConfig
+from ...core.paths import checkout_root
 
 FORMAT = "ffarchitect.verification-profile/1"
 SUFFIX = ".ffarchitect-verification.json"
@@ -51,7 +52,7 @@ def save_profile(path: Path, config: TileRunConfig) -> None:
         raise ValueError("Use the " + SUFFIX + " suffix")
     protected = [Path(data["paths"][name]) for name in (
         "source", "checkout", "resources", "initial_save_dir")]
-    protected.append(Path(__file__).resolve().parents[1])
+    protected.append(checkout_root())
     if any(path == p or p in path.parents for p in protected):
         raise ValueError("Save the private profile outside source, resource, save and repository folders")
     # Exclusive creation protects existing inputs and other profiles.

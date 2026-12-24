@@ -1,7 +1,7 @@
 import unittest
 
 from PIL import Image
-from ffarchitect.tile_brush import TileBrush, palette_rectangle, palette_brush
+from ffarchitect.core.tile_brush import TileBrush, palette_rectangle, palette_brush
 
 
 class TileBrushTests(unittest.TestCase):

@@ -15,6 +15,7 @@ import tempfile
 
 from .brush_library import bounded_bytes, no_duplicates, library_write_lock, hash_field
 from .event_commands import command_fields, update_fields, validate_change
+from ...core.paths import checkout_root
 
 FORMAT = "ffarchitect.command-templates/1"
 CONTEXT_FORMAT = "ffarchitect.command-templates/2"
@@ -170,7 +171,7 @@ def template_path(workspace, source):
     path = workspace.with_name("command-templates.json")
     lock = path.with_name(path.name + ".lock")
     source = Path(source).resolve()
-    checkout = Path(__file__).resolve().parents[1]
+    checkout = checkout_root()
     for candidate in (path, lock):
         resolved = candidate.resolve()
         if (candidate.is_symlink() or resolved == workspace or resolved == source

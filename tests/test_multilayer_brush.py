@@ -8,17 +8,17 @@ from unittest.mock import patch
 from test_project import fixture
 from test_tile_animation import metadata
 from dataclasses import replace
-from ffarchitect.structure_library import (SavedStructure, structure_path, load_structures, save_structures, encode, decode,
+from ffarchitect.games.ffd.structure_library import (SavedStructure, structure_path, load_structures, save_structures, encode, decode,
     relabel_structure, merge_structures, read_structure_document, export_structures, validate_cross_map, map_layout_identity)
-from ffarchitect.brush_preview import structure_thumbnail
+from ffarchitect.games.ffd.brush_preview import structure_thumbnail
 from PIL import Image
-from ffarchitect.tile_brush import LayerBrush
+from ffarchitect.core.tile_brush import LayerBrush
 
 
 class MultilayerBrushTests(unittest.TestCase):
     def test_cross_map_layout_matches_and_rejects_unknown_roles(self):
-        from ffarchitect.project import Project, digest
-        from ffarchitect.android_versions import AndroidAssessment, CORE_OPERATIONS
+        from ffarchitect.games.ffd.project import Project, digest
+        from ffarchitect.games.ffd.android_versions import AndroidAssessment, CORE_OPERATIONS
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             source = root / "assets"
@@ -31,7 +31,7 @@ class MultilayerBrushTests(unittest.TestCase):
             (source/"mpkh0.dat").write_bytes(index)
             (source/"mpk0_0.dat").write_bytes(original+other)
             assessment = AndroidAssessment("synthetic-test", True, "Synthetic fixture", CORE_OPERATIONS)
-            with patch("ffarchitect.project.assess_android", return_value=assessment):
+            with patch("ffarchitect.games.ffd.project.assess_android", return_value=assessment):
                 project = Project(source)
                 a, b = project.map("0:0:7"), project.map("0:0:8")
                 entry = SimpleNamespace(context=(a.ref.key,digest(a.raw),a.ref.index_hash),
@@ -123,7 +123,7 @@ class MultilayerBrushTests(unittest.TestCase):
                 merge_structures((renamed,), (replace(renamed, context=("0:0:8", *context[1:])),))
             with self.assertRaises(ValueError):
                 export_structures(source/"bad.ffstructure", entries, source=source, workspace=workspace)
-            with patch("ffarchitect.structure_library.os.link", side_effect=OSError("test failure")):
+            with patch("ffarchitect.games.ffd.structure_library.os.link", side_effect=OSError("test failure")):
                 with self.assertRaises(OSError):
                     export_structures(root/"failed.ffstructure", entries, source=source, workspace=workspace)
             self.assertFalse((root/"failed.ffstructure").exists())
@@ -134,8 +134,8 @@ class MultilayerBrushTests(unittest.TestCase):
     def test_gui_structure_stamp_hidden_layer_and_undo_redo(self):
         import tkinter as tk
         from ffarchitect.gui import App
-        from ffarchitect.project import Project
-        from ffarchitect.android_versions import AndroidAssessment, CORE_OPERATIONS
+        from ffarchitect.games.ffd.project import Project
+        from ffarchitect.games.ffd.android_versions import AndroidAssessment, CORE_OPERATIONS
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             source = root / "assets"
@@ -152,7 +152,7 @@ class MultilayerBrushTests(unittest.TestCase):
             atlas = source / "mc1_0.png"
             Image.new("RGBA", (256, 256), "red").save(atlas)
             assessment = AndroidAssessment("synthetic-test", True, "Synthetic fixture", CORE_OPERATIONS)
-            with patch("ffarchitect.project.assess_android", return_value=assessment):
+            with patch("ffarchitect.games.ffd.project.assess_android", return_value=assessment):
                 try:
                     app = App(workspace_path=root/"config"/"workspace.json")
                 except tk.TclError as exc:

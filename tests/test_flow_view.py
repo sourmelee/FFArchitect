@@ -1,7 +1,7 @@
 import unittest
 
 from test_project import fixture
-from ffarchitect.flow_view import changed_edges, explicit_edges, call_summary, FlowDialog
+from ffarchitect.games.ffd.flow_view import changed_edges, explicit_edges, call_summary, FlowDialog
 
 
 class FlowViewTests(unittest.TestCase):

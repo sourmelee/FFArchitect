@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from ffarchitect import ffseraph_support as fs
-from ffarchitect.event_commands import command_fields, has_no_operands, layout_summary, operand_layout
+from ffarchitect.games.ffd.event_commands import command_fields, has_no_operands, layout_summary, operand_layout
 
 SYNTHETIC_RUNTIME = """
 void FieldMachine::step() {

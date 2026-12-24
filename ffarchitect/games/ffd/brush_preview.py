@@ -6,7 +6,7 @@ editor-only previews, not a fresh source validation or a write permission.
 from PIL import Image, ImageDraw
 
 from .graphics import fit_image
-from .tile_brush import check_word, sheet_identity, MAX_BRUSH_CELLS
+from ...core.tile_brush import check_word, sheet_identity, MAX_BRUSH_CELLS
 
 
 def brush_thumbnail(brush, info, sheets, *, size=96):

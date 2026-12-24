@@ -9,7 +9,7 @@ from PIL import Image
 
 from .catalogs import map_label
 from .event_commands import command_fields
-from .map_surface import ChunkedSurface
+from ...core.map_surface import ChunkedSurface
 from .pickers import choose_label
 from .project import digest
 

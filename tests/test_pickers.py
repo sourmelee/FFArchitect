@@ -4,8 +4,8 @@ from unittest.mock import Mock
 from pathlib import Path
 import tempfile
 
-from ffarchitect.pickers import matching_labels, message_choices, bank_choices
-from ffarchitect.messages import append_story_record
+from ffarchitect.games.ffd.pickers import matching_labels, message_choices, bank_choices
+from ffarchitect.games.ffd.messages import append_story_record
 
 
 class PickerTests(unittest.TestCase):
@@ -37,7 +37,7 @@ class PickerTests(unittest.TestCase):
 
     def test_gui_select_filtered_label(self):
         import tkinter as tk
-        from ffarchitect.pickers import ChoiceDialog
+        from ffarchitect.games.ffd.pickers import ChoiceDialog
         try:
             root = tk.Tk()
         except tk.TclError as exc:
@@ -54,7 +54,7 @@ class PickerTests(unittest.TestCase):
 class GalleryPickerTests(unittest.TestCase):
     def test_gallery_paginates_and_preserves_selection(self):
         import tkinter as tk
-        from ffarchitect.pickers import ChoiceDialog
+        from ffarchitect.games.ffd.pickers import ChoiceDialog
         try:
             root = tk.Tk()
         except tk.TclError as exc:

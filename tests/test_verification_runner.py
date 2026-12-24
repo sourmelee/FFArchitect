@@ -4,7 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from ffarchitect.verification_runner import TileRunConfig, run_tile_scenario, CAPTURE_FRAMES
+from ffarchitect.games.ffd.verification_runner import TileRunConfig, run_tile_scenario, CAPTURE_FRAMES
 
 
 class TileRunnerTests(unittest.TestCase):
@@ -25,7 +25,7 @@ class TileRunnerTests(unittest.TestCase):
             values[name].write_bytes(b"synthetic")
         self.config = TileRunConfig(**values)
         # Orchestration tests exercise the pipeline independently of original assets.
-        preflight = patch("ffarchitect.verification_runner.check_tile_environment",
+        preflight = patch("ffarchitect.games.ffd.verification_runner.check_tile_environment",
                           return_value={"status": "pass"})
         self.preflight = preflight
         preflight.start()
@@ -46,10 +46,10 @@ class TileRunnerTests(unittest.TestCase):
                     initial_saves_sha256={}, capture_refs=["private/local/path"])
 
     def test_orchestrates_three_replays_and_both_verified_checkpoints(self):
-        with patch("ffarchitect.verification_runner.Project") as project, \
-                patch("ffarchitect.verification_runner.build_obb", side_effect=self.build) as build, \
-                patch("ffarchitect.verification_runner.run_probe") as probe, \
-                patch("ffarchitect.verification_runner.verify_replay_set", side_effect=self.checkpoint) as check:
+        with patch("ffarchitect.games.ffd.verification_runner.Project") as project, \
+                patch("ffarchitect.games.ffd.verification_runner.build_obb", side_effect=self.build) as build, \
+                patch("ffarchitect.games.ffd.verification_runner.run_probe") as probe, \
+                patch("ffarchitect.games.ffd.verification_runner.verify_replay_set", side_effect=self.checkpoint) as check:
             project.return_value.map.return_value.tile.return_value = 32
             result = run_tile_scenario(self.config)
         project.return_value.paint.assert_called_once_with("0:0:1", 0, 66, 81, 0)
@@ -70,12 +70,12 @@ class TileRunnerTests(unittest.TestCase):
         self.assertNotIn(str(self.config.initial_save_dir), report)
 
     def test_cancel_before_work_and_private_error_are_blocked(self):
-        with patch("ffarchitect.verification_runner.Project") as project:
+        with patch("ffarchitect.games.ffd.verification_runner.Project") as project:
             result = run_tile_scenario(self.config, cancelled=lambda: True)
         project.assert_not_called()
         self.assertEqual(result.summary["status"], "blocked")
         self.assertEqual(result.summary["reason"], "cancelled_between_phases")
-        with patch("ffarchitect.verification_runner.Project", side_effect=ValueError("private/path")):
+        with patch("ffarchitect.games.ffd.verification_runner.Project", side_effect=ValueError("private/path")):
             error = run_tile_scenario(self.config)
         self.assertEqual(error.summary["status"], "blocked")
         self.assertEqual(error.summary["evidence"], [])
@@ -83,10 +83,10 @@ class TileRunnerTests(unittest.TestCase):
         self.assertIn("private/path", (error.directory / "runner-error.txt").read_text())
 
     def test_preflight_block_stops_before_project_and_build(self):
-        with patch("ffarchitect.verification_runner.check_tile_environment",
+        with patch("ffarchitect.games.ffd.verification_runner.check_tile_environment",
                    return_value={"status": "blocked", "checks": [{"check": "original_obb", "status": "blocked"}]}), \
-                patch("ffarchitect.verification_runner.Project") as project, \
-                patch("ffarchitect.verification_runner.build_obb") as build:
+                patch("ffarchitect.games.ffd.verification_runner.Project") as project, \
+                patch("ffarchitect.games.ffd.verification_runner.build_obb") as build:
             result = run_tile_scenario(self.config)
         project.assert_not_called()
         build.assert_not_called()
@@ -94,9 +94,9 @@ class TileRunnerTests(unittest.TestCase):
         self.assertEqual(result.summary["stopped_at"], "preflight")
 
     def test_wrong_tile_stops_before_build_and_probe(self):
-        with patch("ffarchitect.verification_runner.Project") as project, \
-                patch("ffarchitect.verification_runner.build_obb") as build, \
-                patch("ffarchitect.verification_runner.run_probe") as probe:
+        with patch("ffarchitect.games.ffd.verification_runner.Project") as project, \
+                patch("ffarchitect.games.ffd.verification_runner.build_obb") as build, \
+                patch("ffarchitect.games.ffd.verification_runner.run_probe") as probe:
             project.return_value.map.return_value.tile.return_value = 31
             result = run_tile_scenario(self.config)
         build.assert_not_called()
@@ -104,10 +104,10 @@ class TileRunnerTests(unittest.TestCase):
         self.assertEqual(result.summary["status"], "blocked")
 
     def test_checkpoint_mismatch_is_not_success(self):
-        with patch("ffarchitect.verification_runner.Project") as project, \
-                patch("ffarchitect.verification_runner.build_obb", side_effect=self.build), \
-                patch("ffarchitect.verification_runner.run_probe"), \
-                patch("ffarchitect.verification_runner.verify_replay_set",
+        with patch("ffarchitect.games.ffd.verification_runner.Project") as project, \
+                patch("ffarchitect.games.ffd.verification_runner.build_obb", side_effect=self.build), \
+                patch("ffarchitect.games.ffd.verification_runner.run_probe"), \
+                patch("ffarchitect.games.ffd.verification_runner.verify_replay_set",
                       side_effect=[self.checkpoint(), dict(self.checkpoint(), status="fail", evidence=[])]):
             project.return_value.map.return_value.tile.return_value = 32
             result = run_tile_scenario(self.config)
@@ -123,7 +123,7 @@ class TileRunnerTests(unittest.TestCase):
 class VerificationDialogTests(unittest.TestCase):
     def test_dialog_defaults_and_busy_close_guard(self):
         import tkinter as tk
-        from ffarchitect.verification_gui import VerificationDialog
+        from ffarchitect.games.ffd.verification_gui import VerificationDialog
         try:
             app = tk.Tk()
         except tk.TclError as exc:
@@ -136,7 +136,7 @@ class VerificationDialogTests(unittest.TestCase):
         self.assertEqual(window.inputs["initial_save_dir"].get(), "")
         self.assertEqual(str(window.copy_button.cget("state")), "disabled")
         window.busy = True
-        with patch("ffarchitect.verification_gui.messagebox.showinfo"):
+        with patch("ffarchitect.games.ffd.verification_gui.messagebox.showinfo"):
             window.close()
         self.assertTrue(window.winfo_exists())
         window.cancel()

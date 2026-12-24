@@ -32,16 +32,16 @@ sys.path.insert(0, str(ROOT))
 from oracle_checkout import oracle_root
 sys.path.insert(0, str(oracle_root()))
 
-from ffarchitect.android_versions import CHARACTER_OPERATION, CORE_OPERATIONS, assess_android
-from ffarchitect.battle_calls import driver_ids, event_id
-from ffarchitect.database_fields import TABLES as DATABASE_TABLES, body_offset
-from ffarchitect.encounter_references import AREA, COMMAND, STORY, scan_formation_references
-from ffarchitect.event_commands import command_fields, name, update_fields, validate_change
-from ffarchitect.event_ir import decode_event_map
-from ffarchitect.formation_draft import FormationDraft, Member
-from ffarchitect.formation_layout import preview_member_patch, record_layout
-from ffarchitect.messages import message_slots
-from ffarchitect.project import Project
+from ffarchitect.games.ffd.android_versions import CHARACTER_OPERATION, CORE_OPERATIONS, assess_android
+from ffarchitect.games.ffd.battle_calls import driver_ids, event_id
+from ffarchitect.games.ffd.database_fields import TABLES as DATABASE_TABLES, body_offset
+from ffarchitect.games.ffd.encounter_references import AREA, COMMAND, STORY, scan_formation_references
+from ffarchitect.games.ffd.event_commands import command_fields, name, update_fields, validate_change
+from ffarchitect.games.ffd.event_ir import decode_event_map
+from ffarchitect.games.ffd.formation_draft import FormationDraft, Member
+from ffarchitect.games.ffd.formation_layout import preview_member_patch, record_layout
+from ffarchitect.games.ffd.messages import message_slots
+from ffarchitect.games.ffd.project import Project
 
 SNAPSHOT = {"maps": 1679, "events": 18833, "packets": 166863, "opcodes": 88,
             "start_battle_packets": 15, "story_call_sites": 421, "resolved_call_sites": 374,
@@ -115,7 +115,7 @@ class _RetailRelease:
 
     def test_structured_listing_shows_every_packet_once_in_order(self):
         """The RPG Maker-style listing is display-only: every block once, in packet order."""
-        from ffarchitect.command_list import IF, LABEL, TAIL, YES_NO, structure
+        from ffarchitect.games.ffd.command_list import IF, LABEL, TAIL, YES_NO, structure
         folded = Counter()
         for map_key, (_m, event_map) in self.event_maps().items():
             for event in event_map.events:
@@ -132,7 +132,7 @@ class _RetailRelease:
 
     def test_every_packet_of_a_described_opcode_matches_its_layout(self):
         """FFOracle's byte-exact layouts must cover every retail packet of their opcodes."""
-        from ffarchitect.event_commands import _oracle_layouts
+        from ffarchitect.games.ffd.event_commands import _oracle_layouts
         if _oracle_layouts is None:
             self.skipTest("FFOracle without ffd.events.layouts")
         described = set(_oracle_layouts.LAYOUTS)
@@ -250,7 +250,7 @@ class _RetailRelease:
 
 
     def test_noop_obb_rebuild_is_byte_identical(self):
-        from ffarchitect.obb_build import build_obb
+        from ffarchitect.games.ffd.obb_build import build_obb
         original = os.environ.get(self.obb_variable)
         if not original:
             self.skipTest(f"{self.obb_variable} is not set")

@@ -10,19 +10,20 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from . import __version__
+from ... import __version__
 from .android_versions import assess_android
 from .ffdeus import run_probe, _revision, _sha256, _resource_hashes
 from .obb_build import build_obb
 from .project import Project
 from .tile_scenario import verify_replay_set, ORIGINAL_LIBRARY_SHA256, ORIGINAL_OBB_SHA256
+from ...core.paths import checkout_root
 
 SCENARIO_ID = "ffdeus-tile-0-0-1"
 MAP_KEY = "0:0:1"
 LAYER, X, Y, BEFORE, AFTER = 0, 66, 81, 32, 0
 FRAMES = 1800
 CAPTURE_FRAMES = (1320, 1550)
-EXPECTATIONS = Path(__file__).resolve().parents[1] / "scenarios" / (SCENARIO_ID + ".json")
+EXPECTATIONS = checkout_root() / "scenarios" / (SCENARIO_ID + ".json")
 
 
 @dataclass(frozen=True)
@@ -67,7 +68,7 @@ def _preflight(config: TileRunConfig) -> dict[str, Path]:
         paths[name] = value
     parent = paths["output_parent"]
     protected = [paths[name] for name in folders if name != "output_parent"]
-    protected.append(Path(__file__).resolve().parents[1])
+    protected.append(checkout_root())
     if any(parent == p or p in parent.parents for p in protected):
         raise ValueError("Choose an output parent outside source, save, resource and repository directories")
     if not (paths["checkout"] / "tools" / "boot_probe.py").is_file():

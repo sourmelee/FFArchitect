@@ -6,11 +6,11 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from PIL import Image
-from ffarchitect.map_overview import (BLOCKED, DAMAGE, EMPTY, UNKNOWN, WADING, cell_colour, centered_fraction,
+from ffarchitect.games.ffd.map_overview import (BLOCKED, DAMAGE, EMPTY, UNKNOWN, WADING, cell_colour, centered_fraction,
                                       minimap_image, overview_scale, overview_size)
-from ffarchitect.terrain_overlay import Cell
+from ffarchitect.games.ffd.terrain_overlay import Cell
 from ffarchitect.gui import App
-from ffarchitect.project import Project
+from ffarchitect.games.ffd.project import Project
 from test_project import fixture
 
 

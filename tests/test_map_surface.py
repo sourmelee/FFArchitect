@@ -3,7 +3,7 @@ import unittest
 
 from PIL import Image
 
-from ffarchitect.map_surface import ChunkedSurface
+from ffarchitect.core.map_surface import ChunkedSurface
 
 
 class ChunkedSurfaceTests(unittest.TestCase):

@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from ffarchitect import output_panel
-from ffarchitect.output_panel import OutputPanel
+from ffarchitect.core.output_panel import OutputPanel
 
 
 class OutputPanelTests(unittest.TestCase):
@@ -43,7 +43,7 @@ class OutputPanelTests(unittest.TestCase):
 
     def test_app_logs_status_and_errors_and_toggles(self):
         from ffarchitect.gui import App
-        from ffarchitect.preferences import Workspace, load_workspace, save_workspace
+        from ffarchitect.core.preferences import Workspace, load_workspace, save_workspace
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "w.json"
             save_workspace(path, Workspace())
@@ -77,7 +77,7 @@ if __name__ == "__main__":
 class ToolWindowTests(unittest.TestCase):
     def test_single_instance_non_modal_tool_windows(self):
         from ffarchitect.gui import App
-        from ffarchitect.preferences import Workspace, save_workspace
+        from ffarchitect.core.preferences import Workspace, save_workspace
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "w.json"
             save_workspace(path, Workspace())
@@ -105,8 +105,8 @@ class ToolWindowTests(unittest.TestCase):
         from PIL import Image
         from test_project import fixture
         from ffarchitect.gui import App
-        from ffarchitect.preferences import Workspace, save_workspace
-        from ffarchitect.project import Project
+        from ffarchitect.core.preferences import Workspace, save_workspace
+        from ffarchitect.games.ffd.project import Project
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             source = root / "source"
@@ -151,8 +151,8 @@ class WelcomeTests(unittest.TestCase):
         from PIL import Image
         from test_project import fixture
         from ffarchitect.gui import App
-        from ffarchitect.preferences import Workspace, save_workspace
-        from ffarchitect.project import Project
+        from ffarchitect.core.preferences import Workspace, save_workspace
+        from ffarchitect.games.ffd.project import Project
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             source = root / "source"

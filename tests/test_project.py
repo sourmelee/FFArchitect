@@ -26,24 +26,24 @@ from ffd.services.assets import AssetSource
 from ffd.services.tables import Row
 from PIL import Image
 from ffarchitect.gui import App, AppearanceDialog, CommandDialog, MessageDialog, MovementDialog, SpriteDialog
-from ffarchitect.messages import append_story_record, message_slots
-from ffarchitect.appearance import validate_appearance
-from ffarchitect.mask_dialog import MaskDialog
-from ffarchitect.event_commands import WALK, command_fields, update_fields, validate_change, clipboard_operands
-from ffarchitect.graphics import Graphics
-from ffarchitect.project import Project, command_offsets, event_offsets, publish_directory, validate_movement
-from ffarchitect.validation import all_map_findings, command_findings, edited_map_findings, introduced_command_findings
-from ffarchitect.android_versions import AndroidAssessment, assess_android, compare_android_sources, CORE_OPERATIONS, CHARACTER_OPERATION
-from ffarchitect.android_versions import _comparison_files, _core_fingerprint
-from ffarchitect.event_ir import decode_event_map
-from ffarchitect.event_references import event_call, incoming_local_branches, local_branch_references, reference_census
-from ffarchitect.map_pack_ir import decode_map_pack
+from ffarchitect.games.ffd.messages import append_story_record, message_slots
+from ffarchitect.games.ffd.appearance import validate_appearance
+from ffarchitect.core.mask_dialog import MaskDialog
+from ffarchitect.games.ffd.event_commands import WALK, command_fields, update_fields, validate_change, clipboard_operands
+from ffarchitect.games.ffd.graphics import Graphics
+from ffarchitect.games.ffd.project import Project, command_offsets, event_offsets, publish_directory, validate_movement
+from ffarchitect.games.ffd.validation import all_map_findings, command_findings, edited_map_findings, introduced_command_findings
+from ffarchitect.games.ffd.android_versions import AndroidAssessment, assess_android, compare_android_sources, CORE_OPERATIONS, CHARACTER_OPERATION
+from ffarchitect.games.ffd.android_versions import _comparison_files, _core_fingerprint
+from ffarchitect.games.ffd.event_ir import decode_event_map
+from ffarchitect.games.ffd.event_references import event_call, incoming_local_branches, local_branch_references, reference_census
+from ffarchitect.games.ffd.map_pack_ir import decode_map_pack
 
 
 def _read_msg_bank(files, bank, slot=2):
     """Independent test reader for story ``msg{bank}.msd`` records.
 
-    Deliberately separate from ``ffarchitect.messages`` and from legacy
+    Deliberately separate from ``ffarchitect.games.ffd.messages`` and from legacy
     FFSmith-named FFOracle helpers. Layout: big-endian u16 record count, then
     per record 12 slots (6 languages x text/speaker), each a big-endian u16
     byte length, UTF-8 payload and NUL terminator. Trailing bytes are ignored.
@@ -104,7 +104,7 @@ def message_fixture():
 
 class ProjectTests(unittest.TestCase):
     def setUp(self):
-        verifier = patch("ffarchitect.project.assess_android",
+        verifier = patch("ffarchitect.games.ffd.project.assess_android",
                          return_value=AndroidAssessment("synthetic-test", True, "Synthetic fixture",
                                                         CORE_OPERATIONS | {CHARACTER_OPERATION}))
         verifier.start()
@@ -119,7 +119,7 @@ class ProjectTests(unittest.TestCase):
         self.temp.cleanup()
 
     def test_multilayer_batch_all_or_nothing_and_history_guards(self):
-        from ffarchitect.project import digest
+        from ffarchitect.games.ffd.project import digest
         source = self.root / "multilayer"
         original = fixture(source, extra_layers=((5, 6, 7, 8),))
         project = Project(source)
@@ -238,7 +238,7 @@ class ProjectTests(unittest.TestCase):
             return result
 
         destination = self.root / "snapshot-build"
-        with patch("ffarchitect.project.shutil.copytree", side_effect=copy_then_change_source):
+        with patch("ffarchitect.games.ffd.project.shutil.copytree", side_effect=copy_then_change_source):
             project.build(destination)
         report = json.loads((destination / "ffarchitect-compatibility.json").read_text(encoding="utf-8"))
         self.assertEqual([f["code"] for f in report["findings"]], ["event.flash.nonpositive_duration"])
@@ -477,7 +477,7 @@ class ProjectTests(unittest.TestCase):
         self.project.save(path)
         original_save = path.read_bytes()
         self.project.paint("0:0:7", 0, 0, 0, 5)
-        for target in ("ffarchitect.project.json.dump", "ffarchitect.project.os.replace"):
+        for target in ("ffarchitect.games.ffd.project.json.dump", "ffarchitect.games.ffd.project.os.replace"):
             with self.subTest(target=target), \
                     patch(target, side_effect=KeyboardInterrupt), \
                     self.assertRaises(KeyboardInterrupt):
@@ -496,8 +496,8 @@ class ProjectTests(unittest.TestCase):
             copytree(*args, **kwargs)
             raise KeyboardInterrupt
 
-        for target, failure in (("ffarchitect.project.shutil.copytree", copy_then_interrupt),
-                                ("ffarchitect.project.publish_directory", KeyboardInterrupt)):
+        for target, failure in (("ffarchitect.games.ffd.project.shutil.copytree", copy_then_interrupt),
+                                ("ffarchitect.games.ffd.project.publish_directory", KeyboardInterrupt)):
             with self.subTest(target=target), patch(target, side_effect=failure), \
                     self.assertRaises(KeyboardInterrupt):
                 self.project.build(destination)
@@ -935,7 +935,7 @@ class ProjectTests(unittest.TestCase):
         def race(staged, output):
             output.mkdir()
             publish_directory(staged, output)
-        with patch("ffarchitect.project.publish_directory", side_effect=race):
+        with patch("ffarchitect.games.ffd.project.publish_directory", side_effect=race):
             with self.assertRaises(OSError):
                 self.project.build(destination)
         self.assertTrue(destination.is_dir())
@@ -961,7 +961,7 @@ class ProjectTests(unittest.TestCase):
         saved = self.root / "legacy-read-only.ffarchitect"
         project.save(saved)
         unknown = AndroidAssessment(None, False, "Unverified Android release; inspection only")
-        with patch("ffarchitect.project.assess_android", return_value=unknown):
+        with patch("ffarchitect.games.ffd.project.assess_android", return_value=unknown):
             restored = Project.load(saved)
             self.assertEqual(restored.effective_tile(restored.map("0:0:7"), 0, 0, 0), 9)
             calls = (
@@ -991,7 +991,7 @@ class ProjectTests(unittest.TestCase):
         assessment = assess_android(self.source)
         self.assertIsNone(assessment.release_id)
         self.assertFalse(assessment.writable)
-        with patch("ffarchitect.project.assess_android", side_effect=assess_android):
+        with patch("ffarchitect.games.ffd.project.assess_android", side_effect=assess_android):
             unknown = Project(self.source)
             self.assertEqual(unknown.map("0:0:7").raw, self.original)
             with self.assertRaisesRegex(ValueError, "inspection only"):
@@ -1009,8 +1009,8 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(len(set(av.release_profiles())), 2)
         self.assertIn(av.ANDROID_119_OBB_SHA256, av.AUTHORIZED_OBB_SHA256)
         self.assertIn(av.ANDROID_120_OBB_SHA256, av.AUTHORIZED_OBB_SHA256)
-        with patch("ffarchitect.android_versions.ANDROID_120_CORE_SHA256", signature), \
-                patch("ffarchitect.android_versions.ANDROID_119_CORE_COUNT", len(files)):
+        with patch("ffarchitect.games.ffd.android_versions.ANDROID_120_CORE_SHA256", signature), \
+                patch("ffarchitect.games.ffd.android_versions.ANDROID_119_CORE_COUNT", len(files)):
             assessment = assess_android(source)
         self.assertEqual(assessment.release_id, "android-1.2.0-core")
         self.assertTrue(assessment.writable)
@@ -1024,9 +1024,9 @@ class ProjectTests(unittest.TestCase):
         (source / "msg0.msd").write_bytes(b"synthetic message bytes")
         files = _comparison_files(source)
         signature = _core_fingerprint(files)
-        with patch("ffarchitect.android_versions.ANDROID_119_CORE_SHA256", signature), \
-                patch("ffarchitect.android_versions.ANDROID_119_CORE_COUNT", len(files)), \
-                patch("ffarchitect.project.assess_android", side_effect=assess_android):
+        with patch("ffarchitect.games.ffd.android_versions.ANDROID_119_CORE_SHA256", signature), \
+                patch("ffarchitect.games.ffd.android_versions.ANDROID_119_CORE_COUNT", len(files)), \
+                patch("ffarchitect.games.ffd.project.assess_android", side_effect=assess_android):
             project = Project(source)
             self.assertTrue(project.android.writable)
             project.paint("0:0:7", 0, 0, 0, 5)
@@ -1051,7 +1051,7 @@ class ProjectTests(unittest.TestCase):
                 return result
 
             destination = self.root / "profile-build"
-            with patch("ffarchitect.project.shutil.copytree", side_effect=mutate_staged):
+            with patch("ffarchitect.games.ffd.project.shutil.copytree", side_effect=mutate_staged):
                 with self.assertRaisesRegex(ValueError, "Copied Android source assessment"):
                     project.build(destination)
             self.assertFalse(destination.exists())
@@ -1102,7 +1102,7 @@ class ProjectTests(unittest.TestCase):
         saved = self.root / "ir-project.ffarchitect"
         self.project.save(saved)
         unknown = AndroidAssessment(None, False, "Unverified Android release; inspection only")
-        with patch("ffarchitect.project.assess_android", return_value=unknown):
+        with patch("ffarchitect.games.ffd.project.assess_android", return_value=unknown):
             project = Project.load(saved)
             ir = project.inspect_event_map("0:0:7")
             self.assertEqual(ir.events[0].header[2:4], b"\x01\x01")
@@ -1545,7 +1545,7 @@ class ProjectTests(unittest.TestCase):
         project.set_command(key, 0, 1, bytes.fromhex("40 02 00 01 00 04"))  # random self-choice: warning only
         # An original out-of-range destination is preserved, not rejected.
         project.set_command(key, 0, 3, bytes.fromhex("3f 00 09"))
-        from ffarchitect.validation import branch_findings, introduced_branch_findings
+        from ffarchitect.games.ffd.validation import branch_findings, introduced_branch_findings
         loop = [bytes.fromhex("36 00 00 01"), bytes.fromhex("3f 00 00")]
         self.assertEqual([f.code for f in branch_findings(loop, 1, loop[1])], ["event.branch.loop_without_exit"])
         waiting = [bytes.fromhex("32 00 01"), bytes.fromhex("3f 00 00")]
@@ -1814,7 +1814,7 @@ class GraphicsTests(unittest.TestCase):
 
 class EditorTests(unittest.TestCase):
     def setUp(self):
-        verifier = patch("ffarchitect.project.assess_android",
+        verifier = patch("ffarchitect.games.ffd.project.assess_android",
                          return_value=AndroidAssessment("synthetic-test", True, "Synthetic fixture",
                                                         CORE_OPERATIONS | {CHARACTER_OPERATION}))
         verifier.start()
@@ -1960,7 +1960,7 @@ class EditorTests(unittest.TestCase):
         app.event_x.set("unfinished")
         with patch("ffarchitect.gui.messagebox.askyesno", return_value=True), \
                 patch("ffarchitect.gui.filedialog.askdirectory", return_value=str(source)), \
-                patch("ffarchitect.gui.Project", return_value=project), \
+                patch("ffarchitect.games.ffd.project.Project", return_value=project), \
                 patch("ffarchitect.gui.parse_system_message_msd", side_effect=ValueError("Invalid messages")), \
                 patch.object(app, "error") as error:
             app.open_folder()
@@ -2206,7 +2206,7 @@ class EditorTests(unittest.TestCase):
 
     def test_unknown_source_shows_inspection_only_and_blocks_build(self):
         unknown = AndroidAssessment(None, False, "Unverified Android release; inspection only")
-        with patch("ffarchitect.project.assess_android", return_value=unknown):
+        with patch("ffarchitect.games.ffd.project.assess_android", return_value=unknown):
             self.app.set_project(Project(self.source))
         self.assertIn("INSPECTION ONLY", self.app.compatibility_status.get())
         with patch.object(self.app, "error") as error, patch("ffarchitect.gui.filedialog.asksaveasfilename") as choose:
@@ -2905,7 +2905,7 @@ class EditorTests(unittest.TestCase):
             variable, _ = dialog.variables["Status mask (signed)"]
             picker = MaskDialog(dialog, variable, ("Poison",), 16, signed=True)
             variable.set("3")
-            with patch("ffarchitect.mask_dialog.messagebox.showerror") as error:
+            with patch("ffarchitect.core.mask_dialog.messagebox.showerror") as error:
                 picker.apply()
             error.assert_called_once()
             self.assertEqual(variable.get(), "3")
@@ -3173,7 +3173,7 @@ class EditorTests(unittest.TestCase):
         job = Row(4, "Knight", body=b"\x01\xff", fields={"hp_pct": 120},
                   links=[("command", "commands", 2)])
         command = Row(2, "Attack", fields={"default_action": 1})
-        with patch("ffarchitect.database.parse_chara_set_android", return_value=characters), \
+        with patch("ffarchitect.games.ffd.database.parse_chara_set_android", return_value=characters), \
              patch.object(app.context, "rows", side_effect=lambda key: {"jobs": [job], "commands": [command]}[key]):
             app.open_database()
             browser = app.database_window
@@ -3228,7 +3228,7 @@ class EditorTests(unittest.TestCase):
         browser.load("jobs")
         self.assertIn("boot_data.dat", browser.views["jobs"]["summary"].get())
         (self.source / "chara_set.dat").write_bytes(b"synthetic")
-        with patch("ffarchitect.database.parse_chara_set_android",
+        with patch("ffarchitect.games.ffd.database.parse_chara_set_android",
                    return_value=[{"id": 0, "name": "Source name"}]):
             browser.load("characters")
         self.assertEqual(browser.views["characters"]["rows"].get(0), "0: Source name")

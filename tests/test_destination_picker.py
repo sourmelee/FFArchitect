@@ -5,10 +5,10 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from PIL import Image
 from test_project import fixture
-from ffarchitect.destination_picker import direct_transfer, destination_choices, preview_map, CoordinatePicker
+from ffarchitect.games.ffd.destination_picker import direct_transfer, destination_choices, preview_map, CoordinatePicker
 from ffarchitect.gui import App, CommandDialog
-from ffarchitect.project import Project
-from ffarchitect.database import choice_value
+from ffarchitect.games.ffd.project import Project
+from ffarchitect.games.ffd.database import choice_value
 
 
 DIRECT = bytes.fromhex("41 00 00 01 00 00 00 01 00 01 00 00")

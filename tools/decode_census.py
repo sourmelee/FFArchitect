@@ -40,7 +40,7 @@ SCHEMA = "ffarchitect.decode-census/2"
 
 def event_ops(project):
     from ffarchitect import event_commands as ec
-    from ffarchitect.event_ir import decode_event_map
+    from ffarchitect.games.ffd.event_ir import decode_event_map
     from ffarchitect import ffseraph_support
     from ffd.events.opcodes import EVENT_SCRIPT_OPCODES
     seraph = ffseraph_support.cached_scan()
@@ -93,7 +93,7 @@ def event_ops(project):
 
 
 def database_bytes(source):
-    from ffarchitect.database_fields import FIELDS, TABLES
+    from ffarchitect.games.ffd.database_fields import FIELDS, TABLES
     from ffd.services.assets import AssetSource
     from ffd.services.tables import DataContext
     context = DataContext(AssetSource(raw_dir=str(source)))
@@ -155,7 +155,7 @@ def _slot_walk(raw, pos, end, strings):
 
 
 def formations(source):
-    from ffarchitect.formation_layout import record_layout
+    from ffarchitect.games.ffd.formation_layout import record_layout
     from ffd.formats.form_bin import parse_form_bin_android
     raw = (source / "form.bin").read_bytes()
     accepted, shared, refused = 0, 0, []
@@ -172,7 +172,7 @@ def formations(source):
 
 
 def battle_refs(project, source):
-    from ffarchitect.encounter_references import STORY, scan_formation_references
+    from ffarchitect.games.ffd.encounter_references import STORY, scan_formation_references
     from ffd.formats.form_bin import parse_form_bin_android
     index = scan_formation_references(project)
     catalogue = parse_form_bin_android((source / "form.bin").read_bytes())
@@ -261,7 +261,7 @@ def main(argv=None):
                         help="output path prefix (.json and .md are added)")
     args = parser.parse_args(argv)
     from ffd import __version__ as oracle_version
-    from ffarchitect.project import Project
+    from ffarchitect.games.ffd.project import Project
     source = args.source.resolve()
     project = Project(source)
     result = {"schema": SCHEMA, "generated": datetime.date.today().isoformat(),

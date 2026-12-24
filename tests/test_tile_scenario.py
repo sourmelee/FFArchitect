@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from PIL import Image
-from ffarchitect.tile_scenario import (compare_tile_checkpoint, verify_replay_set,
+from ffarchitect.games.ffd.tile_scenario import (compare_tile_checkpoint, verify_replay_set,
                                       ORIGINAL_LIBRARY_SHA256, ORIGINAL_OBB_SHA256)
 
 

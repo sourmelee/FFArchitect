@@ -47,7 +47,7 @@ class CoverageMatrixTests(unittest.TestCase):
         self.assertTrue(start.verified("retail-1.2.0"))
 
     def test_operations_match_release_gates(self):
-        from ffarchitect.android_versions import CHARACTER_OPERATION, CORE_OPERATIONS
+        from ffarchitect.games.ffd.android_versions import CHARACTER_OPERATION, CORE_OPERATIONS
         used = {f.operation for f in coverage.FEATURES if f.operation}
         self.assertEqual(used, set(CORE_OPERATIONS) | {CHARACTER_OPERATION})
 

@@ -1,8 +1,8 @@
 """Tier D map and screen commands: 0x02, 0x2f, 0x27, 0x43, 0x64."""
 import unittest
 
-from ffarchitect.event_commands import command_fields, update_fields, validate_change
-from ffarchitect.validation import rectangle_findings
+from ffarchitect.games.ffd.event_commands import command_fields, update_fields, validate_change
+from ffarchitect.games.ffd.validation import rectangle_findings
 
 
 def names(hexstr):

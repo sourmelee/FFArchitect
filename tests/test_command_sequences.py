@@ -7,12 +7,12 @@ from unittest.mock import patch
 
 from PIL import Image
 from test_project import fixture
-from ffarchitect.command_sequences import (
+from ffarchitect.games.ffd.command_sequences import (
     CommandSequence, encode, decode, sequence_path, load_sequences, save_sequences,
 )
-from ffarchitect.command_templates import actor_context
-from ffarchitect.project import Project, digest
-from ffarchitect.android_versions import AndroidAssessment, CORE_OPERATIONS
+from ffarchitect.games.ffd.command_templates import actor_context
+from ffarchitect.games.ffd.project import Project, digest
+from ffarchitect.games.ffd.android_versions import AndroidAssessment, CORE_OPERATIONS
 
 
 class CommandSequenceTests(unittest.TestCase):
@@ -34,7 +34,7 @@ class CommandSequenceTests(unittest.TestCase):
         index = (self.source/"mpkh0.dat").read_bytes()
         (self.source/"mpkh0.dat").write_bytes(index[:-2]+len(raw).to_bytes(2,"big"))
         Image.new("RGBA", (256,256), "red").save(self.source/"mc1_0.png")
-        verifier = patch("ffarchitect.project.assess_android",
+        verifier = patch("ffarchitect.games.ffd.project.assess_android",
             return_value=AndroidAssessment("synthetic-test", True, "Synthetic fixture", CORE_OPERATIONS))
         verifier.start()
         self.addCleanup(verifier.stop)
@@ -70,7 +70,7 @@ class CommandSequenceTests(unittest.TestCase):
             save_sequences(self.path,(),expected=())
         with self.assertRaises(ValueError):
             save_sequences(self.path,(self.entry,replace(self.entry,name="reveal")),expected=(self.entry,generic))
-        with patch("ffarchitect.command_sequences.os.replace",side_effect=OSError("test failure")):
+        with patch("ffarchitect.games.ffd.command_sequences.os.replace",side_effect=OSError("test failure")):
             with self.assertRaises(OSError):
                 save_sequences(self.path,(),expected=(self.entry,generic))
         self.assertEqual(self.path.read_bytes(),raw)

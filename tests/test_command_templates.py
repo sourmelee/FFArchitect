@@ -8,11 +8,11 @@ from unittest.mock import patch
 
 from test_project import fixture
 from PIL import Image
-from ffarchitect.brush_library import library_write_lock
-from ffarchitect.command_templates import (
+from ffarchitect.games.ffd.brush_library import library_write_lock
+from ffarchitect.games.ffd.command_templates import (
     CommandTemplate, decode, encode, load_templates, save_templates, template_path, actor_context,
 )
-from ffarchitect.event_commands import update_fields
+from ffarchitect.games.ffd.event_commands import update_fields
 
 
 class CommandTemplateTests(unittest.TestCase):
@@ -84,12 +84,12 @@ class CommandTemplateTests(unittest.TestCase):
                                     context=context, actors=())
 
     def test_actor_context_reads_native_event_identity(self):
-        from ffarchitect.project import Project
-        from ffarchitect.android_versions import AndroidAssessment, CORE_OPERATIONS
+        from ffarchitect.games.ffd.project import Project
+        from ffarchitect.games.ffd.android_versions import AndroidAssessment, CORE_OPERATIONS
         source = self.root / "actor-assets"
         fixture(source, packets=[bytes.fromhex("21 09 01")])
         assessment = AndroidAssessment("synthetic-test", True, "Synthetic fixture", CORE_OPERATIONS)
-        with patch("ffarchitect.project.assess_android", return_value=assessment):
+        with patch("ffarchitect.games.ffd.project.assess_android", return_value=assessment):
             project = Project(source)
             context, actors = actor_context(project, "0:0:7")
             self.assertEqual(context[0],"0:0:7")
@@ -120,7 +120,7 @@ class CommandTemplateTests(unittest.TestCase):
         with library_write_lock(self.path):
             with self.assertRaises(OSError):
                 save_templates(self.path, (), expected=(self.entry,))
-        with patch("ffarchitect.command_templates.os.replace", side_effect=OSError("test failure")):
+        with patch("ffarchitect.games.ffd.command_templates.os.replace", side_effect=OSError("test failure")):
             with self.assertRaises(OSError):
                 save_templates(self.path, (), expected=(self.entry,))
         self.assertEqual(self.path.read_bytes(), raw)
@@ -151,8 +151,8 @@ class CommandTemplateTests(unittest.TestCase):
     def test_gui_save_reopen_load_adjust_apply_undo_and_delete(self):
         import tkinter as tk
         from ffarchitect.gui import App, CommandDialog
-        from ffarchitect.project import Project
-        from ffarchitect.android_versions import AndroidAssessment, CORE_OPERATIONS
+        from ffarchitect.games.ffd.project import Project
+        from ffarchitect.games.ffd.android_versions import AndroidAssessment, CORE_OPERATIONS
 
         source = self.root / "gui-assets"
         fixture(source, packets=[bytes.fromhex("32 00 78"), bytes.fromhex("32 00 02"),
@@ -160,7 +160,7 @@ class CommandTemplateTests(unittest.TestCase):
         Image.new("RGBA", (256, 256), "red").save(source / "mc1_0.png")
         workspace = self.root / "gui-config" / "workspace.json"
         assessment = AndroidAssessment("synthetic-test", True, "Synthetic fixture", CORE_OPERATIONS)
-        with patch("ffarchitect.project.assess_android", return_value=assessment):
+        with patch("ffarchitect.games.ffd.project.assess_android", return_value=assessment):
             try:
                 app = App(workspace_path=workspace)
             except tk.TclError as exc:

@@ -22,6 +22,24 @@ long-term vision; milestone M5 below is its first concrete step.
 | Commits | Straight to `main`, small coherent commits |
 | Order | P0, then M1 shell, M2 playtest, M3 events, M4 database, M5 creation (rationale in section 7) |
 
+### Owner decisions of 2026-12-24
+
+| Topic | Decision |
+| --- | --- |
+| Scope | **Start the modular split now** (FFSentinel roadmap A1): a shared editor core and an FFD game module, before further features. This overrides the roadmap's "research first" wait for stream A as far as A1 is concerned |
+| Menus | All four: Database as forms; tidier menu bar and docks (brush and structure buttons leave the Tiles dock); editing inside the event window with a command picker; a named map tree under chapter names |
+| Wording | FFOracle's plain words (`ffd/titles/dimensions/scripts.py`) wherever both apps describe the same thing |
+| Database editing | **All named schema fields editable** in retail-safe builds, each with its confidence label (HIGH / MEDIUM / LOW); writes stay in place and length-preserving |
+| Simple view | A simple default with an **Advanced** switch, as in FFOracle: evidence labels, raw bytes and verification tools show only with Advanced on |
+| Everyday tools | Find usages; switch and variable names; sound test; search everything |
+| Planned features | Real test play from a save; shop and encounter editors; compare view; insert, delete and move commands (FFSeraph builds first) |
+| Version | 0.4.0 once the split and the new menus pass the tests |
+
+Order: A1 split, FFOracle knowledge (names, schema, words), named map tree and
+wording, Database forms, menu bar and Advanced switch, event window editing,
+then the tools and planned features. Design of the split:
+[modular-split.md](modular-split.md).
+
 ## 2. Target and evidence labels
 
 Every editor operation carries one target label and one evidence label,
@@ -127,7 +145,7 @@ Baseline (1.2.0): 166,863 packets, 73.7% with an FFArchitect schema. After step 
 | F | ARM-oracle pass: run each handler with synthetic operands; raise evidence from corpus to arm | all | **Done** (2026-12-08): `oracle_checks.py --check event-layouts` (FFOracle `layout_oracle`), 98/98 variants on both libraries; four bytes reclassified as loaded-but-ignored |
 | G | FFOracle advisory `fmt` corrections found on the way | — | **Done** (FFOracle 0.43.14): 0x69, 0x20, 0x7a, 0x25, 0x16, 0x27, 0x2f, 0x42, 0x55, 0x61, 0x79 corrected; a test keeps every fmt consistent with its layout |
 
-FFSeraph stoppers (`ffarchitect/ffseraph_support.py`, static scan of
+FFSeraph stoppers (`ffarchitect/games/ffd/ffseraph_support.py`, static scan of
 `src/field_runtime.cpp`, FFSeraph 0.1.307): no handler for 0x0d, 0x14, 0x16,
 0x28, 0x40, 0x54, 0x55, 0x6f and 0xaa (248 retail packets); 0x39/0x3a (map not loaded) and 0x66
 (call depth over 256) can throw on runtime guards. Throws behind FFSeraph's
@@ -193,7 +211,7 @@ FFArchitect makes FFSeraph stoppers cheaper to reproduce and fix:
 | Retail test harness | **Done 2026-12-08** (`tests/test_retail.py`): every map's event section and every editable packet round-trip; every opcode named; database tables in bounds; every formation layout and unchanged patch; battle-reference snapshot; no-op build byte-identical; on both releases |
 | Oracle harness | **Done 2026-12-08** (`tools/oracle_checks.py`): `ScriptEncount` padding byte, `LoadFormation` on all 1,887 formations, and `LoadMapInfo` encounter areas on all 1,679 maps agree with FFArchitect on both `.so` (each with its own release's data) |
 | 23-byte Start battle | **Done 2026-12-08**: oracle-verified padding byte; schema, References scan and story-battle resolution cover all 0x50 packets |
-| Decode census and coverage report | **Done 2026-12-08**: `tools/decode_census.py` ran on both releases (identical frontier apart from section 1's size); `tools/coverage_report.py` renders `ffarchitect/coverage.py` with 0 proof problems. Results in ignored `local/` |
+| Decode census and coverage report | **Done 2026-12-08**: `tools/decode_census.py` ran on both releases (identical frontier apart from section 1's size); `tools/coverage_report.py` renders `ffarchitect/games/ffd/coverage.py` with 0 proof problems. Results in ignored `local/` |
 | Integer scaling everywhere | **Map zoom and overview done 2026-12-08**: 1×/2×/3× of the native tile, viewport-chunked (`map_surface.py`; world maps open in about 0.4 s at 1×); overview = the game's own minimap (FFOracle `minimap_pixels`) or a layer-0 passage schematic. **Palette, thumbnails, chip-properties and destination previews done the same day**: no fractional or downscaling resize remains for retail art |
 
 ### M1 Presentation shell

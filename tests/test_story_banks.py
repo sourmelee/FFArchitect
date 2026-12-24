@@ -2,8 +2,8 @@ import struct
 import unittest
 from types import SimpleNamespace
 
-from ffarchitect.encounter_references import AREA, COMMAND, FormationReference
-from ffarchitect.story_banks import (NO_SINGLE_BANK, OTHER_BANK, PACK_BANK, PACK_WRITE, ScenarioWrite,
+from ffarchitect.games.ffd.encounter_references import AREA, COMMAND, FormationReference
+from ffarchitect.games.ffd.story_banks import (NO_SINGLE_BANK, OTHER_BANK, PACK_BANK, PACK_WRITE, ScenarioWrite,
                                      map_bank_constraints, packet_scenario_writes, scenario_writes)
 
 

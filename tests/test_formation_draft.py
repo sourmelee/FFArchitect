@@ -8,8 +8,8 @@ from unittest.mock import patch
 
 from PIL import Image
 from ffd.formats.form_bin import parse_form_bin_android
-from ffarchitect.formation_draft import FormationDraft, drag_coordinates
-from ffarchitect.formation_browser import FormationBrowser
+from ffarchitect.games.ffd.formation_draft import FormationDraft, drag_coordinates
+from ffarchitect.games.ffd.formation_browser import FormationBrowser
 
 
 def formation_fixture():
@@ -81,7 +81,7 @@ class FormationDraftTests(unittest.TestCase):
             self.assertFalse(browser.draft.changed)
             browser.redo_draft()
             self.assertTrue(browser.draft.changed)
-            with patch("ffarchitect.formation_browser.simpledialog.askinteger",side_effect=[2,10,20]):
+            with patch("ffarchitect.games.ffd.formation_browser.simpledialog.askinteger",side_effect=[2,10,20]):
                 browser.edit_member()
             self.assertEqual(browser.draft.members[0].as_record(),{"enemy_id":2,"x":10,"y":20,"flags":3})
             browser.validate_draft_preview()
@@ -94,10 +94,10 @@ class FormationDraftTests(unittest.TestCase):
                 browser.undo_draft()
                 error.assert_called_once()
             self.assertEqual(browser.draft,before)
-            with patch("ffarchitect.formation_browser.messagebox.askyesno",return_value=False):
+            with patch("ffarchitect.games.ffd.formation_browser.messagebox.askyesno",return_value=False):
                 browser.discard_draft()
             self.assertEqual(browser.draft,before)
-            with patch("ffarchitect.formation_browser.messagebox.askyesno",return_value=True):
+            with patch("ffarchitect.games.ffd.formation_browser.messagebox.askyesno",return_value=True):
                 browser.discard_draft()
             self.assertIsNone(browser.draft)
             self.assertEqual(self.path.read_bytes(),self.raw+b"x")

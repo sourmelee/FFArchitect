@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 from PIL import Image
 from test_project import fixture
-from ffarchitect.tile_animation import decode_animations, frame_words
+from ffarchitect.games.ffd.tile_animation import decode_animations, frame_words
 
 
 def metadata():
@@ -73,7 +73,7 @@ class AnimatedChipTests(unittest.TestCase):
         from pathlib import Path
         from unittest.mock import patch
         from ffarchitect.gui import App
-        from ffarchitect.project import Project
+        from ffarchitect.games.ffd.project import Project
         try:
             probe=tk.Tk()
         except tk.TclError as exc:
@@ -107,7 +107,7 @@ class AnimatedChipTests(unittest.TestCase):
                 app.after_cancel(preview.pending)
                 preview.pending=None
                 preview.started=0
-                with patch.object(app,"winfo_viewable",return_value=True), patch("ffarchitect.tile_animation.monotonic",return_value=0.075):
+                with patch.object(app,"winfo_viewable",return_value=True), patch("ffarchitect.games.ffd.tile_animation.monotonic",return_value=0.075):
                     preview.tick()
                 self.assertEqual(app.surface.shown_pixel(0,0),(0,255,0))
                 self.assertEqual(app.surface.pixel(0,0),(255,0,0,255))
@@ -128,8 +128,8 @@ class AnimatedChipTests(unittest.TestCase):
         import tkinter as tk
         from unittest.mock import patch, Mock
         from PIL import ImageTk
-        from ffarchitect.tile_animation import TileAnimationPreview
-        from ffarchitect.map_render import upload_region
+        from ffarchitect.games.ffd.tile_animation import TileAnimationPreview
+        from ffarchitect.core.map_render import upload_region
         try:
             root=tk.Tk()
         except tk.TclError as exc:
@@ -140,7 +140,7 @@ class AnimatedChipTests(unittest.TestCase):
             atlas=Image.new("RGBA",(256,256),"black")
             atlas.paste((255,0,0,255),(16,0,32,16))
             atlas.paste((0,255,0,255),(32,0,48,16))
-            from ffarchitect.map_surface import ChunkedSurface
+            from ffarchitect.core.map_surface import ChunkedSurface
             surface=ChunkedSurface(canvas)
             surface.reset(32,32,16,lambda x0,y0,x1,y1:Image.new("RGBA",((x1-x0)*16,(y1-y0)*16),"red"))
             for key in ((0,0),(1,1)):
@@ -158,8 +158,8 @@ class AnimatedChipTests(unittest.TestCase):
             p.chunks={(0,0):{(0,0)},(1,1):{(20,20)}}
             p.previous={1:2}
             p.dirty={(0,0)}
-            with patch("ffarchitect.tile_animation.frame_words",return_value={1:2}), \
-                 patch("ffarchitect.map_surface.upload_region",wraps=upload_region) as upload:
+            with patch("ffarchitect.games.ffd.tile_animation.frame_words",return_value={1:2}), \
+                 patch("ffarchitect.core.map_surface.upload_region",wraps=upload_region) as upload:
                 p.tick()
                 self.assertEqual(upload.call_count,1)
                 self.assertEqual(upload.call_args.args[1].size,(256,256))
@@ -177,7 +177,7 @@ class AnimatedChipTests(unittest.TestCase):
     def test_region_upload_replaces_transparent_pixels(self):
         import tkinter as tk
         from PIL import ImageTk
-        from ffarchitect.map_render import upload_region
+        from ffarchitect.core.map_render import upload_region
         try:
             root=tk.Tk()
         except tk.TclError as exc:

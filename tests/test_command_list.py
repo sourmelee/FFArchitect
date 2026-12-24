@@ -8,7 +8,7 @@ sys.path.insert(0, str(ROOT))
 from oracle_checkout import oracle_root
 sys.path.insert(0, str(oracle_root()))
 
-from ffarchitect.command_list import (COMMAND, ELSE, END, IF, LABEL, NO, TAIL, YES_NO,
+from ffarchitect.games.ffd.command_list import (COMMAND, ELSE, END, IF, LABEL, NO, TAIL, YES_NO,
                                       block_rows, structure)
 
 WAIT = bytes([0x32, 0, 10])

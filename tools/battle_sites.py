@@ -2,7 +2,7 @@
 """List where retail events start each battle formation (IDs only, no game content).
 
 Reads an extracted Android OBB folder and writes JSON with, per (candidate bank,
-formation), every story-battle call site resolved by ``ffarchitect.battle_calls``
+formation), every story-battle call site resolved by ``ffarchitect.games.ffd.battle_calls``
 and, with ``--areas``, every random-encounter area. Unresolved driver calls and
 references to formations absent from their candidate bank are listed separately.
 The output contains map keys, event and block indexes and numeric IDs only, so it
@@ -34,8 +34,8 @@ SCHEMA = "ffarchitect.battle-sites/1"
 def build(source: Path, include_areas: bool = False) -> dict:
     from ffd import __version__ as oracle_version
     from ffd.formats.form_bin import parse_form_bin_android
-    from ffarchitect.encounter_references import AREA, COMMAND, STORY, scan_formation_references
-    from ffarchitect.project import Project
+    from ffarchitect.games.ffd.encounter_references import AREA, COMMAND, STORY, scan_formation_references
+    from ffarchitect.games.ffd.project import Project
 
     project = Project(source)
     index = scan_formation_references(project)

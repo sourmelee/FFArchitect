@@ -137,7 +137,7 @@ candidate-bank mismatches. It writes counts, IDs and offsets only (no game
 text) to `local/decode-census.{json,md}`.
 
 `tools/coverage_report.py [--census FILE]` renders the feature × target ×
-evidence matrix kept in `ffarchitect/coverage.py` (labels from the milestone
+evidence matrix kept in `ffarchitect/games/ffd/coverage.py` (labels from the milestone
 plan) to `local/coverage-report.{json,md}`. Every evidence entry cites a test,
 an oracle check or a document; the tool and `tests/test_coverage_report.py`
 fail when a cited test or check no longer exists, when an offered retail write

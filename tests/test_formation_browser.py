@@ -2,9 +2,9 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 from test_project import fixture
-from ffarchitect.formation_browser import layout_points, native_points, FormationBrowser
+from ffarchitect.games.ffd.formation_browser import layout_points, native_points, FormationBrowser
 from PIL import Image
-from ffarchitect.catalogs import formation_catalogue
+from ffarchitect.games.ffd.catalogs import formation_catalogue
 
 
 class FormationBrowserTests(unittest.TestCase):

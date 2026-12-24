@@ -6,10 +6,10 @@ from unittest.mock import patch
 
 from test_project import fixture
 from PIL import Image
-from ffarchitect.behavior_presets import BUILTIN_BEHAVIORS, compatible_behaviors
-from ffarchitect.android_versions import AndroidAssessment, CORE_OPERATIONS
-from ffarchitect.project import Project
-from ffarchitect.command_templates import actor_context
+from ffarchitect.games.ffd.behavior_presets import BUILTIN_BEHAVIORS, compatible_behaviors
+from ffarchitect.games.ffd.android_versions import AndroidAssessment, CORE_OPERATIONS
+from ffarchitect.games.ffd.project import Project
+from ffarchitect.games.ffd.command_templates import actor_context
 
 
 class BehaviorPresetTests(unittest.TestCase):
@@ -59,7 +59,7 @@ class BehaviorPresetTests(unittest.TestCase):
             original = fixture(source,packets=packets)
             Image.new("RGBA",(256,256),"red").save(source/"mc1_0.png")
             assessment = AndroidAssessment("synthetic-test",True,"Synthetic fixture",CORE_OPERATIONS)
-            with patch("ffarchitect.project.assess_android",return_value=assessment):
+            with patch("ffarchitect.games.ffd.project.assess_android",return_value=assessment):
                 try:
                     app = App(workspace_path=root/"config"/"workspace.json")
                 except tk.TclError as exc:

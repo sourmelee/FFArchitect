@@ -3,8 +3,8 @@ import struct
 import unittest
 from types import SimpleNamespace
 from ffd.effects.archive import EfcRecord
-from ffarchitect.battle_animation_browser import BattleArchive
-from ffarchitect.battle_effect_browser import read_effect, layer_tracks, track_keys, value_bytes, BattleEffectBrowser, timeline_rows
+from ffarchitect.games.ffd.battle_animation_browser import BattleArchive
+from ffarchitect.games.ffd.battle_effect_browser import read_effect, layer_tracks, track_keys, value_bytes, BattleEffectBrowser, timeline_rows
 from test_battle_animation_browser import pack
 
 

@@ -7,11 +7,11 @@ from dataclasses import replace
 from PIL import Image
 from test_project import fixture
 from test_tile_animation import metadata
-from ffarchitect.tile_brush import TileBrush
-from ffarchitect.brush_library import (SavedBrush,metadata_identity,load_library,
+from ffarchitect.core.tile_brush import TileBrush
+from ffarchitect.games.ffd.brush_library import (SavedBrush,metadata_identity,load_library,
     save_library,encode,decode,library_path,library_write_lock,relabel_brush,
     read_brush_document,merge_brushes,export_brushes)
-from ffarchitect.brush_preview import brush_thumbnail
+from ffarchitect.games.ffd.brush_preview import brush_thumbnail
 
 
 class BrushLibraryTests(unittest.TestCase):
@@ -91,7 +91,7 @@ class BrushLibraryTests(unittest.TestCase):
     def test_exchange_failed_publication_cleans_temp(self):
         from unittest.mock import patch
         output=self.root/"failed.ffbrush"
-        with patch("ffarchitect.brush_library.os.link",side_effect=OSError("test failure")):
+        with patch("ffarchitect.games.ffd.brush_library.os.link",side_effect=OSError("test failure")):
             with self.assertRaises(OSError):
                 export_brushes(output,(self.entry,),source=self.source,
                                workspace=self.root/"config"/"workspace.json")
@@ -116,7 +116,7 @@ class BrushLibraryTests(unittest.TestCase):
         child=(
             "import sys; from pathlib import Path; "
             "sys.path[:0] = " + repr([str(p) for p in sys.path]) + "; "
-            "from ffarchitect.brush_library import library_write_lock\n"
+            "from ffarchitect.games.ffd.brush_library import library_write_lock\n"
             "try:\n"
             "    with library_write_lock(Path(sys.argv[1])): pass\n"
             "except OSError:\n"
@@ -140,7 +140,7 @@ class BrushLibraryTests(unittest.TestCase):
         from unittest.mock import patch
         save_library(self.path,(self.entry,),expected=())
         raw=self.path.read_bytes()
-        with patch("ffarchitect.brush_library.os.replace",side_effect=OSError("test failure")):
+        with patch("ffarchitect.games.ffd.brush_library.os.replace",side_effect=OSError("test failure")):
             with self.assertRaises(OSError):
                 save_library(self.path,(),expected=(self.entry,))
         self.assertEqual(self.path.read_bytes(),raw)
@@ -194,8 +194,8 @@ class BrushLibraryTests(unittest.TestCase):
         from types import SimpleNamespace
         from unittest.mock import patch
         from ffarchitect.gui import App
-        from ffarchitect.project import Project
-        from ffarchitect.android_versions import AndroidAssessment,CORE_OPERATIONS
+        from ffarchitect.games.ffd.project import Project
+        from ffarchitect.games.ffd.android_versions import AndroidAssessment,CORE_OPERATIONS
         try:
             probe=tk.Tk()
         except tk.TclError as exc:
@@ -212,7 +212,7 @@ class BrushLibraryTests(unittest.TestCase):
         Image.new("RGBA",(256,256),"red").save(source/"mc1_0.png")
         workspace=self.root/"gui-config"/"workspace.json"
         assessment=AndroidAssessment("synthetic-test",True,"Synthetic fixture",CORE_OPERATIONS)
-        with patch("ffarchitect.project.assess_android",return_value=assessment):
+        with patch("ffarchitect.games.ffd.project.assess_android",return_value=assessment):
             app=App(workspace_path=workspace)
             try:
                 app.withdraw()

@@ -1633,64 +1633,7 @@ class App(tk.Tk):
         self.show_welcome()
 
     def _ui(self):
-        menu = tk.Menu(self)
-        file_menu = tk.Menu(menu, tearoff=False)
-        file_menu.add_command(label="Open extracted folder...", command=self.open_folder)
         self.menu_shortcuts = []    # (menu, label, action): accelerators follow the keymap
-        file_menu.add_command(label="Open project...", command=self.open_project)
-        self.menu_shortcuts.append((file_menu, "Open project...", "open_project"))
-        file_menu.add_command(label="Save project", command=self.save_project)
-        self.menu_shortcuts.append((file_menu, "Save project", "save_project"))
-        file_menu.add_command(label="Save project as...", command=lambda: self.save_project(save_as=True))
-        file_menu.add_separator()
-        file_menu.add_command(label="Exit", command=self.close)
-        menu.add_cascade(label="File", menu=file_menu)
-        edit_menu = tk.Menu(menu, tearoff=False)
-        edit_menu.add_command(label="Undo", command=self.undo)
-        self.menu_shortcuts.append((edit_menu, "Undo", "undo"))
-        edit_menu.add_command(label="Redo", command=self.redo)
-        self.menu_shortcuts.append((edit_menu, "Redo", "redo"))
-        edit_menu.add_separator()
-        edit_menu.add_command(label="Check edited maps...", command=self.check_edits)
-        edit_menu.add_command(label="Check all map events...", command=self.check_all_maps)
-        edit_menu.add_command(label="Compare Android asset fingerprints...", command=self.compare_android_assets)
-        menu.add_cascade(label="Edit", menu=edit_menu)
-        verification_menu = tk.Menu(menu, tearoff=False)
-        verification_menu.add_command(label="Playtest selected map...", command=self.preview)
-        verification_menu.add_command(label="Stop FFSeraph playtest", command=self.stop_playtest)
-        verification_menu.add_separator()
-        verification_menu.add_command(label="Run FFDeus tile regression...", command=self.open_verification)
-        menu.add_cascade(label="Verification", menu=verification_menu)
-        authoring_menu = tk.Menu(menu, tearoff=False)
-        authoring_menu.add_command(label="Experimental dialogue authoring...", command=self.open_dialogue_authoring)
-        menu.add_cascade(label="Authoring", menu=authoring_menu)
-        view_menu = tk.Menu(menu, tearoff=False)
-        theme_menu = tk.Menu(view_menu, tearoff=False)
-        for theme in THEMES:
-            theme_menu.add_radiobutton(label=theme, variable=self.theme_choice, value=theme,
-                                      command=lambda: apply_theme(self, self.theme_choice.get()))
-        view_menu.add_cascade(label="Theme", menu=theme_menu)
-        view_menu.add_checkbutton(label="Favorite maps only", variable=self.favorites_only, command=self.fill_maps)
-        view_menu.add_checkbutton(label="Map overview", variable=self.show_overview, command=self.toggle_overview)
-        view_menu.add_checkbutton(label="Map tree by chapter", variable=self.grouped_maps, command=self.toggle_map_view)
-        view_menu.add_checkbutton(label="Toolbar", variable=self.show_toolbar, command=self.toggle_toolbar)
-        view_menu.add_checkbutton(label="Output panel", variable=self.show_output, command=self.toggle_output)
-        view_menu.add_checkbutton(label="Advanced (evidence, raw bytes, storage detail)", variable=self.advanced,
-                                  command=self.toggle_advanced)
-        view_menu.add_command(label="Keyboard shortcuts...", command=self.open_shortcuts)
-        layout_menu = tk.Menu(view_menu, tearoff=False)
-        for value, label in (("classic", "Classic (palette in the Tiles tab)"),
-                             ("rpgmaker", "RPG Maker (palette docked left)")):
-            layout_menu.add_radiobutton(label=label, variable=self.layout_choice, value=value,
-                                        command=self.change_layout)
-        view_menu.add_cascade(label="Layout", menu=layout_menu)
-        view_menu.add_command(label="Names and notes...", command=lambda: browse_annotations(self) if self.project else None)
-        view_menu.add_command(label="Search all story dialogue...", command=self.open_dialogue_search)
-        view_menu.add_separator()
-        view_menu.add_command(label="Save workspace settings", command=self.save_workspace_now)
-        view_menu.add_command(label="Reset workspace settings...", command=self.reset_workspace)
-        menu.add_cascade(label="View", menu=view_menu)
-        self.config(menu=menu)
         self.bind("<Escape>", self.escape_rectangle)
         self.bound_shortcuts = []
         self.bind_shortcuts()
@@ -1861,24 +1804,8 @@ class App(tk.Tk):
         ttk.Radiobutton(brush_row, text="Stamp", variable=self.tile_tool, value="Stamp").pack(side="left", padx=4)
         ttk.Button(brush_row, text="Copy", command=self.copy_tile_selection).pack(side="left", padx=2)
         ttk.Button(brush_row, text="Clear", command=self.clear_tile_selection).pack(side="left", padx=2)
-        structures = ttk.Frame(tools)
-        structures.pack(fill="x")
-        ttk.Button(structures, text="Copy visible layers", command=self.copy_visible_layers).pack(side="left", padx=2)
-        ttk.Button(structures, text="Structures...", command=self.open_structure_library).pack(side="left", padx=2)
-        ttk.Button(structures, text="Manage...", command=self.manage_structure_library).pack(side="left", padx=2)
-        library = ttk.Frame(tools)
-        library.pack(fill="x")
-        ttk.Button(library, text="Save brush...", command=self.save_current_brush).pack(side="left", padx=2)
-        ttk.Button(library, text="Brush library...", command=self.open_brush_library).pack(side="left", padx=2)
-        ttk.Button(library, text="Delete...", command=self.delete_saved_brush).pack(side="left", padx=2)
-        manage = ttk.Frame(tools)
-        manage.pack(fill="x")
-        ttk.Button(manage, text="Rename / move...", command=self.rename_saved_brush).pack(side="left", padx=2)
-        ttk.Button(manage, text="Duplicate...", command=self.duplicate_saved_brush).pack(side="left", padx=2)
-        exchange = ttk.Frame(tools)
-        exchange.pack(fill="x")
-        ttk.Button(exchange, text="Import brushes...", command=self.import_saved_brushes).pack(side="left", padx=2)
-        ttk.Button(exchange, text="Export brushes...", command=self.export_saved_brushes).pack(side="left", padx=2)
+        ttk.Label(tools, text="Saved brushes and structures are in the Tools menu.",
+                  wraplength=320).pack(anchor="w", padx=4)
         options = ttk.Frame(tools)
         options.pack(fill="x")
         ttk.Checkbutton(options, text="Mirror X", variable=self.brush_mirror_x).pack(side="left")
@@ -1963,6 +1890,168 @@ class App(tk.Tk):
         self.event_text = tk.Text(events, wrap="word", height=25)
         self.event_text.pack(fill="both", expand=True)
         self.event_text.config(state="disabled")
+        self.build_menus()
+        self.apply_advanced()
+
+    def build_menus(self):
+        """Menus by task, in the order of a classic RPG editor: File, Edit, Mode, Draw, Scale, Tools, Game.
+
+        Research tools (asset fingerprints, FFDeus regression, experimental authoring) sit in
+        their own menu, shown only with Advanced on.
+        """
+        menu = tk.Menu(self)
+        self.menu_bar = menu
+        self.menu_shortcuts = []
+
+        def add(target, label, command, action=None):
+            target.add_command(label=label, command=command)
+            if action:
+                self.menu_shortcuts.append((target, label, action))
+
+        file_menu = tk.Menu(menu, tearoff=False)
+        add(file_menu, "Open extracted folder...", self.open_folder)
+        add(file_menu, "Open project...", self.open_project, "open_project")
+        add(file_menu, "Save project", self.save_project, "save_project")
+        add(file_menu, "Save project as...", lambda: self.save_project(save_as=True))
+        file_menu.add_separator()
+        add(file_menu, "Exit", self.close)
+        menu.add_cascade(label="File", menu=file_menu)
+
+        edit_menu = tk.Menu(menu, tearoff=False)
+        add(edit_menu, "Undo", self.undo, "undo")
+        add(edit_menu, "Redo", self.redo, "redo")
+        edit_menu.add_separator()
+        add(edit_menu, "Copy selected tiles", self.copy_tile_selection)
+        add(edit_menu, "Copy visible layers", self.copy_visible_layers)
+        add(edit_menu, "Clear tile selection", self.clear_tile_selection)
+        menu.add_cascade(label="Edit", menu=edit_menu)
+
+        mode_menu = tk.Menu(menu, tearoff=False)
+        for value, label in (("lower", "Lower layer"), ("upper", "Upper layers"), ("event", "Events")):
+            mode_menu.add_radiobutton(label=label, variable=self.layer_mode, value=value,
+                                      command=lambda v=value: self.set_layer_mode(v))
+            self.menu_shortcuts.append((mode_menu, label, f"layer_{value}"))
+        menu.add_cascade(label="Mode", menu=mode_menu)
+
+        draw_menu = tk.Menu(menu, tearoff=False)
+        for value, label in (("Pencil", "Pencil"), ("Rectangle", "Rectangle"), ("Fill", "Fill connected area"),
+                             ("Select", "Select"), ("Stamp", "Stamp"), ("Inspect", "Inspect map cell (read only)")):
+            draw_menu.add_radiobutton(label=label, variable=self.tile_tool, value=value,
+                                      command=self.toolbar_tool_chosen)
+        draw_menu.add_separator()
+        draw_menu.add_checkbutton(label="Mirror stamp left to right", variable=self.brush_mirror_x)
+        draw_menu.add_checkbutton(label="Mirror stamp top to bottom", variable=self.brush_mirror_y)
+        draw_menu.add_checkbutton(label="Stamp skips empty tiles", variable=self.brush_skip_empty)
+        draw_menu.add_separator()
+        draw_menu.add_checkbutton(label="Show tile grid", variable=self.show_grid, command=self.draw_grid)
+        draw_menu.add_checkbutton(label="Preview animated tiles", variable=self.animate_tiles,
+                                  command=self.toggle_tile_animation)
+        menu.add_cascade(label="Draw", menu=draw_menu)
+
+        scale_menu = tk.Menu(menu, tearoff=False)
+        for factor in ZOOM_FACTORS:
+            add(scale_menu, f"{factor}\u00d7", lambda f=factor: self.set_zoom(f), f"zoom_{factor}")
+        menu.add_cascade(label="Scale", menu=scale_menu)
+
+        tools_menu = tk.Menu(menu, tearoff=False)
+        add(tools_menu, "Database...", self.open_database)
+        add(tools_menu, "Messages...", self.open_messages)
+        add(tools_menu, "Battle formations...", self.open_formation_browser)
+        add(tools_menu, "Tile properties...", self.open_chip_inspector)
+        tools_menu.add_separator()
+        add(tools_menu, "Search all story dialogue...", self.open_dialogue_search)
+        add(tools_menu, "Names and notes...", lambda: browse_annotations(self) if self.project else None)
+        tools_menu.add_separator()
+        brushes = tk.Menu(tools_menu, tearoff=False)
+        add(brushes, "Save brush...", self.save_current_brush)
+        add(brushes, "Brush library...", self.open_brush_library)
+        add(brushes, "Rename or move...", self.rename_saved_brush)
+        add(brushes, "Duplicate...", self.duplicate_saved_brush)
+        add(brushes, "Delete...", self.delete_saved_brush)
+        brushes.add_separator()
+        add(brushes, "Import brushes...", self.import_saved_brushes)
+        add(brushes, "Export brushes...", self.export_saved_brushes)
+        tools_menu.add_cascade(label="Brushes", menu=brushes)
+        structures = tk.Menu(tools_menu, tearoff=False)
+        add(structures, "Copy visible layers", self.copy_visible_layers)
+        add(structures, "Structure library...", self.open_structure_library)
+        add(structures, "Manage structures...", self.manage_structure_library)
+        tools_menu.add_cascade(label="Structures", menu=structures)
+        tools_menu.add_separator()
+        add(tools_menu, "Check edited maps...", self.check_edits)
+        add(tools_menu, "Check all map events...", self.check_all_maps)
+        menu.add_cascade(label="Tools", menu=tools_menu)
+
+        game_menu = tk.Menu(menu, tearoff=False)
+        add(game_menu, "Build folder...", self.build)
+        game_menu.add_separator()
+        add(game_menu, "Walk the selected map in FFSeraph (no events)...", self.preview)
+        add(game_menu, "Stop FFSeraph", self.stop_playtest)
+        menu.add_cascade(label="Game", menu=game_menu)
+
+        view_menu = tk.Menu(menu, tearoff=False)
+        theme_menu = tk.Menu(view_menu, tearoff=False)
+        for theme in THEMES:
+            theme_menu.add_radiobutton(label=theme, variable=self.theme_choice, value=theme,
+                                       command=lambda: apply_theme(self, self.theme_choice.get()))
+        view_menu.add_cascade(label="Theme", menu=theme_menu)
+        layout_menu = tk.Menu(view_menu, tearoff=False)
+        for value, label in (("classic", "Classic (palette in the Tiles tab)"),
+                             ("rpgmaker", "RPG Maker (palette docked left)")):
+            layout_menu.add_radiobutton(label=label, variable=self.layout_choice, value=value,
+                                        command=self.change_layout)
+        view_menu.add_cascade(label="Layout", menu=layout_menu)
+        view_menu.add_separator()
+        view_menu.add_checkbutton(label="Map tree by chapter", variable=self.grouped_maps, command=self.toggle_map_view)
+        view_menu.add_checkbutton(label="Favorite maps only", variable=self.favorites_only, command=self.fill_maps)
+        view_menu.add_checkbutton(label="Map overview", variable=self.show_overview, command=self.toggle_overview)
+        view_menu.add_checkbutton(label="Toolbar", variable=self.show_toolbar, command=self.toggle_toolbar)
+        view_menu.add_checkbutton(label="Output panel", variable=self.show_output, command=self.toggle_output)
+        view_menu.add_separator()
+        view_menu.add_checkbutton(label="Advanced (evidence, raw bytes, storage detail)", variable=self.advanced,
+                                  command=self.toggle_advanced)
+        view_menu.add_separator()
+        add(view_menu, "Keyboard shortcuts...", self.open_shortcuts)
+        add(view_menu, "Save workspace settings", self.save_workspace_now)
+        add(view_menu, "Reset workspace settings...", self.reset_workspace)
+        menu.add_cascade(label="View", menu=view_menu)
+
+        research = tk.Menu(menu, tearoff=False)
+        add(research, "Compare Android asset fingerprints...", self.compare_android_assets)
+        add(research, "Run FFDeus tile regression...", self.open_verification)
+        add(research, "Experimental dialogue authoring...", self.open_dialogue_authoring)
+        self.research_menu = research
+
+        help_menu = tk.Menu(menu, tearoff=False)
+        add(help_menu, "About FFArchitect", self.show_about)
+        self.help_menu = help_menu
+        menu.add_cascade(label="Help", menu=help_menu)
+        self.config(menu=menu)
+        self.show_research_menu()
+        for target, label, action in self.menu_shortcuts:
+            target.entryconfigure(target.index(label), accelerator=self.shortcut_label(action))
+
+    def menu_labels(self):
+        """Top-level menu titles, left to right."""
+        return [self.menu_bar.entrycget(index, "label") for index in range(self.menu_bar.index("end") + 1)]
+
+    def show_research_menu(self):
+        """The Research menu sits before Help, only with Advanced on."""
+        labels = self.menu_labels()
+        if self.advanced.get() and "Research" not in labels:
+            self.menu_bar.insert_cascade(labels.index("Help"), label="Research", menu=self.research_menu)
+        elif not self.advanced.get() and "Research" in labels:
+            self.menu_bar.delete(labels.index("Research"))
+
+    def show_about(self):
+        try:
+            from ffd import __version__ as oracle
+        except ImportError:
+            oracle = "not found"
+        game = module_for(self.project.source).title if self.project else default_module().title
+        messagebox.showinfo("About FFArchitect", f"FFArchitect {__version__}\nFFOracle {oracle}\n"
+                            f"Game module: {game}\n\nA preservation-first editor for your own extracted "
+                            "game data. Not an official Square Enix product.", parent=self)
 
     @staticmethod
     def set_text(widget, text):
@@ -2445,6 +2534,14 @@ class App(tk.Tk):
         self.update_idletasks()
         self.save_workspace_now()
 
+    def apply_advanced(self):
+        """Main-window parts that are technical detail: the Research menu and the raw event listing."""
+        self.show_research_menu()
+        if self.advanced.get():
+            self.event_text.pack(fill="both", expand=True)
+        else:
+            self.event_text.pack_forget()
+
     def toggle_advanced(self):
         """Show or hide technical detail everywhere it is optional."""
         if self.grouped_maps.get():
@@ -2452,6 +2549,7 @@ class App(tk.Tk):
         window = self.database_window
         if window is not None and window.winfo_exists() and hasattr(window, "set_advanced"):
             window.set_advanced(self.advanced.get())
+        self.apply_advanced()
         self.status.set("Advanced detail shown" if self.advanced.get() else "Simple view")
 
     def toggle_map_view(self):

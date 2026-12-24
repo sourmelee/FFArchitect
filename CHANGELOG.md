@@ -6,6 +6,23 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- Menu bar by task, in the order of a classic RPG editor: **File, Edit, Mode, Draw, Scale,
+  Tools, Game, View, Help**. Mode switches lower layer / upper layers / events; Draw holds
+  the map tools, stamp options, grid and tile animation; Scale the whole-number zooms; Tools
+  the Database, Messages, formations, tile properties, searches, names, the **Brushes** and
+  **Structures** submenus and the map checks; Game the build and the FFSeraph walk preview.
+  **Help → About** names the versions and the game module.
+- With Advanced off, the fingerprint comparison, the FFDeus regression and experimental
+  dialogue authoring are out of sight; with it on they form a **Research** menu. The raw
+  event listing under the Events dock is Advanced-only too.
+
+### Changed
+
+- The Tiles dock keeps the drawing tools, copy and clear, the stamp options and the
+  overlays; its ten brush and structure management buttons moved to **Tools → Brushes** and
+  **Tools → Structures**. The Verification and Authoring menus are gone (see Game and
+  Research).
+
 - Database as forms: each record of Characters, Jobs, Items, Magic, Abilities, Commands and
   Monsters opens as a form of labelled fields in groups (Basics, Effect, Statuses, Growth,
   Job levels, Drops and stealing, …) with choices and related records by name, flags by name

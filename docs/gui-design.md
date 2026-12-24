@@ -88,3 +88,20 @@ Owner rule: pixel art is presented only at whole-number nearest-neighbour scales
 - Unreleased: centralized preview shutdown; Windows theme warnings still require investigation.
 
 See the [map editor](map-editor.md), [event editor](event-editor.md) and [roadmap](roadmap.md) for user-visible behavior and remaining work.
+
+## Menus, simple view and wording (owner decisions 2026-12-24)
+
+- **Menu bar by task:** File, Edit, Mode, Draw, Scale, Tools, Game, View, Help. A command
+  lives where its task is, not where its implementation is; docks keep what is used while
+  drawing, and management (saved brushes, structures) lives in Tools.
+- **Simple view by default.** View → Advanced adds what is technical: the Research menu
+  (fingerprints, FFDeus, experimental authoring), byte offsets and confidence labels in
+  Database forms, the decoded record as text, the pack level of the map tree and the raw
+  event listing. New technical detail goes behind the same switch.
+- **Words:** FFOracle's plain words where both apps describe the same thing (start
+  conditions, database fields). Exceptions are written down with their evidence
+  (`games/ffd/wording.py`, upstream finding U14).
+- **Database:** one form per record, fields in groups, names instead of numbers wherever a
+  name exists; every named field is editable and shows its confidence on hover.
+- **Map tree:** chapters, then maps; names first, the native key in brackets.
+

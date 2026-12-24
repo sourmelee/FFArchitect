@@ -72,10 +72,10 @@ class BehaviorPresetTests(unittest.TestCase):
                     dialog = CommandDialog(app,0)
                     dialog.go_to_block(0)
                     choose = lambda parent,title,choices: next(iter(choices))
-                    with patch("ffarchitect.gui.choose_label",side_effect=choose), patch.object(dialog,"edit_sequence_parameters",return_value={}), patch.object(dialog,"confirm_sequence_changes",return_value=False):
+                    with patch("ffarchitect.core.pickers.choose_label",side_effect=choose), patch.object(dialog,"edit_sequence_parameters",return_value={}), patch.object(dialog,"confirm_sequence_changes",return_value=False):
                         dialog.apply_builtin_behavior()
                     self.assertFalse(app.dirty)
-                    with patch("ffarchitect.gui.choose_label",side_effect=choose), patch.object(dialog,"edit_sequence_parameters",return_value={}), patch.object(dialog,"confirm_sequence_changes",return_value=True):
+                    with patch("ffarchitect.core.pickers.choose_label",side_effect=choose), patch.object(dialog,"edit_sequence_parameters",return_value={}), patch.object(dialog,"confirm_sequence_changes",return_value=True):
                         dialog.apply_builtin_behavior()
                     self.assertEqual(app.events[0]["scripts"],[bytes.fromhex("21 09 00"),bytes.fromhex("24 09 00")])
                     self.assertEqual(len(app.undo_stack),1)

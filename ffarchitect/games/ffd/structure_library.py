@@ -3,16 +3,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
-import os
-from pathlib import Path
 import re
-import tempfile
 
-from .brush_library import (SavedBrush, bounded_bytes, decode as decode_brush,
-    encode as encode_brush, hash_field, library_write_lock, metadata_identity,
-    no_duplicates, text_field)
+from ...core.library_store import (bounded_bytes, export_library, library_document, library_file, no_duplicates,
+                                   replace_library)
+from .brush_library import (SavedBrush, decode as decode_brush, encode as encode_brush, hash_field,
+                            metadata_identity, text_field)
 from ...core.tile_brush import LayerBrush, MAX_BRUSH_CELLS
-from ...core.paths import checkout_root
 
 FORMAT = "ffarchitect.structures/1"
 MAX_ENTRIES = 128
@@ -141,16 +138,7 @@ def validated(entries):
 
 
 def structure_path(workspace, source):
-    workspace = Path(workspace).resolve()
-    path = workspace.with_name("structures.json")
-    source = Path(source).resolve()
-    checkout = checkout_root()
-    for candidate in (path, path.with_name(path.name + ".lock")):
-        resolved = candidate.resolve()
-        if (candidate.is_symlink() or resolved == workspace or resolved == source
-                or source in resolved.parents or resolved == checkout or checkout in resolved.parents):
-            raise ValueError("Structure library must be outside the source and editor checkout")
-    return path
+    return library_file(workspace, source, "structures.json", "Structure")
 
 
 def read_structure_document(path):
@@ -171,12 +159,7 @@ def load_structures(path):
 
 
 def structure_document(entries):
-    entries = validated(tuple(entries))
-    raw = (json.dumps({"format": FORMAT, "structures": [encode(e) for e in entries]},
-                      ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-    if len(raw) > MAX_BYTES:
-        raise ValueError("Structure library exceeds size limit")
-    return raw
+    return library_document(FORMAT, "structures", validated(tuple(entries)), encode, MAX_BYTES, "Structure")
 
 
 def relabel_structure(entries, entry, name, category, *, duplicate=False):
@@ -211,40 +194,11 @@ def merge_structures(existing, incoming):
 
 def export_structures(path, entries, *, source, workspace):
     """Atomically publish a new exchange file; never replace existing data."""
-    path = Path(path)
-    resolved = path.resolve()
-    source = Path(source).resolve()
-    checkout = checkout_root()
-    library = structure_path(workspace, source)
-    if (path.is_symlink() or resolved.suffix.lower() != ".ffstructure"
-            or resolved in (Path(workspace).resolve(), library)
-            or resolved == source or source in resolved.parents
-            or resolved == checkout or checkout in resolved.parents):
-        raise ValueError("Export a new .ffstructure file outside the source and editor checkout")
     if not entries:
         raise ValueError("Choose at least one structure to export")
-    raw = structure_document(entries)
-    fd, tmp = tempfile.mkstemp(prefix=".structure-export-", suffix=".tmp", dir=resolved.parent)
-    try:
-        with os.fdopen(fd, "wb") as stream:
-            stream.write(raw)
-        os.link(tmp, resolved)
-    finally:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
+    export_library(path, structure_document(entries), source=source, suffix=".ffstructure",
+                   reserved=(workspace, structure_path(workspace, source)))
 
 
 def save_structures(path, entries, *, expected):
-    path = Path(path)
-    raw = structure_document(entries)
-    with library_write_lock(path, kind="Structure"):
-        if load_structures(path) != expected:
-            raise ValueError("Structure library changed; reopen it")
-        fd, tmp = tempfile.mkstemp(prefix=".structures-", suffix=".tmp", dir=path.parent)
-        try:
-            with os.fdopen(fd, "wb") as stream:
-                stream.write(raw)
-            os.replace(tmp, path)
-        finally:
-            if os.path.exists(tmp):
-                os.unlink(tmp)
+    replace_library(path, structure_document(entries), load=load_structures, expected=expected, kind="Structure")

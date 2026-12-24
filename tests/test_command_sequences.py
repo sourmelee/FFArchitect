@@ -70,7 +70,7 @@ class CommandSequenceTests(unittest.TestCase):
             save_sequences(self.path,(),expected=())
         with self.assertRaises(ValueError):
             save_sequences(self.path,(self.entry,replace(self.entry,name="reveal")),expected=(self.entry,generic))
-        with patch("ffarchitect.games.ffd.command_sequences.os.replace",side_effect=OSError("test failure")):
+        with patch("os.replace",side_effect=OSError("test failure")):
             with self.assertRaises(OSError):
                 save_sequences(self.path,(),expected=(self.entry,generic))
         self.assertEqual(self.path.read_bytes(),raw)
@@ -143,27 +143,27 @@ class CommandSequenceTests(unittest.TestCase):
             app.select_map()
             dialog = CommandDialog(app,0)
             dialog.go_to_block(0)
-            with patch("ffarchitect.gui.simpledialog.askinteger",return_value=2), \
-                 patch("ffarchitect.gui.simpledialog.askstring",side_effect=["Reveal","Actors"]):
+            with patch("tkinter.simpledialog.askinteger",return_value=2), \
+                 patch("tkinter.simpledialog.askstring",side_effect=["Reveal","Actors"]):
                 dialog.save_command_sequence()
             self.assertEqual(load_sequences(self.path),(self.entry,))
             self.assertFalse(app.dirty)
             dialog.go_to_block(2)
             choose = lambda parent,title,choices: next(iter(choices))
-            with patch("ffarchitect.gui.choose_label",side_effect=choose), \
+            with patch("ffarchitect.core.pickers.choose_label",side_effect=choose), \
                  patch.object(dialog,"edit_sequence_parameters",return_value=None), \
                  patch.object(dialog,"confirm_sequence_changes") as review:
                 dialog.apply_command_sequence()
                 review.assert_not_called()
             self.assertFalse(app.dirty)
             overrides = {0:{"Actor event ID":12},1:{"Frames":90}}
-            with patch("ffarchitect.gui.choose_label",side_effect=choose), \
+            with patch("ffarchitect.core.pickers.choose_label",side_effect=choose), \
                  patch.object(dialog,"edit_sequence_parameters",return_value=overrides), \
                  patch.object(dialog,"confirm_sequence_changes",return_value=False):
                 dialog.apply_command_sequence()
             self.assertFalse(app.dirty)
             self.assertFalse(app.undo_stack)
-            with patch("ffarchitect.gui.choose_label",side_effect=choose), \
+            with patch("ffarchitect.core.pickers.choose_label",side_effect=choose), \
                  patch.object(dialog,"edit_sequence_parameters",return_value=overrides), \
                  patch.object(dialog,"confirm_sequence_changes",return_value=True) as review:
                 dialog.apply_command_sequence()
@@ -180,8 +180,8 @@ class CommandSequenceTests(unittest.TestCase):
             app.redo()
             self.assertEqual(tuple(app.events[0]["scripts"][2:4]),expected)
             self.assertEqual((self.source/"mpk0_0.dat").read_bytes(),self.original)
-            with patch("ffarchitect.gui.choose_label",side_effect=choose), \
-                 patch("ffarchitect.gui.messagebox.askyesno",return_value=True):
+            with patch("ffarchitect.core.pickers.choose_label",side_effect=choose), \
+                 patch("tkinter.messagebox.askyesno",return_value=True):
                 dialog.delete_command_sequence()
             self.assertEqual(load_sequences(self.path),())
         finally:

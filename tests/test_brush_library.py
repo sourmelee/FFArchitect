@@ -8,8 +8,9 @@ from PIL import Image
 from test_project import fixture
 from test_tile_animation import metadata
 from ffarchitect.core.tile_brush import TileBrush
+from ffarchitect.core.library_store import library_write_lock
 from ffarchitect.games.ffd.brush_library import (SavedBrush,metadata_identity,load_library,
-    save_library,encode,decode,library_path,library_write_lock,relabel_brush,
+    save_library,encode,decode,library_path,relabel_brush,
     read_brush_document,merge_brushes,export_brushes)
 from ffarchitect.games.ffd.brush_preview import brush_thumbnail
 
@@ -91,7 +92,7 @@ class BrushLibraryTests(unittest.TestCase):
     def test_exchange_failed_publication_cleans_temp(self):
         from unittest.mock import patch
         output=self.root/"failed.ffbrush"
-        with patch("ffarchitect.games.ffd.brush_library.os.link",side_effect=OSError("test failure")):
+        with patch("os.link",side_effect=OSError("test failure")):
             with self.assertRaises(OSError):
                 export_brushes(output,(self.entry,),source=self.source,
                                workspace=self.root/"config"/"workspace.json")
@@ -116,7 +117,7 @@ class BrushLibraryTests(unittest.TestCase):
         child=(
             "import sys; from pathlib import Path; "
             "sys.path[:0] = " + repr([str(p) for p in sys.path]) + "; "
-            "from ffarchitect.games.ffd.brush_library import library_write_lock\n"
+            "from ffarchitect.core.library_store import library_write_lock\n"
             "try:\n"
             "    with library_write_lock(Path(sys.argv[1])): pass\n"
             "except OSError:\n"
@@ -140,7 +141,7 @@ class BrushLibraryTests(unittest.TestCase):
         from unittest.mock import patch
         save_library(self.path,(self.entry,),expected=())
         raw=self.path.read_bytes()
-        with patch("ffarchitect.games.ffd.brush_library.os.replace",side_effect=OSError("test failure")):
+        with patch("os.replace",side_effect=OSError("test failure")):
             with self.assertRaises(OSError):
                 save_library(self.path,(),expected=(self.entry,))
         self.assertEqual(self.path.read_bytes(),raw)
@@ -226,7 +227,7 @@ class BrushLibraryTests(unittest.TestCase):
                 app.copy_tile_selection()
                 self.assertEqual(app.tile_brush.words,(1,2))
                 self.assertIsNotNone(app.brush_metadata)
-                with patch("ffarchitect.gui.simpledialog.askstring",side_effect=["Bridge","Structures"]):
+                with patch("tkinter.simpledialog.askstring",side_effect=["Bridge","Structures"]):
                     app.save_current_brush()
                 path=library_path(workspace,source)
                 saved=load_library(path)
@@ -237,7 +238,7 @@ class BrushLibraryTests(unittest.TestCase):
                 app.maps.selection_set(0)
                 app.select_map()
                 self.assertIsNone(app.tile_brush)
-                with patch("ffarchitect.gui.choose_label",side_effect=lambda parent,title,choices,**kw:next(iter(choices))):
+                with patch("ffarchitect.core.pickers.choose_label",side_effect=lambda parent,title,choices,**kw:next(iter(choices))):
                     app.open_brush_library()
                 self.assertEqual(app.saved_brush,saved[0])
                 def select_and_preview(parent,title,choices,**kw):
@@ -245,14 +246,14 @@ class BrushLibraryTests(unittest.TestCase):
                     photo=kw["preview"](choices[key])
                     self.assertEqual((photo.width(),photo.height()),(96,96))
                     return key
-                with patch("ffarchitect.gui.choose_label",side_effect=select_and_preview), \
-                     patch("ffarchitect.gui.simpledialog.askstring",side_effect=["Bridge renamed","Paths"]):
+                with patch("ffarchitect.core.pickers.choose_label",side_effect=select_and_preview), \
+                     patch("tkinter.simpledialog.askstring",side_effect=["Bridge renamed","Paths"]):
                     app.rename_saved_brush()
                 renamed=load_library(path)[0]
                 self.assertEqual((renamed.name,renamed.category),("Bridge renamed","Paths"))
                 self.assertEqual(app.saved_brush,renamed)
-                with patch("ffarchitect.gui.choose_label",side_effect=select_and_preview), \
-                     patch("ffarchitect.gui.simpledialog.askstring",side_effect=["Bridge copy","Paths"]):
+                with patch("ffarchitect.core.pickers.choose_label",side_effect=select_and_preview), \
+                     patch("tkinter.simpledialog.askstring",side_effect=["Bridge copy","Paths"]):
                     app.duplicate_saved_brush()
                 self.assertEqual(len(load_library(path)),2)
                 self.assertEqual(app.saved_brush,renamed)
@@ -270,20 +271,20 @@ class BrushLibraryTests(unittest.TestCase):
                 self.assertEqual([app.project.effective_tile(app.current,0,x,1) for x in (0,1)],[1,2])
                 app.undo()
                 self.assertEqual(app.project.edits,{})
-                with patch("ffarchitect.gui.choose_label",side_effect=lambda parent,title,choices,**kw:next(iter(choices))), \
-                     patch("ffarchitect.gui.messagebox.askyesno",return_value=True):
+                with patch("ffarchitect.core.pickers.choose_label",side_effect=lambda parent,title,choices,**kw:next(iter(choices))), \
+                     patch("tkinter.messagebox.askyesno",return_value=True):
                     app.delete_saved_brush()
                 self.assertEqual(len(load_library(path)),1)
                 self.assertEqual(app.tile_brush.words,(1,2))
                 remaining=load_library(path)
                 output=self.root/"gui-export.ffbrush"
-                with patch("ffarchitect.gui.messagebox.askyesnocancel",return_value=True), \
-                     patch("ffarchitect.gui.filedialog.asksaveasfilename",return_value=str(output)):
+                with patch("tkinter.messagebox.askyesnocancel",return_value=True), \
+                     patch("tkinter.filedialog.asksaveasfilename",return_value=str(output)):
                     app.export_saved_brushes()
                 self.assertEqual(read_brush_document(output),remaining)
                 save_library(path,(),expected=remaining)
-                with patch("ffarchitect.gui.filedialog.askopenfilename",return_value=str(output)), \
-                     patch("ffarchitect.gui.messagebox.askyesno",return_value=True):
+                with patch("tkinter.filedialog.askopenfilename",return_value=str(output)), \
+                     patch("tkinter.messagebox.askyesno",return_value=True):
                     app.import_saved_brushes()
                 self.assertEqual(load_library(path),remaining)
                 self.assertFalse(app.dirty)

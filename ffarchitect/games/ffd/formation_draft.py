@@ -6,7 +6,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from ffd.formats.form_bin import parse_form_bin_android
-from .brush_library import bounded_bytes
+from ...core.library_store import bounded_bytes
 
 MAX_FORM_BYTES = 16 * 1024 * 1024
 

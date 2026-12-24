@@ -117,7 +117,7 @@ class EventWindowTests(unittest.TestCase):
         self.assertEqual(form.title.get(), "◆ Wait")
         form.variables["Frames"][0].set("45")
         self.assertTrue(window.has_draft())
-        with patch("ffarchitect.gui.messagebox.showinfo") as told:
+        with patch("tkinter.messagebox.showinfo") as told:
             app.save_project()                                  # refuses: the draft is not applied
         self.assertIn("command", told.call_args.args[1])
         form.apply()
@@ -135,7 +135,7 @@ class EventWindowTests(unittest.TestCase):
         window.select_block(0)
         window.show_selected()
         form.variables["Frames"][0].set("45")
-        with patch("ffarchitect.gui.messagebox.askyesno", return_value=False):
+        with patch("tkinter.messagebox.askyesno", return_value=False):
             window.select_block(2)
             window.show_selected()
             self.assertEqual((form.active_index, window.selected_block()), (0, 0))
@@ -143,7 +143,7 @@ class EventWindowTests(unittest.TestCase):
             self.assertTrue(window.winfo_exists())
             self.assertTrue(app.event_window_draft("another map"))
             self.assertFalse(app.event_window_draft(window.key))
-        with patch("ffarchitect.gui.messagebox.askyesno", return_value=True):
+        with patch("tkinter.messagebox.askyesno", return_value=True):
             window.select_block(2)
             window.show_selected()
         self.assertEqual(form.active_index, 2)

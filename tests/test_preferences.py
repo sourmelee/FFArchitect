@@ -142,8 +142,8 @@ class LayoutPreferenceTests(unittest.TestCase):
                 app.update()
                 width = app.workspace_panes.winfo_width()
                 if width > 1000:                                  # window manager honoured the size
-                    self.assertEqual(app.workspace_panes.sashpos(0), app.LEFT_DOCK_PX)
-                    self.assertEqual(app.workspace_panes.sashpos(1), width - app.RIGHT_DOCK_PX)
+                    self.assertEqual(app.workspace_panes.sashpos(0), app.DOCK_PX[0])
+                    self.assertEqual(app.workspace_panes.sashpos(1), width - app.DOCK_PX[1])
                 app.layout_choice.set("classic")
                 app.change_layout()
                 self.assertEqual(load_workspace(root / "workspace.json")[0].layout, "classic")

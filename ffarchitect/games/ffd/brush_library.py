@@ -1,31 +1,21 @@
 """Local, bounded brush library. No native assets or project writes."""
 from __future__ import annotations
 
-from contextlib import contextmanager
 from dataclasses import dataclass
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
-import tempfile
 
+from ...core.library_store import (bounded_bytes, export_library, library_document, library_file,
+                                   no_duplicates, replace_library)
 from ...core.tile_brush import TileBrush, MAX_BRUSH_CELLS
 from .chip_properties import chip_records, CONST_SPEED
-from ...core.paths import checkout_root
 
 FORMAT = "ffarchitect.brushes/1"
 MAX_BYTES = 2 * 1024 * 1024
 MAX_ENTRIES = 128
 HASH = re.compile(r"[0-9a-f]{64}\Z")
-
-
-def bounded_bytes(path, limit):
-    with Path(path).open("rb") as stream:
-        raw = stream.read(limit+1)
-    if len(raw)>limit:
-        raise ValueError(f"{Path(path).name} exceeds size limit")
-    return raw
 
 
 def metadata_identity(source, brush, info):
@@ -128,15 +118,6 @@ def decode(data):
                       tuple(hash_field(v) for v in metadata))
 
 
-def no_duplicates(pairs):
-    result={}
-    for key,value in pairs:
-        if key in result:
-            raise ValueError("Duplicate JSON field")
-        result[key]=value
-    return result
-
-
 def validated_entries(entries):
     if len(entries)>MAX_ENTRIES:
         raise ValueError("Brush library is full")
@@ -166,12 +147,7 @@ def load_library(path):
 
 
 def brush_document(entries):
-    entries = validated_entries(tuple(entries))
-    raw = (json.dumps({"format": FORMAT, "brushes": [encode(e) for e in entries]},
-                      ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-    if len(raw) > MAX_BYTES:
-        raise ValueError("Brush library exceeds size limit")
-    return raw
+    return library_document(FORMAT, "brushes", validated_entries(tuple(entries)), encode, MAX_BYTES, "Brush")
 
 
 def merge_brushes(existing, incoming):
@@ -197,43 +173,14 @@ def merge_brushes(existing, incoming):
 
 def export_brushes(path, entries, *, source, workspace):
     """Publish a complete new exchange file without replacing anything."""
-    path = Path(path)
-    resolved = path.resolve()
-    source = Path(source).resolve()
-    checkout = checkout_root()
-    library = library_path(workspace, source)
-    if (path.is_symlink() or resolved.suffix.lower() != ".ffbrush"
-            or resolved in (Path(workspace).resolve(), library)
-            or resolved == source or source in resolved.parents
-            or resolved == checkout or checkout in resolved.parents):
-        raise ValueError("Export a new .ffbrush file outside the source and editor checkout")
     if not entries:
         raise ValueError("Choose at least one brush to export")
-    raw = brush_document(entries)
-    # A same-directory temporary file and no-clobber hard link publish a
-    # complete document atomically. Unsupported filesystems fail explicitly.
-    fd, temporary = tempfile.mkstemp(prefix=".brush-export-", suffix=".tmp", dir=resolved.parent)
-    try:
-        with os.fdopen(fd, "wb") as stream:
-            stream.write(raw)
-        os.link(temporary, resolved)
-    finally:
-        if os.path.exists(temporary):
-            os.unlink(temporary)
+    export_library(path, brush_document(entries), source=source, suffix=".ffbrush",
+                   reserved=(workspace, library_path(workspace, source)))
 
 
 def library_path(workspace, source):
-    workspace = Path(workspace).resolve()
-    path = workspace.with_name("brushes.json")
-    lock = path.with_name(path.name + ".lock")
-    source = Path(source).resolve()
-    checkout = checkout_root()
-    for candidate in (path, lock):
-        resolved = candidate.resolve()
-        if (candidate.is_symlink() or resolved == workspace or resolved == source
-                or source in resolved.parents or resolved == checkout or checkout in resolved.parents):
-            raise ValueError("Brush library must be outside the source and editor checkout")
-    return path
+    return library_file(workspace, source, "brushes.json", "Brush")
 
 
 def relabel_brush(entries, entry, name, category, *, duplicate=False):
@@ -250,42 +197,6 @@ def relabel_brush(entries, entry, name, category, *, duplicate=False):
     return validated_entries(result), updated
 
 
-@contextmanager
-def library_write_lock(path, *, kind="Brush"):
-    """Serialize cooperating writers using a persistent OS-locked sidecar.
-
-    Never unlink the sidecar: another process may already have it open.
-    Closing the handle releases the OS lock, including on process exit.
-    """
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    lock_path = path.with_name(path.name + ".lock")
-    with lock_path.open("a+b") as lock:
-        try:
-            if os.name == "nt":
-                import msvcrt
-                lock.seek(0)
-                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
-            else:
-                import fcntl
-                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError as exc:
-            raise OSError(f"{kind} library is locked or unavailable; reopen it and retry") from exc
-        yield
-
-
 def save_library(path, entries, *, expected):
     """Validate and replace while holding the same lock as other writers."""
-    path = Path(path)
-    raw = brush_document(entries)
-    with library_write_lock(path):
-        if load_library(path) != expected:
-            raise ValueError("Brush library changed; reopen it")
-        fd, tmp = tempfile.mkstemp(prefix=".brushes-", suffix=".tmp", dir=path.parent)
-        try:
-            with os.fdopen(fd, "wb") as stream:
-                stream.write(raw)
-            os.replace(tmp, path)
-        finally:
-            if os.path.exists(tmp):
-                os.unlink(tmp)
+    replace_library(path, brush_document(entries), load=load_library, expected=expected, kind="Brush")

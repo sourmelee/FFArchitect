@@ -12,7 +12,7 @@
 
 ## Current priority (2026-12-24)
 
-Owner decisions of 2026-12-24 are in [the milestone plan](docs/milestone-plan.md); the state and what was not verified are at the top of [HANDOFF.md](HANDOFF.md). Next, in order: editing inside the event window with a command picker; modular split steps 2 and 3 ([docs/modular-split.md](docs/modular-split.md)); find usages, switch and variable names, sound test, search everything; real test play from a save; shop and encounter editors; compare view; structural command editing for FFSeraph builds. FFOracle is the sibling `FFOracle/` checkout (0.49+ for the database schema). Use FFOracle's words where both apps describe the same thing, keep technical detail behind View → Advanced, and ask before the 0.4.0 bump unless the split and all four menu changes pass the tests.
+Owner decisions of 2026-12-24 are in [the milestone plan](docs/milestone-plan.md); the state and what was not verified are at the top of [HANDOFF.md](HANDOFF.md). Next, in order: find usages, switch and variable names, sound test, search everything; real test play from a save; shop and encounter editors; compare view; structural command editing for FFSeraph builds. FFOracle is the sibling `FFOracle/` checkout (0.49+ for the database schema). Use FFOracle's words where both apps describe the same thing, keep technical detail behind View → Advanced. Ask before a minor version bump.
 
 ## Earlier priority (2026-12-08)
 
@@ -36,7 +36,7 @@ or animation writes yet. Do not silently broaden compatibility or release claims
 
 ## Package layout (2026-12-24)
 
-Shared parts live in `ffarchitect/core/` and must not import a game module or FFOracle. Everything about one game lives in `ffarchitect/games/<game>/`; Final Fantasy Dimensions is `games/ffd/`. Register a game with `ffarchitect.games.register`. Read [docs/modular-split.md](docs/modular-split.md) before moving code between the parts.
+The shared window is `ffarchitect/shell.py`; shared parts live in `ffarchitect/core/`. Neither may import a game module or FFOracle. Everything about one game lives in `ffarchitect/games/<game>/`; Final Fantasy Dimensions is `games/ffd/`. Register a game with `ffarchitect.games.register`. Read [docs/modular-split.md](docs/modular-split.md) before moving code between the parts.
 
 ## GUI design
 

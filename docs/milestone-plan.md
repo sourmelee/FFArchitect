@@ -39,10 +39,9 @@ Order: A1 split, FFOracle knowledge (names, schema, words), named map tree and
 wording, Database forms, menu bar and Advanced switch, event window editing,
 then the tools and planned features.
 
-State at the end of 2026-12-24: split step 1, FFOracle knowledge, map tree and
-wording, Database forms, menu bar and Advanced switch, and event window editing
-with the command picker are done: all four menu changes. Open: split steps 2 and
-3, the tools and the planned features. The version stays 0.3.0 until the split is done. Design of the split:
+State at the end of 2026-12-24: split steps 1 to 3 and all four menu changes are
+done, released as **0.4.0**. Open: the tools, the planned features, and step 4 of
+the split (a second, read-only game module), which waits for the owner. Design of the split:
 [modular-split.md](modular-split.md).
 
 ## 2. Target and evidence labels

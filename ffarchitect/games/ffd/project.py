@@ -174,6 +174,9 @@ def validate_movement(raw, pos, values):
     return original
 
 
+GAME = "ffd"                      # the game module's key, stored in project files
+
+
 class Project(DatabaseEdits, MessageEdits):
     def __init__(self, source: Path):
         self.source = Path(source).resolve(strict=True)
@@ -648,7 +651,7 @@ class Project(DatabaseEdits, MessageEdits):
         path = Path(path).resolve()
         if path == self.source or self.source in path.parents:
             raise ValueError("Save the project outside the original asset folder")
-        data = {"format": "ffarchitect", "version": 10, "source": str(self.source), "edits": self.edits,
+        data = {"format": "ffarchitect", "version": 10, "game": GAME, "source": str(self.source), "edits": self.edits,
                 "database_edits": self.database_edits, "message_edits": self.message_edits}
         if self.annotations:
             data["version"] = 11
@@ -670,6 +673,8 @@ class Project(DatabaseEdits, MessageEdits):
         if (not isinstance(data, dict) or data.get("format") != "ffarchitect"
                 or type(data.get("version")) is not int or data["version"] not in range(1, 12)):
             raise ValueError("Unsupported FFArchitect project format")
+        if data.get("game", GAME) != GAME:         # absent in files from before 2026-12-24
+            raise ValueError("This project belongs to another game module")
         if not isinstance(data.get("source"), str) or not isinstance(data.get("edits"), dict):
             raise ValueError("Invalid project source or edits")
         project = cls(Path(data["source"]))

@@ -3,15 +3,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
-import os
-from pathlib import Path
-import tempfile
 
-from .brush_library import bounded_bytes, no_duplicates, library_write_lock
+from ...core.library_store import bounded_bytes, library_document, library_file, no_duplicates, replace_library
 from .command_templates import (CommandTemplate, encode as encode_template, decode as decode_template,
     label, checked_values, check_actor, ACTOR_SIZES)
 from .event_commands import command_fields, update_fields, validate_change
-from ...core.paths import checkout_root
 
 FORMAT = "ffarchitect.command-sequences/1"
 MAX_STEPS = 32
@@ -110,16 +106,7 @@ def validated(entries):
 
 
 def sequence_path(workspace, source):
-    workspace = Path(workspace).resolve()
-    path = workspace.with_name("command-sequences.json")
-    source = Path(source).resolve()
-    checkout = checkout_root()
-    for candidate in (path, path.with_name(path.name + ".lock")):
-        resolved = candidate.resolve()
-        if (candidate.is_symlink() or resolved == workspace or resolved == source
-                or source in resolved.parents or resolved == checkout or checkout in resolved.parents):
-            raise ValueError("Sequence library must be outside the source and editor checkout")
-    return path
+    return library_file(workspace, source, "command-sequences.json", "Command sequence")
 
 
 def load_sequences(path):
@@ -136,20 +123,5 @@ def load_sequences(path):
 
 
 def save_sequences(path, entries, *, expected):
-    path = Path(path)
-    entries = validated(tuple(entries))
-    raw = (json.dumps({"format": FORMAT, "sequences": [encode(e) for e in entries]},
-                      ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-    if len(raw) > MAX_BYTES:
-        raise ValueError("Command sequence library exceeds size limit")
-    with library_write_lock(path, kind="Command sequence"):
-        if load_sequences(path) != expected:
-            raise ValueError("Command sequence library changed; reopen it")
-        fd, tmp = tempfile.mkstemp(prefix=".command-sequences-", suffix=".tmp", dir=path.parent)
-        try:
-            with os.fdopen(fd, "wb") as stream:
-                stream.write(raw)
-            os.replace(tmp, path)
-        finally:
-            if os.path.exists(tmp):
-                os.unlink(tmp)
+    raw = library_document(FORMAT, "sequences", validated(tuple(entries)), encode, MAX_BYTES, "Command sequence")
+    replace_library(path, raw, load=load_sequences, expected=expected, kind="Command sequence")

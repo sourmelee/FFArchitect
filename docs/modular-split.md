@@ -2,7 +2,7 @@
 
 [Documentation home](README.md) · [Architecture](architecture.md) · [Milestone plan](milestone-plan.md)
 
-Status 2026-12-24: **step 1 done**. This is milestone A1 of the FFSentinel
+Status 2026-12-24: **steps 1 to 3 done**. This is milestone A1 of the FFSentinel
 roadmap ("split shared editor core from the FFD module"), started by owner
 decision on 2026-12-24. Acceptance for A1: the existing suite stays green and
 FFD output stays byte-identical.
@@ -19,10 +19,18 @@ code before a second game arrives.
 
 | Part | Folder | Rule |
 | --- | --- | --- |
-| Editor window | `ffarchitect/gui.py` | Asks the game registry who opens a folder or project. Still imports the FFD module directly for its panels (see "What is still coupled") |
+| Starter | `ffarchitect/gui.py` | Opens the last used game's window; when a window asks for another game's, opens that one next. Old names (`gui.App`, ...) still resolve |
+| Shared window | `ffarchitect/shell.py` | `Shell`: File, Edit, View and Help, toolbar, dock frame, Output panel, undo and redo, unsaved state, drafts, shortcuts, workspace, start panel. Names no game; a module subclasses it |
 | Shared core | `ffarchitect/core/` | Imports no game module and no FFOracle. Checked by `tests/test_modular_split.py` |
-| Game registry | `ffarchitect/games/__init__.py` | `GameModule`: key, title, platforms, capabilities, `recognises`, `open_source`, `load_project` |
+| Game registry | `ffarchitect/games/__init__.py` | `GameModule`: key, title, platforms, capabilities, `recognises`, `open_source`, `load_project`, `window` (without one the plain shell is used) |
 | FFD module | `ffarchitect/games/ffd/` | Everything about Final Fantasy Dimensions (Android 1.1.9 and 1.2.0); FFOracle is its authority |
+
+Inside `games/ffd/`, the window is `window.py` (`App`: state, docks, menus,
+history kinds) with five parts mixed in: `map_panel.py`, `brush_panel.py`,
+`event_panel.py`, `tools_panel.py` and `playtest_panel.py` hold what each dock or
+menu does; the dialogs are `message_dialog.py`, `command_dialog.py` and
+`event_dialogs.py`. The searchable pickers (`core/pickers.py`) and the safe
+storage of local libraries (`core/library_store.py`) are shared.
 
 Step 1 moved 11 modules to `core/` and 56 to `games/ffd/` without changing
 their code, apart from import lines and one helper: modules that located the
@@ -37,26 +45,41 @@ as the new path. Tests, tools and the launcher use the new paths.
 ## How a game is chosen
 
 `games.module_for(folder)` returns the first registered module whose
-`recognises(folder)` is true, else the default module. With one module the
-behaviour is the same as before the split: an unsuitable folder reaches the FFD
-project code, which reports what is wrong. Saved projects are loaded through the
-default module until the project file names its game (step 3).
+`recognises(folder)` is true, else the module of the open window: with one
+module, an unsuitable folder reaches the FFD project code, which reports what is
+wrong. A project file names its game (`"game": "ffd"`, since 2026-12-24); files
+without the key belong to FFD and load unchanged. A file of a game this
+FFArchitect does not have is refused with its name.
 
-## What is still coupled
+Each game has its own window. Opening a folder or project of another game, or
+**File → Choose game...** (shown when more than one module is registered), closes
+the window after the usual questions about unsaved work and opens the other one.
+The workspace remembers the game used last.
 
-| Coupling | Plan |
+## How a module supplies a window
+
+Subclass `shell.Shell` and return it from `GameModule.window`. The extension
+points are at the top of the class: `init_panels`, `build_left` / `build_center` /
+`build_right`, `game_menus`, `edit_menu_items`, `view_menu_items`,
+`research_items`, `toolbar_choices`, `drafts`, `prepare_project`, `close_panels`,
+`show_project`, `restore` and `restored` for undo, `EDIT_TABLES` for unsaved state.
+`tests/test_shell.py` runs the shell with a stub game, and in a fresh interpreter
+checks that starting it loads neither FFOracle nor FFD code.
+
+## What is still tied to FFD
+
+| What | Plan |
 | --- | --- |
-| `gui.py` builds the FFD panels itself (map editing against FFD chips, the Events dock, database, messages, verification) and holds the event dialogs | Step 2 (begun: the command, conditions and movement forms are in `command_form.py` and `event_forms.py`): move the event dialogs and the FFD panels into `games/ffd/`, and let a module hand the window its docks, menus and tool windows |
-| `games/ffd/pickers.py` mixes generic list pickers with FFD message pickers | Step 2: generic pickers to `core/` |
-| Brush, structure, template and sequence libraries are generic in shape but validate against FFD chips and events | Step 2 or 3: a generic store in `core/` with a per-game compatibility check |
-| Menus and toolbar name FFD-only tools unconditionally | Step 2: show what `GameModule.capabilities` lists |
-| The project file does not name its game | Step 3: add the game key; files without it are FFD |
+| The map view (`map_panel.py`) draws FFD chips, layers and sheets; only the canvas surface and brush model are shared | Lift the general part to `core/` when a second module needs a map view, not before |
+| Workspace settings hold map options (grid, zoom, overview, chapter tree) by name | They are kept when another game's window saves; give modules their own section with the second module |
+| `core/shortcuts.py` lists layer, stamp and zoom actions | A window binds only the actions it offers |
+| What a brush, structure, template or sequence contains and where it fits | Stays with the game; the file handling is shared |
 
 ## Steps
 
 | Step | Scope | Gate | State |
 | --- | --- | --- | --- |
 | 1 | Folders, registry, checkout helper, old paths kept | Synthetic suite green; retail suite green including the byte-identical no-op build | **Done 2026-12-24** (406 synthetic tests, CPython 3.12.16, Linux; 9 retail tests on the 1.2.0 extract; Windows and 3.11 not run) |
-| 2 | Event dialogs and FFD panels out of `gui.py`; module-provided docks, menus and tool windows; generic pickers and libraries in `core/` | As step 1, plus a shell test that opens the window with a stub module | Open |
-| 3 | Game key in the project file and workspace; game picker when more than one module is registered | Old project files load unchanged | Open |
+| 2 | Event dialogs and FFD panels out of `gui.py`; module-provided docks, menus and tool windows; generic pickers and library storage in `core/` | As step 1, plus a shell test that opens the window with a stub module | **Done 2026-12-24** (457 synthetic tests, CPython 3.12.16, Linux; 11 retail tests on the 1.2.0 extract; Windows and 3.11 not run) |
+| 3 | Game key in the project file and workspace; game picker when more than one module is registered | Old project files load unchanged | **Done 2026-12-24** (same runs) |
 | 4 | A second module, read-only (FFSentinel roadmap A5) | Its edition is explorable | Waits for the owner |

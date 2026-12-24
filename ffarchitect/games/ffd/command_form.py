@@ -242,7 +242,7 @@ class CommandFields:
                 raise ValueError("This negative message ID cannot be opened as a story record")
             if self.app.project is not self.project:
                 raise ValueError("Project changed since this dialog was opened")
-            from ...gui import MessageDialog
+            from .message_dialog import MessageDialog
             MessageDialog(self.app, self.project.maps[self.key].group, ident)
         except (ValueError, KeyError) as exc:
             self.app.error(exc)

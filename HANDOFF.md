@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-09. Version: **0.3.0** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-24. Version: **0.4.0** (`ffarchitect/__init__.py`).
 
 FFOracle moved (2026-12-22): new repository `sourmelee/FFOracle` with the same commit ids, local folder `FFOracle`
 (`oracle_checkout.py` still accepts `Python`). Repository images show only the editor's own interface (owner rule).
@@ -24,8 +24,7 @@ Done and pushed, in order:
 1. **Modular split, step 1** (`docs/modular-split.md`, FFSentinel roadmap A1): `ffarchitect/core/`
    (11 modules, no game or FFOracle import), `ffarchitect/games/ffd/` (56 modules),
    `ffarchitect/games` registry (`GameModule`, `module_for`), `core.paths.checkout_root()`,
-   old import paths kept by `ffarchitect/_legacy.py`. `gui.py` still holds the window and
-   the event dialogs and imports the FFD module directly: steps 2 and 3 are open.
+   old import paths kept by `ffarchitect/_legacy.py`. Steps 2 and 3 are item 7.
 2. **FFOracle knowledge**: `games/ffd/knowledge.py` (chapter titles, sound labels, system
    texts; cheap, lazy, degrades on old FFOracle), `games/ffd/schema_fields.py` (FFSentinel
    schema carried by FFOracle 0.49+), `games/ffd/wording.py` (start conditions in
@@ -46,6 +45,13 @@ Done and pushed, in order:
    takes a replacement only with `replace=True` or when the block already holds one, and the
    stored hex is checked again on load, inspection and build (`validate_stored`). No project
    format change; older versions refuse such a project.
+7. **Modular split, steps 2 and 3**: `ffarchitect/shell.py` (`Shell`) is the shared window and
+   names no game; FFD's window is `games/ffd/window.py` with its panels and dialogs beside it;
+   `gui.py` only starts windows. `core/pickers.py` and `core/library_store.py` are shared.
+   Project files carry `"game": "ffd"` (absent = FFD), the workspace remembers the last game,
+   **File → Choose game...** appears with a second module. `tests/test_shell.py` drives the
+   shell with a stub game. In tests, patch where the code lives now (`tkinter.messagebox...`,
+   `ffarchitect.core.pickers.choose_label`), not `ffarchitect.gui`.
 
 Findings: (a) FFOracle's direction words (0 = down) were wrong: an ARM check of the
 library's step table and walk / face routines on both libraries gives 0 = up, as FFArchitect
@@ -60,18 +66,17 @@ bits 14 and 15, which the editor had hidden. (d) The player is event 125, not 0
 and no character event has that ID, while 0 is an ordinary ID on 80 maps). The missing-actor
 warning had it wrong; actor lists now offer "The player (125)".
 
-Verified 2026-12-24: 446 synthetic tests, CPython 3.12.16, Linux/Xvfb, FFOracle `bf4d0b2` (0.53.0+);
-retail 1.2.0 extract: 11 tests pass (after the event window work only the palette, round-trip, listing and
-no-op build ones were run again, and one build with two replaced commands changed only their bytes), among them the byte-identical no-op build and all
-1,993 database records re-encoding from their fields (the OBB rebuild test was skipped: no
-OBB path set). Screens eyeballed on the 1.2.0 extract. **Not run:** CPython 3.11, Windows
-(the owner runs `tools\run_windows_tests.bat`), the 1.1.9 extract, ARM oracle checks, any
-FFSeraph launch, and no changed database value was tried in the game.
+Verified 2026-12-24: 457 synthetic tests, CPython 3.12.16, Linux/Xvfb, FFOracle `bf4d0b2` (0.53.0+);
+retail 1.2.0 extract: 11 tests pass after the split, among them the byte-identical no-op build and
+all 1,993 database records re-encoding from their fields (the OBB rebuild test was skipped: no OBB
+path set); one build with two replaced commands changed only their bytes. Both layouts eyeballed on
+the 1.2.0 extract. **Not run:** CPython 3.11, Windows (the owner runs
+`tools\run_windows_tests.bat`), the 1.1.9 extract, ARM oracle checks, any FFSeraph launch, and no
+changed database value or replaced command was tried in the game.
 
-Not started, in the owner's order: split steps 2 and 3; find usages, switch and variable names, sound test, search
+Not started, in the owner's order: find usages, switch and variable names, sound test, search
 everything; then real test play from a save, shop and encounter editors, compare view,
-insert/delete/move commands. Version stays **0.3.0**: the 0.4.0 condition still lacks
-split steps 2 and 3 (all four menu changes are done).
+insert/delete/move commands. A second game module (split step 4) waits for the owner.
 
 Environment notes for agents: the device shell needs delete permission before git can
 update the mounted checkout (a refused pull leaves `.git/index.lock` and half the files;

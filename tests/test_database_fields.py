@@ -360,30 +360,30 @@ class DatabaseFieldTests(unittest.TestCase):
                     browser.edit_fields("items")
                     first, second = app.database_edit_windows
                     second.values[0].set("unfinished")
-                    with patch("ffarchitect.gui.messagebox.askyesno", return_value=False) as confirm:
+                    with patch("tkinter.messagebox.askyesno", return_value=False) as confirm:
                         second.close()
                         browser.close()
                         app.close()
-                        with patch("ffarchitect.gui.filedialog.askdirectory") as choose:
+                        with patch("tkinter.filedialog.askdirectory") as choose:
                             app.open_folder()
                             choose.assert_not_called()
                         self.assertEqual(confirm.call_count, 4)
                     self.assertTrue(second.winfo_exists())
                     self.assertEqual(second.values[0].get(), "unfinished")
-                    with patch("ffarchitect.gui.messagebox.showinfo") as info, \
-                            patch("ffarchitect.gui.filedialog.asksaveasfilename") as save, \
-                            patch("ffarchitect.gui.filedialog.askdirectory") as build:
+                    with patch("tkinter.messagebox.showinfo") as info, \
+                            patch("tkinter.filedialog.asksaveasfilename") as save, \
+                            patch("tkinter.filedialog.askdirectory") as build:
                         app.save_project()
                         app.build()
                         self.assertEqual(info.call_count, 2)
                         save.assert_not_called()
                         build.assert_not_called()
-                    with patch("ffarchitect.gui.messagebox.askyesno", return_value=True), \
-                            patch("ffarchitect.gui.filedialog.askdirectory", return_value=""):
+                    with patch("tkinter.messagebox.askyesno", return_value=True), \
+                            patch("tkinter.filedialog.askdirectory", return_value=""):
                         app.open_folder()
                     self.assertTrue(second.has_draft())
-                    with patch("ffarchitect.gui.messagebox.askyesno", return_value=True), \
-                            patch("ffarchitect.gui.filedialog.askdirectory", return_value=str(source)):
+                    with patch("tkinter.messagebox.askyesno", return_value=True), \
+                            patch("tkinter.filedialog.askdirectory", return_value=str(source)):
                         app.open_folder()
                     self.assertFalse(first.winfo_exists())
                     self.assertFalse(second.winfo_exists())

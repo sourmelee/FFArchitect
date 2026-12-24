@@ -8,7 +8,7 @@ from .annotations import display
 from .graphics import fit_image
 from .formation_draft import FormationDraft, drag_coordinates, MAX_FORM_BYTES
 from .formation_layout import preview_member_patch
-from .brush_library import bounded_bytes
+from ...core.library_store import bounded_bytes
 from .asset_gallery import choose_asset
 
 

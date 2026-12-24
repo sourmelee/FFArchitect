@@ -26,6 +26,11 @@ def load_project(path: Path):
     return project.Project.load(Path(path))
 
 
+def window(workspace_path=None):
+    from .window import App
+    return App(workspace_path)
+
+
 MODULE = register(GameModule(
     key="ffd",
     title="Final Fantasy Dimensions",
@@ -36,4 +41,5 @@ MODULE = register(GameModule(
     load_project=load_project,
     source_prompt="Select extracted Android assets",
     project_filetypes=(("FFArchitect project", "*.ffarchitect"),),
+    window=window,
 ), default=True)

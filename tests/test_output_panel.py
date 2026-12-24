@@ -51,7 +51,7 @@ class OutputPanelTests(unittest.TestCase):
             try:
                 app.withdraw()
                 app.status.set("Saved local workspace settings")
-                with patch("ffarchitect.gui.messagebox.showerror") as shown:
+                with patch("tkinter.messagebox.showerror") as shown:
                     app.error(ValueError("Unsupported zoom"))
                 shown.assert_called_once()
                 self.assertEqual(app.output.entries[-2:], [("info", "Saved local workspace settings"),
@@ -131,8 +131,8 @@ class ToolWindowTests(unittest.TestCase):
                 self.assertIs(app.tool_window("messages"), window)
                 self.assertEqual(sum(1 for w in app.message_windows if w.winfo_exists()), 1)
                 from types import SimpleNamespace
-                with patch("ffarchitect.gui.inspect_chip", return_value=SimpleNamespace(slot=0)), \
-                        patch("ffarchitect.gui.ChipInspector", side_effect=lambda parent, *a: tk.Toplevel(parent)), \
+                with patch("ffarchitect.games.ffd.map_panel.inspect_chip", return_value=SimpleNamespace(slot=0)), \
+                        patch("ffarchitect.games.ffd.map_panel.ChipInspector", side_effect=lambda parent, *a: tk.Toplevel(parent)), \
                         patch.object(app, "error", side_effect=AssertionError):
                     app.open_chip_inspector(word=1)
                     first = app.tool_window("chip")

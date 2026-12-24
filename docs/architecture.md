@@ -22,18 +22,21 @@ Arrows describe data flow, not a guarantee of runtime compatibility. The origina
 
 ## Modules
 
-Since 2026-12-24 the package has three parts ([modular split](modular-split.md)):
+Since 2026-12-24 the package has these parts ([modular split](modular-split.md)):
 
 | Part | Folder | Holds |
 | --- | --- | --- |
-| Editor window | `ffarchitect/gui.py` | Main window, history, the event dialogs (still tied to the FFD module; see the split plan) |
-| Shared core | `ffarchitect/core/` | Icons, tooltips, themes, shortcuts, preferences, Output panel, generic map surface and tile brushes, checkout paths. Imports no game and no FFOracle |
+| Starter | `ffarchitect/gui.py` | Opens one game window after another |
+| Shared window | `ffarchitect/shell.py` | Menus, toolbar, dock frame, Output panel, history, drafts, workspace; names no game |
+| Shared core | `ffarchitect/core/` | Icons, tooltips, themes, shortcuts, preferences, Output panel, searchable pickers, local library storage, generic map surface and tile brushes, checkout paths. Imports no game and no FFOracle |
 | Game modules | `ffarchitect/games/` | The registry (`games/__init__.py`) and one package per game. `games/ffd/` is Final Fantasy Dimensions |
 
 Inside `ffarchitect/games/ffd/`:
 
 | Responsibility | Module |
 | --- | --- |
+| Main window and its parts | `window.py`, `map_panel.py`, `brush_panel.py`, `event_panel.py`, `tools_panel.py`, `playtest_panel.py` |
+| Dialogs | `message_dialog.py`, `command_dialog.py`, `event_dialogs.py` |
 | Project edits, source checks, builds | `project.py` |
 | Release and operation gates | `android_versions.py` |
 | Fixed command operands | `event_commands.py`, `command_templates.py`, `command_sequences.py` |

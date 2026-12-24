@@ -1,0 +1,303 @@
+"""Database, messages, searches, checks and research tools of the FFD window."""
+from __future__ import annotations
+
+import tkinter as tk
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
+
+from .android_versions import compare_android_sources
+from .annotations import entry as annotation_entry
+from .command_dialog import CommandDialog
+from .database import DatabaseBrowser
+from .message_dialog import MessageDialog
+from .pickers import choose_bank
+from .search_catalogues import search_dialogue
+from .validation import all_map_findings, edited_map_findings, map_findings
+
+
+class ToolsPanel:
+    """Part of the FFD window (``window.App``): what the Tools and Research menus open."""
+
+    def open_formation_browser(self):
+        self.open_database("formations")
+
+    def open_dialogue_authoring(self):
+        if self.dialogue_window is not None and self.dialogue_window.winfo_exists():
+            self.dialogue_window.lift()
+            return
+        if self.project is None:
+            self.error(ValueError("Open an extracted source or project first"))
+            return
+        from .dialogue_authoring import DialogueDraft
+        from .dialogue_gui import DialogueAuthoring
+        bank = choose_bank(self, self, current=self.current.ref.group if self.current else 0)
+        if bank is not None:
+            try:
+                self.dialogue_window = DialogueAuthoring(self, DialogueDraft(self.project.source, bank))
+            except (OSError, ValueError) as exc:
+                self.error(exc)
+
+    def open_verification(self):
+        from .verification_gui import VerificationDialog
+        if self.verification_window is None or not self.verification_window.winfo_exists():
+            self.verification_window = VerificationDialog(self)
+        else:
+            self.verification_window.lift()
+
+    def refresh_annotations(self):
+        self.fill_maps()
+        if self.current:
+            selected = self.event_list.curselection()
+            self.load_events(selected[0] if selected else None)
+
+    def change_annotation(self, key, value):
+        old = annotation_entry(self.project, key)
+        self.project.set_annotation(key, value)
+        new = annotation_entry(self.project, key)
+        if new != old:
+            self.remember(("annotation", key, (), old, new))
+            self.refresh_annotations()
+            self.status.set("Updated editor-only name / notes")
+
+    def active_target(self):
+        """Target label of the open project (milestone plan section 2)."""
+        android = getattr(self.project, "android", None) if self.project else None
+        return self.active_target_for(android)
+
+    def update_target_info(self):
+        from .coverage import FEATURES
+        if not self.project:
+            self.target_info.set("")
+            return
+        target = self.active_target()
+        if target == "inspect":
+            self.target_info.set("Inspect only (source not verified for writing)")
+            return
+        key = "event-fields" if self.tabs.select() == str(self.event_tab) else "map-tiles"
+        feature = next(f for f in FEATURES if f.key == key)
+        labels = feature.labels(target)
+        best = next((label for label in ("Oracle", "Runtime", "Corpus", "Synthetic") if label in labels),
+                    "unverified")
+        self.target_info.set(f"Target {target} \u00b7 {feature.title}: {best}")
+
+    def open_database(self, section=None):
+        if not self.project:
+            messagebox.showinfo("FFArchitect", "Open an extracted folder or project first.", parent=self)
+            return
+        if self.database_window is None or not self.database_window.winfo_exists():
+            self.database_window = DatabaseBrowser(self)
+        else:
+            self.database_window.lift()
+            self.database_window.focus_force()
+        if section is not None:
+            self.database_window.select_section(section)
+
+    def show_dialogue_coverage(self, readable, issues):
+        self.status.set(f"Dialogue search: {readable}/16 banks readable; {len(issues)} coverage warnings.")
+        if issues:
+            # Show partial coverage explicitly, including the actual omitted banks.
+            messagebox.showwarning("Dialogue search coverage",
+                                   f"{readable}/16 banks readable. Some records may be missing.\n\n"
+                                   + "\n".join(issues), parent=self)
+
+    def open_dialogue_search(self):
+        if not self.project:
+            return
+        try:
+            project = self.project
+            selected, readable, issues = search_dialogue(self, project)
+            self.show_dialogue_coverage(readable, issues)
+            if selected is not None and self.project is project:
+                MessageDialog(self, *selected)
+        except (OSError, ValueError, KeyError) as exc:
+            self.error(exc)
+
+    def log_source(self, project):
+        """Record the release detection and resulting target in the Output panel."""
+        android = project.android
+        if android.writable:
+            self.output.add("info", f"Source matched {android.release_id}: target {self.active_target_for(android)}, "
+                                    "in-place editing of fixed fields")
+        else:
+            self.output.add("warning", f"Source not recognised as a supported Android release "
+                                       f"({android.reason}); inspect only")
+
+    @staticmethod
+    def active_target_for(android):
+        release = getattr(android, "release_id", None) or ""
+        if not getattr(android, "writable", False):
+            return "inspect"
+        return "retail-1.2.0" if "1.2.0" in release else "retail-1.1.9" if "1.1.9" in release else "inspect"
+
+    def open_messages(self):
+        if not self.project:
+            messagebox.showinfo("FFArchitect", "Open an extracted folder or project first.", parent=self)
+            return
+        # One message editor from the toolbar/menu; links from commands may open more.
+        if self.raise_tool_window("messages") is not None:
+            return
+        self.keep_tool_window("messages", MessageDialog(self, self.current.ref.group if self.current else 0))
+
+    def check_all_maps(self):
+        self.check_edits(all_maps=True)
+
+    def compare_android_assets(self):
+        if not self.project:
+            messagebox.showinfo("Compare Android assets", "Open an extracted folder or project first.", parent=self)
+            return
+        path = filedialog.askdirectory(parent=self, title="Select another extracted Android asset folder")
+        if not path:
+            return
+        try:
+            results = compare_android_sources(self.project.source, Path(path))
+            window = self.keep_tool_window("asset-compare", tk.Toplevel(self))
+            window.title("Android asset fingerprint comparison")
+            window.geometry("760x500")
+            ttk.Label(window, text="Compares map indexes, map packs, boot data and story/system messages by "
+                      "SHA-256. Matching files do not establish an Android release or runtime compatibility.",
+                      wraplength=720).pack(anchor="w", padx=8, pady=8)
+            frame = ttk.Frame(window)
+            frame.pack(fill="both", expand=True, padx=8, pady=8)
+            text = tk.Text(frame, wrap="word")
+            scroll = ttk.Scrollbar(frame, orient="vertical", command=text.yview)
+            text.configure(yscrollcommand=scroll.set)
+            scroll.pack(side="right", fill="y")
+            text.pack(fill="both", expand=True)
+            counts = {status: sum(item.status == status for item in results)
+                      for status in ("identical", "different", "missing-left", "missing-right")}
+            summary = ", ".join(f"{key}: {value}" for key, value in counts.items())
+            details = "\n".join(
+                f"{item.category} {item.asset}: {item.status}\n"
+                f"  current: {item.left_sha256 or 'missing'}\n"
+                f"  other: {item.right_sha256 or 'missing'}"
+                for item in sorted(results, key=lambda item: (item.status == "identical", item.asset)))
+            self.set_text(text, f"{summary}\n\n{details}")
+        except (OSError, ValueError) as exc:
+            self.error(exc)
+
+    def check_edits(self, all_maps=False):
+        scope = "all indexed maps" if all_maps else "edited maps"
+        if not self.project:
+            messagebox.showinfo("Map diagnostics", "Open a project first.", parent=self)
+            return
+        try:
+            findings = all_map_findings(self.project) if all_maps else edited_map_findings(self.project)
+            window = self.keep_tool_window("diagnostics", tk.Toplevel(self))
+            window.title("All-map diagnostics" if all_maps else "Edited map diagnostics")
+            window.geometry("720x450")
+            ttk.Label(window, text=f"Known command hazards and selected FFSeraph differences in {scope}. "
+                      "Only applied edits are included. This is not a full compatibility check.",
+                      wraplength=680).pack(anchor="w", padx=8, pady=8)
+            finding_frame = ttk.Frame(window)
+            finding_frame.pack(fill="x", padx=8)
+            choices = tk.Listbox(finding_frame, height=6, exportselection=False)
+            finding_scroll = ttk.Scrollbar(finding_frame, orient="vertical", command=choices.yview)
+            choices.configure(yscrollcommand=finding_scroll.set)
+            finding_scroll.pack(side="right", fill="y")
+            choices.pack(side="left", fill="x", expand=True)
+            for f in findings:
+                location = "appearance" if f["block_index"] is None else f"block {f['block_index']}"
+                choices.insert("end", f"{f['map']} / event {f['event_id']} (index {f['event_index']}) / "
+                               f"{location} — {f['code']}")
+            report_project = self.project
+
+            def open_selected(_event=None):
+                selected = choices.curselection()
+                if selected:
+                    self.open_finding(report_project, findings[selected[0]])
+
+            choices.bind("<Double-Button-1>", open_selected)
+            ttk.Button(window, text="Go to selected finding", command=open_selected).pack(anchor="w", padx=8, pady=4)
+            frame = ttk.Frame(window)
+            frame.pack(fill="both", expand=True, padx=8, pady=8)
+            text = tk.Text(frame, wrap="word")
+            scroll = ttk.Scrollbar(frame, orient="vertical", command=text.yview)
+            text.configure(yscrollcommand=scroll.set)
+            scroll.pack(side="right", fill="y")
+            text.pack(fill="both", expand=True)
+            result = "\n\n".join(
+                f"Map {f['map']}, event {f['event_id']} (index {f['event_index']}), "
+                f"{'appearance' if f['block_index'] is None else 'block ' + str(f['block_index'])}"
+                f" — {f['origin']}\n{f['message']}"
+                for f in findings) or f"No known hazards found in {scope}."
+            self.set_text(text, result)
+        except (OSError, ValueError, KeyError) as exc:
+            self.error(exc)
+
+    def open_finding(self, report_project, finding):
+        try:
+            if self.project is not report_project:
+                raise ValueError("The project changed since this report was generated. Run the check again.")
+            if finding not in map_findings(self.project, finding["map"]):
+                raise ValueError("This finding is no longer current. Run the check again.")
+            self.open_map_location(finding["map"], finding["event_index"], finding["block_index"],
+                                   stale="Run the check again.")
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            self.error(exc)
+
+    def open_map_location(self, key, event_index=None, block=None, cells=None, stale="Refresh and try again."):
+        """Open a map, then an event/command block or a highlighted cell rectangle.
+
+        Returns False if the user keeps an unapplied draft. Raises ValueError if
+        the target no longer exists.
+        """
+        draft = self.rectangle_start is not None or self.event_form_draft() or self.event_window_draft(key)
+        if draft and not messagebox.askyesno(
+                "Unapplied map or event changes",
+                "Discard unapplied event properties or the in-progress rectangle and navigate?", parent=self):
+            return False
+        if key not in self.map_keys:
+            self.filter.set("")
+            self.favorites_only.set(False)
+            self.fill_maps()
+        if key not in self.map_keys:
+            raise ValueError(f"Map {key} is not available. {stale}")
+        row = self.map_keys.index(key)
+        self.maps.selection_clear(0, "end")
+        self.maps.selection_set(row)
+        self.maps.see(row)
+        self.select_map(discard_confirmed=True)
+        if not self.current or self.current.ref.key != key:
+            return False
+        if cells is not None:
+            self.highlight_cells(*cells)
+        if event_index is None:
+            return True
+        if not 0 <= event_index < len(self.events):
+            raise ValueError(f"The event is no longer available. {stale}")
+        self.tabs.select(self.event_tab)
+        self.event_list.selection_clear(0, "end")
+        self.event_list.selection_set(event_index)
+        self.event_list.see(event_index)
+        self.show_event()
+        if block is not None:
+            if not 0 <= block < len(self.events[event_index]["scripts"]):
+                raise ValueError(f"The command is no longer available. {stale}")
+            dialog = CommandDialog(self, event_index)
+            dialog.blocks.selection_set(block)
+            dialog.blocks.see(block)
+            dialog.show_block()
+        return True
+
+    def open_formation_reference(self, report_project, ref):
+        """Navigate to a scanned formation reference after re-checking it."""
+        from .encounter_references import AREA, area_references, command_references
+        from .event_ir import decode_event_map
+        if self.project is not report_project:
+            raise ValueError("The project changed since the scan. Scan maps again.")
+        m = self.project.map(ref.map_key)
+        if ref.kind == AREA:
+            current = area_references(ref.map_key, m.ref.group, m.info)
+        else:
+            current = command_references(ref.map_key, m.ref.group,
+                                         decode_event_map(self.project.effective_events(m)))
+        if ref not in current:
+            raise ValueError("This reference is no longer current. Scan maps again.")
+        if ref.kind == AREA:
+            x1, y1, x2, y2 = ref.cells
+            opened = self.open_map_location(ref.map_key, cells=(x1, y1, x2 - x1 + 1, y2 - y1 + 1),
+                                            stale="Scan maps again.")
+        else:
+            opened = self.open_map_location(ref.map_key, ref.event, ref.block, stale="Scan maps again.")
+        if opened:
+            self.lift()

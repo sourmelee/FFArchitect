@@ -8,14 +8,11 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 import hashlib
 import json
-import os
 import re
-from pathlib import Path
-import tempfile
 
-from .brush_library import bounded_bytes, no_duplicates, library_write_lock, hash_field
+from ...core.library_store import bounded_bytes, library_document, library_file, no_duplicates, replace_library
+from .brush_library import hash_field
 from .event_commands import command_fields, update_fields, validate_change
-from ...core.paths import checkout_root
 
 FORMAT = "ffarchitect.command-templates/1"
 CONTEXT_FORMAT = "ffarchitect.command-templates/2"
@@ -167,17 +164,7 @@ def validated(entries):
 
 
 def template_path(workspace, source):
-    workspace = Path(workspace).resolve()
-    path = workspace.with_name("command-templates.json")
-    lock = path.with_name(path.name + ".lock")
-    source = Path(source).resolve()
-    checkout = checkout_root()
-    for candidate in (path, lock):
-        resolved = candidate.resolve()
-        if (candidate.is_symlink() or resolved == workspace or resolved == source
-                or source in resolved.parents or resolved == checkout or checkout in resolved.parents):
-            raise ValueError("Template library must be outside the source and editor checkout")
-    return path
+    return library_file(workspace, source, "command-templates.json", "Command template")
 
 
 def load_templates(path):
@@ -197,21 +184,7 @@ def load_templates(path):
 
 
 def save_templates(path, entries, *, expected):
-    path = Path(path)
     entries = validated(tuple(entries))
     version = CONTEXT_FORMAT if any(e.context is not None for e in entries) else FORMAT
-    raw = (json.dumps({"format": version, "templates": [encode(e) for e in entries]},
-                      ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-    if len(raw) > MAX_BYTES:
-        raise ValueError("Command template library exceeds size limit")
-    with library_write_lock(path, kind="Command template"):
-        if load_templates(path) != expected:
-            raise ValueError("Command template library changed; reopen it")
-        fd, tmp = tempfile.mkstemp(prefix=".command-templates-", suffix=".tmp", dir=path.parent)
-        try:
-            with os.fdopen(fd, "wb") as stream:
-                stream.write(raw)
-            os.replace(tmp, path)
-        finally:
-            if os.path.exists(tmp):
-                os.unlink(tmp)
+    raw = library_document(version, "templates", entries, encode, MAX_BYTES, "Command template")
+    replace_library(path, raw, load=load_templates, expected=expected, kind="Command template")

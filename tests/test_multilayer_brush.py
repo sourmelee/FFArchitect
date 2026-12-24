@@ -123,7 +123,7 @@ class MultilayerBrushTests(unittest.TestCase):
                 merge_structures((renamed,), (replace(renamed, context=("0:0:8", *context[1:])),))
             with self.assertRaises(ValueError):
                 export_structures(source/"bad.ffstructure", entries, source=source, workspace=workspace)
-            with patch("ffarchitect.games.ffd.structure_library.os.link", side_effect=OSError("test failure")):
+            with patch("os.link", side_effect=OSError("test failure")):
                 with self.assertRaises(OSError):
                     export_structures(root/"failed.ffstructure", entries, source=source, workspace=workspace)
             self.assertFalse((root/"failed.ffstructure").exists())
@@ -171,7 +171,7 @@ class MultilayerBrushTests(unittest.TestCase):
                     self.assertEqual([p.words for _, p in app.tile_brush.planes], [(1,2),(4,5)])
                     self.assertFalse(app.dirty)
                     self.assertIsNotNone(app.saved_structure)
-                    with patch("ffarchitect.gui.simpledialog.askstring", side_effect=["Town gate","Town"]):
+                    with patch("tkinter.simpledialog.askstring", side_effect=["Town gate","Town"]):
                         app.save_current_brush()
                     path = structure_path(app.workspace_path, source)
                     entries = load_structures(path)
@@ -186,25 +186,25 @@ class MultilayerBrushTests(unittest.TestCase):
                         photo = kwargs["preview"](choices[key])
                         self.assertEqual((photo.width(),photo.height()),(96,96))
                         return key
-                    with patch("ffarchitect.gui.choose_label", side_effect=choose):
+                    with patch("ffarchitect.core.pickers.choose_label", side_effect=choose):
                         app.open_structure_library()
                     self.assertEqual(app.saved_structure, entries[0])
                     self.assertFalse(app.dirty)
-                    with patch("ffarchitect.gui.choose_label", side_effect=choose), patch("ffarchitect.gui.simpledialog.askstring", side_effect=["Renamed gate","Buildings"]):
+                    with patch("ffarchitect.core.pickers.choose_label", side_effect=choose), patch("tkinter.simpledialog.askstring", side_effect=["Renamed gate","Buildings"]):
                         app.rename_saved_structure()
                     renamed = load_structures(path)[0]
                     self.assertEqual(app.saved_structure, renamed)
-                    with patch("ffarchitect.gui.choose_label", side_effect=choose), patch("ffarchitect.gui.simpledialog.askstring", side_effect=["Gate copy","Buildings"]):
+                    with patch("ffarchitect.core.pickers.choose_label", side_effect=choose), patch("tkinter.simpledialog.askstring", side_effect=["Gate copy","Buildings"]):
                         app.duplicate_saved_structure()
                     entries = load_structures(path)
                     self.assertEqual(len(entries),2)
                     self.assertEqual(app.saved_structure,renamed)
                     output = root/"export.ffstructure"
-                    with patch("ffarchitect.gui.messagebox.askyesnocancel", return_value=True), patch("ffarchitect.gui.filedialog.asksaveasfilename", return_value=str(output)):
+                    with patch("tkinter.messagebox.askyesnocancel", return_value=True), patch("tkinter.filedialog.asksaveasfilename", return_value=str(output)):
                         app.export_saved_structures()
                     self.assertEqual(read_structure_document(output),entries)
                     save_structures(path,(),expected=entries)
-                    with patch("ffarchitect.gui.filedialog.askopenfilename",return_value=str(output)), patch("ffarchitect.gui.messagebox.askyesno",return_value=True):
+                    with patch("tkinter.filedialog.askopenfilename",return_value=str(output)), patch("tkinter.messagebox.askyesno",return_value=True):
                         app.import_saved_structures()
                     self.assertEqual(load_structures(path),entries)
                     self.assertFalse(app.dirty)
@@ -237,10 +237,10 @@ class MultilayerBrushTests(unittest.TestCase):
                     app.select_map()
                     self.assertEqual(app.current.ref.key,"0:0:8")
                     before = app.layer_brush_source
-                    with patch("ffarchitect.gui.choose_label",side_effect=choose), patch("ffarchitect.gui.messagebox.askyesno",return_value=False):
+                    with patch("ffarchitect.core.pickers.choose_label",side_effect=choose), patch("tkinter.messagebox.askyesno",return_value=False):
                         app.open_structure_library()
                     self.assertEqual(app.layer_brush_source,before)
-                    with patch("ffarchitect.gui.choose_label",side_effect=choose), patch("ffarchitect.gui.messagebox.askyesno",return_value=True):
+                    with patch("ffarchitect.core.pickers.choose_label",side_effect=choose), patch("tkinter.messagebox.askyesno",return_value=True):
                         app.open_structure_library()
                     self.assertEqual(app.layer_brush_source[0],"0:0:8")
                     self.assertEqual(app.saved_structure.context[0],"0:0:7")
@@ -249,7 +249,7 @@ class MultilayerBrushTests(unittest.TestCase):
                     app.undo()
                     self.assertEqual((row(0),row(1)),([3,4],[7,8]))
                     self.assertEqual((source/"mpk0_0.dat").read_bytes(),original+other)
-                    with patch("ffarchitect.gui.choose_label", side_effect=choose), patch("ffarchitect.gui.messagebox.askyesno", return_value=True):
+                    with patch("ffarchitect.core.pickers.choose_label", side_effect=choose), patch("tkinter.messagebox.askyesno", return_value=True):
                         app.delete_saved_structure()
                     self.assertEqual(load_structures(path),(entries[1],))
                     self.assertEqual(app.saved_structure,entries[0])

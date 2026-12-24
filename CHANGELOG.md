@@ -6,6 +6,13 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- **A window per game** (modular split, steps 2 and 3): the shared window (`ffarchitect/shell.py`)
+  names no game, and Final Fantasy Dimensions supplies its own docks, menus and tools
+  (`games/ffd/window.py` and its panels). Project files name their game; files without the
+  name load as before, and a project of a game this FFArchitect does not have is refused
+  with a clear message. With a second module, **File → Choose game...** appears and the
+  workspace remembers the choice. Nothing moved on screen, except that the classic layout's
+  text buttons use the toolbar's wording.
 - **Editing inside the event window**: the selected command's values are edited under the ◆
   list (Apply, Revert, Open message, Choose on map), conditions in their own tab, initial
   movement on the page. Drafts are guarded when selecting, closing, changing maps and

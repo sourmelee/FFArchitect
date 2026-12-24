@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import tempfile
 from dataclasses import asdict, dataclass, field
@@ -29,12 +30,14 @@ class Workspace:
     width: int = 1380
     height: int = 850
     advanced: bool = False      # show evidence labels, raw bytes, storage detail and research tools
+    game: str = ""              # game module used last; empty is the default one
 
 
 LEGACY_ZOOM_PX = (8, 16, 32)
 LAYOUTS = ("classic", "rpgmaker")
 # Fields added after format 1 shipped; files written before them stay valid.
-ADDED_FIELDS = {"layout": "rpgmaker", "show_output": True, "shortcuts": {}, "advanced": False}
+ADDED_FIELDS = {"layout": "rpgmaker", "show_output": True, "shortcuts": {}, "advanced": False,
+                "game": ""}
 
 
 def default_path():
@@ -65,6 +68,8 @@ def validate(data):
                 "advanced"):
         if type(data[key]) is not bool:
             raise ValueError(f"Invalid workspace setting: {key}")
+    if not isinstance(data["game"], str) or not re.fullmatch(r"[a-z0-9-]{0,32}", data["game"]):
+        raise ValueError("Invalid workspace game")
     if type(data["zoom"]) is not int or data["zoom"] not in (1, 2, 3, *LEGACY_ZOOM_PX):
         raise ValueError("Invalid workspace zoom")
     if data["zoom"] in LEGACY_ZOOM_PX:

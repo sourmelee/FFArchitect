@@ -443,7 +443,7 @@ class EventWindow(tk.Toplevel):
         """Clipboard, templates, sequences, search and branch navigation at ``block``."""
         if block is None or block >= len(self.packets()):
             return None
-        from ...gui import CommandDialog
+        from .command_dialog import CommandDialog
         dialog = CommandDialog(self.app, self.event_index)
         dialog.go_to_block(block)
         return dialog

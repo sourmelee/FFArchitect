@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from test_project import fixture
 from PIL import Image
-from ffarchitect.games.ffd.brush_library import library_write_lock
+from ffarchitect.core.library_store import library_write_lock
 from ffarchitect.games.ffd.command_templates import (
     CommandTemplate, decode, encode, load_templates, save_templates, template_path, actor_context,
 )
@@ -120,7 +120,7 @@ class CommandTemplateTests(unittest.TestCase):
         with library_write_lock(self.path):
             with self.assertRaises(OSError):
                 save_templates(self.path, (), expected=(self.entry,))
-        with patch("ffarchitect.games.ffd.command_templates.os.replace", side_effect=OSError("test failure")):
+        with patch("os.replace", side_effect=OSError("test failure")):
             with self.assertRaises(OSError):
                 save_templates(self.path, (), expected=(self.entry,))
         self.assertEqual(self.path.read_bytes(), raw)
@@ -172,7 +172,7 @@ class CommandTemplateTests(unittest.TestCase):
                 app.select_map()
                 dialog = CommandDialog(app, 0)
                 dialog.go_to_block(0)
-                with patch("ffarchitect.gui.simpledialog.askstring", side_effect=["Long pause", "Timing"]):
+                with patch("tkinter.simpledialog.askstring", side_effect=["Long pause", "Timing"]):
                     dialog.save_command_template()
                 path = template_path(workspace, source)
                 self.assertEqual(load_templates(path), (self.entry,))
@@ -184,7 +184,7 @@ class CommandTemplateTests(unittest.TestCase):
                 dialog = CommandDialog(app, 0)
                 dialog.go_to_block(1)
                 choose = lambda parent, title, choices: next(iter(choices))
-                with patch("ffarchitect.gui.choose_label", side_effect=choose):
+                with patch("ffarchitect.core.pickers.choose_label", side_effect=choose):
                     dialog.load_command_template()
                 self.assertEqual(dialog.variables["Frames"][0].get(), "120")
                 self.assertFalse(app.dirty)
@@ -195,19 +195,19 @@ class CommandTemplateTests(unittest.TestCase):
                 app.undo()
                 self.assertEqual(app.events[0]["scripts"][1], bytes.fromhex("32 00 02"))
                 self.assertFalse(app.dirty)
-                with patch("ffarchitect.gui.choose_label", side_effect=choose), \
-                     patch("ffarchitect.gui.messagebox.askyesno", return_value=True):
+                with patch("ffarchitect.core.pickers.choose_label", side_effect=choose), \
+                     patch("tkinter.messagebox.askyesno", return_value=True):
                     dialog.delete_command_template()
                 self.assertEqual(load_templates(path), ())
                 dialog.destroy()
                 dialog = CommandDialog(app, 0)
                 dialog.go_to_block(2)
-                with patch("ffarchitect.gui.simpledialog.askstring",side_effect=["Show actor","Actors"]):
+                with patch("tkinter.simpledialog.askstring",side_effect=["Show actor","Actors"]):
                     dialog.save_command_template()
                 saved = load_templates(path)
                 self.assertEqual(saved[0].context[0],"0:0:7")
                 dialog.go_to_block(3)
-                with patch("ffarchitect.gui.choose_label",side_effect=choose):
+                with patch("ffarchitect.core.pickers.choose_label",side_effect=choose):
                     dialog.load_command_template()
                 self.assertFalse(app.dirty)
                 dialog.apply()

@@ -1907,16 +1907,16 @@ class EditorTests(unittest.TestCase):
         app.event_list.selection_set(0)
         app.show_event()
         app.event_x.set("incomplete")
-        with patch("ffarchitect.gui.messagebox.showinfo") as info, \
-                patch("ffarchitect.gui.filedialog.asksaveasfilename") as save, \
-                patch("ffarchitect.gui.filedialog.askdirectory") as directory:
+        with patch("tkinter.messagebox.showinfo") as info, \
+                patch("tkinter.filedialog.asksaveasfilename") as save, \
+                patch("tkinter.filedialog.askdirectory") as directory:
             app.save_project()
             app.build()
             self.assertEqual(info.call_count, 2)
             save.assert_not_called()
             directory.assert_not_called()
-        with patch("ffarchitect.gui.messagebox.askyesno", return_value=False), \
-                patch("ffarchitect.gui.filedialog.askdirectory") as directory:
+        with patch("tkinter.messagebox.askyesno", return_value=False), \
+                patch("tkinter.filedialog.askdirectory") as directory:
             app.event_list.selection_clear(0, "end")
             app.event_list.selection_set(1)
             app.show_event()
@@ -1927,7 +1927,7 @@ class EditorTests(unittest.TestCase):
             directory.assert_not_called()
         self.assertTrue(app.winfo_exists())
         self.assertEqual(app.event_x.get(), "incomplete")
-        with patch("ffarchitect.gui.messagebox.askyesno", return_value=True):
+        with patch("tkinter.messagebox.askyesno", return_value=True):
             app.event_list.selection_clear(0, "end")
             app.event_list.selection_set(1)
             app.show_event()
@@ -1958,10 +1958,10 @@ class EditorTests(unittest.TestCase):
         app.event_list.selection_set(0)
         app.show_event()
         app.event_x.set("unfinished")
-        with patch("ffarchitect.gui.messagebox.askyesno", return_value=True), \
-                patch("ffarchitect.gui.filedialog.askdirectory", return_value=str(source)), \
+        with patch("tkinter.messagebox.askyesno", return_value=True), \
+                patch("tkinter.filedialog.askdirectory", return_value=str(source)), \
                 patch("ffarchitect.games.ffd.project.Project", return_value=project), \
-                patch("ffarchitect.gui.parse_system_message_msd", side_effect=ValueError("Invalid messages")), \
+                patch("ffarchitect.games.ffd.window.parse_system_message_msd", side_effect=ValueError("Invalid messages")), \
                 patch.object(app, "error") as error:
             app.open_folder()
         error.assert_called_once()
@@ -2019,10 +2019,10 @@ class EditorTests(unittest.TestCase):
             self.assertIsNotNone(app.command_clipboard)
             dialog.go_to_block(1)
             dialog.variables["Frames"][0].set("8")
-            with patch("ffarchitect.gui.messagebox.askyesno",return_value=False):
+            with patch("tkinter.messagebox.askyesno",return_value=False):
                 dialog.paste_operands()
             self.assertEqual(dialog.variables["Frames"][0].get(),"8")
-            with patch("ffarchitect.gui.messagebox.askyesno",return_value=True):
+            with patch("tkinter.messagebox.askyesno",return_value=True):
                 dialog.paste_operands()
             self.assertEqual(dialog.variables["Frames"][0].get(),"12")
             self.assertFalse(app.dirty)
@@ -2192,11 +2192,11 @@ class EditorTests(unittest.TestCase):
             dialog.blocks.selection_set(0)
             dialog.show_block()
             dialog.variables["Fade duration (frames)"][0].set("0")
-            with patch("ffarchitect.gui.messagebox.askyesno", return_value=False) as confirm:
+            with patch("tkinter.messagebox.askyesno", return_value=False) as confirm:
                 dialog.apply()
             confirm.assert_called_once()
             self.assertEqual(app.events[0]["scripts"][0][-3:-1], b"\x00\x01")
-            with patch("ffarchitect.gui.messagebox.askyesno", return_value=True):
+            with patch("tkinter.messagebox.askyesno", return_value=True):
                 dialog.apply()
             self.assertEqual(app.events[0]["scripts"][0][-3:-1], b"\x00\x00")
             app.undo()
@@ -2209,7 +2209,7 @@ class EditorTests(unittest.TestCase):
         with patch("ffarchitect.games.ffd.project.assess_android", return_value=unknown):
             self.app.set_project(Project(self.source))
         self.assertIn("INSPECTION ONLY", self.app.compatibility_status.get())
-        with patch.object(self.app, "error") as error, patch("ffarchitect.gui.filedialog.asksaveasfilename") as choose:
+        with patch.object(self.app, "error") as error, patch("tkinter.filedialog.asksaveasfilename") as choose:
             self.app.build()
         self.assertIn("inspection only", str(error.call_args.args[0]))
         choose.assert_not_called()
@@ -2298,12 +2298,12 @@ class EditorTests(unittest.TestCase):
             dialog.blocks.selection_set(0)
             dialog.show_block()
             dialog.variables["Message ID (signed)"][0].set("12")
-            with patch("ffarchitect.gui.messagebox.askyesno", return_value=False) as confirm:
+            with patch("tkinter.messagebox.askyesno", return_value=False) as confirm:
                 dialog.go_to_branch()
             confirm.assert_called_once()
             self.assertEqual(dialog.blocks.curselection(), (0,))
             self.assertEqual(dialog.variables["Message ID (signed)"][0].get(), "12")
-            with patch("ffarchitect.gui.messagebox.askyesno", return_value=True):
+            with patch("tkinter.messagebox.askyesno", return_value=True):
                 dialog.go_to_branch()
             self.assertEqual(dialog.indices[dialog.blocks.curselection()[0]], 1)
         finally:
@@ -2329,10 +2329,10 @@ class EditorTests(unittest.TestCase):
             self.assertIn("Fallthrough and other references are not included", dialog.details.get("1.0", "end"))
             dialog.variables["Duration (two frames per unit)"][0].set("2")
             dialog.incoming_choice.current(1)
-            with patch("ffarchitect.gui.messagebox.askyesno", return_value=False):
+            with patch("tkinter.messagebox.askyesno", return_value=False):
                 dialog.go_to_incoming()
             self.assertEqual(dialog.variables["Duration (two frames per unit)"][0].get(), "2")
-            with patch("ffarchitect.gui.messagebox.askyesno", return_value=True):
+            with patch("tkinter.messagebox.askyesno", return_value=True):
                 dialog.go_to_incoming()
             self.assertEqual(dialog.indices[dialog.blocks.curselection()[0]], 1)
             dialog.filter("Screen")
@@ -2360,7 +2360,7 @@ class EditorTests(unittest.TestCase):
             dialog.blocks.selection_set(0)
             dialog.show_block()
             dialog.variables["Frames"][0].set("unfinished")
-            with patch("ffarchitect.gui.messagebox.askyesno", return_value=False) as confirm:
+            with patch("tkinter.messagebox.askyesno", return_value=False) as confirm:
                 dialog.blocks.selection_clear(0, "end")
                 dialog.blocks.selection_set(1)
                 dialog.show_block()
@@ -2370,7 +2370,7 @@ class EditorTests(unittest.TestCase):
                 self.assertEqual(confirm.call_count, 3)
             self.assertTrue(dialog.winfo_exists())
             self.assertEqual(dialog.variables["Frames"][0].get(), "unfinished")
-            with patch("ffarchitect.gui.messagebox.askyesno", return_value=True):
+            with patch("tkinter.messagebox.askyesno", return_value=True):
                 dialog.blocks.selection_clear(0, "end")
                 dialog.blocks.selection_set(1)
                 dialog.show_block()
@@ -2380,7 +2380,7 @@ class EditorTests(unittest.TestCase):
             dialog.blocks.selection_set(0)
             dialog.show_block()
             dialog.variables["Frames"][0].set("8")
-            with patch("ffarchitect.gui.messagebox.askyesno", return_value=True):
+            with patch("tkinter.messagebox.askyesno", return_value=True):
                 dialog.close()
             self.assertFalse(dialog.winfo_exists())
         finally:
@@ -2403,28 +2403,28 @@ class EditorTests(unittest.TestCase):
                 dialog.blocks.selection_set(0)
                 dialog.show_block()
             second.variables["Frames"][0].set("8")
-            with patch("ffarchitect.gui.messagebox.showinfo") as info, \
-                    patch("ffarchitect.gui.filedialog.asksaveasfilename") as save_path, \
-                    patch("ffarchitect.gui.filedialog.askdirectory") as directory:
+            with patch("tkinter.messagebox.showinfo") as info, \
+                    patch("tkinter.filedialog.asksaveasfilename") as save_path, \
+                    patch("tkinter.filedialog.askdirectory") as directory:
                 app.save_project()
                 app.build()
                 self.assertEqual(info.call_count, 2)
                 save_path.assert_not_called()
                 directory.assert_not_called()
-            with patch("ffarchitect.gui.messagebox.askyesno", return_value=False), \
-                    patch("ffarchitect.gui.filedialog.askdirectory") as directory:
+            with patch("tkinter.messagebox.askyesno", return_value=False), \
+                    patch("tkinter.filedialog.askdirectory") as directory:
                 app.open_folder()
                 app.close()
                 directory.assert_not_called()
             self.assertTrue(app.winfo_exists())
             self.assertTrue(second.has_draft())
-            with patch("ffarchitect.gui.messagebox.askyesno", return_value=True), \
-                    patch("ffarchitect.gui.filedialog.askdirectory", return_value=""):
+            with patch("tkinter.messagebox.askyesno", return_value=True), \
+                    patch("tkinter.filedialog.askdirectory", return_value=""):
                 app.open_folder()
             self.assertTrue(second.has_draft())
             app.set_project(Project(self.source))
-            with patch("ffarchitect.gui.messagebox.showinfo") as info, \
-                    patch("ffarchitect.gui.filedialog.asksaveasfilename", return_value="") as save_path:
+            with patch("tkinter.messagebox.showinfo") as info, \
+                    patch("tkinter.filedialog.asksaveasfilename", return_value="") as save_path:
                 app.save_project()
                 info.assert_not_called()
                 save_path.assert_called_once()
@@ -2454,13 +2454,13 @@ class EditorTests(unittest.TestCase):
                 original = variable.get()
                 variable.set(changed)
                 self.assertTrue(dialog.has_draft())
-                with patch("ffarchitect.gui.messagebox.askyesno", return_value=False) as confirm:
+                with patch("tkinter.messagebox.askyesno", return_value=False) as confirm:
                     dialog.close()
                 confirm.assert_called_once()
                 self.assertTrue(dialog.winfo_exists())
-                with patch("ffarchitect.gui.messagebox.showinfo") as info, \
-                        patch("ffarchitect.gui.filedialog.asksaveasfilename") as save, \
-                        patch("ffarchitect.gui.filedialog.askdirectory") as build:
+                with patch("tkinter.messagebox.showinfo") as info, \
+                        patch("tkinter.filedialog.asksaveasfilename") as save, \
+                        patch("tkinter.filedialog.askdirectory") as build:
                     app.save_project()
                     app.build()
                     self.assertEqual(info.call_count, 2)
@@ -2470,12 +2470,12 @@ class EditorTests(unittest.TestCase):
                 self.assertFalse(dialog.has_draft())
             for _dialog, variable, changed in cases:
                 variable.set(changed)
-            with patch("ffarchitect.gui.messagebox.askyesno", return_value=False):
+            with patch("tkinter.messagebox.askyesno", return_value=False):
                 self.assertFalse(app.can_discard())
                 app.close()
             self.assertTrue(app.winfo_exists())
-            with patch("ffarchitect.gui.messagebox.askyesno", return_value=True), \
-                    patch("ffarchitect.gui.filedialog.askdirectory", return_value=str(self.source)):
+            with patch("tkinter.messagebox.askyesno", return_value=True), \
+                    patch("tkinter.filedialog.askdirectory", return_value=str(self.source)):
                 app.open_folder()
             self.assertTrue(all(dialog.winfo_exists() and dialog.has_draft()
                                 for dialog in (appearance, movement, sprite)))
@@ -2535,7 +2535,7 @@ class EditorTests(unittest.TestCase):
         app.show_event()
         finding = all_map_findings(app.project)[0]
         app.event_x.set("unfinished")
-        with patch("ffarchitect.gui.messagebox.askyesno", return_value=False) as confirm:
+        with patch("tkinter.messagebox.askyesno", return_value=False) as confirm:
             app.open_finding(app.project, finding)
         confirm.assert_called_once()
         self.assertEqual(app.event_x.get(), "unfinished")
@@ -2565,7 +2565,7 @@ class EditorTests(unittest.TestCase):
         fixture(other)
         (other / "boot_data.dat").write_bytes(b"different asset")
         app = self.app
-        with patch("ffarchitect.gui.filedialog.askdirectory", return_value=str(other)):
+        with patch("tkinter.filedialog.askdirectory", return_value=str(other)):
             app.compare_android_assets()
         window = next(child for child in app.winfo_children()
                       if isinstance(child, tkinter.Toplevel)
@@ -2623,14 +2623,14 @@ class EditorTests(unittest.TestCase):
             dialog = SpriteDialog(app, 0)
             dialog.model.set("999")
             dialog.variant.set("3")
-            with patch("ffarchitect.gui.messagebox.showerror") as error:
+            with patch("tkinter.messagebox.showerror") as error:
                 dialog.apply()
             self.assertIn("missing", error.call_args.args[1])
             self.assertEqual((app.events[0]["chara_img"], app.events[0]["chara_var"]), (25, 2))
             dialog.model.set("0")
             dialog.variant.set("0")
             app.set_project(Project(self.source))
-            with patch("ffarchitect.gui.messagebox.showerror") as error:
+            with patch("tkinter.messagebox.showerror") as error:
                 dialog.apply()
             self.assertIn("Project changed", error.call_args.args[1])
         finally:
@@ -2640,10 +2640,10 @@ class EditorTests(unittest.TestCase):
     def test_branch_graph_routes_to_guarded_navigation(self):
         dialog = CommandDialog(self.app, 0)
         try:
-            with patch("ffarchitect.gui.choose_flow_block", return_value=1), patch.object(dialog, "go_to_block") as navigate:
+            with patch("ffarchitect.games.ffd.command_dialog.choose_flow_block", return_value=1), patch.object(dialog, "go_to_block") as navigate:
                 dialog.open_flow_view()
                 navigate.assert_called_once_with(1)
-            with patch("ffarchitect.gui.choose_flow_block", return_value=None), patch.object(dialog, "go_to_block") as navigate:
+            with patch("ffarchitect.games.ffd.command_dialog.choose_flow_block", return_value=None), patch.object(dialog, "go_to_block") as navigate:
                 dialog.open_flow_view()
                 navigate.assert_not_called()
         finally:
@@ -2653,10 +2653,10 @@ class EditorTests(unittest.TestCase):
         app = self.app
         dialog = CommandDialog(app, 0)
         try:
-            with patch("ffarchitect.gui.choose_label", side_effect=lambda parent, title, choices, current: next(iter(choices))), patch.object(dialog, "go_to_block") as navigate:
+            with patch("ffarchitect.core.pickers.choose_label", side_effect=lambda parent, title, choices, current: next(iter(choices))), patch.object(dialog, "go_to_block") as navigate:
                 dialog.search_commands()
                 navigate.assert_called_once_with(0)
-            with patch("ffarchitect.gui.choose_label", return_value=None), patch.object(dialog, "go_to_block") as navigate:
+            with patch("ffarchitect.core.pickers.choose_label", return_value=None), patch.object(dialog, "go_to_block") as navigate:
                 dialog.search_commands()
                 navigate.assert_not_called()
         finally:
@@ -2768,10 +2768,10 @@ class EditorTests(unittest.TestCase):
             self.assertEqual(dialog.values(), ("Hello", "Hero"))
             dialog.text.delete("1.0", "end")
             dialog.text.insert("1.0", "Updated")
-            with patch("ffarchitect.gui.messagebox.showinfo") as info:
+            with patch("tkinter.messagebox.showinfo") as info:
                 app.save_project()
                 info.assert_called_once()
-            with patch("ffarchitect.gui.messagebox.askyesno", return_value=False):
+            with patch("tkinter.messagebox.askyesno", return_value=False):
                 self.assertFalse(app.can_discard())
                 dialog.ident.set("1")
                 dialog.load_record()
@@ -2792,7 +2792,7 @@ class EditorTests(unittest.TestCase):
             with patch.object(app, "error") as error:
                 dialog.apply()
             self.assertIn("changed", str(error.call_args.args[0]))
-            with patch("ffarchitect.gui.messagebox.askyesno", return_value=True):
+            with patch("tkinter.messagebox.askyesno", return_value=True):
                 dialog.move_record(1)
             self.assertEqual(dialog.loaded[1], 1)
             self.assertEqual(dialog.values(), ("slot14", "slot15"))
@@ -2933,7 +2933,7 @@ class EditorTests(unittest.TestCase):
                 dialog.show_block()
                 self.assertEqual(str(dialog.message_button["state"]), state)
                 if state == "normal":
-                    with patch("ffarchitect.gui.MessageDialog") as opened:
+                    with patch("ffarchitect.games.ffd.message_dialog.MessageDialog") as opened:
                         dialog.open_message()
                     self.assertEqual(opened.call_args.args[1:], (0, 0 if index == 0 else 1))
         finally:
@@ -3143,7 +3143,7 @@ class EditorTests(unittest.TestCase):
         (self.source / "mpk0_0.dat").write_bytes(raw)
         (self.source / "system_message.msd").write_bytes(b"synthetic")
         names = {"MapName": [{}, {"en": "Example Place\nFloor 1"}], "Character": [{"en": "Hero"}]}
-        with patch("ffarchitect.gui.parse_system_message_msd", return_value=names):
+        with patch("ffarchitect.games.ffd.window.parse_system_message_msd", return_value=names):
             app.set_project(Project(self.source))
         self.assertEqual(app.maps.get(0), "Example Place Floor 1 [0:0:7]")
         app.filter.set("example")

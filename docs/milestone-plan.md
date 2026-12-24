@@ -40,8 +40,13 @@ wording, Database forms, menu bar and Advanced switch, event window editing,
 then the tools and planned features.
 
 State at the end of 2026-12-24: split steps 1 to 3 and all four menu changes are
-done, released as **0.4.0**. Open: the tools, the planned features, and step 4 of
-the split (a second, read-only game module), which waits for the owner. Design of the split:
+done, released as **0.4.0**; the tools and the planned features followed as **0.5.0**
+the same day. Step 4 of the split (a second, read-only game module) waits for the owner.
+
+Owner decisions after 0.5.0 (2026-12-24): next is creating things for FFSeraph builds
+(M5), in this order: new events, new dialogue, new and resized maps with their doors,
+new database records. Then a tiny original game made in FFArchitect and played in
+FFSeraph as proof; it stays **local only** for now (not in Git). Design of the split:
 [modular-split.md](modular-split.md).
 
 ## 2. Target and evidence labels

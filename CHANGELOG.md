@@ -4,6 +4,11 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-24
+
+Starts on Windows again. Everyday tools (find usages, names for switches and variables, sound test, search), test play
+from a save, editors for shops, random encounters and battles, a compare view, and a command list that can grow.
+
 ### Added
 
 - **Insert, delete, move, cut, copy and paste event commands** in the event window, also If with Else

@@ -4,7 +4,7 @@
 
 FFArchitect lets you inspect and modify supported data from your own extracted Android game assets, using evidence-backed format models from [FFOracle](https://github.com/sourmelee/FFOracle) and targeting the reconstructed [FFSeraph](https://github.com/sourmelee/ffseraph) runtime.
 
-![Version](https://img.shields.io/badge/version-0.4.0-blue)
+![Version](https://img.shields.io/badge/version-0.5.0-blue)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 ![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-blue)
 
@@ -94,9 +94,9 @@ The project works with user-owned assets only; no commercial game data is suppli
 
 ## Development status
 
-Version **0.4.0** (2026-12-24; see the [changelog](CHANGELOG.md)) brings the menus closer to RPG Maker: Database records as forms over the full FFSentinel schema, a map tree by chapter, menus by task, an Advanced switch, and an event window where commands, conditions and movement are edited in place, with a picker that can put another command of the same size in a block. Underneath, the editor is split into a shared window and [one module per game](docs/modular-split.md). Verification is local: on 2026-12-24 `python tools/run_ci_tests.py` passed **457 tests** on Linux with Python 3.12 against FFOracle `bf4d0b2`, and the gated retail suite passed on the Android 1.2.0 extract (11 tests; the OBB rebuild was not run). The unreleased version at `d17d53d` passed **561 tests** on Windows 11 with Python 3.11.9 and 3.12.0 on 2026-12-24; hosted CI is not used. Passing tests do not establish retail visual or device compatibility, and a changed database value is not checked in the game.
+Version **0.5.0** (2026-12-24; see the [changelog](CHANGELOG.md)) starts on Windows again (0.4.0 did not) and adds the everyday tools and editors of an RPG Maker: find usages, names for switches and variables, a sound test and one search for everything; test play from a save in FFSeraph (F9); editors for shops, random encounters and battles; a compare view that puts changes back or takes them over; and an event window where commands are inserted, deleted, moved and copied. Changes that make a file longer or shorter (new battles, more encounter areas, another list of commands) are for FFSeraph and are refused in builds for the original game. Verification is local: on 2026-12-24 `python tools/run_ci_tests.py` passed **561 tests** (3 skipped) on Windows 11 with Python 3.11.9 and 3.12.0 and on Linux with Python 3.12 (Tk 9.0 and 8.6) against FFOracle `3c036eb`; the gated retail checks of each new feature passed on the Android 1.2.0 extract, some also on 1.1.9 (the OBB rebuild was not run). What each feature was tried with in FFSeraph 0.3.5 on Linux is in its guide under "What was checked". Hosted CI is not used. Nothing of this version was tried in the original game, and test play and sound were not tried on Windows.
 
-Next priorities include [graphical database tooling](docs/graphical-database-roadmap.md), broader context-aware command templates, broader structure compatibility research, further GUI improvements and evidence-gated structural authoring. Full map/event creation, palette animation, custom tileset metadata writing, standalone games and Android deployment are not current supported workflows.
+Next priorities include [graphical database tooling](docs/graphical-database-roadmap.md), broader context-aware command templates, broader structure compatibility research, further GUI improvements and evidence-gated structural authoring. Creating maps and events, palette animation, custom tileset metadata writing, standalone games and Android deployment are not current supported workflows.
 
 ## Contributing
 

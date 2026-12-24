@@ -127,7 +127,8 @@ changed database value or replaced command was tried in the game.
    Confirmed the same day: the owner's Windows 11 run of `d17d53d` passed 561 tests on Python 3.11.9 and 3.12.0. This
    covers items 1 to 12 with made-up files; F9 and the sound test on Windows are still untried.
 
-The owner's feature list of 2026-12-24 is done. A second game module (split step 4) waits for the owner.
+**0.5.0** (2026-12-24) holds items 8 to 12 and the Windows fix. The owner's feature list of 2026-12-24 is done; next
+by owner decision is creation for FFSeraph builds (new events first; `docs/milestone-plan.md`). A second game module (split step 4) waits for the owner.
 
 Environment notes for agents: the device shell needs delete permission before git can
 update the mounted checkout (a refused pull leaves `.git/index.lock` and half the files;

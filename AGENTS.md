@@ -12,7 +12,7 @@
 
 ## Current priority (2026-12-24)
 
-Owner decisions of 2026-12-24 are in [the milestone plan](docs/milestone-plan.md); the state and what was not verified are at the top of [HANDOFF.md](HANDOFF.md). Next, in order: find usages, switch and variable names, sound test, search everything; real test play from a save; shop and encounter editors; compare view; structural command editing for FFSeraph builds. FFOracle is the sibling `FFOracle/` checkout (0.49+ for the database schema). Use FFOracle's words where both apps describe the same thing, keep technical detail behind View → Advanced. Ask before a minor version bump.
+Owner decisions of 2026-12-24 are in [the milestone plan](docs/milestone-plan.md); the state and what was not verified are at the top of [HANDOFF.md](HANDOFF.md). That list is done and released as 0.5.0. Next, in order, for FFSeraph builds: new events, new dialogue, new and resized maps with their doors, new database records; then a tiny original game as proof, kept local (not in Git). FFOracle is the sibling `FFOracle/` checkout (0.49+ for the database schema). Use FFOracle's words where both apps describe the same thing, keep technical detail behind View → Advanced. Ask before a minor version bump.
 
 ## Earlier priority (2026-12-08)
 

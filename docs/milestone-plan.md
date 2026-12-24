@@ -37,7 +37,12 @@ long-term vision; milestone M5 below is its first concrete step.
 
 Order: A1 split, FFOracle knowledge (names, schema, words), named map tree and
 wording, Database forms, menu bar and Advanced switch, event window editing,
-then the tools and planned features. Design of the split:
+then the tools and planned features.
+
+State at the end of 2026-12-24: split step 1, FFOracle knowledge, map tree and
+wording, Database forms, menu bar and Advanced switch are done and pushed.
+Open: split steps 2 and 3, event window editing, the tools and the planned
+features. The version stays 0.3.0 until the split and all four menu changes are done. Design of the split:
 [modular-split.md](modular-split.md).
 
 ## 2. Target and evidence labels

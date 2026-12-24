@@ -10,7 +10,11 @@
 - Use main for reviewed coherent changes; do not force-push. Preserve interrupted work and check HEAD before writing; milestone branches may stage tests. Ask before merging pull requests or major architecture changes.
 - Read HANDOFF.md, docs/compatibility.md and docs/verification.md before changing authoring or verification. Document actual results and blockers after each milestone.
 
-## Current priority (2026-12-08)
+## Current priority (2026-12-24)
+
+Owner decisions of 2026-12-24 are in [the milestone plan](docs/milestone-plan.md); the state and what was not verified are at the top of [HANDOFF.md](HANDOFF.md). Next, in order: editing inside the event window with a command picker; modular split steps 2 and 3 ([docs/modular-split.md](docs/modular-split.md)); find usages, switch and variable names, sound test, search everything; real test play from a save; shop and encounter editors; compare view; structural command editing for FFSeraph builds. FFOracle is the sibling `FFOracle/` checkout (0.49+ for the database schema). Use FFOracle's words where both apps describe the same thing, keep technical detail behind View → Advanced, and ask before the 0.4.0 bump unless the split and all four menu changes pass the tests.
+
+## Earlier priority (2026-12-08)
 
 Read [the milestone plan](docs/milestone-plan.md) first: owner decisions, dual retail/FFSeraph targets, evidence labels and the P0 to M5 order. FFOracle and FFSeraph changes need owner approval per case and are tracked in [upstream findings](docs/upstream-findings.md). Earlier context: [the Codex continuation plan](docs/codex-handoff.md).
 

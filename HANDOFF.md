@@ -15,6 +15,53 @@ Windows. A smoke run rendered map 0:0:1 at (65,81) and formation 0/1
 left battle at frame 1683 using the pinned Android extract. Interactive
 formation rendering and editor/headless snapshot comparison remain open.
 
+Session of 2026-12-24 (owner decisions in `docs/milestone-plan.md`, "Owner decisions of
+2026-12-24": modular split first; all four menu changes; FFOracle's words; all named
+database fields editable; Advanced switch; four tools and four larger features wanted;
+0.4.0 approved once the split and the menus pass the tests).
+
+Done and pushed, in order:
+1. **Modular split, step 1** (`docs/modular-split.md`, FFSentinel roadmap A1): `ffarchitect/core/`
+   (11 modules, no game or FFOracle import), `ffarchitect/games/ffd/` (56 modules),
+   `ffarchitect/games` registry (`GameModule`, `module_for`), `core.paths.checkout_root()`,
+   old import paths kept by `ffarchitect/_legacy.py`. `gui.py` still holds the window and
+   the event dialogs and imports the FFD module directly: steps 2 and 3 are open.
+2. **FFOracle knowledge**: `games/ffd/knowledge.py` (chapter titles, sound labels, system
+   texts; cheap, lazy, degrades on old FFOracle), `games/ffd/schema_fields.py` (FFSentinel
+   schema carried by FFOracle 0.49+), `games/ffd/wording.py` (start conditions in
+   FFOracle's words). FFArchitect needs FFOracle 0.49+ for the schema; it works without.
+3. **Map tree by chapter**, "Map N" for unnamed maps (96 of 1,679 have no name in the game
+   data; the other 1,583 were already named), start-condition wording with help lines.
+4. **Database forms** (`games/ffd/database_forms.py`): every body byte of the six
+   `boot_data.dat` tables is a named, editable field appended after the hand-written ones
+   (indexes and saved edit addresses unchanged). Characters keep their 12 fields.
+5. **Menus by task**, brush and structure management in Tools, Research menu and raw
+   event listing behind **View → Advanced** (`Workspace.advanced`).
+
+Findings: (a) FFOracle's direction words (0 = down) disagree with FFSeraph's step table
+and a retail script; FFArchitect keeps 0 = up (upstream finding U14, open, MEDIUM).
+(b) Item 0 holds item type 26; the old limit was 25. (c) The schema names timed-status
+bits 14 and 15, which the editor had hidden.
+
+Verified 2026-12-24: 429 synthetic tests, CPython 3.12.16, Linux/Xvfb, FFOracle 0.52.0;
+retail 1.2.0 extract: 10 tests pass, among them the byte-identical no-op build and all
+1,993 database records re-encoding from their fields (the OBB rebuild test was skipped: no
+OBB path set). Screens eyeballed on the 1.2.0 extract. **Not run:** CPython 3.11, Windows
+(the owner runs `tools\run_windows_tests.bat`), the 1.1.9 extract, ARM oracle checks, any
+FFSeraph launch, and no changed database value was tried in the game.
+
+Not started, in the owner's order: editing inside the event window with a command picker
+(the fourth menu change); then find usages, switch and variable names, sound test, search
+everything; then real test play from a save, shop and encounter editors, compare view,
+insert/delete/move commands. Version stays **0.3.0**: the 0.4.0 condition (split and all
+four menu changes done) is not met yet.
+
+Environment notes for agents: the device shell needs delete permission before git can
+update the mounted checkout (a refused pull leaves `.git/index.lock` and half the files;
+see this session's repair: remove the lock, remove only the new untracked paths, pull
+again). Work in a clone under `/tmp`, fast-forward the mount, push from a cloud clone
+through a bundle. `/sessions` on the VM is full; keep caches in `/tmp`.
+
 M3a event window (2026-12-15; owner decisions: event window first, native
 rebuild for M5 creation, test-from-here may write a modified save copy, commits
 pushed). `ffarchitect/command_list.py` builds a display-only ◆ listing: If/Else/End

@@ -4,6 +4,10 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-24
+
+Menus closer to RPG Maker, editing inside the event window, and a shared window with one module per game.
+
 ### Added
 
 - **A window per game** (modular split, steps 2 and 3): the shared window (`ffarchitect/shell.py`)

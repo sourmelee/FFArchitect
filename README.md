@@ -4,7 +4,7 @@
 
 FFArchitect lets you inspect and modify supported data from your own extracted Android game assets, using evidence-backed format models from [FFOracle](https://github.com/sourmelee/FFOracle) and targeting the reconstructed [FFSeraph](https://github.com/sourmelee/ffseraph) runtime.
 
-![Version](https://img.shields.io/badge/version-0.3.0-blue)
+![Version](https://img.shields.io/badge/version-0.4.0-blue)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 ![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-blue)
 
@@ -90,7 +90,7 @@ The project works with user-owned assets only; no commercial game data is suppli
 
 ## Development status
 
-Version **0.3.0** (2026-12-09) closed the presentation shell. Unreleased work since then (see the [changelog](CHANGELOG.md)): the event window with in-place editing and a command picker, the first step of the [modular split](docs/modular-split.md) into a shared core and game modules, Database record forms over the full FFSentinel schema, the map tree by chapter, menus by task and the Advanced switch. Verification is local: on 2026-12-24 `python tools/run_ci_tests.py` passed **446 tests** on Linux with Python 3.12 against FFOracle `bf4d0b2`, and the gated retail suite passed on the Android 1.2.0 extract (11 tests over the day; the OBB rebuild was not run). Python 3.11, Windows and the 1.1.9 extract were last run on 2026-12-09 and not since; hosted CI is not used. Passing tests do not establish retail visual or device compatibility, and a changed database value is not checked in the game.
+Version **0.4.0** (2026-12-24; see the [changelog](CHANGELOG.md)) brings the menus closer to RPG Maker: Database records as forms over the full FFSentinel schema, a map tree by chapter, menus by task, an Advanced switch, and an event window where commands, conditions and movement are edited in place, with a picker that can put another command of the same size in a block. Underneath, the editor is split into a shared window and [one module per game](docs/modular-split.md). Verification is local: on 2026-12-24 `python tools/run_ci_tests.py` passed **457 tests** on Linux with Python 3.12 against FFOracle `bf4d0b2`, and the gated retail suite passed on the Android 1.2.0 extract (11 tests; the OBB rebuild was not run). Python 3.11, Windows and the 1.1.9 extract were last run on 2026-12-09 and not since; hosted CI is not used. Passing tests do not establish retail visual or device compatibility, and a changed database value is not checked in the game.
 
 Next priorities include [graphical database tooling](docs/graphical-database-roadmap.md), broader context-aware command templates, broader structure compatibility research, further GUI improvements and evidence-gated structural authoring. Full map/event creation, palette animation, custom tileset metadata writing, standalone games and Android deployment are not current supported workflows.
 

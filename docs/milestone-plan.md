@@ -342,7 +342,7 @@ and four monsters: a village with an inn and a shop, a cave with random battles,
 and an ending. It was made only with FFArchitect's own operations, from a script rather than by hand in the window, over
 a copy of the 1.2.0 files with FFOracle's approved Mobile graphics. In FFSeraph 0.3.6 (built from its tag, on Linux) a
 script played the finished game from New Game to the end and back to the title, in six parts joined by the game's own
-Quick Save, and the screenshots were looked at (Runtime). FFSeraph needed no change; two findings are U18 and U19 in [upstream findings](upstream-findings.md). **Not run:** Windows, a phone,
+Quick Save, and the screenshots were looked at (Runtime). FFSeraph needed no change; two findings, since then settled, are U18 and U19 in [upstream findings](upstream-findings.md). **Not run:** Windows, a phone,
 the original game. The game is not in Git.
 
 ### Later

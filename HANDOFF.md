@@ -176,7 +176,7 @@ changed database value or replaced command was tried in the game.
    the answer chosen at first (0x3b), and nothing for pictures: a complete asset folder with FFOracle's approved Mobile
    conversions (same file names) opens like any other. Useful for the next game: New Game starts scenario 0 at map
    0:0:0, event 1, so an own start replaces that script; a scene of its own on arrival is an event that starts by
-   itself with a switch as its condition; switch 0:10 stops the automatic fade-in. Findings for FFSeraph: U18, U19.
+   itself with a switch as its condition; switch 0:10 stops the automatic fade-in. Findings for FFSeraph: U18 (applied), U19 (gone since 0.3.6).
    Not possible yet: changing which cells of a map can be walked on apart from the tile (seen, not asked for).
 
 **Windows start failure, fixed 2026-12-24:** since the menus by task, the window did not start with Tk 8.6 (Windows);

@@ -250,20 +250,21 @@ Owner stop log: `Spell 451 execution requires its native family owner` (formatio
   Whether the game reads the word is not known.
 - **Here:** `games/ffd/formations.py` checks it and writes it.
 
-## U18 The party menu before the first battle of a new game (FFSeraph) — proposed
+## U18 The party menu before the first battle of a new game (FFSeraph) — applied (FFSeraph `344acd3`, for 0.3.7)
 
 - **Observation (Runtime, 0.3.5 on Linux):** opening the party menu after New Game, before any battle, ends the game with
   `vector::_M_range_check: __n (which is 23)`. The list of system messages is only read when the first battle starts
-  (`src/field_story.cpp`, `battleMessages_`) or a save is loaded (`src/native_save.cpp`). The source of 0.3.6 still does
-  the same (not run there).
+  (`src/field_story.cpp`, `battleMessages_`) or a save is loaded (`src/native_save.cpp`). 0.3.6 does the same.
 - **Why it matters:** the retail story has a battle before the first menu, so it never shows. A game made in
   FFArchitect can start with free walking.
-- **Way around it:** a battle in the opening, before the player can walk.
-- **Proposed:** read the messages when a new game starts, as loading a save does.
+- **Way around it up to 0.3.6:** a battle in the opening, before the player can walk.
+- **Now:** the first use reads the messages. Checked in the game on Linux: the menu and its equipment page open in a new
+  game without a battle, where the code before the change stops.
 
-## U19 A line break in an item's description (FFSeraph) — proposed
+## U19 A line break in an item's description (FFSeraph) — gone since 0.3.6
 
 - **Observation (Runtime, 0.3.5 on Linux):** the equipment page of the party menu shows a line break in an item's
   description as "¥". The game's own descriptions have such line breaks (byte 0x0A), for example the weapons that
   steal HP; seen here with a new item's text.
-- **Way around it:** a description of one line.
+- **Now:** the menu pages of 0.3.6 show the text without it (seen in 0.3.6). FFSeraph `344acd3` adds tests that look for
+  line breaks on every menu and shop page.

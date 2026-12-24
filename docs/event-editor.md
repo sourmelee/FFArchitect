@@ -406,7 +406,8 @@ Inserting, deleting, moving and copying, 2026-12-24 on Linux with the 1.2.0 extr
 - **In the game** (Runtime, FFSeraph 0.3.5): the item shop of Lux got an If with Else for a switch, a variable and an
   item, a yes / no question, messages and a five-step route in front of its shop command. Both branches of each If and
   both answers ran as shown in the window, and the shop opened after them.
-- **Not run:** real Windows, a phone or the original game; changed common events in the game.
+- **Not run:** a phone or the original game; changed common events in the game. On Windows only the automated tests
+  ran (they pass, 2026-12-24).
 
 ## Drafts and diagnostics
 

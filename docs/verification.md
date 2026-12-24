@@ -111,9 +111,11 @@ console stops them. `python tools\run_ci_tests.py --show` runs them on the scree
 **Always run the suite with Tk 8.6 too**: Python on Windows has it, while a `uv` Python on
 Linux has Tk 9.0, which numbers menu entries differently. 0.4.0 did not start with
 Tk 8.6 because of that, and the tests counted the failed windows as "skipped"; with a
-display, a Tk error is now a failure. 2026-12-24: 526 tests pass (3 skipped) with a
-Windows Python 3.11.9 and Tk 8.6.12 under Wine 9.0, on the hidden desktop, and with
-Tk 8.6.14 on Linux. That is not a run on Windows itself.
+display, a Tk error is now a failure.
+2026-12-24 on Windows 11 build 26300, run by the owner at `d17d53d`, on the hidden desktop: Python
+3.11.9 (Tk 8.6.12, 214 s) and 3.12.0 (Tk 8.6.13, 176 s) each passed 561 tests, 3 skipped (they need
+game files or an FFSeraph checkout). These tests use made-up files; nobody has worked through the
+windows, sound or test play on Windows with this version.
 2026-12-08 on Windows 11 build 26300: Python 3.11.9 and 3.12.0 (Tk 8.6, Pillow
 10.4.0, NumPy 2.0.0) each passed 324 tests, 2 skipped (3.12 after the owner
 installed NumPy and Pillow). The known `<<ThemeChanged>>` Tk messages after window

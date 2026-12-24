@@ -48,4 +48,4 @@ differs. A folder with the raw `.dat` files and one with the `.png`, `.ogg` and 
 Checked 2026-12-24 on Linux with the 1.2.0 extract: 3,333 random changes on 120 maps, in the database, messages and
 battles were all found, also in a built folder; putting them back left an unedited project, and taking them over from the
 project or from the built folder gave the same project again. Between the 1.1.9 and 1.2.0 files only `system_message`
-differs. **Not run:** Windows.
+differs. On Windows only the automated tests ran (they pass, 2026-12-24).

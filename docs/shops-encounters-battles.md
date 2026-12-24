@@ -87,4 +87,5 @@ Checked 2026-12-24 on Linux, with the 1.2.0 extract unless another release is na
   the two loading routines, not how the game finds the resized files in its archive, so the rule above stays.
 - **In the game** (Runtime, FFSeraph 0.3.5): walking on the first world map started a new four-monster battle, with the
   monsters where the editor shows them; the item shop of Lux sold the changed list at the changed price.
-- **Not run:** Windows, a phone or the original game, and a play-through with changed battles.
+- **Not run:** a phone or the original game, and a play-through with changed battles. On Windows only the automated
+  tests ran (they pass, 2026-12-24).

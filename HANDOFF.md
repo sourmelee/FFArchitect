@@ -120,10 +120,12 @@ changed database value or replaced command was tried in the game.
    edits before and after. Compare has a takeable change `commands` for the whole list. Only targets FFSeraph.
    561 synthetic tests (Tk 9.0 and 8.6 on Linux, and a Windows Python 3.11.9 under Wine); the retail check of every command list on 1.1.9 and 1.2.0; the map loading routine of the 1.2.0 library
    on 60 changed maps; If (switch, variable, item), yes / no, messages and a route in FFSeraph 0.3.5 on Linux.
-   **Not run:** real Windows, the original game, the OBB rebuild.
+   **Not run:** the original game, the OBB rebuild.
 
 **Windows start failure, fixed 2026-12-24:** since the menus by task, the window did not start with Tk 8.6 (Windows);
    all Linux runs had used Tk 9.0. See `docs/verification.md`, "Windows": run the suite with Tk 8.6 as well.
+   Confirmed the same day: the owner's Windows 11 run of `d17d53d` passed 561 tests on Python 3.11.9 and 3.12.0. This
+   covers items 1 to 12 with made-up files; F9 and the sound test on Windows are still untried.
 
 The owner's feature list of 2026-12-24 is done. A second game module (split step 4) waits for the owner.
 

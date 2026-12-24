@@ -45,7 +45,7 @@ WALK = ((0, "Walk up"), (1, "Walk down"), (2, "Walk left"), (3, "Walk right"),
         (0x2a, "Increase opacity"), (0x2b, "Decrease opacity"),
         (0x2c, "Maximum opacity"), (0x2d, "Minimum opacity"),
         (0x40, "Pose 0"), (0x41, "Pose 1"), (0x42, "Pose 2"),
-        (0x43, "Pose 3"), (0x44, "Pose 4"), (0x45, "Long pause"),
+        (0x43, "Pose 3"), (0x44, "Pose 4"), (0x45, "Stand and wait"),
         (0x88, "Show actor"), (0x89, "Hide actor"), (0x90, "Face current direction"))
 SWITCH = ((0, "Clear / off"), (1, "Set / on"), (2, "Toggle"))
 LEARN = ((0, "Forget"), (1, "Learn"))

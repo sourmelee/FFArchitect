@@ -225,6 +225,6 @@ Owner stop log: `Spell 451 execution requires its native family owner` (formatio
 - **Result:** FFArchitect's labels were right in all three groups and stay. FFOracle now has
   `ffd/field/chara_commands.py`, `tools/chara_command_oracle.py`, vectors and corrected docs
   and script words (its contradictions #85). FFSeraph's code agrees.
-- **Open, both apps:** 0x45 "Long pause" waits exactly as long as 0x0b "Pause"
-  (`field_constant[0x42 + frequency]`); only the animation differs (standing). Renaming it is
-  the owner's choice.
+- **Also renamed, both apps (owner decision 2026-12-24):** 0x45 is "Stand and wait", not
+  "Long pause": it waits exactly as long as 0x0b "Pause" (`field_constant[0x42 +
+  frequency]`); only the animation differs (standing).

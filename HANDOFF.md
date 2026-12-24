@@ -43,8 +43,8 @@ library's step table and walk / face routines on both libraries gives 0 = up, as
 labels it. FFOracle is corrected (`b6fc622`, `tools/direction_oracle.py`); upstream finding
 U14 is applied. The frequency, opacity and altitude commands were settled the same way on
 both libraries and the i-mode jar: FFArchitect's labels are right in all three groups and
-FFOracle is corrected (`495097a`, `tools/chara_command_oracle.py`); U15 is applied. 0x45 "Long
-pause" is no longer than 0x0b "Pause" (name unchanged, owner's choice).
+FFOracle is corrected (`495097a`, `tools/chara_command_oracle.py`); U15 is applied. 0x45 is "Stand and
+wait" in both apps (it is no longer than 0x0b "Pause").
 (b) Item 0 holds item type 26; the old limit was 25. (c) The schema names timed-status
 bits 14 and 15, which the editor had hidden.
 

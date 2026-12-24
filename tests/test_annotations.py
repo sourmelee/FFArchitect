@@ -56,8 +56,11 @@ class AnnotationTests(unittest.TestCase):
         self.assertEqual(bank_number_choices(project, "switch", 99), {})
 
     def test_formation_catalogue_keeps_bank_identity(self):
-        app = SimpleNamespace(project=SimpleNamespace(annotations={}),
-                              assets=SimpleNamespace(get=lambda _: b"fixture"),
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        source = Path(temp.name)
+        (source / "form.bin").touch()
+        app = SimpleNamespace(project=SimpleNamespace(annotations={}, source=source, effective_formation_file=lambda: b"fixture"),
                               context=SimpleNamespace(rows=lambda _: [SimpleNamespace(id=1, name="Goblin")]))
         formations = {1: {2: {"enemies": [{"enemy_id": 1}, {"enemy_id": 1}]}},
                       2: {2: {"enemies": [{"enemy_id": 1}]}}}

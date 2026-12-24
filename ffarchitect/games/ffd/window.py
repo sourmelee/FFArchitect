@@ -14,6 +14,7 @@ from ...core.sound_player import SoundPlayer
 from ...shell import Draft, Shell
 from .annotation_gui import browse_annotations
 from .annotations import entry as annotation_entry
+from .authoring_panel import WINDOWS as AUTHORING_WINDOWS, AuthoringPanel
 from .brush_panel import BrushPanel
 from .event_panel import EventPanel
 from .graphics import Graphics
@@ -28,8 +29,8 @@ from .tools_panel import ToolsPanel
 from .wording import START_HELP
 
 
-class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, PlaytestPanel, Shell):
-    EDIT_TABLES = ("edits", "database_edits", "message_edits", "annotations")
+class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, AuthoringPanel, PlaytestPanel, Shell):
+    EDIT_TABLES = ("edits", "database_edits", "message_edits", "formation_edits", "annotations")
 
     TOOLBAR = (
         (("open_folder", "Open extracted Android folder", "open_folder"),
@@ -434,7 +435,9 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, PlaytestPanel, Shell):
         tools_menu = tk.Menu(menu, tearoff=False)
         add(tools_menu, "Database...", self.open_database)
         add(tools_menu, "Messages...", self.open_messages)
-        add(tools_menu, "Battle formations...", self.open_formation_browser)
+        add(tools_menu, "Shops...", self.open_shops)
+        add(tools_menu, "Random encounters...", self.open_encounters)
+        add(tools_menu, "Battles...", self.open_battles)
         add(tools_menu, "Tile properties...", self.open_chip_inspector)
         tools_menu.add_separator()
         add(tools_menu, "Search everything...", self.open_search, "search")
@@ -517,7 +520,7 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, PlaytestPanel, Shell):
             self.event_text.pack_forget()
         if self.grouped_maps.get():
             self.map_tree.refresh()
-        for window in (self.database_window, self.tool_window("event")):
+        for window in (self.database_window, self.tool_window("event"), self.tool_window("battles")):
             if window is not None and window.winfo_exists() and hasattr(window, "set_advanced"):
                 window.set_advanced(self.advanced.get())
 
@@ -586,7 +589,7 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, PlaytestPanel, Shell):
         if self.database_window is not None and self.database_window.winfo_exists():
             self.database_window.destroy()
         self.database_window = None
-        for key in ("usages", "sounds", "search", "test-play"):
+        for key in ("usages", "sounds", "search", "test-play", *AUTHORING_WINDOWS):
             if (window := self.tool_window(key)) is not None:
                 window.destroy()
         for window in self.message_windows:
@@ -695,6 +698,8 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, PlaytestPanel, Shell):
             if annotation_entry(self.project, key) != (new if reverse else old):
                 raise ValueError("Annotation changed since this history entry")
             self.project.set_annotation(key, value)
+        elif self.restore_authored(kind, key, location, old, new, reverse):
+            pass
         else:
             raise ValueError(f"Unknown history action: {kind}")
 
@@ -706,8 +711,7 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, PlaytestPanel, Shell):
             self.load_events(selected)
         if kind == "annotation":
             self.refresh_annotations()
-        if kind == "database" and self.database_window and self.database_window.winfo_exists():
-            self.database_window.show_row(key)
+        self.authored(kind, key)
 
     # ---- closing ------------------------------------------------------------
     def can_close(self):

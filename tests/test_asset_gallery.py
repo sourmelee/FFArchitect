@@ -7,7 +7,6 @@ from unittest.mock import patch
 
 from PIL import Image
 from ffarchitect.games.ffd.asset_gallery import catalogue, choose_asset
-from ffarchitect.games.ffd.formation_browser import FormationBrowser
 
 
 class AssetGalleryTests(unittest.TestCase):
@@ -50,37 +49,3 @@ class AssetGalleryTests(unittest.TestCase):
             with patch("ffarchitect.games.ffd.asset_gallery.choose_label",side_effect=change_project):
                 with self.assertRaisesRegex(ValueError,"Project changed"):
                     choose_asset(None,app)
-
-    def test_formation_background_does_not_change_member_geometry(self):
-        import tkinter as tk
-        try:
-            root=tk.Tk()
-        except tk.TclError as exc:
-            self.skipTest(str(exc))
-        root.withdraw()
-        browser=None
-        try:
-            app=SimpleNamespace(project=SimpleNamespace(annotations={}),
-                context=SimpleNamespace(rows=lambda _:[SimpleNamespace(id=1,name="Goblin")]),
-                graphics=SimpleNamespace(database=lambda *_:(Image.new("RGBA",(64,64),"red"),"Sheet"),
-                                         image=lambda _:Image.new("RGBA",(240,184),"blue")))
-            record={"enemies":[{"enemy_id":1,"x":-40,"y":20,"flags":0}],
-                    "battle_script":8,"no_escape":0,"entries":[]}
-            browser=FormationBrowser(root,app,{"Test [0:0]":(0,0,record)})
-            browser.layout_mode.set("Native coordinates")
-            browser.draw_layout()
-            positions=list(browser.layout_members)
-            with patch("ffarchitect.games.ffd.formation_browser.choose_asset",return_value="btlbg1_0"):
-                browser.choose_background()
-            self.assertEqual(browser.background_stem,"btlbg1_0")
-            self.assertTrue(browser.canvas.find_withtag("background-reference"))
-            self.assertEqual(browser.layout_members,positions)
-            self.assertIsNone(browser.draft)
-            browser.clear_background()
-            self.assertFalse(browser.canvas.find_withtag("background-reference"))
-            self.assertEqual(browser.layout_members,positions)
-        finally:
-            if browser is not None:
-                browser.destroy()
-            root.update_idletasks()
-            root.destroy()

@@ -23,7 +23,7 @@ FFD = """
     command_list command_sequences command_templates coverage database database_edits
     database_fields destination_picker dialogue_authoring dialogue_gui encounter_references
     event_commands event_ir event_references event_window ffdeus ffseraph_support flow_view
-    formation_browser formation_draft formation_layout graphics map_overview map_pack_ir
+    formation_layout graphics map_overview map_pack_ir
     map_pack_writer map_tree messages obb_build pickers playtest project search_catalogues
     story_banks structure_library terrain_overlay tile_animation tile_scenario validation
     verification_gui verification_profile verification_runner

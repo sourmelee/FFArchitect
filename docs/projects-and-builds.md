@@ -21,11 +21,14 @@ The reviewed core is associated with Android 1.1.9/code 119; the 103-file gate i
    `ffarchitect-compatibility.json`: changed-file hashes and sizes plus scoped
    diagnostics for all indexed maps, not a declaration of retail or FFSeraph
    compatibility. If any indexed map cannot be inspected, the build fails.
+   Its `target` is `retail`, or `ffseraph` when the project has changes that make a file longer or
+   shorter ([which ones](shops-encounters-battles.md#which-changes-the-original-game-can-have)); a
+   `main.obb` is not built from such a project.
 3. To walk around in the result without events, select **Game → Walk the selected map in FFSeraph** and locate a built
    `ffseraph_walk.exe`. This is a map explorer, not the running story or a
    validation of event behavior; it does not display event actors.
 
-Existing projects in formats 1–9 remain readable. Unannotated saves use project format 10; projects with annotations use format 11. Older FFArchitect versions may not open newer files. Changing source map, index or database bytes invalidates affected edits. Start a new project against a different source rather than forcing old edits onto it.
+Existing projects in formats 1–9 remain readable. Unannotated saves use project format 10; projects with annotations use format 11, projects with changed encounters or battles format 12. Older FFArchitect versions may not open newer files. Changing source map, index or database bytes invalidates affected edits. Start a new project against a different source rather than forcing old edits onto it.
 
 Unapplied command, database, event property, position, trigger and message drafts block save/build where supported. Apply or discard them before proceeding. Undo history is session-local (up to 100 operations), not a persistent version history.
 
@@ -68,14 +71,13 @@ says where its report is.
   when no tile was pointed to. Select `ffseraph_walk.exe` the first time.
   Unchanged projects use the extracted folder. For applied project edits,
   use **Build folder** first. The map explorer runs without story events.
-- **Database → Formations → Playtest** runs the selected bank and formation
+- **Tools → Battles → Check in FFSeraph...** (with **View → Advanced**) runs an unchanged battle
   through `ffseraph_battle_sweep.exe`. Select the FFSeraph reports folder
   containing `debug-party-prepared-122.ffs` and the Android extract used
   by that anchor. If the editor uses a separate extract, the editor
   compares formation, battle-script and boot-data files before launch.
   The sweep checks the anchor's asset identity and uses its pinned Debug
-  party. Temporary formation drafts cannot be tested through this
-  entry point.
+  party. Changed battles are tried with test play.
 
 The Output panel shows diagnostics and the new local run directory.
 **Game → Stop FFSeraph** stops the process the editor

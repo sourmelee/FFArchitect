@@ -57,6 +57,38 @@ class WorkspaceTests(unittest.TestCase):
     def test_window_geometry_clamped(self):
         self.assertEqual(window_size(Workspace(), 800, 600), (768, 520))
 
+    def test_every_theme_is_readable(self):
+        """Text against its background in lists, fields and buttons, also when disabled or selected."""
+        from tkinter import ttk
+        from ffarchitect.core.themes import THEMES, apply_theme
+        try:
+            root = tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(str(exc))
+        self.addCleanup(root.destroy)
+        root.withdraw()
+
+        def light(colour):
+            parts = (value / 65535 for value in root.winfo_rgb(str(colour)))
+            red, green, blue = (v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in parts)
+            return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+        # each theme also after another one: ttk keeps the old settings of a theme it shares
+        for theme in (*THEMES, *reversed(THEMES)):
+            apply_theme(root, theme)
+            style = ttk.Style(root)
+            for widget, back, states in (
+                    ("Treeview", "background", ((), ("selected",), ("selected", "focus"))),
+                    ("TEntry", "fieldbackground", ((), ("focus",))), ("TSpinbox", "fieldbackground", ((), ("focus",))),
+                    ("TCombobox", "fieldbackground", (("readonly",), ("readonly", "focus"))),
+                    ("TButton", "background", ((), ("active",), ("pressed",), ("disabled",))),
+                    ("TCheckbutton", "background", ((), ("active",), ("disabled",))),
+                    ("TNotebook.Tab", "background", ((), ("selected",)))):
+                for state in states:
+                    one, two = sorted((light(style.lookup(widget, option, state)) for option in ("foreground", back)))
+                    with self.subTest(theme=theme, widget=widget, state=state):
+                        self.assertGreater((two + 0.05) / (one + 0.05), 2 if "disabled" in state else 4)
+
     def test_app_restores_and_saves_view_choices(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "workspace.json"

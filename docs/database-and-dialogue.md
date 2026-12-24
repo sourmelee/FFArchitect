@@ -56,26 +56,10 @@ counts and unknown data are not edited. Changes are staged in the project
 and applied only to a new build folder; they can affect game balance or
 behavior and have not been tested on Android devices.
 
-## Battle formations
+## Battles
 
-Choose **Database → Battles → Formations → Open formations workspace...** to browse the decoded bank-aware
-formation catalogue. The canvas supports fitted or fixed-scale native
-coordinates (0.25×–4×, centered inspection origin). Click a member on the
-canvas or choose its row to inspect its ID, native X/Y, flags and image
-sheet. Turn Sheets off for marker-only display. Missing graphics fall back
-to markers, and out-of-viewport members are counted instead of clamped.
-Thumbnails show bounded source monster sheets, not verified battle poses,
-camera coordinates or sprite anchors. Choose **Start draft** in the standalone browser to experiment with an existing
-formation. Drag a member at fixed native scale, or choose **Edit member...**
-to set its monster ID and signed 16-bit X/Y values. The session draft retains
-member count and flags, and checks the original `form.bin` fingerprint before
-edits and history operations. Undo/redo is local to the draft; closing or
-Discard removes it after confirmation. **Validate** constructs a candidate
-in memory, requires a complete exclusive record within its native bank,
-rejects shared offsets, and checks that FFOracle reparses the entire catalogue
-with only the intended member changes. It reports changed bytes and record
-boundaries. It never writes a file. No project edits, native writes or
-build changes are made. The **References** tab lists where the selected formation is named in map data. Choose **Scan maps** to read every indexed map's random-encounter areas (rate and cell rectangle) and the effective Start battle (0x50) commands, including staged project edits. The bank is the map's pack group, shown as a candidate association. Indirect Start battle operands are counted but not resolved, and references to formations absent from the catalogue or maps that cannot be read are reported. No reference does not mean the formation is unused, and the step-based area roll (common event 262) is not simulated. Double-click a row or choose **Open in map editor** to recheck it and open the event's command block or outline the area. Choose **Background...** to select a source `btlbg<ID>_<variant>` image as a visual reference beneath the formation; Clear removes it. This is a session-only illustrative background, not the native camera or an inferred encounter association. Party previews and persistent authoring remain future milestones. Formation operand selection remains read-only.
+**Database → Battles → Formations** opens the Battles window, where the monsters, positions and script of a battle
+are changed. See [Shops, random encounters and battles](shops-encounters-battles.md).
 
 ## Battle animations
 

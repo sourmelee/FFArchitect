@@ -186,7 +186,7 @@ def scan_formation_references(project, keys=None) -> ReferenceIndex:
     for key in sorted(project.maps if keys is None else keys):
         try:
             m = project.map(key)
-            decoded.append((key, m.ref.group, m.info, decode_event_map(project.effective_events(m))))
+            decoded.append((key, m.ref.group, project.encounter_info(m), decode_event_map(project.effective_events(m))))
         except (OSError, ValueError, KeyError, IndexError) as exc:
             failures.append((key, str(exc)))
     drivers = defaultdict(set)

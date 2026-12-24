@@ -17,9 +17,6 @@ from .validation import all_map_findings, edited_map_findings, map_findings
 class ToolsPanel:
     """Part of the FFD window (``window.App``): what the Tools and Research menus open."""
 
-    def open_formation_browser(self):
-        self.open_database("formations")
-
     def open_dialogue_authoring(self):
         if self.dialogue_window is not None and self.dialogue_window.winfo_exists():
             self.dialogue_window.lift()
@@ -143,14 +140,11 @@ class ToolsPanel:
 
     def usage_scanner(self):
         """The reader behind Find usages; it keeps what it read while the project stays open."""
-        from .catalogs import formation_catalogue
         from .usages import UsageScanner
         if self._usage_scanner is None or self._usage_scanner.project is not self.project:
             formations = {}
             try:
-                for group, ident, record in formation_catalogue(self).values():
-                    formations.setdefault(group, {})[ident] = tuple(
-                        enemy["enemy_id"] for enemy in record.get("enemies", ()))
+                formations = self.formation_monsters()
             except (OSError, ValueError, KeyError, IndexError) as exc:
                 self.output.add("warning", f"Battle formations are missing from Find usages: {exc}")
             self._usage_scanner = UsageScanner(self.project, formations)
@@ -226,15 +220,6 @@ class ToolsPanel:
             self.open_sound_test(target)
         else:
             self.open_usages(target)
-
-    def open_formation(self, bank, ident):
-        from .catalogs import formation_catalogue
-        from .formation_browser import browse_formations
-        catalogue = formation_catalogue(self)
-        current = next((label for label, row in catalogue.items() if row[:2] == (bank, ident)), None)
-        if current is None:
-            raise ValueError(f"Formation {bank}:{ident} is not in form.bin")
-        browse_formations(self, self, catalogue, current)
 
     def check_all_maps(self):
         self.check_edits(all_maps=True)
@@ -376,26 +361,3 @@ class ToolsPanel:
             window.select_block(block)
             window.show_selected()
         return True
-
-    def open_formation_reference(self, report_project, ref):
-        """Navigate to a scanned formation reference after re-checking it."""
-        from .encounter_references import AREA, area_references, command_references
-        from .event_ir import decode_event_map
-        if self.project is not report_project:
-            raise ValueError("The project changed since the scan. Scan maps again.")
-        m = self.project.map(ref.map_key)
-        if ref.kind == AREA:
-            current = area_references(ref.map_key, m.ref.group, m.info)
-        else:
-            current = command_references(ref.map_key, m.ref.group,
-                                         decode_event_map(self.project.effective_events(m)))
-        if ref not in current:
-            raise ValueError("This reference is no longer current. Scan maps again.")
-        if ref.kind == AREA:
-            x1, y1, x2, y2 = ref.cells
-            opened = self.open_map_location(ref.map_key, cells=(x1, y1, x2 - x1 + 1, y2 - y1 + 1),
-                                            stale="Scan maps again.")
-        else:
-            opened = self.open_map_location(ref.map_key, ref.event, ref.block, stale="Scan maps again.")
-        if opened:
-            self.lift()

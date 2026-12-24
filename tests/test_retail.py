@@ -32,20 +32,20 @@ sys.path.insert(0, str(ROOT))
 from oracle_checkout import oracle_root
 sys.path.insert(0, str(oracle_root()))
 
-from ffarchitect.games.ffd.android_versions import CHARACTER_OPERATION, CORE_OPERATIONS, assess_android
+from ffarchitect.games.ffd.android_versions import CHARACTER_OPERATION, CORE_OPERATIONS, FORMATION_OPERATION, assess_android
 from ffarchitect.games.ffd.battle_calls import driver_ids, event_id
 from ffarchitect.games.ffd.database_fields import TABLES as DATABASE_TABLES, body_offset
 from ffarchitect.games.ffd.encounter_references import AREA, COMMAND, STORY, scan_formation_references
 from ffarchitect.games.ffd.event_commands import command_fields, name, update_fields, validate_change
 from ffarchitect.games.ffd.event_ir import decode_event_map
-from ffarchitect.games.ffd.formation_draft import FormationDraft, Member
-from ffarchitect.games.ffd.formation_layout import preview_member_patch, record_layout
+from ffarchitect.games.ffd import encounters, formations, shops
+from ffarchitect.games.ffd.formation_layout import record_layout
 from ffarchitect.games.ffd.messages import message_slots
 from ffarchitect.games.ffd.project import Project
 
 SNAPSHOT = {"maps": 1679, "events": 18833, "packets": 166863, "opcodes": 88,
             "start_battle_packets": 15, "story_call_sites": 421, "resolved_call_sites": 374,
-            "encounter_areas": 8154, "database_records": 1993, "database_values_outside_range": 0, "folded_ifs": 13219, "folded_yes_no": 285, "formations": 1887, "scenario_writes": 400, "dormant_area_maps": 43,
+            "encounter_areas": 8154, "shop_commands": 190, "shops": 101, "database_records": 1993, "database_values_outside_range": 0, "folded_ifs": 13219, "folded_yes_no": 285, "formations": 1887, "scenario_writes": 400, "dormant_area_maps": 43,
             "bank_fit": {"pack bank": 929, "scenario write": 2, "other bank": 9, "no single bank": 6}}
 
 
@@ -80,7 +80,7 @@ class _RetailRelease:
         assessment = assess_android(self.source)
         self.assertEqual(assessment.release_id, self.release_id)
         self.assertTrue(assessment.writable)
-        self.assertEqual(assessment.operations, CORE_OPERATIONS | {CHARACTER_OPERATION})
+        self.assertEqual(assessment.operations, CORE_OPERATIONS | {CHARACTER_OPERATION, FORMATION_OPERATION})
 
     def test_every_event_section_and_editable_packet_round_trips(self):
         events = packets = editable = 0
@@ -262,37 +262,44 @@ class _RetailRelease:
         self.assertEqual(records, SNAPSHOT["database_records"])
         self.assertEqual(outside, SNAPSHOT["database_values_outside_range"])
 
-    def test_every_formation_layout_and_unchanged_patch(self):
+    def test_every_battle_and_the_whole_file_round_trip(self):
         import struct
-        from ffd.formats.form_bin import parse_form_bin_android
-        from hashlib import sha256
         raw = (self.source / "form.bin").read_bytes()
-        digest = sha256(raw).hexdigest()
-        catalogue = parse_form_bin_android(raw)
-        count = 0
-        patchable = []
-        for bank, records in catalogue.items():
-            for ident, record in records.items():
-                count += 1
-                with self.subTest(formation=(bank, ident)):
-                    # Every record: strict byte ownership and native member bytes.
-                    layout = record_layout(raw, bank, ident)
-                    self.assertEqual(len(layout.member_offsets), len(record["enemies"]))
-                    for pos, enemy in zip(layout.member_offsets, record["enemies"]):
-                        self.assertEqual(raw[pos:pos + 7], struct.pack(
-                            ">hhhB", enemy["enemy_id"], enemy["x"], enemy["y"], enemy["flags"]))
-                    if not layout.aliases and 1 <= len(record["enemies"]) <= 8:
-                        patchable.append((bank, ident, record))
-        self.assertEqual(count, SNAPSHOT["formations"])
-        # Each patch preview reparses the whole catalogue, so run it on a fixed sample.
-        step = max(1, len(patchable) // 60)
-        for bank, ident, record in patchable[::step]:
-            with self.subTest(patch=(bank, ident)):
-                members = tuple(Member.from_record(e) for e in record["enemies"])
-                draft = FormationDraft(bank, ident, digest, members, members)
-                candidate, ranges, _ = preview_member_patch(
-                    raw, draft, available_ids={m.enemy_id for m in members})
-                self.assertEqual((candidate, ranges), (raw, ()))
+        self.assertEqual(self.project.android.operations & {formations.OPERATION}, {formations.OPERATION})
+        banks = formations.split(raw)
+        self.assertEqual(formations.join(banks), raw)
+        self.assertEqual(sum(len(bank.records) for bank in banks), SNAPSHOT["formations"])
+        for number, bank in enumerate(banks):
+            for ident, record in bank.records.items():
+                with self.subTest(battle=(number, ident)):
+                    layout = record_layout(raw, number, ident)          # a second reader finds the same bytes
+                    self.assertEqual(raw[layout.start:layout.end], record.encode())
+                    self.assertEqual((layout.end, layout.aliases), (layout.limit, ()))
+                    self.assertEqual([raw[pos:pos + 7] for pos in layout.member_offsets],
+                                     [struct.pack(">hhhB", m.monster, m.x, m.y, m.flags) for m in record.members])
+                    self.assertTrue(1 <= len(record.members) <= formations.MAX_MEMBERS and not record.entries)
+
+    def test_every_encounter_table_round_trips(self):
+        areas = 0
+        for key in self.project.maps:
+            m = self.project.map(key)
+            with self.subTest(map=key):
+                now, at = encounters.source_encounters(m), encounters.table_offset(m)
+                self.assertEqual(encounters.with_areas(m.raw, at, len(now.areas), now.areas), m.raw)
+                self.assertEqual(now.rate, m.info["encount_ratio"])
+                self.assertLessEqual(len(now.areas), encounters.MAX_AREAS)
+                areas += len(now.areas)
+        self.assertEqual(areas, SNAPSHOT["encounter_areas"])
+
+    def test_every_shop_round_trips(self):
+        places, failed = shops.scan_shops(self.project)
+        self.assertEqual((len(places), failed), (SNAPSHOT["shop_commands"], []))
+        stocks = shops.by_stock(places)
+        self.assertEqual(len(stocks), SNAPSHOT["shops"])
+        self.assertEqual([shops.write_stock(p.packet, shops.read_stock(p.packet)) for p in places],
+                         [p.packet for p in places])
+        for stock in stocks:
+            self.assertTrue(1 <= len(stock.goods) <= shops.MOST[stock.kind])
 
     def test_battle_reference_census(self):
         index = scan_formation_references(self.project)

@@ -323,7 +323,7 @@ class UsageScanner:
     def read_formations(self, key, m, event_map, drivers):
         from .encounter_references import AREA, area_references, command_references, story_references
         ids = [int.from_bytes(event.header[:2], "big") for event in event_map.events]
-        for ref in (*area_references(key, m.ref.group, m.info), *command_references(key, m.ref.group, event_map),
+        for ref in (*area_references(key, m.ref.group, self.project.encounter_info(m)), *command_references(key, m.ref.group, event_map),
                     *story_references(key, m.ref.group, event_map, drivers)):
             if ref.indirect:
                 continue

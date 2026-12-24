@@ -56,6 +56,20 @@ class ObbBuildTests(unittest.TestCase):
             build_obb(original=foreign, source=self.source, destination=self.root / "never")
         self.assertFalse((self.root / "never").exists())
 
+    def test_a_build_for_ffseraph_is_refused(self):
+        from ffarchitect.games.ffd.encounters import Area, Encounters
+        project = Project(self.source)
+        project.set_encounters("0:0:7", Encounters(8, (Area(1, 1, 0, 0, 1, 1),)))
+        path = self.root / "project.ffarchitect"
+        project.save(path)
+        with self.assertRaisesRegex(ValueError, "for FFSeraph.*Map 0:0:7 has another number"):
+            build_obb(original=self.archive, source=self.source, destination=self.root / "never", project=path)
+        self.assertFalse((self.root / "never").exists())
+        project.set_encounters("0:0:7", Encounters(8, ()))                      # the rate alone keeps every size
+        project.save(path)
+        build_obb(original=self.archive, source=self.source, destination=self.root / "rate", project=path)
+        self.assertTrue((self.root / "rate").is_dir())
+
     def test_unchanged_and_project_repack_preserve_raw_payloads(self):
         original = self.archive.read_bytes()
         unchanged = self.root / "unchanged"

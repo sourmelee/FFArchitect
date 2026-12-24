@@ -195,6 +195,23 @@ class Graphics:
         h = event["header"]
         return self.character(event["chara_img"], event["chara_var"], h[40], h[41])
 
+    def battle_monster(self, row):
+        """(picture, dx, dy) of a monster as a battle shows it, from the position its formation gives.
+
+        ``SetBtlEnemyParam`` (FFSeraph docs/BATTLE_PRESENTATION.md, ARM): the position is the top left corner
+        of the picture; an animated monster stands in the middle of a 32 x 48 box there.
+        """
+        model, variant, animation = (row.fields[name] for name in ("model_id", "model_variant", "model_sub"))
+        if model >= 512:
+            sheet, _stem = self.character_sheet(model - 512, variant)
+        else:
+            sheet = self.image(f"mon{model}_{variant}")
+        if animation <= 0:
+            return sheet, 0, 0
+        image, _n = self.frame(sheet, self.battle_record(animation - 1), [0])
+        x, y = image.info["ffarchitect_frame_origin"]
+        return image, 16 + x, 24 + y
+
     def database(self, key, row, character=None):
         if key == "items":
             return self.item(row)

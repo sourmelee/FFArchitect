@@ -8,8 +8,9 @@
 | --- | --- |
 | [Getting started](getting-started.md) | Requirements, installation, first session, controls, workspace and troubleshooting |
 | [Map editor](map-editor.md) | Painting, layers, brushes, animations, native tile properties and overlays |
-| [Event editor](event-editor.md) | Events, commands, operand clipboard, navigation, graph, search and formations |
+| [Event editor](event-editor.md) | Events, commands, operand clipboard, navigation, graph and search |
 | [Database and dialogue](database-and-dialogue.md) | Records, previews, English messages and experimental authoring |
+| [Shops, random encounters and battles](shops-encounters-battles.md) | What shops sell, where and how often battles start, which monsters they have |
 | [Find, name and listen](finding-things.md) | Search everything, find usages, switch and variable names, sound test |
 | [Projects, builds and verification](projects-and-builds.md) | Save/build workflows, source safety, CLI and evidence boundaries |
 

@@ -12,6 +12,7 @@ from tkinter import messagebox, ttk
 
 from ...core.mask_dialog import open_mask
 from .annotations import command_number_choices
+from .battle_editor import choose_battle
 from .catalogs import event_label, formation_catalogue, map_label
 from .command_palette import FLOW_OPS, HINTS, PLAYER_EVENT_ID, is_replacement
 from .database import bind_form_scroll, choice_value, named_choices
@@ -20,7 +21,6 @@ from .event_commands import (category, command_fields, description, has_no_opera
                              update_fields)
 from .event_references import block_choices
 from .ffseraph_support import describe as seraph_describe, stops as seraph_stops
-from .formation_browser import browse_formations
 from .naming import SOUND_BANKS
 from .pickers import choose_into, message_choices
 from .project import digest
@@ -224,13 +224,11 @@ class CommandFields:
             return
         try:
             bank = self.project.maps[self.key].group
-            catalogue = {label: record for label, record in formation_catalogue(self.app, bank).items()
-                         if label in options and record[1] == options[label]}
-            current = next((label for label, ident in options.items()
-                            if label == variable.get() or str(ident) == variable.get()), "")
-            choice = browse_formations(self.winfo_toplevel(), self.app, catalogue, current, select=True)
-            if choice is not None:
-                variable.set(choice)
+            current = next((ident for label, ident in options.items()
+                            if label == variable.get() or str(ident) == variable.get()), None)
+            chosen = choose_battle(self.winfo_toplevel(), self.app, bank, current, among=set(options.values()))
+            if chosen is not None:
+                variable.set(next(label for label, ident in options.items() if ident == chosen[1]))
         except (OSError, ValueError, KeyError, IndexError) as exc:
             self.app.error(exc)
 

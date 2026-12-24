@@ -13,10 +13,13 @@ ANDROID_119_CHARA_SHA256 = "17a4e01b0fa32683952b504035574616ccc901014ca2c3aefc98
 ANDROID_120_CORE_SHA256 = "e5a0d69f6e20b08713356624ddce6cae3bd17b283280e50b4673fb6d3debb5cf"
 ANDROID_119_OBB_SHA256 = "32821a2af97dcbf4b5fbe28838c2281091e6d46fa7035907f2fba59e48510778"
 ANDROID_120_OBB_SHA256 = "04646b37020e0764e8000543efb230b9bc53fa070ca4dc8d8bc360f9a3afb2b3"
-CORE_OPERATIONS = frozenset({"build", "fixed_map_tiles", "fixed_event_fields",
+# form.bin is the same file in both releases (from the owner's OBBs, 2026-12-24).
+ANDROID_119_FORM_SHA256 = "1c435448ac9be9142a3f477e5b4a7e161134b723f56db491eb645fbf8a90f3b6"
+CORE_OPERATIONS = frozenset({"build", "fixed_map_tiles", "fixed_event_fields", "encounter_areas",
                              "fixed_event_packets", "fixed_database_fields",
                              "existing_english_messages"})
 CHARACTER_OPERATION = "fixed_character_fields"
+FORMATION_OPERATION = "formation_records"
 
 
 @dataclass(frozen=True)
@@ -51,7 +54,7 @@ OBSERVED_RELEASES = (
         behavioral_differences="unknown",
         supported_editor_features=("fixed_map_tiles", "fixed_event_fields", "fixed_event_packets",
                                    "fixed_database_fields", "existing_english_messages",
-                                   "fixed_character_fields"),
+                                   "fixed_character_fields", "encounter_areas", "formation_records"),
         evidence="103 core assets and character data separately match FFDeus's documented OBB; runtime compatibility remains unverified.",
     ),
     AndroidRelease(
@@ -68,7 +71,7 @@ OBSERVED_RELEASES = (
         behavioral_differences="libjniproxy.so differs from 1.1.9; ScriptEncount ARM behaviour agrees on both",
         supported_editor_features=("fixed_map_tiles", "fixed_event_fields", "fixed_event_packets",
                                    "fixed_database_fields", "existing_english_messages",
-                                   "fixed_character_fields"),
+                                   "fixed_character_fields", "encounter_areas", "formation_records"),
         evidence="Core fingerprint and character data checked against the owner's 1.2.0 extract 2026-12-08; runtime compatibility remains unverified.",
     ),
 )
@@ -107,21 +110,26 @@ def assess_android(source: Path) -> AndroidAssessment:
         fingerprint = _core_fingerprint(files)
         if fingerprint in profiles:
             release_id, label = profiles[fingerprint]
-            chara = Path(source) / "chara_set.dat"
-            character_verified = chara.is_file() and _file_sha256(chara) == ANDROID_119_CHARA_SHA256
+            character_verified = _matches(source, "chara_set.dat", ANDROID_119_CHARA_SHA256)
             return AndroidAssessment(
                 release_id=release_id,
                 writable=True,
                 reason=(f"Core assets match {label}; fixed-field editing only. "
                         + ("Character data also matches." if character_verified
                            else "Character data is not verified; character editing is disabled.")),
-                operations=CORE_OPERATIONS | ({CHARACTER_OPERATION} if character_verified else set()),
+                operations=(CORE_OPERATIONS | ({CHARACTER_OPERATION} if character_verified else set())
+                            | ({FORMATION_OPERATION} if _matches(source, "form.bin", ANDROID_119_FORM_SHA256) else set())),
             )
     return AndroidAssessment(
         release_id=None,
         writable=False,
         reason="Android release and asset layouts are not verified; inspection only.",
     )
+
+
+def _matches(source: Path, name: str, sha256: str) -> bool:
+    path = Path(source) / name
+    return path.is_file() and _file_sha256(path) == sha256
 
 
 @dataclass(frozen=True)

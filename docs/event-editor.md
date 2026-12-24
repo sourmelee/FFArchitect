@@ -197,7 +197,8 @@ both colours. Set screen filter (0x96) edits kind and colour (strength is a
 float and stays protected). Shake screen (0x2C) edits its state, wave,
 duration, amplitudes, periods, wait and listed actors. Open shop (0x4F)
 edits the title, the entry count (later slots are cleared by the game) and
-the item or spell IDs; the shop type stays protected.
+the item or spell IDs; the shop type stays protected. **Tools → Shops...** is
+the easier way ([guide](shops-encounters-battles.md#shops)).
 Command count, order, packet lengths and unlisted bytes are preserved;
 even supported changes can alter or break story progression.
 Undo/Redo operates per pencil tile, entire fill or rectangle, event move,
@@ -361,16 +362,10 @@ coordinate operands and ambiguous duplicate map IDs are excluded from
 visual selection. Raw editing remains available. The picker does not
 verify passability, event state, runtime bank or actual transfer execution.
 
-## Battle formation browser
+## Battles in commands
 
-Use **View → Battle formations** to search and inspect encounters across
-banks by name, composition or full bank/formation identity. The browser
-shows the decoded native enemy coordinates, flags, script reference,
-auto-battle-off field, party-entry override count and selected monster
-image sheet. Its fitted coordinate layout is not a live battle renderer.
-Formation ID operands use the same browser scoped to the candidate map
-bank and encoded operand range. Raw IDs remain available. No formation
-serialization or runtime compatibility claim is introduced.
+The battle of a Start battle command is chosen from the battles of the map's chapter, with their monsters shown. To
+change the battle itself, see [Shops, random encounters and battles](shops-encounters-battles.md).
 
 ## Drafts and diagnostics
 

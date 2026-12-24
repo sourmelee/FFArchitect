@@ -9,11 +9,9 @@ not supply models, formats, dependencies or reference implementations.
 
 ## Existing foundations
 
-- The read-only formation browser uses FFOracle's `parse_form_bin_android`,
-  preserves bank/formation IDs, displays fitted or fixed-scale native
-  coordinates with bounded source-sheet thumbnails, linked canvas/table
-  selection, missing-image markers and explicit offscreen counts. It does
-  not render verified battle poses, actual runtime anchors or write formations.
+- The Battles window ([Shops, random encounters and battles](shops-encounters-battles.md)) shows battles in the scene's own pixels and
+  changes monsters, positions, script and flags; new battles and other monster
+  counts are for FFSeraph builds.
 - The database already previews character field idle frames, job battle idle
   frames, monster sheets and item-type icons. Magic, abilities and commands
   do not yet have verified graphic mappings.
@@ -27,7 +25,7 @@ not supply models, formats, dependencies or reference implementations.
 
 The Database now groups Characters, Equipment, Skills and Battles. Formations,
 Animations and Effects are dedicated battle-tool entries, opening focused workspaces.
-The event formation picker remains contextual. The initial battle animation
+The initial battle animation
 inspector supports bounded archive navigation, keys, loops, parts and manual
 single-sheet previews. Preview timing now delegates native loop/key selection to FFOracle with an
 adjustable editor clock. The read-only effect inspector exposes native
@@ -48,13 +46,9 @@ These are inspection assets, not inferred native runtime associations.
 
 ## Milestones
 
-Stage 1 has begun with the read-only graphical sheet layout and fixed native
-coordinate inspection. Actual pose/anchor evidence, backgrounds and party
-preview remain open. Session-only formation drafts now allow numeric monster
-ID and position changes, drag positioning and local undo/redo. The in-memory patch validator now checks bank/record boundaries, rejects
-bank and record aliases, preserves untouched bytes and compares the full
-FFOracle catalogue after candidate reparse. Persistent formation writes
-remain gated on confirmed regressions, retail evidence and build integration.
+Stages 1 and 2 and the battle part of stage 6 are done (2026-12-24). The scene
+places monsters by their top left corner, checked against FFSeraph 0.3.5; a party
+preview remains open.
 
 | Stage | Feature | Acceptance gate |
 | --- | --- | --- |

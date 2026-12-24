@@ -695,6 +695,9 @@ def update_fields(original: bytes, values: dict[str, int]) -> bytes:
 def validate_change(original: bytes, replacement: bytes) -> None:
     if not isinstance(replacement, bytes) or len(replacement) != len(original):
         raise ValueError("Command length must not change")
+    from .shops import is_shop_change
+    if is_shop_change(original, replacement):          # also with more goods than the original names
+        return
     fields = command_fields(original)
     values = {field.name: field.read(replacement) for field in fields}
     if update_fields(original, values) != replacement:

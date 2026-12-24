@@ -1,16 +1,12 @@
-"""Conservative native form.bin boundary and in-memory edit preview.
+"""Byte boundaries of one ``form.bin`` record, found without taking the whole file apart.
 
-FFOracle's Android decoder remains the semantic authority. This module
-establishes stricter byte ownership before any future editor writes.
-No files are created or modified here.
+A second reader next to ``formations.split`` for checks (tests, ``tools/oracle_checks.py``, the decode
+census): it refuses ambiguous tables, overlapping and truncated records. Nothing is written here.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 import struct
-from hashlib import sha256
-
-from ffd.formats.form_bin import parse_form_bin_android
 
 BANKS = 16
 HEADER_SIZE = 4 + 4 * BANKS
@@ -87,47 +83,3 @@ def record_layout(raw, bank, ident):
     aliases = tuple((b, i) for b, value in enumerate(banks) if value == section
                     for i, item in enumerate(offsets) if item == offset and (b, i) != (bank, ident))
     return RecordLayout(bank, ident, start, end, limit, members, aliases)
-
-
-def preview_member_patch(raw, draft, *, available_ids):
-    """Return a length-preserving candidate and changed member byte ranges.
-
-    Require exclusive ownership, exact original hash and unchanged flags,
-    counts and unrelated decoder results. The caller must not publish the
-    candidate as a native build without a separate authorized write gate.
-    """
-    if sha256(raw).hexdigest() != draft.source_hash:
-        raise ValueError("Original formation source fingerprint changed")
-    layout = record_layout(raw, draft.bank, draft.ident)
-    if layout.aliases:
-        raise ValueError("Shared formation record; independent editing is not supported")
-    before = parse_form_bin_android(raw)
-    record = before.get(draft.bank, {}).get(draft.ident)
-    if record is None or record["enemies"] != [m.as_record() for m in draft.original]:
-        raise ValueError("Decoded original formation differs from draft")
-    if len(draft.members) != len(draft.original) or len(draft.members) != len(layout.member_offsets):
-        raise ValueError("Formation member count changed")
-    candidate = bytearray(raw)
-    ranges = []
-    for pos, original, member in zip(layout.member_offsets, draft.original, draft.members, strict=True):
-        if member.flags != original.flags:
-            raise ValueError("Formation flags are not editable")
-        if member == original:
-            continue
-        if (type(member.enemy_id) is not int or not 0 <= member.enemy_id <= 32767 or
-                member.enemy_id not in available_ids):
-            raise ValueError("Replacement monster is not available")
-        if any(type(v) is not int or not -32768 <= v <= 32767 for v in (member.x, member.y)):
-            raise ValueError("Invalid signed native coordinate")
-        encoded = struct.pack(">hhh", member.enemy_id, member.x, member.y)
-        if raw[pos:pos+7] != struct.pack(">hhhB", original.enemy_id, original.x, original.y, original.flags):
-            raise ValueError("Native member bytes differ from FFOracle decoding")
-        candidate[pos:pos+6] = encoded
-        ranges.append((pos, pos+6))
-    result = bytes(candidate)
-    # Reparse and compare the entire semantic catalogue, not just the target.
-    # This catches cross-record effects from permissive or ambiguous decoding.
-    record["enemies"] = [m.as_record() for m in draft.members]
-    if parse_form_bin_android(result) != before:
-        raise ValueError("Candidate changes unrelated formation data")
-    return result, tuple(ranges), layout

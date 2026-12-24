@@ -10,6 +10,7 @@ proof. The matrix records claims; it does not run anything.
 from __future__ import annotations
 
 import ast
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -48,6 +49,7 @@ def _both(*evidence: Evidence) -> dict[str, tuple[Evidence, ...]]:
 
 
 RETAIL_TEST = "tests/test_retail.py::"
+GUIDE = "doc:shops-encounters-battles.md#what-was-checked"
 _round_trip = Evidence("Corpus", (RETAIL_TEST + "test_every_event_section_and_editable_packet_round_trips",))
 
 FEATURES: tuple[Feature, ...] = (
@@ -57,10 +59,20 @@ FEATURES: tuple[Feature, ...] = (
                           Evidence("Synthetic", ("tests/test_map_pack_writer.py", "tests/test_tile_brush.py"))),
             notes="FFDeus bounded tile checkpoints are local records (doc:verification.md#bounded-tile-checkpoint) "
                   "and are not counted here until a tracked result exists."),
-    Feature("encounter-areas", "Map", "Show random-encounter areas", status="inspect-only",
-            targets={"inspect": (Evidence("Oracle", ("oracle:map-areas",),
-                                          "all 1,679 maps on both libraries: native LoadMapInfo cells equal FFArchitect's"),
-                                 Evidence("Synthetic", ("tests/test_encounter_references.py",)))}),
+    Feature("encounter-areas", "Map", "Change the encounter rate and areas", operation="encounter_areas",
+            targets=_both(Evidence("Oracle", ("oracle:map-areas",),
+                                   "all 1,679 maps on both libraries: native LoadMapInfo cells equal FFArchitect's"),
+                          Evidence("Corpus", (RETAIL_TEST + "test_every_encounter_table_round_trips",)),
+                          Evidence("Synthetic", ("tests/test_encounters.py", "tests/test_encounter_references.py")))),
+    Feature("encounter-area-count", "Map", "Add and remove encounter areas",
+            targets={"ffseraph": (Evidence("Oracle", (GUIDE,), "native LoadMapInfo reads 54 maps with another number of areas"),
+                                  Evidence("Runtime", (GUIDE,), "FFSeraph 0.3.5 on Linux"),
+                                  Evidence("Synthetic", ("tests/test_encounters.py",)))},
+            notes="The map, its pack and the index change size, so builds for the original game refuse it."),
+    Feature("shops", "Events", "Change what shops sell", operation="fixed_event_packets",
+            targets={**_both(Evidence("Corpus", (RETAIL_TEST + "test_every_shop_round_trips",)),
+                             Evidence("Synthetic", ("tests/test_shops.py", "tests/test_authoring_windows.py"))),
+                     "ffseraph": (Evidence("Runtime", (GUIDE,), "FFSeraph 0.3.5 on Linux; not run in the original game"),)}),
     Feature("event-fields", "Events", "Edit command fields in place", operation="fixed_event_fields",
             targets=_both(_round_trip, Evidence("Synthetic", ("tests/test_command_templates.py",)))),
     Feature("event-packets", "Events", "Replace same-length command packets", operation="fixed_event_packets",
@@ -90,12 +102,16 @@ FEATURES: tuple[Feature, ...] = (
                                  Evidence("Synthetic", ("tests/test_battle_calls.py",)))},
             notes="Bank = active scenario (variable 5:0); 929 of 946 constrained maps fit their pack group "
                   "(story_banks, U3)."),
-    Feature("formations", "Database", "Formation layout and patch preview", status="inspect-only",
-            targets={"inspect": (Evidence("Oracle", ("oracle:load-formation",), "1,887/1,887 on both libraries"),
-                                 Evidence("Corpus", (RETAIL_TEST + "test_every_formation_layout_and_unchanged_patch",)),
-                                 Evidence("Synthetic", ("tests/test_formation_layout.py",
-                                                        "tests/test_formation_draft.py")))},
-            notes="No native formation writes yet."),
+    Feature("formations", "Database", "Change the monsters and positions of a battle", operation="formation_records",
+            targets=_both(Evidence("Oracle", ("oracle:load-formation",), "1,887/1,887 on both libraries"),
+                          Evidence("Corpus", (RETAIL_TEST + "test_every_battle_and_the_whole_file_round_trip",)),
+                          Evidence("Synthetic", ("tests/test_formations.py", "tests/test_formation_layout.py",
+                                                 "tests/test_authoring_windows.py")))),
+    Feature("formation-count", "Database", "New battles, more and fewer monsters",
+            targets={"ffseraph": (Evidence("Oracle", (GUIDE,), "native LoadFormation reads 1,983 battles of a changed file"),
+                                  Evidence("Runtime", (GUIDE,), "FFSeraph 0.3.5 on Linux"),
+                                  Evidence("Synthetic", ("tests/test_formations.py",)))},
+            notes="form.bin changes size, so builds for the original game refuse it."),
     Feature("database-fields", "Database", "Edit known record fields in place", operation="fixed_database_fields",
             targets=_both(Evidence("Corpus", (RETAIL_TEST + "test_database_tables_parse_and_bodies_are_in_bounds",
                                               RETAIL_TEST + "test_every_database_field_reads_and_rewrites_every_record"),
@@ -130,6 +146,14 @@ def _test_names(path: Path) -> set[str]:
     return {node.name for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.ClassDef))}
 
 
+def _has_heading(docs: Path, proof: str) -> bool:
+    """``<file>#<heading as in a link>`` exists."""
+    file, _, wanted = proof.partition("#")
+    path = docs / file
+    return path.is_file() and wanted in {re.sub(r"[^a-z0-9 -]", "", line.lstrip("#").strip().lower()).replace(" ", "-")
+                                         for line in path.read_text(encoding="utf-8").splitlines() if line.startswith("#")}
+
+
 def proof_problems(root: Path, oracle_checks=None) -> list[str]:
     """Cited proof that does not exist (empty when the matrix is consistent)."""
     problems, cache = [], {}
@@ -144,6 +168,10 @@ def proof_problems(root: Path, oracle_checks=None) -> list[str]:
                     if proof.startswith("oracle:"):
                         if oracle_checks is not None and proof[7:] not in oracle_checks:
                             problems.append(f"{feature.key}: no oracle check {proof[7:]}")
+                        continue
+                    if proof.startswith("doc:"):
+                        if not _has_heading(root / "docs", proof[4:]):
+                            problems.append(f"{feature.key}: missing {proof}")
                         continue
                     file, _, name = proof.partition("::")
                     path = root / file

@@ -32,7 +32,7 @@ long-term vision; milestone M5 below is its first concrete step.
 | Database editing | **All named schema fields editable** in retail-safe builds, each with its confidence label (HIGH / MEDIUM / LOW); writes stay in place and length-preserving |
 | Simple view | A simple default with an **Advanced** switch, as in FFOracle: evidence labels, raw bytes and verification tools show only with Advanced on |
 | Everyday tools | Find usages; switch and variable names; sound test; search everything |
-| Planned features | Real test play from a save; shop and encounter editors; compare view; insert, delete and move commands (FFSeraph builds first) |
+| Planned features | Real test play from a save (done); shop and encounter editors (done); compare view; insert, delete and move commands (FFSeraph builds first) |
 | Version | 0.4.0 once the split and the new menus pass the tests |
 
 Order: A1 split, FFOracle knowledge (names, schema, words), named map tree and

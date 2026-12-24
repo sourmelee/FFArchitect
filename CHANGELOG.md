@@ -6,6 +6,16 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- **Shops** (Tools): every shop by place and title; add, replace, remove and reorder what it
+  sells, change its title and the prices, in all its places or in one.
+- **Random encounters** (Tools): rate with the average number of steps, areas drawn on the map,
+  weights, and the chance of each battle on a tile. Adding and removing areas is for FFSeraph.
+- **Battles** (Tools, Database): monsters dragged into place in the battle scene, changed, added
+  and removed; battle script, waiting monsters, Auto-battle; new and duplicated battles.
+  New battles and other monster counts are for FFSeraph.
+- Projects know whether they still fit the original game: the windows and the build report say
+  why not, and a `main.obb` is not built from a project for FFSeraph. Changed encounters and
+  battles use project format 12.
 - **Test play from a save** (Game menu, F9, toolbar): plays the applied edits in the FFSeraph
   game from a copy of an FFSeraph save, where it was made or at the tile last pointed at, also
   on a map of another chapter. Saves, settings and the opened folder are only read; the edited
@@ -25,6 +35,11 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Changed
 
+- The Dark theme is readable everywhere: list rows were white behind light text, disabled
+  buttons, tabs, arrows and edges stayed light.
+- The Battles window replaces the formation browser and its session drafts; its References tab
+  is **Where is it used...** (Find usages).
+- An Open shop command may name more goods than the original one did.
 - The toolbar's **Preview in FFSeraph** is now **Test play**; the walk without events stays in
   the Game menu.
 - Command rows for conditions, switches, variables, items, shops, sounds and calls are words

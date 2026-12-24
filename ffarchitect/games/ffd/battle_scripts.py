@@ -92,6 +92,13 @@ def record_script(table: str, ident: int, body: bytes) -> tuple[int, int] | None
     return None
 
 
+def has_script(assets, script: int) -> bool:
+    """Whether ``bsc.dat`` has a formation or monster script with this number."""
+    from ffd.bsc.container import parse_bsc
+    raw = assets.get("bsc.dat")
+    return raw is not None and parse_bsc(raw).record(0, script) is not None
+
+
 def formation_scripts(record: dict, monster_name=lambda ident: f"Monster {ident}") -> list[tuple[str, int, int]]:
     """(label, bank, script ID): the formation script, then each distinct member's script."""
     out = []

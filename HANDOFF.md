@@ -93,7 +93,18 @@ changed database value or replaced command was tried in the game.
    refused. "Runs" means alive after 6 s without an error, not a play-through. 486 synthetic tests.
    **Not run:** the Windows build, saves made by a 0.3 Windows player, sound, 1.1.9.
 
-Not started, in the owner's order: shop and encounter editors, compare view, insert/delete/move commands. A second game module (split step 4) waits for the owner.
+10. **Shops, random encounters, battles** (`docs/shops-encounters-battles.md`): models `shops.py`, `encounters.py`,
+   `formations.py` (mixins of `Project`), windows `shop_editor.py`, `encounter_editor.py`, `battle_editor.py` on the
+   shared `authoring.py`, applied through `App.author` (`authoring_panel.py`). `form.bin` has a 17th header word, the
+   file size. `Project.structural_changes()` decides the target; `obb_build` refuses `ffseraph` builds. Map edits have
+   the key `encounters`, projects `formation_edits` (format 12). Removed: `formation_browser.py`,
+   `formation_draft.py`. The three windows, the shared theme fix (Dark drew light rows behind light
+   text) and the old tests are covered by 510 synthetic tests (3 skipped; Linux/Xvfb, CPython 3.12.16, FFOracle
+   `3c036eb`). Retail: all checks except the OBB rebuild (not run this time) on 1.2.0, the battle, encounter, shop
+   and profile checks on 1.1.9. Checked in FFSeraph 0.3.5 on Linux: a new battle in a new area, a changed shop and
+   price. **Not run:** Windows, the original game.
+
+Not started, in the owner's order: compare view, insert/delete/move commands. A second game module (split step 4) waits for the owner.
 
 Environment notes for agents: the device shell needs delete permission before git can
 update the mounted checkout (a refused pull leaves `.git/index.lock` and half the files;

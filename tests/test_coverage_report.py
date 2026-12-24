@@ -34,6 +34,11 @@ class CoverageMatrixTests(unittest.TestCase):
             coverage.FEATURES = original
         self.assertEqual(problems, ["x: missing tests/test_retail.py::no_such_test"])
 
+    def test_a_cited_document_needs_its_heading(self):
+        self.assertTrue(coverage._has_heading(ROOT / "docs", "shops-encounters-battles.md#what-was-checked"))
+        self.assertFalse(coverage._has_heading(ROOT / "docs", "shops-encounters-battles.md#no-such-heading"))
+        self.assertFalse(coverage._has_heading(ROOT / "docs", "no-such-file.md#what-was-checked"))
+
     def test_retail_writes_need_corpus_and_verified_needs_oracle_or_runtime(self):
         weak = coverage.Feature("w", "Map", "W", {"retail-1.1.9": (coverage.Evidence("Synthetic", ()),)})
         original = coverage.FEATURES
@@ -47,9 +52,9 @@ class CoverageMatrixTests(unittest.TestCase):
         self.assertTrue(start.verified("retail-1.2.0"))
 
     def test_operations_match_release_gates(self):
-        from ffarchitect.games.ffd.android_versions import CHARACTER_OPERATION, CORE_OPERATIONS
+        from ffarchitect.games.ffd.android_versions import CHARACTER_OPERATION, CORE_OPERATIONS, FORMATION_OPERATION
         used = {f.operation for f in coverage.FEATURES if f.operation}
-        self.assertEqual(used, set(CORE_OPERATIONS) | {CHARACTER_OPERATION})
+        self.assertEqual(used, set(CORE_OPERATIONS) | {CHARACTER_OPERATION, FORMATION_OPERATION})
 
     def test_report_renders_without_census(self):
         tool = _load("coverage_report")
@@ -59,7 +64,7 @@ class CoverageMatrixTests(unittest.TestCase):
             self.assertEqual(tool.main(["--out", str(out)]), 0)
             data = json.loads(out.with_name(out.name + ".json").read_text(encoding="utf-8"))
             self.assertEqual(data["schema"], "ffarchitect.coverage-report/1")
-            self.assertIn("| Show random-encounter areas | inspect-only |",
+            self.assertIn("| Change the encounter rate and areas | available |",
                           out.with_name(out.name + ".md").read_text(encoding="utf-8"))
 
 

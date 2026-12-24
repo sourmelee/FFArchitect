@@ -1,17 +1,14 @@
 import tempfile
-import tkinter
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from PIL import Image
 from test_project import fixture
 from ffarchitect.games.ffd.android_versions import AndroidAssessment, CORE_OPERATIONS, CHARACTER_OPERATION
 from ffarchitect.games.ffd.encounter_references import (AREA, COMMAND, FormationReference, ReferenceIndex,
                                               area_references, scan_formation_references,
                                               start_battle_formation)
-from ffarchitect.games.ffd.formation_browser import FormationBrowser
 from ffarchitect.games.ffd.project import Project
 
 
@@ -107,6 +104,9 @@ class ReferenceModelTests(unittest.TestCase):
                 return SimpleNamespace(ref=SimpleNamespace(group=3), info={"encount_areas": [
                     {"set_id": 1, "rate": 8, "x": 0, "y": 0, "w": 1, "h": 1}]}, raw=b"")
 
+            def encounter_info(self, m):
+                return m.info
+
             def effective_events(self, _m):
                 return bytes(4) + b"\x00"
 
@@ -114,105 +114,6 @@ class ReferenceModelTests(unittest.TestCase):
         self.assertEqual(index.maps_scanned, 1)
         self.assertEqual(index.failures, (("0:0:1", "Truncated map 0:0:1"),))
         self.assertEqual(len(index.for_formation(3, 1)), 1)
-
-
-class ReferenceBrowserTests(unittest.TestCase):
-    def setUp(self):
-        verifier = verified()
-        verifier.start()
-        self.addCleanup(verifier.stop)
-        self.temp = tempfile.TemporaryDirectory()
-        self.root = Path(self.temp.name)
-        self.source = self.root / "source"
-        fixture(self.source, packets=[bytes.fromhex("2b 00 00 00 00"), start_battle(9), start_battle(2, 1)],
-                areas=[(9, 32, 0, 0, 2, 1)])
-        Image.new("RGBA", (256, 256), "red").save(self.source / "mc1_0.png")
-        try:
-            from ffarchitect.gui import App
-            self.app = App()
-        except tkinter.TclError as exc:
-            self.temp.cleanup()
-            self.skipTest(f"Tk display unavailable: {exc}")
-        self.app.withdraw()
-        self.app.set_project(Project(self.source))
-        self.record = {"enemies": [{"enemy_id": 1, "x": 0, "y": 0, "flags": 0}],
-                       "battle_script": 0, "no_escape": 0, "entries": []}
-
-    def tearDown(self):
-        self.app.update_idletasks()
-        self.app.destroy()
-        self.temp.cleanup()
-
-    def browser(self, select=False):
-        catalogue = {"Goblin [0:9]": (0, 9, self.record), "Bat [0:4]": (0, 4, self.record)}
-        with patch.object(self.app.context, "rows", return_value=[]):
-            return FormationBrowser(self.app, self.app, catalogue, "Goblin [0:9]", select=select)
-
-    def test_scan_lists_references_and_navigates_to_command_block(self):
-        browser = self.browser()
-        try:
-            self.assertEqual(browser.references.get_children(), ())
-            self.assertIn("Not scanned", browser.reference_status.get())
-            browser.scan_references()
-            status = browser.reference_status.get()
-            self.assertIn("3 encoded references in 1 maps", status)
-            self.assertIn("1 indirect operands unresolved", status)
-            rows = [browser.references.item(i, "values") for i in browser.references.get_children()]
-            self.assertEqual([r[0] for r in rows], [AREA, COMMAND])
-            self.assertIn("candidate", browser.reference_note.get())
-            self.assertIn("1 indirect Start battle", browser.reference_note.get())
-            browser.references.selection_set("1")
-            browser.open_reference()
-            self.assertEqual(self.app.current.ref.key, "0:0:7")
-            self.assertEqual(self.app.event_list.curselection(), (0,))
-            window = self.app.tool_window("event")
-            self.assertEqual((window.event_index, window.command_form.active_index), (0, 1))
-            browser.references.selection_set("0")
-            browser.open_reference()
-            self.assertTrue(self.app.canvas.find_withtag("location-highlight"))
-            browser.listbox.selection_clear(0, "end")
-            browser.listbox.selection_set(browser.visible.index("Bat [0:4]"))
-            browser.show()
-            self.assertEqual(browser.references.get_children(), ())
-            self.assertIn("does not prove the formation is unused", browser.reference_note.get())
-        finally:
-            for window in list(self.app.command_windows):
-                if window.winfo_exists():
-                    window.destroy()
-            if browser.winfo_exists():
-                browser.destroy()
-
-    def test_stale_reference_and_project_change_are_refused(self):
-        browser = self.browser()
-        try:
-            browser.scan_references()
-            browser.references.selection_set("1")
-            self.app.project.set_command("0:0:7", 0, 1, start_battle(10))
-            with patch("ffarchitect.games.ffd.formation_browser.messagebox.showerror") as error:
-                browser.open_reference()
-            self.assertIn("no longer current", error.call_args.args[1])
-            self.assertEqual(self.app.command_windows, [])
-            self.app.set_project(Project(self.source))
-            with patch("ffarchitect.games.ffd.formation_browser.messagebox.showerror") as error:
-                browser.open_reference()
-            self.assertIn("Project changed", error.call_args.args[1])
-            browser.scan_references()
-            self.assertIn("Project changed", browser.reference_status.get())
-        finally:
-            if browser.winfo_exists():
-                browser.destroy()
-
-    def test_select_mode_lists_references_without_navigation(self):
-        browser = self.browser(select=True)
-        try:
-            browser.scan_references()
-            self.assertEqual(len(browser.references.get_children()), 2)
-            labels = [child.cget("text") for frame in browser.references.master.winfo_children()
-                      for child in (frame, *frame.winfo_children()) if child.winfo_class() == "TButton"]
-            self.assertNotIn("Open in map editor", labels)
-        finally:
-            if browser.winfo_exists():
-                browser.destroy()
 
 
 if __name__ == "__main__":

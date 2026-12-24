@@ -222,6 +222,9 @@ def _build_obb(*, original: Path, source: Path, destination: Path,
                 or manifest.get("android_version") != assessment.release_id
                 or not isinstance(manifest.get("changed_files"), list)):
             raise ValueError("Build report does not match the source profile")
+        if manifest.get("target", "retail") != "retail":
+            raise ValueError("This build is for FFSeraph: it has files of another size. "
+                             + "; ".join(map(str, manifest.get("structural_changes") or ())))
         declared = {}
         for item in manifest["changed_files"]:
             if not isinstance(item, dict) or not isinstance(item.get("file"), str):
@@ -233,7 +236,8 @@ def _build_obb(*, original: Path, source: Path, destination: Path,
             operations = ({"fixed_character_fields"} if name == "chara_set.dat"
                           else {"fixed_database_fields"} if name == "boot_data.dat"
                           else {"existing_english_messages"} if name.endswith(".msd")
-                          else {"fixed_map_tiles", "fixed_event_fields", "fixed_event_packets"})
+                          else {"formation_records"} if name == "form.bin"
+                          else {"fixed_map_tiles", "fixed_event_fields", "fixed_event_packets", "encounter_areas"})
             if not operations & assessment.operations:
                 raise ValueError(f"Source does not authorize changes to {name}")
             declared[name] = (item, entries[archive_key])

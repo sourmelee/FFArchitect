@@ -21,9 +21,9 @@ def event_label(app, index):
 def formation_catalogue(app, bank=None):
     """FFOracle's decoded formation members; bank scope must remain visible."""
     from ffd.formats.form_bin import parse_form_bin_android
-    raw = app.assets.get("form.bin")
-    if raw is None:
+    if not (app.project.source / "form.bin").is_file():
         return {}
+    raw = app.project.effective_formation_file()
     formations = parse_form_bin_android(raw)
     try:
         monster_names = {row.id: row.name for row in app.context.rows("monsters")}

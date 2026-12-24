@@ -30,6 +30,28 @@ def guard_theme_changed(root):
         pass
 
 
+def clam_colours(style, dark, bg, fg, field):
+    """Every state and edge of the clam widgets: its own ones are light and would stay so in Dark."""
+    hover, pressed, grey, border, light, shade, trough = (
+        ("#3a4048", "#1c1f23", "#80868f", "#4b525c", "#343a41", "#24282d", "#1c1f23") if dark
+        else ("#f7f7f7", "#cfcdc8", "#999999", "#9e9a91", "#f7f7f7", "#cfcdc8", "#d5d3cf"))
+    states = [("disabled", bg), ("pressed", pressed), ("active", hover)]
+    style.configure(".", bordercolor=border, lightcolor=light, darkcolor=shade, troughcolor=trough, arrowcolor=fg,
+                    insertcolor=fg)
+    style.map(".", background=[("disabled", bg), ("active", hover)], foreground=[("disabled", grey)])
+    for widget in ("TButton", "Toolbutton"):
+        style.map(widget, background=states, lightcolor=[("pressed", pressed)], darkcolor=[("pressed", pressed)])
+    for widget in ("TCheckbutton", "TRadiobutton"):
+        style.configure(widget, indicatorbackground=field, indicatorforeground=fg)
+        style.map(widget, indicatorbackground=[("disabled", bg), ("pressed", pressed)],
+                  indicatorforeground=[("disabled", grey)])
+    for widget in ("TEntry", "TSpinbox"):
+        style.map(widget, fieldbackground=[("disabled", bg), ("readonly", bg)], background=[("readonly", bg)])
+    style.map("TCombobox", background=[("active", hover), ("pressed", hover)], arrowcolor=[("disabled", grey)])
+    style.map("TSpinbox", arrowcolor=[("disabled", grey)])
+    style.map("TNotebook.Tab", background=[("selected", bg), ("", trough)], lightcolor=[("selected", light), ("", shade)])
+
+
 def apply_theme(root, name):
     if name not in THEMES:
         raise ValueError("Unknown editor theme")
@@ -44,6 +66,11 @@ def apply_theme(root, name):
     style.configure(".", background=bg, foreground=fg, fieldbackground=field)
     for widget in ("TEntry", "TCombobox", "TSpinbox", "Treeview"):
         style.configure(widget, fieldbackground=field, foreground=fg)
+    style.configure("Treeview", background=field)
+    if name != "Classic":
+        clam_colours(style, dark, bg, fg, field)
+    else:
+        style.map(".", background=[("disabled", bg), ("active", "#f7f7f7")], foreground=[("disabled", "#808080")])
     style.map("TCombobox", fieldbackground=[("readonly", field)], foreground=[("readonly", fg)])
     style.map("Treeview", background=[("selected", select)], foreground=[("selected", fg)])
     root.configure(background=bg)

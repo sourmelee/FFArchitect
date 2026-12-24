@@ -240,3 +240,12 @@ Owner stop log: `Spell 451 execution requires its native family owner` (formatio
 - **Also renamed, both apps (owner decision 2026-12-24):** 0x45 is "Stand and wait", not
   "Long pause": it waits exactly as long as 0x0b "Pause" (`field_constant[0x42 +
   frequency]`); only the animation differs (standing).
+
+## U17 The last header word of `form.bin` (FFOracle) — proposed
+
+- **Observation (HIGH, every byte of the file accounted for):** the header has 17 words after the bank count, not 16:
+  the last one is the size of the file, like the end of a 17th section. It is 79,088 in the retail file, which is the
+  same in 1.1.9 and 1.2.0. FFOracle's `ffd/formats/form_bin.py` reads 16 offsets and needs no more to read.
+- **Why it matters:** a writer that leaves the word out, or does not update it, does not give the file back.
+  Whether the game reads the word is not known.
+- **Here:** `games/ffd/formations.py` checks it and writes it.

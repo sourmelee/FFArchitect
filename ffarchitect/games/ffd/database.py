@@ -188,7 +188,7 @@ class DatabaseBrowser(tk.Toplevel):
         self.battle_tools = {}
         battle_tabs = self.groups["Battles"][1]
         for key, title, note, action in (
-            ("formations","Formations","Browse native formation banks, arrange enemies in a temporary draft and validate candidate member changes.",self.open_formations),
+            ("formations","Formations","Choose the monsters of every battle, place them, and make new battles.",self.open_formations),
             ("animations","Animations","Inspect battle animation banks, records, sequences, keyframes, sprite parts and preview playback.",self.open_animations),
             ("effects","Effects","Inspect native effect layers, channels, keyframes, interpolation, loops and value records.",self.open_effects),
             ("backgrounds","Backgrounds","Search and preview extracted battle background IDs and variants. No runtime association is inferred.",self.open_backgrounds),
@@ -310,15 +310,7 @@ class DatabaseBrowser(tk.Toplevel):
                         return
 
     def open_formations(self):
-        from .catalogs import formation_catalogue
-        from .formation_browser import browse_formations
-        try:
-            catalogue = formation_catalogue(self.parent)
-            if not catalogue:
-                raise ValueError("No decoded formation records available")
-            browse_formations(self,self.parent,catalogue)
-        except (OSError,ValueError,KeyError,IndexError) as exc:
-            messagebox.showerror("Battle formations",str(exc),parent=self)
+        self.parent.open_battles()
 
     def browse_source_images(self, families=None):
         from .asset_gallery import choose_asset

@@ -209,20 +209,22 @@ Owner stop log: `Spell 451 execution requires its native family owner` (formatio
   script words (its contradictions #84); the four diagonal walks are named as FFArchitect
   names them.
 
-## U15 Frequency, opacity and altitude action commands (FFOracle) — open (found 2026-12-24)
+## U15 Frequency, opacity and altitude action commands (FFOracle) — applied (FFOracle `495097a`, 2026-12-24)
 
-- **Observation:** the two apps also name other `0x68` action commands differently.
-  FFOracle (`docs/formats/events.md`, script words): 0x0c / 0x0d actor fade out / in,
-  0x20–0x24 opacity, 0x2a–0x2d animation speed. FFArchitect (`games/ffd/event_commands.py`
-  `WALK`): 0x0c / 0x0d move up / down in altitude, 0x20–0x24 movement frequency,
-  0x2a–0x2d opacity.
-- **First native look (not a full check):** on the 1.2.0 library, with a blank chara and no
-  `field_constant` table, `CommandToFrequency` reaches for its table on 0x20–0x23 and
-  `CommandToAlpha` on 0x2a–0x2d, while `CommandToSpeed` does on 0x25–0x28;
-  `CommandToAction` gives 0x0c and 0x0d their own actions (7 and 8; the library has a
-  `MoveCharaActionOfFly`). This supports FFArchitect's frequency and opacity labels
-  (MEDIUM) and leaves 0x0c / 0x0d undecided (LOW).
-- **Proposal:** a proper oracle family with a synthetic `field_constant` table (values
-  written, chara words read back), then correct whichever side is wrong. Not done: the
-  owner asked for the direction words only.
-
+- **Observation:** the two apps named other `0x68` action commands differently. FFOracle
+  0.52.0: 0x0c / 0x0d actor fade out / in, 0x20–0x24 opacity, 0x2a–0x2d animation speed.
+  FFArchitect (`games/ffd/event_commands.py` `WALK`): 0x0c / 0x0d move up / down in
+  altitude, 0x20–0x24 movement frequency, 0x2a–0x2d opacity.
+- **Library check (owner request, 2026-12-24):** all 68 commands run natively on synthetic
+  charas and a synthetic `field_constant`, 1,365 runs on each of the 1.1.9 and 1.2.0
+  libraries and 408 in the i-mode jar, 0 mismatches with one model. HIGH.
+  - 0x20–0x24 change chara word +0x40 (frequency): up, down, highest, lowest, default. It
+    sets how long a chara waits between moves; at the highest value it does not wait.
+  - 0x2a–0x2d change +0x6c, the level `DrawChara` turns into alpha.
+  - 0x0c / 0x0d move the height +0x14 by one tile up / down over one step; +0x6c stays.
+- **Result:** FFArchitect's labels were right in all three groups and stay. FFOracle now has
+  `ffd/field/chara_commands.py`, `tools/chara_command_oracle.py`, vectors and corrected docs
+  and script words (its contradictions #85). FFSeraph's code agrees.
+- **Open, both apps:** 0x45 "Long pause" waits exactly as long as 0x0b "Pause"
+  (`field_constant[0x42 + frequency]`); only the animation differs (standing). Renaming it is
+  the owner's choice.

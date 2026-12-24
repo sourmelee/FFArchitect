@@ -6,8 +6,9 @@ is used wherever both apps describe the same thing.
 Directions: 0 up, 1 down, 2 left, 3 right. FFOracle 0.52.0 said the opposite for
 0 and 1; an ARM check of the library's step table and walk / face routines
 confirmed FFArchitect's labels and FFOracle was corrected (upstream finding U14,
-FFOracle ``ffd/field/directions.py``). Other action commands the two apps still
-name differently are listed in U15.
+FFOracle ``ffd/field/directions.py``). The frequency, opacity and altitude commands
+of 0x68 were settled the same way: FFArchitect's labels stay (U15, FFOracle
+``ffd/field/chara_commands.py``).
 """
 from __future__ import annotations
 

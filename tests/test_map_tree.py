@@ -100,3 +100,20 @@ class ChapterLabelTests(unittest.TestCase):
             self.assertEqual(labels[command], "Face " + directions.name(directions.face_direction(command)))
         self.assertEqual({number: name.lower() for number, name in DIRECTIONS.items()}, directions.FACING)
 
+    def test_frequency_speed_opacity_and_altitude_labels_agree_with_fforacle(self):
+        try:
+            from ffd.field import chara_commands as oracle
+        except ImportError:
+            self.skipTest("FFOracle before ffd.field.chara_commands (495097a)")
+        from ffarchitect.games.ffd.event_commands import WALK
+        labels = dict(WALK)
+        verbs = {oracle.UP: "Increase", oracle.DOWN: "Decrease", oracle.HIGHEST: "Maximum", oracle.LOWEST: "Minimum",
+                 oracle.DEFAULT: "Reset"}
+        for first, last, shift, what in ((0x20, 0x24, 16, "movement frequency"), (0x25, 0x29, 20, "speed"),
+                                         (0x2a, 0x2d, 24, "opacity")):
+            for command in range(first, last + 1):
+                verb = verbs[oracle.TABLE[command] >> shift & 15]
+                self.assertTrue(labels[command].startswith(f"{verb} {what}"), (hex(command), labels[command]))
+        self.assertEqual([oracle.TABLE[c] & 15 for c in (0x0c, 0x0d)], [oracle.RISE, oracle.SINK])
+        self.assertEqual((labels[0x0c], labels[0x0d]), ("Move upward in altitude", "Move downward in altitude"))
+

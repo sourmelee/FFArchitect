@@ -45,7 +45,7 @@ from ffarchitect.games.ffd.project import Project
 
 SNAPSHOT = {"maps": 1679, "events": 18833, "packets": 166863, "opcodes": 88,
             "start_battle_packets": 15, "story_call_sites": 421, "resolved_call_sites": 374,
-            "encounter_areas": 8154, "folded_ifs": 13219, "folded_yes_no": 285, "formations": 1887, "scenario_writes": 400, "dormant_area_maps": 43,
+            "encounter_areas": 8154, "database_records": 1993, "database_values_outside_range": 0, "folded_ifs": 13219, "folded_yes_no": 285, "formations": 1887, "scenario_writes": 400, "dormant_area_maps": 43,
             "bank_fit": {"pack bank": 929, "scenario write": 2, "other bank": 9, "no single bank": 6}}
 
 
@@ -176,6 +176,46 @@ class _RetailRelease:
                     self.assertLessEqual(offset + DATABASE_TABLES[table][1], len(boot))
         characters = parse_chara_set_android((self.source / "chara_set.dat").read_bytes())
         self.assertGreater(len(characters), 0)
+
+    def test_every_database_field_reads_and_rewrites_every_record(self):
+        """Schema fields (every body byte named) are fixed-width: each record's fields must
+        re-encode to the bytes they were read from, and one changed field must change only its bytes."""
+        from ffd.services.assets import AssetSource
+        from ffd.services.tables import DataContext
+        from ffarchitect.games.ffd.database_fields import FIELDS, field_value, patch_field
+        context = DataContext(AssetSource(raw_dir=str(self.source)))
+        boot = (self.source / "boot_data.dat").read_bytes()
+        records = outside = 0
+        for table, (_toc, size, _described) in DATABASE_TABLES.items():
+            fields = FIELDS[table]
+            covered = sorted(f.offset + i for f in fields for i in range(f.size))
+            if covered != list(range(size)):
+                self.skipTest("FFOracle without the FFSentinel schema")
+            for row in context.rows(table):
+                start = body_offset(boot, table, row.id)
+                body = boot[start:start + size]
+                rebuilt = bytearray(size)
+                for field in fields:
+                    value = int.from_bytes(body[field.offset:field.offset + field.size], "big", signed=field.signed)
+                    outside += not field.minimum <= value <= field.maximum
+                    rebuilt[field.offset:field.offset + field.size] = value.to_bytes(field.size, "big",
+                                                                                     signed=field.signed)
+                self.assertEqual(bytes(rebuilt), body, (table, row.id))
+                records += 1
+            # The project path, on the first and last record: unchanged values, then one changed field.
+            for row in (context.rows(table)[1], context.rows(table)[-1]):
+                last = len(fields) - 1
+                value = field_value(boot, table, row.id, last)
+                pos, encoded = patch_field(boot, table, row.id, last, value)
+                self.assertEqual(boot[pos:pos + len(encoded)], encoded)
+                changed = fields[last].minimum if value != fields[last].minimum else fields[last].maximum
+                pos, encoded = patch_field(boot, table, row.id, last, changed)
+                edited = boot[:pos] + encoded + boot[pos + len(encoded):]
+                self.assertEqual(len(edited), len(boot))
+                self.assertEqual(field_value(edited, table, row.id, last), changed)
+                self.assertEqual(sum(a != b for a, b in zip(edited, boot)) <= len(encoded), True)
+        self.assertEqual(records, SNAPSHOT["database_records"])
+        self.assertEqual(outside, SNAPSHOT["database_values_outside_range"])
 
     def test_every_formation_layout_and_unchanged_patch(self):
         import struct

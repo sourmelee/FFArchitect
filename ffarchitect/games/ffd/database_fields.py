@@ -16,6 +16,12 @@ class Field:
     signed: bool = False
     reference: str = ""
     bit_labels: tuple[str | None, ...] = ()
+    # From the FFSentinel schema (FFOracle 0.49+); empty for fields it does not describe.
+    name: str = ""
+    meaning: str = ""
+    confidence: str = ""
+    cite: str = ""
+    choices: tuple[tuple[int, str], ...] = ()
 
 
 TIMED_LABELS = tuple(label if i not in (14, 15) else None for i, label in enumerate(TIMED_STATUSES))
@@ -109,6 +115,59 @@ FIELDS = {
         Field("Battle model variant", 58),
     ),
 }
+
+
+
+def _with_schema(fields):
+    """Describe the hand-written fields from the schema and append every field it names besides.
+
+    Existing fields keep their position, label, range and reference, so field indexes and
+    the ``table:record:offset`` addresses of saved projects do not change. The schema must
+    agree with them on offset, size and sign; a field it contradicts is left as it was.
+    """
+    from dataclasses import replace
+    from . import schema_fields
+    schema = schema_fields.load_schema()
+    if schema is None:
+        return fields
+    result = {}
+    for table, own in fields.items():
+        described = {field.offset: field for field in schema_fields.expand(schema, table)}
+        merged = []
+        for field in own:
+            info = described.pop(field.offset, None)
+            if info is not None and (info.size, info.signed) == (field.size, field.signed):
+                field = replace(field, name=info.name, meaning=info.meaning, confidence=info.confidence,
+                                cite=info.cite, choices=info.choices,
+                                bit_labels=info.bit_labels or field.bit_labels,
+                                reference=field.reference or info.reference,
+                                # a value the schema names is a value the field may hold
+                                maximum=max([field.maximum, *(value for value, _ in info.choices)]))
+            merged.append(field)
+        taken = {field.offset + i for field in merged for i in range(field.size)}
+        for info in described.values():
+            if taken.isdisjoint(range(info.offset, info.offset + info.size)):
+                minimum, maximum = schema_fields.limits(info)
+                merged.append(Field(display_label(info.meaning) or info.name, info.offset, info.size, minimum, maximum,
+                                    info.signed, info.reference, info.bit_labels, info.name, info.meaning,
+                                    info.confidence, info.cite, info.choices))
+        result[table] = tuple(merged)
+    return result
+
+
+def display_label(text: str) -> str:
+    """A schema meaning as a form label: first letter upper case, nothing else changed."""
+    text = " ".join(str(text).split())
+    return text[:1].upper() + text[1:]
+
+
+def field_title(field: Field) -> str:
+    """What a form calls the field: the schema's words when it has them, else the editor's label."""
+    return display_label(field.meaning) or field.label
+
+
+BASE_FIELD_COUNTS = {table: len(fields) for table, fields in FIELDS.items()}
+FIELDS = _with_schema(FIELDS)
 
 # (TOC offset, body size, description string present)
 TABLES = {

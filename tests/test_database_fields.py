@@ -458,7 +458,7 @@ class DatabaseFieldTests(unittest.TestCase):
                     dialog.values[timed].set(str(0x80004000))
                     field = FIELDS["magic"][timed]
                     picker = MaskDialog(dialog, dialog.values[timed], field.bit_labels, 32)
-                    self.assertNotIn(14, picker.flags)
+                    self.assertNotIn(31, picker.flags)                # no name: kept, not offered
                     picker.flags[1].set(True)
                     picker.apply()
                     dialog.apply()

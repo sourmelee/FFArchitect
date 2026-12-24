@@ -67,3 +67,15 @@ def apply_theme(root, name):
         for child in widget.winfo_children():
             visit(child)
     visit(root)
+
+
+def bold_font(widget):
+    """The default interface font in bold (a font tuple naming ``TkDefaultFont`` falls back to a fixed font)."""
+    from tkinter import font
+    try:
+        bold = font.nametofont("TkDefaultFont", root=widget).copy()
+        bold.configure(weight="bold")
+        return bold
+    except tk.TclError:
+        return "TkDefaultFont"
+

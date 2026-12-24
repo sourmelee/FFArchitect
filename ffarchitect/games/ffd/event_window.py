@@ -14,6 +14,7 @@ from tkinter import ttk
 
 from PIL import ImageTk
 
+from ...core.themes import bold_font
 from .command_list import CASE, ELSE, IF, LABEL, NO, TAIL, YES_NO, structure
 from .event_commands import COMPARISONS, command_fields
 from .wording import START_HELP, TRIGGER_LABELS
@@ -117,7 +118,7 @@ class EventWindow(tk.Toplevel):
         outer = ttk.Frame(self, padding=6)
         outer.pack(fill="both", expand=True)
         self.heading = tk.StringVar()
-        ttk.Label(outer, textvariable=self.heading, font=("TkDefaultFont", 11, "bold")).pack(anchor="w")
+        ttk.Label(outer, textvariable=self.heading, font=bold_font(self)).pack(anchor="w")
         ttk.Label(outer, text="FFD events have one page. Indentation is derived from verified branch "
                   "targets (If-not-goto, yes/no, jump); other branches show as jumps with ■ labels. "
                   "Editing opens the existing editors; nothing is inserted or moved.",

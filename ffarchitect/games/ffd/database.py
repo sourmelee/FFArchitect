@@ -1,4 +1,4 @@
-"""Read-only, searchable database browser backed by FFOracle."""
+"""Searchable database browser backed by FFOracle, with one form per record."""
 from __future__ import annotations
 
 import json
@@ -14,6 +14,7 @@ from ffd.services.tables import SPECS, _links
 from .database_fields import FIELDS, TABLES as FIELD_TABLES, body_offset, source_file
 from .graphics import fit_image
 from ...core.mask_dialog import open_mask
+from ...core.themes import bold_font
 from .pickers import choose_into
 from .annotations import label as annotation_label
 
@@ -98,7 +99,7 @@ class DatabaseBrowser(tk.Toplevel):
         super().__init__(parent)
         self.parent = parent
         self.title("Database")
-        self.geometry("1000x700")
+        self.geometry("1180x760")
         self.minsize(720,480)
         self.views = {}
         self.notebook = ttk.Notebook(self)
@@ -125,26 +126,25 @@ class DatabaseBrowser(tk.Toplevel):
             ttk.Button(header, text="Clear", command=lambda v=search: v.set("")).pack(side="left")
             summary = tk.StringVar(value="Select this section to load records.")
             ttk.Label(frame, textvariable=summary).pack(anchor="w", pady=4)
-            ttk.Label(frame, text="Select a record to inspect it or edit supported fields.").pack(anchor="w")
             panes = ttk.Panedwindow(frame, orient="horizontal")
             panes.pack(fill="both", expand=True)
             list_frame = ttk.Frame(panes)
             detail_frame = ttk.Frame(panes)
             panes.add(list_frame, weight=1)
-            panes.add(detail_frame, weight=3)
+            panes.add(detail_frame, weight=5)
             rows = tk.Listbox(list_frame, exportselection=False)
             scroll = ttk.Scrollbar(list_frame, orient="vertical", command=rows.yview)
             rows.configure(yscrollcommand=scroll.set)
             scroll.pack(side="right", fill="y")
             rows.pack(fill="both", expand=True)
             raw = tk.BooleanVar(value=False)
-            ttk.Checkbutton(detail_frame, text="Show raw fields (JSON)", variable=raw,
-                            command=lambda k=key: self.show_row(k)).pack(anchor="w")
-            ttk.Button(detail_frame, text="Edit supported fields...",
-                       command=lambda k=key: self.edit_fields(k)).pack(anchor="w")
+            tools = ttk.Frame(detail_frame)
+            tools.pack(fill="x")
+            raw_check = ttk.Checkbutton(tools, text="Decoded record as text", variable=raw,
+                                        command=lambda k=key: self.show_raw(k))
             if key in ("magic", "commands", "monsters"):
-                ttk.Button(detail_frame, text="Battle script...",
-                           command=lambda k=key: self.open_script(k)).pack(anchor="w")
+                ttk.Button(tools, text="Battle script...",
+                           command=lambda k=key: self.open_script(k)).pack(side="left")
             preview_row = ttk.Frame(detail_frame)
             preview_row.pack(fill="x")
             preview = ttk.Label(preview_row)
@@ -165,12 +165,20 @@ class DatabaseBrowser(tk.Toplevel):
             ttk.Button(detail_frame, text="Open selected related record",
                        command=lambda k=key: self.open_link(k)).pack(side="bottom", anchor="w")
             links.pack(side="bottom", fill="x")
-            text = tk.Text(detail_frame, wrap="word", state="disabled")
-            text_scroll = ttk.Scrollbar(detail_frame, orient="vertical", command=text.yview)
+            heading = tk.StringVar()
+            ttk.Label(detail_frame, textvariable=heading, font=bold_font(self),
+                      wraplength=620, justify="left").pack(anchor="w", pady=(2, 0))
+            text_frame = ttk.Frame(detail_frame)
+            text = tk.Text(text_frame, wrap="word", state="disabled", height=8)
+            text_scroll = ttk.Scrollbar(text_frame, orient="vertical", command=text.yview)
             text.configure(yscrollcommand=text_scroll.set)
             text_scroll.pack(side="right", fill="y")
             text.pack(fill="both", expand=True)
+            form_frame = ttk.Frame(detail_frame)
+            form_frame.pack(fill="both", expand=True)
             self.views[key] = {"frame": frame, "search": search, "summary": summary, "rows": rows,
+                               "heading": heading, "form": None, "form_frame": form_frame, "text_frame": text_frame,
+                               "raw_check": raw_check, "shown": None,
                                "text": text, "raw": raw, "data": None, "visible": [],
                                "links": links, "targets": [], "preview": preview, "preview_text": preview_text,
                                "character_choice": character_choice, "character_combo": character_combo}
@@ -197,12 +205,64 @@ class DatabaseBrowser(tk.Toplevel):
         for _,tabs in self.groups.values():
             tabs.bind("<<NotebookTabChanged>>",self.on_tab)
         self.protocol("WM_DELETE_WINDOW", self.close)
+        self.set_advanced(bool(getattr(parent, "advanced", None) and parent.advanced.get()))
         self.load("characters")
+
+    def set_advanced(self, advanced):
+        """Technical detail: byte offsets, confidence labels and the decoded record as text."""
+        for key, view in self.views.items():
+            if advanced:
+                view["raw_check"].pack(side="right")
+            else:
+                view["raw_check"].pack_forget()
+                if view["raw"].get():
+                    view["raw"].set(False)
+                    self.show_raw(key)
+            if view["form"] is not None:
+                view["form"].set_advanced(advanced)
+
+    def show_raw(self, key):
+        view = self.views[key]
+        if view["raw"].get():
+            view["form_frame"].pack_forget()
+            view["text_frame"].pack(fill="both", expand=True)
+        else:
+            view["text_frame"].pack_forget()
+            view["form_frame"].pack(fill="both", expand=True)
+        self.show_row(key)
+
+    def form(self, key):
+        view = self.views[key]
+        if view["form"] is None:
+            from .database_forms import RecordForm
+            view["form"] = RecordForm(view["form_frame"], self, key)
+            view["form"].pack(fill="both", expand=True)
+        return view["form"]
+
+    def has_form_draft(self):
+        return any(view["form"] is not None and view["form"].has_draft() for view in self.views.values())
+
+    def fill_form(self, key, row):
+        """Load the selected record into the table's form; say why when it cannot be edited."""
+        view = self.views[key]
+        ident = row["id"] if isinstance(row, dict) else row.id
+        form = self.form(key)
+        project = self.parent.project
+        try:
+            filename = source_file(key)
+            source = (project.source / filename).read_bytes()
+            values = project.database_values(key, ident)
+        except (OSError, ValueError, KeyError, IndexError) as exc:
+            form.clear(f"This record has no editable fields: {exc}")
+            return
+        operation = "fixed_character_fields" if filename == "chara_set.dat" else "fixed_database_fields"
+        writable = project.android.writable and operation in project.android.operations
+        form.load(ident, values, hashlib.sha256(source).hexdigest(), writable)
 
     def close(self):
         windows = [window for window in self.parent.database_edit_windows
                    if window.winfo_exists() and window.browser is self]
-        if any(window.has_draft() for window in windows):
+        if any(window.has_draft() for window in windows) or self.has_form_draft():
             if not messagebox.askyesno("Unapplied database fields",
                                        "Discard unapplied database field changes?", parent=self):
                 return
@@ -295,6 +355,9 @@ class DatabaseBrowser(tk.Toplevel):
         rows = view["rows"]
         rows.delete(0, "end")
         self.parent.set_text(view["text"], "")
+        if view["form"] is not None and not view["form"].has_draft():
+            view["heading"].set("")
+            view["form"].clear("Select a record.")
         view["links"].delete(0, "end")
         view["targets"] = []
         view["preview"].configure(image="")
@@ -320,11 +383,28 @@ class DatabaseBrowser(tk.Toplevel):
         view["targets"] = []
         if not selection:
             self.parent.set_text(view["text"], "")
+            view["heading"].set("")
+            if view["form"] is not None:
+                view["form"].clear("Select a record.")
             view["preview"].configure(image="")
             view["preview"].image = None
             view["preview_text"].set("Select a record for its graphic.")
             return
         row = view["visible"][selection[0]]
+        ident = row["id"] if isinstance(row, dict) else row.id
+        form = view["form"]
+        if form is not None and form.has_draft() and form.ident != ident:
+            if not messagebox.askyesno("Unapplied database fields",
+                                       "Discard unapplied changes to the previous record?", parent=self):
+                previous = next((i for i, other in enumerate(view["visible"])
+                                 if (other["id"] if isinstance(other, dict) else other.id) == form.ident), None)
+                view["rows"].selection_clear(0, "end")
+                if previous is not None:
+                    view["rows"].selection_set(previous)
+                return
+        view["heading"].set(f"{ident}: {display_name(row, self.parent.character_names)}")
+        if form is None or not (form.has_draft() and form.ident == ident):
+            self.fill_form(key, row)
         try:
             row = self.effective_row(key, row)
         except (OSError, ValueError, KeyError, IndexError) as exc:

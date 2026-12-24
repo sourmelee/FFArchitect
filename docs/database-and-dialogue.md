@@ -4,6 +4,30 @@
 
 ## Database
 
+### Record forms (2026-12-24)
+
+Selecting a record fills a form on the right: its fields in groups such as
+**Basics**, **Effect**, **Statuses**, **Growth**, **Job levels** or **Drops and
+stealing**. Values with names are chosen by name (kind of item, damage formula,
+related items, spells and abilities); sets of flags show the names that are set
+and open a tick list with **Choose...**; everything else is a number box.
+**Apply** stores the changes in the project and the undo history, **Revert**
+restores the record, and leaving a record with unapplied changes asks first.
+
+Every byte of a magic, ability, command, item, job and monster record is a
+field, named from the FFSentinel schema that FFOracle 0.49 and later carry. The
+labels are FFOracle's words; hover a label for the full meaning, the allowed
+range, where the value is stored, the confidence and the source. A "?" after a
+label marks a meaning below HIGH confidence: the field can still be changed
+(owner decision), so check such changes in the game. Writes are fixed-width and
+in place; a value outside a field's range is refused unless it is the value the
+record already holds. A changed number is not proof of a working change in the
+game. With **View → Advanced**, each field shows its byte offset and
+confidence, and **Decoded record as text** replaces the form with FFOracle's
+decoded record. Sources that are not a verified release show the same forms
+read-only.
+
+
 Select **Database...** in the toolbar to open its own window. The grouped navigation is **Characters** (characters/jobs), **Equipment** (items), **Skills** (magic/abilities/commands), and **Battles** (monsters/formations/animations/effects/backgrounds/textures). Related-record links switch groups automatically. Each record category
 has a search box, record list, readable fields and a raw JSON option. Select
 an available related record and choose **Open selected related record** to

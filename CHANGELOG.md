@@ -6,6 +6,25 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- Database as forms: each record of Characters, Jobs, Items, Magic, Abilities, Commands and
+  Monsters opens as a form of labelled fields in groups (Basics, Effect, Statuses, Growth,
+  Job levels, Drops and stealing, …) with choices and related records by name, flags by name
+  behind **Choose...**, **Apply** and **Revert**, and a prompt before leaving unapplied
+  changes. Labels are FFOracle's words; the tooltip has the full meaning, range, storage,
+  confidence and source. The older fields dialog is no longer on the page.
+- Every body byte of the six `boot_data.dat` tables is a named, editable field (owner
+  decision 2026-12-24: all named fields, each with its confidence): magic 54/54, abilities
+  24/24, commands 25/25, items 54/54, jobs 126/126, monsters 64/64, from the FFSentinel
+  schema in FFOracle 0.49+ (`games/ffd/schema_fields.py`). Fields written before the schema
+  keep their indexes, so saved projects load unchanged; with an older FFOracle the earlier
+  field set remains. Fields below HIGH confidence carry a "?"; Advanced shows each field's
+  byte offset and confidence, and the decoded record as text.
+- Retail check: all 1,993 records re-encode byte for byte from their fields (1.2.0).
+
+### Fixed
+
+- Item type accepts 26 (the empty item 0 holds it); the limit was 25.
+
 - Map tree by chapter: map groups carry their scenario titles from FFOracle's names
   service ("Chapter 1: Dawn (123)") and maps hang directly under them; the pack level shows
   only with Advanced on. The tree is the default for new workspaces, and it opens the

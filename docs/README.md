@@ -12,6 +12,7 @@
 | [Database and dialogue](database-and-dialogue.md) | Records, previews, English messages and experimental authoring |
 | [Shops, random encounters and battles](shops-encounters-battles.md) | What shops sell, where and how often battles start, which monsters they have |
 | [Find, name and listen](finding-things.md) | Search everything, find usages, switch and variable names, sound test |
+| [Compare](comparing.md) | What changed against the original or another version, and taking changes back or over |
 | [Projects, builds and verification](projects-and-builds.md) | Save/build workflows, source safety, CLI and evidence boundaries |
 
 ## Development and research

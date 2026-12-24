@@ -6,6 +6,10 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- **Compare** (Tools): every change against the original files, the last saved version, another
+  project or another extracted folder, with both sides shown (maps next to each other for tiles);
+  puts selected changes back, or takes them over from the other version, in one undo step; saves
+  the changes as a Markdown list.
 - **Shops** (Tools): every shop by place and title; add, replace, remove and reorder what it
   sells, change its title and the prices, in all its places or in one.
 - **Random encounters** (Tools): rate with the average number of steps, areas drawn on the map,

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from functools import lru_cache
 
 
 def _digest(data):
@@ -10,6 +11,11 @@ def _digest(data):
 
 
 def _message_slots_and_end(data):
+    return _read_slots(bytes(data))
+
+
+@lru_cache(maxsize=20)            # the 16 banks and a few changed ones: every edit asks again
+def _read_slots(data):
     if len(data) < 2:
         raise ValueError("Truncated message count")
     count = int.from_bytes(data[:2], "big", signed=True)
@@ -30,7 +36,7 @@ def _message_slots_and_end(data):
                 english.append((pos, end + 1))
             pos = end + 1
         records.append(tuple(english))
-    return records, pos
+    return tuple(records), pos
 
 
 def message_slots(data):

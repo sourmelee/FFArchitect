@@ -114,15 +114,16 @@ class AuthoringPanel:
 
     def authored(self, kind, key):
         """After such a change or its undo: names, usages and open windows."""
-        if kind == "battle":
+        if kind in ("battle", "compared"):
             self._namer = None
             if self._usage_scanner is not None:
                 self._usage_scanner.formations = self.formation_monsters()
         if kind == "shop" and self.current:
             selection = self.event_list.curselection()
             self.load_events(selection[0] if selection else None)
-        if kind == "database" and self.database_window is not None and self.database_window.winfo_exists():
-            self.database_window.show_row(key)
+        if kind in ("database", "compared") and self.database_window is not None and self.database_window.winfo_exists():
+            for table in (key,) if kind == "database" else tuple(self.database_window.views):
+                self.database_window.show_row(table)
         for name in WINDOWS:
             if (window := self.tool_window(name)) is not None:
                 window.refresh()

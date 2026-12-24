@@ -104,7 +104,14 @@ changed database value or replaced command was tried in the game.
    and profile checks on 1.1.9. Checked in FFSeraph 0.3.5 on Linux: a new battle in a new area, a changed shop and
    price. **Not run:** Windows, the original game.
 
-Not started, in the owner's order: compare view, insert/delete/move commands. A second game module (split step 4) waits for the owner.
+11. **Compare** (`docs/comparing.md`): `comparison.py` (two `Project` objects in, `Change` list out, `take_over` with the
+   guarded setters, all or none), `comparison_words.py`, `comparison_window.py`. Commands and events are aligned
+   (`pairs`), so the view already shows inserted and removed commands for the next feature. Undo entries of kind
+   `compared` hold all edit tables. The tests change every byte of synthetic files and expect a difference.
+   526 synthetic tests (3 skipped; Linux/Xvfb, CPython 3.12.16); every 1.2.0 map taken apart; 3,333 random changes found,
+   put back and taken over, also through a built folder; 1.1.9 against 1.2.0. **Not run:** Windows.
+
+Not started, in the owner's order: insert/delete/move commands. A second game module (split step 4) waits for the owner.
 
 Environment notes for agents: the device shell needs delete permission before git can
 update the mounted checkout (a refused pull leaves `.git/index.lock` and half the files;

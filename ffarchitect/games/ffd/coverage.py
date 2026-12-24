@@ -136,6 +136,10 @@ FEATURES: tuple[Feature, ...] = (
             targets={"inspect": (Evidence("Synthetic", ("tests/test_battle_animation_browser.py",)),)}),
     Feature("battle-effects", "Database", "Battle effect browser", status="inspect-only",
             targets={"inspect": (Evidence("Synthetic", ("tests/test_battle_effect_browser.py",)),)}),
+    Feature("comparison", "Project", "Compare with the original, a saved version or a folder", status="inspect-only",
+            targets={"inspect": (Evidence("Corpus", (RETAIL_TEST + "test_every_map_can_be_compared",)),
+                                 Evidence("Synthetic", ("tests/test_comparison.py",)))},
+            notes="Taking a version over goes through the operations of the features above."),
     Feature("structural-creation", "Creation", "Create maps, events, commands and records", status="planned",
             targets={"ffseraph": ()}, notes="Milestone M5; FFSeraph target only."),
 )

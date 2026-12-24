@@ -291,6 +291,17 @@ class _RetailRelease:
                 areas += len(now.areas)
         self.assertEqual(areas, SNAPSHOT["encounter_areas"])
 
+    def test_every_map_can_be_compared(self):
+        """Each map is taken apart without a failure, and nothing is reported for equal files."""
+        from ffarchitect.games.ffd import comparison
+        same = comparison.without_edits(self.project)
+        for key in self.project.maps:
+            with self.subTest(map=key):
+                m = self.project.map(key)
+                parts = comparison.map_properties(m)
+                self.assertEqual((parts["Width"], parts["Height"]), (m.info["w"], m.info["h"]))
+                self.assertEqual(comparison.map_changes(key, same, self.project), [])
+
     def test_every_shop_round_trips(self):
         places, failed = shops.scan_shops(self.project)
         self.assertEqual((len(places), failed), (SNAPSHOT["shop_commands"], []))

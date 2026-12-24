@@ -191,6 +191,14 @@ class ToolsPanel:
             window.show(target)
         return window
 
+    def open_comparison(self):
+        """Every change of the project against the original or another version."""
+        from .comparison_window import ComparisonWindow
+        if self.needs_project():
+            return None
+        window = self.raise_tool_window("compare")
+        return window if window is not None else self.keep_tool_window("compare", ComparisonWindow(self))
+
     def open_search(self):
         from .search_all import SearchWindow
         if self.needs_project():

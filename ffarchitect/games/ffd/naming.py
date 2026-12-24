@@ -100,6 +100,20 @@ class Namer:
             return command_name(bytes(rest))
         return ""
 
+    def in_chapter(self, group):
+        """``name`` for the operands of a map's events: a place or battle number belongs to the map's own pack group."""
+        if ("places", group) not in self.tables:
+            self.tables["places", group] = {ref.map_id: key for key, ref in reversed(self.project.maps.items())
+                                            if ref.group == group}
+        places = self.tables["places", group]
+
+        def name(target):
+            kind, *rest = target
+            if kind == "place":
+                return self.name(("map", places[rest[0]])) if rest[0] in places else ""
+            return self.name(("formation", group, rest[0]) if kind == "battle" else target)
+        return name
+
     def label(self, target) -> str:
         """``Potion [1]``, ``Boss beaten [switch 1:82]``, ``Switch 1:82``."""
         kind, *rest = target

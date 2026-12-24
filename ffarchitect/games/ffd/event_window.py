@@ -357,15 +357,7 @@ class EventWindow(tk.Toplevel):
 
     def names(self, target):
         """Names for the listing; a map or battle number belongs to the map's own pack group."""
-        kind, *rest = target
-        namer, ref = self.app.namer(), self.app.project.maps[self.key]
-        if kind == "place":
-            key = next((key for key, other in self.app.project.maps.items()
-                        if (other.group, other.map_id) == (ref.group, rest[0])), None)
-            return namer.name(("map", key)) if key else ""
-        if kind == "battle":
-            return namer.name(("formation", ref.group, rest[0]))
-        return namer.name(target)
+        return self.app.namer().in_chapter(self.app.project.maps[self.key].group)(target)
 
     def message_label(self, ident):
         """``id: speaker — text`` from the map group's story bank (the editor's bank)."""

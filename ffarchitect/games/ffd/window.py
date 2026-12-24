@@ -464,6 +464,7 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, AuthoringPanel, Playtest
         add(structures, "Manage structures...", self.manage_structure_library)
         tools_menu.add_cascade(label="Structures", menu=structures)
         tools_menu.add_separator()
+        add(tools_menu, "Compare...", self.open_comparison)
         add(tools_menu, "Check edited maps...", self.check_edits)
         add(tools_menu, "Check all map events...", self.check_all_maps)
         menus.append(("Tools", tools_menu))
@@ -589,7 +590,7 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, AuthoringPanel, Playtest
         if self.database_window is not None and self.database_window.winfo_exists():
             self.database_window.destroy()
         self.database_window = None
-        for key in ("usages", "sounds", "search", "test-play", *AUTHORING_WINDOWS):
+        for key in ("usages", "sounds", "search", "test-play", "compare", *AUTHORING_WINDOWS):
             if (window := self.tool_window(key)) is not None:
                 window.destroy()
         for window in self.message_windows:
@@ -698,20 +699,30 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, AuthoringPanel, Playtest
             if annotation_entry(self.project, key) != (new if reverse else old):
                 raise ValueError("Annotation changed since this history entry")
             self.project.set_annotation(key, value)
+        elif kind == "compared":
+            from .comparison import edit_tables, set_edit_tables
+            if edit_tables(self.project) != (new if reverse else old):
+                raise ValueError("The project changed since this history entry")
+            set_edit_tables(self.project, value)
         elif self.restore_authored(kind, key, location, old, new, reverse):
             pass
         else:
             raise ValueError(f"Unknown history action: {kind}")
 
     def restored(self, kind, key):
-        if self.current and self.current.ref.key == key:
+        if self.current and (self.current.ref.key == key or kind == "compared"):
             selection = self.event_list.curselection()
             selected = selection[0] if selection else None
             self.render_map()
             self.load_events(selected)
-        if kind == "annotation":
+        if kind in ("annotation", "compared"):
             self.refresh_annotations()
         self.authored(kind, key)
+
+    def mark_edited(self):
+        super().mark_edited()
+        if (window := self.tool_window("compare")) is not None:
+            window.later()
 
     # ---- closing ------------------------------------------------------------
     def can_close(self):

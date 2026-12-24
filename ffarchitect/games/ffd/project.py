@@ -760,7 +760,13 @@ class Project(DatabaseEdits, MessageEdits):
         project._loading = False
         return project
 
-    def build(self, destination: Path) -> None:
+    def _changed_files(self) -> list[str]:
+        """Names of the source files that the applied edits touch."""
+        return sorted({self.maps[key].filename for key in self.edits}
+                      | set(self.database_edits) | set(self.message_edits))
+
+    def _check_operations(self) -> None:
+        """Every kind of edit in the project must be authorized for this release."""
         self._require_writable()
         required = set()
         for edit in self.edits.values():
@@ -777,9 +783,9 @@ class Project(DatabaseEdits, MessageEdits):
             required.add("existing_english_messages")
         for operation in sorted(required):
             self._require_writable(operation)
-        destination = Path(destination).resolve()
-        if destination.exists():
-            raise ValueError("Build destination must not already exist")
+
+    def _check_destination(self, destination: Path) -> None:
+        """Separate from a source that holds only regular files and folders."""
         if destination == self.source or self.source in destination.parents or destination in self.source.parents:
             raise ValueError("Build destination must be separate from the source folder")
         if not destination.parent.is_dir():
@@ -790,97 +796,129 @@ class Project(DatabaseEdits, MessageEdits):
                 metadata = entry.lstat()
                 if entry.is_symlink() or getattr(metadata, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0):
                     raise ValueError("Source contains a symbolic link; use a regular extracted folder")
+
+    def _write_edits(self, staged: Path, findings: bool = False):
+        """Write the applied edits into ``staged``, a copy of the source, and read them back.
+
+        Returns the changed files, their original bytes and, when asked for, the event findings.
+        """
+        copied = Project(staged)
+        if copied.android != self.android:
+            raise ValueError("Copied Android source assessment differs from the opened project")
+        if copied.maps != self.maps:
+            raise ValueError("Source map indexes changed since the project was opened")
+        copied.edits = copy.deepcopy(self.edits)
+        copied.load_database_edits(self.database_edits, 5)
+        copied.load_message_edits(self.message_edits, 7)
+        report = all_map_findings(copied) if findings else []
+        changed_files = self._changed_files()
+        original_files = {filename: (staged / filename).read_bytes() for filename in changed_files}
+        for key, edit in self.edits.items():
+            if key not in copied.maps:
+                raise ValueError(f"Map {key} is missing from copied source")
+            m = copied.map(key)
+            if digest(m.raw) != edit["chunk_hash"] or m.ref.index_hash != edit["index_hash"]:
+                raise ValueError(f"Source map or index changed: {key}")
+            path = staged / m.ref.filename
+            expected = bytearray(m.raw)
+            with path.open("r+b") as stream:
+                for cell, tile in edit["cells"].items():
+                    layer, x, y = map(int, cell.split(":"))
+                    pos = m.cell_offset(layer, x, y)
+                    expected[pos:pos + 2] = tile.to_bytes(2, "little")
+                    stream.seek(m.ref.offset + pos)
+                    stream.write(tile.to_bytes(2, "little"))
+                if edit["events"] or edit["triggers"] or edit["sprites"] or edit["appearance"] or edit["movement"]:
+                    offsets = event_offsets(m.raw)
+                    for event, coords in edit["events"].items():
+                        pos = offsets[int(event)] + 2
+                        expected[pos:pos + 2] = bytes(coords)
+                        stream.seek(m.ref.offset + pos)
+                        stream.write(bytes(coords))
+                    for event, trigger in edit["triggers"].items():
+                        pos = offsets[int(event)] + 8
+                        expected[pos] = trigger
+                        stream.seek(m.ref.offset + pos)
+                        stream.write(bytes([trigger]))
+                    for event, (model, variant) in edit["sprites"].items():
+                        pos = offsets[int(event)] + 0x2b
+                        sprite = model.to_bytes(2, "big") + bytes([variant])
+                        expected[pos:pos + 3] = sprite
+                        stream.seek(m.ref.offset + pos)
+                        stream.write(sprite)
+                    for event, encoded in edit["appearance"].items():
+                        pos = offsets[int(event)] + 9
+                        data = bytes.fromhex(encoded)
+                        validate_appearance(m.raw[pos:pos + 31], data)
+                        expected[pos:pos + 31] = data
+                        stream.seek(m.ref.offset + pos)
+                        stream.write(data)
+                    for event, values in edit["movement"].items():
+                        source_event = int(event)
+                        pos = offsets[source_event]
+                        validate_movement(m.raw, pos, values)
+                        for offset, value in zip(MOVEMENT_OFFSETS, values):
+                            expected[pos + offset] = value
+                            stream.seek(m.ref.offset + pos + offset)
+                            stream.write(bytes([value]))
+                for address, encoded in edit["commands"].items():
+                    event, block = map(int, address.split(":"))
+                    pos, length = command_offsets(m.raw, event)[block]
+                    packet = bytes.fromhex(encoded)
+                    validate_stored(m.raw[pos:pos + length], packet)
+                    expected[pos:pos + length] = packet
+                    stream.seek(m.ref.offset + pos)
+                    stream.write(packet)
+                stream.flush()
+                stream.seek(m.ref.offset)
+                if stream.read(m.ref.size) != expected:
+                    raise OSError(f"Verification failed while writing map {key}")
+        for filename in copied.database_edits:
+            data = copied.effective_database_file(filename)
+            path = staged / filename
+            path.write_bytes(data)
+            if path.read_bytes() != data:
+                raise OSError(f"Verification failed while writing database {filename}")
+        for filename in copied.message_edits:
+            bank = int(filename[3:-4])
+            data = copied.effective_message_file(bank)
+            path = staged / filename
+            path.write_bytes(data)
+            if path.read_bytes() != data:
+                raise OSError(f"Verification failed while writing messages {filename}")
+        return changed_files, original_files, report
+
+    def build_for_test(self, folder: Path, previous=()) -> list[str]:
+        """Write the edited assets for a test play into a temporary ``folder``; returns the changed files.
+
+        The first call copies the source. Later calls with the files that ``previous`` returned only
+        restore those from the source and write the current edits. A failed call leaves the folder
+        unusable: delete it. A folder made here has no compatibility report and is not a build.
+        """
+        self._check_operations()
+        folder = Path(folder).resolve()
+        self._check_destination(folder)
+        if folder.exists():
+            for filename in {*previous, *self._changed_files()}:
+                shutil.copyfile(self.source / filename, folder / filename)
+        else:
+            shutil.copytree(self.source, folder)
+        self._write_edits(folder)
+        return self._changed_files()
+
+    def build(self, destination: Path) -> None:
+        self._check_operations()
+        destination = Path(destination).resolve()
+        if destination.exists():
+            raise ValueError("Build destination must not already exist")
+        self._check_destination(destination)
         with tempfile.TemporaryDirectory(prefix=".ffarchitect-build-", dir=destination.parent) as temp:
             staged = Path(temp) / "assets"
             shutil.copytree(self.source, staged)
             report_path = staged / "ffarchitect-compatibility.json"
             if report_path.exists():
                 raise ValueError("Source already contains ffarchitect-compatibility.json; cannot create build report")
-            copied = Project(staged)
-            if copied.android != self.android:
-                raise ValueError("Copied Android source assessment differs from the opened project")
-            if copied.maps != self.maps:
-                raise ValueError("Source map indexes changed since the project was opened")
-            copied.edits = copy.deepcopy(self.edits)
-            copied.load_database_edits(self.database_edits, 5)
-            copied.load_message_edits(self.message_edits, 7)
-            findings = all_map_findings(copied)
-            changed_files = sorted({self.maps[key].filename for key in self.edits}
-                                   | set(self.database_edits) | set(self.message_edits))
-            original_files = {filename: (staged / filename).read_bytes() for filename in changed_files}
-            for key, edit in self.edits.items():
-                if key not in copied.maps:
-                    raise ValueError(f"Map {key} is missing from copied source")
-                m = copied.map(key)
-                if digest(m.raw) != edit["chunk_hash"] or m.ref.index_hash != edit["index_hash"]:
-                    raise ValueError(f"Source map or index changed: {key}")
-                path = staged / m.ref.filename
-                expected = bytearray(m.raw)
-                with path.open("r+b") as stream:
-                    for cell, tile in edit["cells"].items():
-                        layer, x, y = map(int, cell.split(":"))
-                        pos = m.cell_offset(layer, x, y)
-                        expected[pos:pos + 2] = tile.to_bytes(2, "little")
-                        stream.seek(m.ref.offset + pos)
-                        stream.write(tile.to_bytes(2, "little"))
-                    if edit["events"] or edit["triggers"] or edit["sprites"] or edit["appearance"] or edit["movement"]:
-                        offsets = event_offsets(m.raw)
-                        for event, coords in edit["events"].items():
-                            pos = offsets[int(event)] + 2
-                            expected[pos:pos + 2] = bytes(coords)
-                            stream.seek(m.ref.offset + pos)
-                            stream.write(bytes(coords))
-                        for event, trigger in edit["triggers"].items():
-                            pos = offsets[int(event)] + 8
-                            expected[pos] = trigger
-                            stream.seek(m.ref.offset + pos)
-                            stream.write(bytes([trigger]))
-                        for event, (model, variant) in edit["sprites"].items():
-                            pos = offsets[int(event)] + 0x2b
-                            sprite = model.to_bytes(2, "big") + bytes([variant])
-                            expected[pos:pos + 3] = sprite
-                            stream.seek(m.ref.offset + pos)
-                            stream.write(sprite)
-                        for event, encoded in edit["appearance"].items():
-                            pos = offsets[int(event)] + 9
-                            data = bytes.fromhex(encoded)
-                            validate_appearance(m.raw[pos:pos + 31], data)
-                            expected[pos:pos + 31] = data
-                            stream.seek(m.ref.offset + pos)
-                            stream.write(data)
-                        for event, values in edit["movement"].items():
-                            source_event = int(event)
-                            pos = offsets[source_event]
-                            validate_movement(m.raw, pos, values)
-                            for offset, value in zip(MOVEMENT_OFFSETS, values):
-                                expected[pos + offset] = value
-                                stream.seek(m.ref.offset + pos + offset)
-                                stream.write(bytes([value]))
-                    for address, encoded in edit["commands"].items():
-                        event, block = map(int, address.split(":"))
-                        pos, length = command_offsets(m.raw, event)[block]
-                        packet = bytes.fromhex(encoded)
-                        validate_stored(m.raw[pos:pos + length], packet)
-                        expected[pos:pos + length] = packet
-                        stream.seek(m.ref.offset + pos)
-                        stream.write(packet)
-                    stream.flush()
-                    stream.seek(m.ref.offset)
-                    if stream.read(m.ref.size) != expected:
-                        raise OSError(f"Verification failed while writing map {key}")
-            for filename in copied.database_edits:
-                data = copied.effective_database_file(filename)
-                path = staged / filename
-                path.write_bytes(data)
-                if path.read_bytes() != data:
-                    raise OSError(f"Verification failed while writing database {filename}")
-            for filename in copied.message_edits:
-                bank = int(filename[3:-4])
-                data = copied.effective_message_file(bank)
-                path = staged / filename
-                path.write_bytes(data)
-                if path.read_bytes() != data:
-                    raise OSError(f"Verification failed while writing messages {filename}")
+            changed_files, original_files, findings = self._write_edits(staged, findings=True)
             from ffd import __version__ as oracle_version
             from ... import __version__
             report = {

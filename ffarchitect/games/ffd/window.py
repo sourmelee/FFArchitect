@@ -44,7 +44,7 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, PlaytestPanel, Shell):
         ("zoom", (("zoom_1", "Zoom 1\u00d7", 1), ("zoom_2", "Zoom 2\u00d7", 2),
                   ("zoom_3", "Zoom 3\u00d7", 3))),
         (("database", "Database", "open_database"), ("messages", "Messages", "open_messages")),
-        (("build", "Build folder", "build"), ("playtest", "Preview in FFSeraph", "preview")),
+        (("build", "Build folder", "build"), ("playtest", "Test play", "open_test_play")),
     )
 
     TOOLBAR_ACTIONS = {"open_project": "open_project", "save": "save_project", "undo": "undo", "redo": "redo",
@@ -72,6 +72,9 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, PlaytestPanel, Shell):
         self.layer_mode = tk.StringVar(value="lower")
         self.playtest_process = None
         self.playtest_cell = None
+        self.workspace_modules = dict(workspace.modules)
+        self.test_play_paths = dict(workspace.modules.get("ffd", {}))
+        self.test_build = None
         self.playtest_executables = {}
         self.playtest_reports = None
         self.playtest_formation_assets = None
@@ -150,7 +153,8 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, PlaytestPanel, Shell):
     def panel_settings(self):
         return {"grouped_maps": self.grouped_maps.get(), "show_overview": self.show_overview.get(),
                 "show_grid": self.show_grid.get(), "show_event_sprites": self.show_event_sprites.get(),
-                "zoom": self.zoom_factor}
+                "zoom": self.zoom_factor,
+                "modules": {**self.workspace_modules, "ffd": self.test_play_paths}}
 
     def reset_panels(self, defaults):
         self.grouped_maps.set(defaults.grouped_maps)
@@ -462,10 +466,11 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, PlaytestPanel, Shell):
         menus.append(("Tools", tools_menu))
 
         game_menu = tk.Menu(menu, tearoff=False)
-        add(game_menu, "Build folder...", self.build)
-        game_menu.add_separator()
+        add(game_menu, "Test play from a save...", self.open_test_play, "test_play")
         add(game_menu, "Walk the selected map in FFSeraph (no events)...", self.preview)
         add(game_menu, "Stop FFSeraph", self.stop_playtest)
+        game_menu.add_separator()
+        add(game_menu, "Build folder...", self.build)
         menus.append(("Game", game_menu))
         return menus
 
@@ -490,7 +495,7 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, PlaytestPanel, Shell):
         return {
             **super().shortcut_commands(),
             "copy_selection": self.copy_tile_selection, "activate_stamp": self.activate_stamp,
-            "search": self.open_search,
+            "search": self.open_search, "test_play": self.open_test_play,
             "layer_lower": lambda: self.set_layer_mode("lower"),
             "layer_upper": lambda: self.set_layer_mode("upper"),
             "layer_event": lambda: self.set_layer_mode("event"),
@@ -576,11 +581,12 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, PlaytestPanel, Shell):
 
     def close_panels(self):
         self.playtest_cell = None
+        self.drop_test_build()
         self.cancel_rectangle()
         if self.database_window is not None and self.database_window.winfo_exists():
             self.database_window.destroy()
         self.database_window = None
-        for key in ("usages", "sounds", "search"):
+        for key in ("usages", "sounds", "search", "test-play"):
             if (window := self.tool_window(key)) is not None:
                 window.destroy()
         for window in self.message_windows:
@@ -717,6 +723,8 @@ class App(MapPanel, BrushPanel, EventPanel, ToolsPanel, PlaytestPanel, Shell):
             self.sound_player.close()
         if getattr(self, "playtest_process", None) is not None:
             self.stop_playtest()
+        if getattr(self, "test_build", None) is not None:
+            self.drop_test_build()
         if hasattr(self, "tile_animation"):
             self.tile_animation.stop()
         if hasattr(self, "terrain_overlay") and hasattr(self, "canvas"):

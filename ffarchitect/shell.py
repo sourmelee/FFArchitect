@@ -594,6 +594,7 @@ class Shell(tk.Tk):
             "theme": self.theme_choice.get(), "show_toolbar": self.show_toolbar.get(),
             "layout": self.layout_choice.get(), "show_output": self.show_output.get(),
             "shortcuts": dict(self.shortcut_overrides), "advanced": self.advanced.get(),
+            "modules": previous.modules,
             "game": "" if self.game is games.default_module() else self.game.key,
             "width": width if width >= 320 else previous.width,
             "height": height if height >= 240 else previous.height,

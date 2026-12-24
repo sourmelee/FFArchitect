@@ -253,6 +253,11 @@ screenshots on Windows before the old layout is removed.
 
 ### M2 Playtest loop
 
+Status 2026-12-24: test play from a save is done (F9; `test_play.py`): temporary copy of
+the edited files, copy of the save, start at the save's place or a chosen tile, version
+check, output and stop. FFSeraph loads a loose folder and checks saves itself, so nothing
+was needed from it. Open: headless snapshot beside the editor render; a run on Windows.
+
 - Settings for the FFSeraph executable and version check (a handshake is
   requested per case if FFSeraph lacks one).
 - **Playtest:** build to a temporary folder, launch FFSeraph at the current

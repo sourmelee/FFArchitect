@@ -21,7 +21,7 @@ The reviewed core is associated with Android 1.1.9/code 119; the 103-file gate i
    `ffarchitect-compatibility.json`: changed-file hashes and sizes plus scoped
    diagnostics for all indexed maps, not a declaration of retail or FFSeraph
    compatibility. If any indexed map cannot be inspected, the build fails.
-3. To inspect the result, select **Preview in FFSeraph** and locate a built
+3. To walk around in the result without events, select **Game → Walk the selected map in FFSeraph** and locate a built
    `ffseraph_walk.exe`. This is a map explorer, not the running story or a
    validation of event behavior; it does not display event actors.
 
@@ -29,9 +29,41 @@ Existing projects in formats 1–9 remain readable. Unannotated saves use projec
 
 Unapplied command, database, event property, position, trigger and message drafts block save/build where supported. Apply or discard them before proceeding. Undo history is session-local (up to 100 operations), not a persistent version history.
 
-## FFSeraph playtests
+## Test play
 
-- **Verification → Playtest selected map** opens the selected map at
+**Game → Test play from a save...** (F9, or **Test play** in the toolbar) starts the FFSeraph game with your
+applied edits: events, party, menus and battles all run. No build is needed first.
+
+1. **Game:** choose `ffseraph_desktop` (FFSeraph `build/sdl/Release`) or `FFSeraphGame` of FFSeraph 0.3 or later.
+   The build of an `FFSeraph` checkout beside FFArchitect is found by itself.
+2. **Save:** choose an FFSeraph game file (`save-1.ffsave` and so on). The line below it names the party, chapter,
+   place and play time. A suspended session (made in a battle or scene) cannot be used; save normally first.
+3. **Start** where the save was made, or on the selected map. Point at a tile and press F9 to start there, or use
+   X / Y or **Choose on map...**. Layer and facing can be set too.
+
+What happens to your files:
+
+- The save, the opened folder and the player's settings are only read. The test uses a copy of the save, changed to
+  name the tested files (FFSeraph refuses a save made with other game data) and, for a start on the map, the place.
+- Edits are written into a temporary copy of the opened folder. The first test copies everything; later tests only
+  rewrite changed files. The copy is deleted when the project or FFArchitect closes. It is not a build.
+- Saves, settings, screenshots and reports made while testing stay in the test's own temporary folder, which the
+  Output panel names. They never reach your own saves.
+
+Limits:
+
+- The party, items and switches are the save's. An event that appears only later in the story needs a save from then.
+- On a map of another chapter the story moves to that chapter, as the game itself does it, but the switches stay the
+  save's. Events can then differ from normal play.
+- A blocked tile is accepted; the party can get stuck there.
+- FFSeraph is a new engine. A test shows how it plays the edit, not how the Android game does.
+
+**Game → Stop FFSeraph** ends the running test. When FFSeraph stops at something it cannot do yet, the Output panel
+says where its report is.
+
+## Other FFSeraph previews
+
+- **Game → Walk the selected map in FFSeraph (no events)...** opens the selected map at
   the last tile you pointed to on that map. The original spawn is used
   when no tile was pointed to. Select `ffseraph_walk.exe` the first time.
   Unchanged projects use the extracted folder. For applied project edits,
@@ -46,7 +78,7 @@ Unapplied command, database, event property, position, trigger and message draft
   entry point.
 
 The Output panel shows diagnostics and the new local run directory.
-**Verification → Stop FFSeraph playtest** stops the process the editor
+**Game → Stop FFSeraph** stops the process the editor
 launched. A formation result distinguishes departure from battle mode,
 an explicit stop, and reaching the frame cap.
 

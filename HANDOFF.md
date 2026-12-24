@@ -83,8 +83,17 @@ changed database value or replaced command was tried in the game.
    CPython 3.12.16, FFOracle `bf4d0b2`: 474 synthetic tests; ffplay started and stopped a retail
    song with a dummy audio device (nobody listened); mpv, VLC and Windows playback not run.
 
-Not started, in the owner's order: real test play from a save, shop and encounter editors,
-compare view, insert/delete/move commands. A second game module (split step 4) waits for the owner.
+9. **Test play from a save** (unreleased; `docs/projects-and-builds.md`, "Test play"): `test_play.py`,
+   `test_play_window.py`, `PlaytestPanel.test_assets`, `Project.build_for_test`. The game itself
+   computes the identity of the tested folder (`--check-native-save-data`), which the copy of the
+   save gets. Checked with FFSeraph 0.3.5 (`25d7af5`) built on Linux and the 1.2.0 extract: 23
+   archived player saves (0.1.208 to 0.1.284) and five with stored actors load and run at their own
+   place and at map 0:0:503, four more places from one save; an edited sprite and position show in
+   the game and an undone move is gone in the next test. One archived file is a session and is
+   refused. "Runs" means alive after 6 s without an error, not a play-through. 486 synthetic tests.
+   **Not run:** the Windows build, saves made by a 0.3 Windows player, sound, 1.1.9.
+
+Not started, in the owner's order: shop and encounter editors, compare view, insert/delete/move commands. A second game module (split step 4) waits for the owner.
 
 Environment notes for agents: the device shell needs delete permission before git can
 update the mounted checkout (a refused pull leaves `.git/index.lock` and half the files;

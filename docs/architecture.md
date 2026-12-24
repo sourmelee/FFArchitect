@@ -52,6 +52,7 @@ Inside `ffarchitect/games/ffd/`:
 | Graphics and selectors | `graphics.py`, `pickers.py` |
 | Find usages, names, search | `usages.py` (index), `usage_window.py`, `naming.py` (`Namer`), `command_words.py` (commands and conditions in words), `search_all.py` |
 | Sound test | `sound_test.py` (player: `core/sound_player.py`) |
+| Test play | `test_play.py` (save copy, run folder, command line), `test_play_window.py`; `Project.build_for_test` writes the kept test folder |
 | Annotations | `annotations.py` (workspace: `core/preferences.py`) |
 | OBB and bounded verification | `obb_build.py`, `tile_scenario.py`, `verification_gui.py` |
 | Structural pack research | `map_pack_writer.py` |

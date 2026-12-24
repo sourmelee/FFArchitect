@@ -6,6 +6,11 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- **Test play from a save** (Game menu, F9, toolbar): plays the applied edits in the FFSeraph
+  game from a copy of an FFSeraph save, where it was made or at the tile last pointed at, also
+  on a map of another chapter. Saves, settings and the opened folder are only read; the edited
+  files go to a temporary copy that later tests only update. The game program and save are
+  remembered.
 - **Find usages** (Tools): for 20 kinds of thing (switches, variables, database records, maps,
   events, messages, sounds, formations, graphics, effects, commands) every map, event and block
   that uses it and how; a double-click opens the command or record. Chests, warps, battles and
@@ -20,6 +25,8 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Changed
 
+- The toolbar's **Preview in FFSeraph** is now **Test play**; the walk without events stays in
+  the Game menu.
 - Command rows for conditions, switches, variables, items, shops, sounds and calls are words
   with names instead of FFOracle's disassembly.
 - Jumping to a command from a formation's references or a map check opens the event window at

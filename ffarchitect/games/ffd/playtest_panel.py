@@ -1,6 +1,8 @@
 """Building and running: retail-safe folders and FFSeraph."""
 from __future__ import annotations
 
+import copy
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -14,32 +16,28 @@ from .validation import edited_map_findings
 class PlaytestPanel:
     """Part of the FFD window (``window.App``): builds and FFSeraph launches."""
 
+    def unapplied_draft(self):
+        """What must be applied or discarded before edits can be written, in words; "" when nothing."""
+        if self.event_form_draft():
+            return "Apply or discard event property edits before building."
+        for windows, text in ((self.message_windows, "message"), (self.command_windows, "command"),
+                              (self.database_edit_windows, "database"), (self.property_windows, "event property")):
+            if any(window.winfo_exists() and getattr(window, "project", self.project) is self.project
+                   and window.has_draft() for window in windows):
+                return f"Apply or discard {text} edits before building."
+        return ""
+
+    def has_edits(self):
+        return bool(self.project.edits or self.project.database_edits or self.project.message_edits)
+
     def build(self):
         if not self.project:
-            return
-        if self.event_form_draft():
-            messagebox.showinfo("Unapplied event properties", "Apply or discard event property edits before building.",
-                                parent=self)
             return
         if not self.project.android.writable:
             self.error(ValueError(self.project.android.reason))
             return
-        if any(window.winfo_exists() and window.has_draft() for window in self.message_windows):
-            messagebox.showinfo("Unapplied message", "Apply or discard message edits before building.", parent=self)
-            return
-        if any(window.winfo_exists() and window.project is self.project and window.has_draft()
-               for window in self.command_windows):
-            messagebox.showinfo("Unapplied command", "Apply or discard command edits before building.", parent=self)
-            return
-        if any(window.winfo_exists() and window.project is self.project and window.has_draft()
-               for window in self.database_edit_windows):
-            messagebox.showinfo("Unapplied database fields", "Apply or discard database edits before building.",
-                                parent=self)
-            return
-        if any(window.winfo_exists() and window.project is self.project and window.has_draft()
-               for window in self.property_windows):
-            messagebox.showinfo("Unapplied event properties", "Apply or discard event property edits before building.",
-                                parent=self)
+        if (waiting := self.unapplied_draft()):
+            messagebox.showinfo("Unapplied edits", waiting, parent=self)
             return
         try:
             introduced = [f for f in edited_map_findings(self.project) if f["origin"] == "introduced"]
@@ -70,8 +68,7 @@ class PlaytestPanel:
         if not self.current or not self.project:
             messagebox.showinfo("Playtest", "Select a map first.", parent=self)
             return
-        edited = self.project.edits or self.project.database_edits or self.project.message_edits
-        if edited and not self.built:
+        if self.has_edits() and not self.built:
             messagebox.showinfo("Playtest", "Build the current edits before launching this map.", parent=self)
             return
         executable = self.playtest_executable("ffseraph_walk")
@@ -82,6 +79,44 @@ class PlaytestPanel:
         assets = (self.built or self.project.source).resolve()
         spawn = f" at {cell[0]},{cell[1]}" if cell is not None else " at the default spawn"
         self.start_playtest(map_arguments(executable, assets, key, cell), f"Map {key}{spawn} · event-free preview")
+
+    def open_test_play(self):
+        """Test play from a save, on the selected map when a tile was pointed at."""
+        from .test_play_window import TestPlayWindow
+        if self.needs_project():
+            return None
+        window = self.raise_tool_window("test-play")
+        if window is None:
+            return self.keep_tool_window("test-play", TestPlayWindow(self))
+        window.use_pointed_tile()
+        return window
+
+    def test_assets(self):
+        """The folder a test plays: the source itself, or the kept test copy with the current edits.
+
+        Called from the test-play worker thread while its window holds the input; no Tk calls.
+        """
+        project = self.project
+        if not self.has_edits():
+            return project.source
+        edits = copy.deepcopy((project.edits, project.database_edits, project.message_edits))
+        made = self.test_build
+        if made is not None and made["edits"] == edits and made["folder"].is_dir():
+            return made["folder"]
+        self.test_build = None
+        folder = made["folder"] if made is not None else Path(tempfile.mkdtemp(prefix="ffarchitect-files-")) / "assets"
+        try:
+            files = project.build_for_test(folder, made["files"] if made is not None else ())
+        except BaseException:
+            shutil.rmtree(folder.parent, ignore_errors=True)
+            raise
+        self.test_build = {"edits": edits, "folder": folder, "files": files}
+        return folder
+
+    def drop_test_build(self):
+        made, self.test_build = self.test_build, None
+        if made is not None:
+            shutil.rmtree(made["folder"].parent, ignore_errors=True)
 
     def playtest_executable(self, name):
         executable = self.playtest_executables.get(name)
@@ -127,7 +162,7 @@ class PlaytestPanel:
             self.playtest_formation_assets = None
             self.error(exc)
 
-    def start_playtest(self, args, label, directory=None, formation=None):
+    def start_playtest(self, args, label, directory=None, formation=None, closed="Map preview closed."):
         if self.playtest_process is not None:
             messagebox.showinfo("Playtest", "Stop or close the active playtest first.", parent=self)
             return
@@ -142,9 +177,9 @@ class PlaytestPanel:
         self.playtest_process = process
         self.status.set(f"Running {label}")
         self.output.add("info", f"Playtest files: {directory}")
-        self.poll_playtest(process, log, formation)
+        self.poll_playtest(process, log, formation, closed=closed)
 
-    def poll_playtest(self, process, log, formation, offset=0):
+    def poll_playtest(self, process, log, formation, offset=0, closed=""):
         result = process.poll()
         try:
             with log.open("rb") as stream:
@@ -159,9 +194,11 @@ class PlaytestPanel:
                 self.output.add("info", line)
             offset += length
         if result is None or len(data) == 16384:
-            self.after(150, self.poll_playtest, process, log, formation, offset)
+            self.after(150, self.poll_playtest, process, log, formation, offset, closed)
             return
         self.playtest_process = None
+        if any((log.parent / "reports" / "automatic-stops").glob("stop-[0-9]*")):
+            self.output.add("warning", f"FFSeraph stopped at something it cannot do yet; its report is in {log.parent}")
         if result != 0:
             if formation is not None:
                 self.playtest_formation_assets = None
@@ -173,7 +210,7 @@ class PlaytestPanel:
             except (OSError, ValueError, KeyError) as exc:
                 self.error(exc)
         else:
-            self.status.set("Map preview closed.")
+            self.status.set(closed)
 
     def stop_playtest(self):
         process = self.playtest_process

@@ -31,13 +31,14 @@ class Workspace:
     height: int = 850
     advanced: bool = False      # show evidence labels, raw bytes, storage detail and research tools
     game: str = ""              # game module used last; empty is the default one
+    modules: dict = field(default_factory=dict)     # game module -> {name: text} it remembers, such as paths
 
 
 LEGACY_ZOOM_PX = (8, 16, 32)
 LAYOUTS = ("classic", "rpgmaker")
 # Fields added after format 1 shipped; files written before them stay valid.
 ADDED_FIELDS = {"layout": "rpgmaker", "show_output": True, "shortcuts": {}, "advanced": False,
-                "game": ""}
+                "game": "", "modules": {}}
 
 
 def default_path():
@@ -70,6 +71,11 @@ def validate(data):
             raise ValueError(f"Invalid workspace setting: {key}")
     if not isinstance(data["game"], str) or not re.fullmatch(r"[a-z0-9-]{0,32}", data["game"]):
         raise ValueError("Invalid workspace game")
+    if not isinstance(data["modules"], dict) or not all(
+            isinstance(key, str) and isinstance(kept, dict) and all(
+                isinstance(name, str) and isinstance(value, str) and len(value) <= 4096 for name, value in kept.items())
+            for key, kept in data["modules"].items()):
+        raise ValueError("Invalid workspace module settings")
     if type(data["zoom"]) is not int or data["zoom"] not in (1, 2, 3, *LEGACY_ZOOM_PX):
         raise ValueError("Invalid workspace zoom")
     if data["zoom"] in LEGACY_ZOOM_PX:

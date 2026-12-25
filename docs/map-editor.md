@@ -176,8 +176,8 @@ Nobody told FFArchitect which tiles are edges. It counts, in all of the game's o
 tile stands where a terrain ends, up to three rows below and above, and which tiles stand side by side. So walls get
 their height, and forests their leaves on the layer above.
 
-- The brush paints on the two lowest layers. Houses, signs and other things that are no terrain stay as they are, and so
-  do the edges of a third terrain nearby.
+- The brush paints on the two lowest layers. Houses, signs and other things that are no terrain stay as they are, walls
+  and roofs right beside a new road included, and so do the edges of a third terrain nearby.
 - Give rock and forest some room: a wall in front needs up to three rows of floor.
 - Narrow places and corners can come out wrong, because the game has no example of them. Touch them up with the pencil.
 - A tileset whose tiles never fill an area, such as furniture, offers no terrain.

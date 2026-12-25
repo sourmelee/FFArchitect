@@ -476,7 +476,7 @@ class _RetailRelease:
         """An odd shape in three strokes: 85 to 99 of 100 pairs of neighbours that differ are somewhere in the game."""
         project, shape = Project(self.source), {(x, y) for left, top, w, h in ((4, 4, 7, 5), (8, 8, 9, 4), (4, 12, 3, 5), (17, 5, 4, 5))
                                                 for x in range(left, left + w) for y in range(top, top + h)}
-        for key, one, other, least in (("0:0:500", 20, 36, .98), ("0:0:500", 157, 36, .9), ("3:0:100", 256 + 76, 36, .93),
+        for key, one, other, least in (("0:0:500", 20, 36, .98), ("0:0:500", 157, 36, .9), ("3:0:100", 256 + 76, 36, .92),
                                        ("3:0:100", 20, 36, .98), ("4:1:500", 2, 1, .87), ("4:1:500", 1, 2, .87), ("0:1:1000", 1, 128, .85)):
             with self.subTest(key=key, one=one, other=other):
                 m = project.map(key)

@@ -69,6 +69,28 @@ class BrushTests(unittest.TestCase):
         self.assertEqual(self.maker.stroke(14, 14, words, above, water, {(99, 0)}), {})
         self.assertTrue(all(layer == 0 for layer, _x, _y in self.maker.stroke(14, 14, words, None, water, block(4, 4, 5, 4))))
 
+    def test_a_house_beside_the_stroke_stays(self):
+        """Its wall stands by the water as often as an edge does; the roof above it tells them apart."""
+        wall, roof, found = 51, HOUSE, []
+        for shape in (block(5, 5, 6, 5), block(3, 4, 9, 7), block(4, 5, 5, 8), block(6, 6, 4, 4)):
+            words, above = world(18, 18, shape)
+            top = min(y for _x, y in shape)
+            for x in (5, 6, 7, 8):
+                for y in range(0, top - 1):
+                    words[y * 18 + x] = roof if y < top - 2 else wall
+            found.append(T.Sample(18, 18, T.words_to_tiles(words, INFO), T.upper_tiles(above, INFO)))
+        maker = T.TerrainMaker(found, INFO)
+        grass, water = maker.terrains
+        self.assertIn((5, wall), maker.edges_of(water, grass).lower)            # so the counts alone would take it away
+        words, above = [GRASS] * 196, [0] * 196
+        house = [(x, y) for y in (2, 3) for x in (5, 6, 7)]
+        for x, y in house:
+            words[y * 14 + x] = roof if y == 2 else wall
+        for terrain, shape in ((water, block(4, 5, 6, 4)), (water, block(9, 2, 3, 6)), (grass, block(4, 5, 3, 3))):
+            for (layer, x, y), word in maker.stroke(14, 14, words, above, terrain, shape).items():
+                (above if layer else words)[y * 14 + x] = word
+            self.assertEqual([words[y * 14 + x] for x, y in house], [roof] * 3 + [wall] * 3)
+
 
 class WindowTests(Base):
     def test_the_tool_is_one_step_of_undo(self):

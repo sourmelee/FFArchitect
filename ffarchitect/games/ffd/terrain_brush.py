@@ -25,7 +25,9 @@ NEAR, PAD = 3, 3                                # the other terrain lies within 
 AT_LEAST = 20                                   # 3 x 3 areas a tile must fill to count as a terrain
 PATTERN_AT_LEAST = 60
 MAPS_AT_LEAST = 4
-BELONGS = .6                                    # an edge tile stands beside the terrain this often, or it is decoration
+BELONGS = .6                                    # an edge tile is within reach of the terrain this often, or decoration
+STEPS, THING = 2, 5                             # see _between; a thing is known by its other tiles this far around
+OFTEN_EDGE = .9                                 # a second or third row belongs to the edge when it is there this often
 LEAVES_SHARE = .01                              # leaves are on this part of all edge cells; a lantern is not
 LEAVES_BELONG = .4                              # on the upper layer, where single trees have the same leaves
 
@@ -100,6 +102,31 @@ def _around(rows, dx, dy) -> list:
     return found
 
 
+def _near_rows(rows, above, under) -> list:
+    """The cells at most so many rows above or under a cell of ``rows``, and one column beside it."""
+    wide = _around(rows, REACH_X, 0)
+    found = []
+    for y in range(len(wide)):
+        bits = 0
+        for row in wide[max(0, y - under):y + above + 1]:
+            bits |= row
+        found.append(bits)
+    return found
+
+
+def _between(one, other) -> list:
+    """The cells that touch both terrains, or do so over a few more cells that are neither. The wall of a house
+    stands near a road as often as the road's edge does, but it touches only the grass."""
+    free = [~(a | b) for a, b in zip(one, other)]
+    def touched(rows):
+        found = [bits & mask for bits, mask in zip(_around(rows, 1, 1), free)]
+        for _step in range(STEPS):
+            up, down = [0, *found[:-1]], [*found[1:], 0]
+            found = [(bits | bits << 1 | bits >> 1 | a | b) & mask for bits, a, b, mask in zip(found, up, down, free)]
+        return found
+    return [a & b for a, b in zip(touched(one), touched(other))]
+
+
 def _key(rows, x, y, window) -> int:
     dx, dy = window
     size, shift, last, key = 2 * dx + 1, x + PAD - dx, len(rows) - 1, 0
@@ -162,11 +189,13 @@ class Edges:
             here = set(sample.tiles)
             if here & one.tiles and here & other.tiles:
                 rows = _rows(sample.width, sample.height, sample.tiles, one.tiles)
-                both.append((sample, rows, _around(rows, REACH_X, REACH_Y),
-                             _around(_rows(sample.width, sample.height, sample.tiles, other.tiles), NEAR, NEAR)))
+                others = _rows(sample.width, sample.height, sample.tiles, other.tiles)
+                both.append((sample, rows, _around(rows, REACH_X, REACH_Y), _around(others, NEAR, NEAR), _between(rows, others)))
         self.lower, self.upper = (self._belonging(both, layer) for layer in ("tiles", "upper"))
+        self.sure = self._belonging(both, "tiles", True)      # certainly an edge, wherever it stands
         self.lower |= other.tiles
-        for sample, rows, reach, near in both:
+        edges, places = Counter(), Counter()                  # how often there is an edge so many rows above or below
+        for sample, rows, reach, near, _touch in both:
             w, h = sample.width, sample.height
             # What does not belong to the edge counts as nothing: a roof above, a barrel (None as the lower tile).
             g = [(lower if lower in self.lower or lower in one.tiles else None, upper if upper in self.upper else None)
@@ -183,6 +212,15 @@ class Edges:
                     if not rows[y] & bit:
                         for table, window in zip(self.tables, WINDOWS):
                             table[_key(rows, x, y, window)][tile] += 1
+                        for way in (1, -1):
+                            row = next((d for d in range(1, REACH_Y + 1) if 0 <= y + way * d < h and rows[y + way * d] & bit), None)
+                            if row is not None:
+                                places[way * row] += 1
+                                edges[way * row] += tile[0] not in other.tiles or tile[1] is not None
+                                break
+        # A road's edge is one row high, the wall of a cave two or three.
+        self.above, self.under = (max([1, *(d for d in range(2, REACH_Y + 1) if edges[way * d] >= OFTEN_EDGE * max(1, places[way * d]))])
+                                  for way in (1, -1))
         self.wide, self.high = Counter(), Counter()
         for (tile, _next), n in self.beside.items():
             self.wide[tile] += n
@@ -190,17 +228,18 @@ class Edges:
             self.high[tile] += n
 
     @staticmethod
-    def _belonging(both, layer) -> set:
-        """The tiles of a layer that stand beside the terrain most of the time, and on more than a few maps."""
+    def _belonging(both, layer, touching=False) -> set:
+        """The tiles of a layer that stand beside the first terrain most of the time, and on more than a few maps.
+        ``touching``: that even touch both terrains (``_between``)."""
         total, beside, maps, cells = Counter(), Counter(), Counter(), 0
-        for sample, rows, reach, near in both:
+        for sample, rows, reach, near, between in both:
             if layer == "upper":
                 inside = (1 << sample.width) - 1 << PAD
                 cells += sum(bin(a & b & ~c & inside).count("1") for a, b, c in zip(reach, near, rows))
             tiles, here = getattr(sample, layer), set()
             total.update(tiles)
             for y in range(sample.height):
-                bits = reach[y] >> PAD
+                bits = (between if touching else reach)[y] >> PAD
                 for x, tile in enumerate(tiles[y * sample.width:(y + 1) * sample.width]):
                     if bits >> x & 1:
                         beside[tile] += 1
@@ -295,18 +334,34 @@ class TerrainMaker:
         may_change = other.tiles | (edges.lower | back.lower) - terrain.tiles
         leaves = edges.upper | back.upper | {None}
         rows = _rows(width, height, [lower for lower, _upper in tiles], terrain.tiles)
-        reach = _around(rows, REACH_X, REACH_Y)
+        reach = _near_rows(rows, edges.above, edges.under)
         left = _around(_rows(width, height, [lower for lower, _upper in tiles], other.tiles), REACH_X, REACH_Y)
         px, py = _best_phase(terrain, before, width, height, painted)
+        ground = frozenset().union(*(one.tiles for one in self.terrains))
+        known, sure = ground | edges.lower | back.lower, edges.sure | back.sure
+
+        def of_a_thing(x, y, far):
+            """The wall of a house can stand for an edge in the counts; here its roof gives it away."""
+            seen, edge = {(x, y)}, [(x, y)]
+            for _step in range(far):
+                edge = [(cx, cy) for px, py in edge for cx, cy in ((px - 1, py), (px + 1, py), (px, py - 1), (px, py + 1))
+                        if 0 <= cx < width and 0 <= cy < height and (cx, cy) not in seen and not seen.add((cx, cy))
+                        and (before[cy * width + cx] not in ground or tiles[cy * width + cx][1] is not None)]
+                if any(before[cy * width + cx] not in known or tiles[cy * width + cx][1] not in leaves for cx, cy in edge):
+                    return True
+            return False
         ox, oy = _best_phase(other, before, width, height, painted)
         choices = {}
         for y in range(max(0, min(y for _x, y in painted) - REACH_Y), min(height, max(y for _x, y in painted) + REACH_Y + 1)):
             for x in range(max(0, min(x for x, _y in painted) - REACH_X - 1), min(width, max(x for x, _y in painted) + REACH_X + 2)):
                 old, over = tiles[y * width + x]
+                wide = REACH_X + (old not in other.tiles or over is not None)
                 if old in terrain.tiles or old not in may_change or over not in leaves or not any(
-                        (x + dx, y + dy) in painted for dx in range(-REACH_X - 1, REACH_X + 2) for dy in range(-REACH_Y, REACH_Y + 1)):
+                        (x + dx, y + dy) in painted for dx in range(-wide, wide + 1) for dy in range(-edges.under, edges.above + 1)):
                     continue
                 if kept[y] >> x + PAD & 1 and (old not in other.tiles or over is not None):
+                    continue
+                if (old not in other.tiles or over is not None) and of_a_thing(x, y, 2 if old in sure and over is None else THING):
                     continue
                 if old not in other.tiles and not left[y] >> x + PAD & 1:     # an edge of what is gone now
                     choices[x, y] = Counter({(terrain.pattern[(x + px & 1) + 2 * (y + py & 1)], None): 1})

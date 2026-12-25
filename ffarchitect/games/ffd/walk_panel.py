@@ -6,12 +6,14 @@ picture says (``tile_marks``). A stroke with the mouse is one step of Undo.
 from __future__ import annotations
 
 import tkinter as tk
+from collections import Counter
 from tkinter import messagebox, ttk
 
 from PIL import Image, ImageDraw, ImageTk
 
 from .authoring import FAILURES
 from .event_adding import FOR_FFSERAPH
+from .map_records import lowest_layer
 from .terrain_overlay import cell_at, layer_records
 from .tile_marks import BY_VALUE, MARKS
 
@@ -88,6 +90,7 @@ class WalkPanel:
         self.fill_walk_marks()
         ttk.Checkbutton(page, text="Show marks for bridges and hidden places", variable=self.walk_more,
                         command=self.fill_walk_marks).pack(anchor="w", padx=4)
+        ttk.Button(page, text="Mark things as the game does...", command=self.advise_marks).pack(anchor="w", padx=4, pady=(6, 0))
         ttk.Label(page, textvariable=self.walk_note, wraplength=340, justify="left").pack(anchor="w", padx=4, pady=6)
         self.walk_mark.trace_add("write", lambda *_: self.show_walk_hint())
         self.show_walk_hint()
@@ -157,13 +160,13 @@ class WalkPanel:
             self.walk_stroke = {}
             self.mark_cells([cell])
 
-    def may_mark(self) -> bool:
+    def may_mark(self, any_mark=False) -> bool:
         """Nothing unapplied is lost, and the user knows when this makes the project one for FFSeraph."""
         if self.refuse_drafts("marking tiles"):
             return False
         key, layer = self.current.ref.key, int(self.walk_level.get())
         try:
-            if (self.walk_mark.get() and self.project.marks_make_longer(self.current, layer) and not self.project.structural_changes()
+            if ((any_mark or self.walk_mark.get()) and self.project.marks_make_longer(self.current, layer) and not self.project.structural_changes()
                     and not messagebox.askokcancel("Tile marks", "This layer has no marks yet. " + FOR_FFSERAPH, parent=self)):
                 return False
         except FAILURES as exc:
@@ -200,6 +203,38 @@ class WalkPanel:
         else:
             for x, y in cells:
                 self.redraw_cell(x, y)
+
+    def advise_marks(self, sure=False):
+        """Marks around signs, wells, trees and so on as the game's own maps have them, for cells without a mark."""
+        if not self.current:
+            return 0
+        from .mark_advice import advice
+        try:
+            layer, found = lowest_layer(self.current.info), advice(self.project, self.current)
+        except FAILURES as exc:
+            self.error(exc)
+            return 0
+        if not found:
+            self.status.set("The game's maps have no other marks for the things on this map.")
+            return 0
+        kinds = Counter(BY_VALUE[value].title.lower() for _x, _y, value in found)
+        self.walk_level.set(str(layer))
+        if not sure and not messagebox.askokcancel("Mark things as the game does", (
+                f"The game's own maps with these tiles mark {len(found)} more tile{'s' if len(found) > 1 else ''} of this map: "
+                + ", ".join(f"{n} {kind}" for kind, n in kinds.most_common()) + ". Set these marks?"), parent=self):
+            return 0
+        if not self.may_mark(True):
+            return 0
+        key = self.current.ref.key
+        try:
+            applied = self.project.set_marks(key, layer, found)
+        except FAILURES as exc:
+            self.error(exc)
+            return 0
+        self.remember(("marks", key, (layer,), applied, None))
+        self.marks_changed(key, [(x, y) for x, y, _old, _new in applied])
+        self.status.set(f"Marked {len(applied)} tiles of {key} as the game does")
+        return len(applied)
 
     def walk_drag(self, event):
         if self.walk_start is not None:

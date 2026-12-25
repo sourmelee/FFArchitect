@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from test_event_records import Base, EVENTS, KEY, contents
-from ffarchitect.games.ffd import comparison as C
+from ffarchitect.games.ffd import comparison as C, mark_advice
 from ffarchitect.games.ffd.chip_properties import cell_attribute
 from ffarchitect.games.ffd.project import Project
 from ffarchitect.games.ffd.terrain_overlay import Cell
@@ -83,6 +83,31 @@ class ProjectTests(Base):
         self.assertFalse(cell_picture(Cell(0, 2, (0, 0)), 2, 32).getpixel((0, 0))[3])
 
 
+class AdviceTests(Base):
+    """A sign (tile 7) on the upper layer; the game's maps let the party stand in front of it."""
+
+    def test_most_maps_decide(self):
+        sign, floor = (5, 7), (5, 1)
+        info = {"w": 3, "h": 3, "n_layers": 2, "layer_flags": [(1, 0, 1), (1, 0, 0)], "mc_id_slot0": 5, "mc_id_slot1": -1,
+                "overhead_threshold": 0}
+
+        def one_map(at, marks):
+            words = [1] * 9, [7 if cell == at else 0 for cell in range(9)]
+            planes = [b"".join(word.to_bytes(2, "little") for word in layer) for layer in words]
+            raw = bytes(40) + planes[0] + bytes(marks) + planes[1]
+            return SimpleNamespace(info=info, offsets=[40, 40 + 18 + 9], raw=raw, source=raw)
+        front = [0] * 9
+        maps = [one_map(1, [0, 0, 0, 0, 6, 0, 0, 0, 0]), one_map(4, [0, 0, 0, 0, 0, 0, 0, 6, 0]), one_map(3, [0] * 9)]
+        mine = one_map(2, front)
+        project = SimpleNamespace(mark=lambda m, _layer, x, y: 0, tile_snapshot=lambda m: SimpleNamespace(
+            tile=lambda layer, x, y: int.from_bytes(m.raw[m.offsets[layer] + 2 * (3 * y + x):][:2], "little")))
+        with patch("ffarchitect.games.ffd.mark_advice.plane_offsets", return_value=[58, None]), patch(
+                "ffarchitect.games.ffd.mark_advice.maps_with_tiles_of", return_value=maps):
+            exact, _loose = mark_advice.learn(project, mine)
+            self.assertEqual(exact[floor, None, sign], {6: 2, 0: 1})
+            self.assertEqual(mark_advice.advice(project, mine), [(2, 1, 6)])
+
+
 class WindowTests(Base):
     def test_strokes_undo_and_picking(self):
         from ffarchitect.gui import App
@@ -109,6 +134,11 @@ class WindowTests(Base):
             app.canvas_release(at(1, 0))
         self.assertEqual(self.project.edits[KEY]["marks"], {"0:0:0": 1, "0:1:0": 1})
         self.assertEqual([undo[0] for undo in app.undo_stack], ["marks"])
+        with patch("ffarchitect.games.ffd.mark_advice.advice", return_value=[(3, 3, 6)]), patch(
+                "tkinter.messagebox.askokcancel", return_value=True) as asked:
+            self.assertEqual(app.advise_marks(), 1)
+            self.assertIn("1 in front of the upper layer", asked.call_args.args[1])
+        app.undo()
         app.walk_mark.set(2)
         app.walk_shape.set("Rectangle")
         app.canvas_click(at(1, 0))

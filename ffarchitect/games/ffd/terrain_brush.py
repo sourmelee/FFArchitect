@@ -342,18 +342,21 @@ class TerrainMaker:
 
 
 # ---- the maps of the files ----------------------------------------------------------------------------------------------
-def samples_for(project, m) -> list[Sample]:
-    """The lowest two layers of the game's own maps that have one of the tilesets of ``m``, each only once."""
+def maps_with_tiles_of(project, m) -> list:
+    """The game's own maps, as the files have them, that share a tileset with ``m``."""
     index = project.__dict__.setdefault("_terrain_index", {})
     if not index:
         for key in project.source_maps:
             info = project.map(key).info if key not in project.edits else _source_info(project, key)
             index[key] = {info["mc_id_slot0"], info["mc_id_slot1"]} - {-1} if any(t for t, _a, _b in info["layer_flags"]) else set()
-    mine, seen, found = {m.info["mc_id_slot0"], m.info["mc_id_slot1"]} - {-1}, set(), []
-    for key, sheets in index.items():
-        if not sheets & mine:
-            continue
-        source = _source_map(project, key)
+    mine = {m.info["mc_id_slot0"], m.info["mc_id_slot1"]} - {-1}
+    return [_source_map(project, key) for key, sheets in index.items() if sheets & mine]
+
+
+def samples_for(project, m) -> list[Sample]:
+    """The lowest two layers of the game's own maps that have one of the tilesets of ``m``, each only once."""
+    seen, found = set(), []
+    for source in maps_with_tiles_of(project, m):
         words = tuple(layer_words(source, lowest_layer(source.info)))
         above = upper_layer(source.info)
         over = tuple(layer_words(source, above)) if above is not None else (0,) * len(words)

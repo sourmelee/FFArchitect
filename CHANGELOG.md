@@ -16,7 +16,8 @@ All notable changes are recorded using Keep a Changelog categories.
 - **Terrain** brush: paints grass, water, rock, forest or road and chooses the edges, learnt from the game's own maps with
   the same tileset.
 - **Walking** tab (F8): the map shows where the party can walk, and marks change it tile by tile: blocked, free, in front
-  of the upper layer, counter, water, damage, bridges. In place where a map has room for marks, otherwise for FFSeraph.
+  of the upper layer, counter, water, damage, bridges. **Mark things as the game does** sets them around signs, wells and
+  trees as the game's own maps with the same tiles have them. In place where a map has room for marks, otherwise for FFSeraph.
   Project format 18.
 - **Test play** can start **from New Game**, without a save.
 

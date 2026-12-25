@@ -19,6 +19,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import game_file
+
 FACINGS = ((1, "Down"), (0, "Up"), (2, "Left"), (3, "Right"))
 OLD_PLACE = ("field_resume", "map_entry")           # ACTR, MOVE: only valid where the save was made
 OLD_CHUNKS = ("ACTR", "MOVE")
@@ -64,6 +66,17 @@ def without_chunk(raw: bytes, name: str) -> bytes:
         return raw
     head = raw[:12] + struct.pack("<IQ", count, len(kept))
     return head + struct.pack("<Q", fnv64(head, kept)) + bytes(kept)
+
+
+def with_game(raw: bytes, details) -> bytes:
+    """The save as one of the maker's own game (chunk GAME, FFSeraph ``docs/NATIVE_SAVES.md``)."""
+    from ffd.formats.ffseraph_save import HEADER, fnv64
+    raw = without_chunk(raw, "GAME")
+    text = lambda value: struct.pack("<H", len(value.encode())) + value.encode()
+    chunk = struct.pack("<I", 1) + text(details.id) + struct.pack("<I", details.saves) + text("ffd") + text(details.title) + text(details.version)
+    body = raw[HEADER:] + b"GAME" + struct.pack("<II", 1, len(chunk)) + chunk
+    head = raw[:12] + struct.pack("<IQ", int.from_bytes(raw[12:16], "little") + 1, len(body))
+    return head + struct.pack("<Q", fnv64(head, body)) + body
 
 
 def decode_save(raw: bytes) -> dict:
@@ -221,6 +234,25 @@ def start_new_game(executable: Path, assets: Path, folder: Path, developer: bool
     ``save``, when one is chosen, or else beside the game."""
     homes = [*(settings_homes(save) if save is not None else ()), executable.parent]
     return play_arguments(executable, assets, prepare_run(folder, homes), None, developer)
+
+
+def name_the_game(executable: Path, assets: Path, copy: Path, stored: dict) -> bool:
+    """Let a test from a save run as the maker's own game, as for players: with its name, and with texts that break by
+    their letters. False with an FFSeraph up to 0.3.7, which does not know such saves; the test runs as before then."""
+    details = game_file.read_details(stored)
+    if details is None:
+        return False
+    raw = copy.read_bytes()
+    game_file.write_card(stored, assets.parent)
+    copy.write_bytes(with_game(raw, details))
+    try:
+        if check_save_data(executable, assets, copy)["matches"]:
+            return True
+    except ValueError:
+        pass
+    game_file.write_card({}, assets.parent)
+    copy.write_bytes(raw)
+    return False
 
 
 def start(executable: Path, assets: Path, save: Path, folder: Path, place: Place | None = None,

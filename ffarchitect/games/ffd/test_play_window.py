@@ -254,6 +254,8 @@ class TestPlayWindow(tk.Toplevel):
                 args = test_play.start_new_game(game, assets, folder, developer, save if save.is_file() else None)
             else:
                 args = test_play.start(game, assets, save, folder, place, developer, keep_actors=not self.project.edits)
+                if assets != self.project.source:
+                    test_play.name_the_game(game, assets, folder / "test.ffsave", self.project.game_details)
             self.answers.put((None, version, args, folder))
         except Exception as exc:        # shown in the window; a silent worker would leave it waiting
             if folder is not None:

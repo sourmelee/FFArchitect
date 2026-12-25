@@ -2,6 +2,7 @@
 import json
 import struct
 import subprocess
+import tempfile
 import tkinter as tk
 import unittest
 import zipfile
@@ -136,6 +137,25 @@ class SaveTests(unittest.TestCase):
         raw = synthetic_save()
         named = with_chunk(raw, b"GAME", struct.pack("<I", 1) + bytes(12))
         self.assertEqual(T.decode_save(named), T.decode_save(raw))
+
+    def test_a_test_from_a_save_is_the_makers_game_where_ffseraph_knows_such_saves(self):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        copy, raw = folder / "test.ffsave", synthetic_save()
+        for knows in (True, False):
+            def answer(_game, _assets, path):
+                if b"GAME" in path.read_bytes() and not knows:
+                    raise ValueError("This save needs a newer FFSeraph")
+                return {"matches": True}
+            copy.write_bytes(raw)
+            with self.subTest(knows=knows), patch.object(T, "check_save_data", side_effect=answer):
+                self.assertEqual(T.name_the_game(folder, folder / "assets", copy, DETAILS.stored()), knows)
+                self.assertEqual((folder / G.CARD).is_file(), knows)
+                self.assertEqual(copy.read_bytes() == raw, not knows)
+                self.assertEqual(T.decode_save(copy.read_bytes()), T.decode_save(raw))
+        self.assertFalse(T.name_the_game(folder, folder / "assets", copy, {}))
+        if "GAME" in F.ADDITIONAL_CHUNKS:               # FFOracle since 2026-12-25
+            self.assertEqual(F.decode(T.with_game(raw, DETAILS))["game"], {
+                "id": "my-game-0001", "saves": 1, "ruleset": "ffd", "title": "My Game", "version": "1.0"})
 
     def test_library_games_share_the_settings_beside_the_library(self):
         home = Path("player")

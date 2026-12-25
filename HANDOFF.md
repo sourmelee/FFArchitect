@@ -8,8 +8,10 @@ FFOracle moved (2026-12-22): new repository `sourmelee/FFOracle` with the same c
 **Own pictures and sounds (2026-12-25, owner request)**, unreleased. `games/ffd/own_assets.py` (`OwnAssets` in `Project`: the
 pack folder, `own_files`, `check_own_file`, `write_own_files`, templates), `own_assets_window.py`; `tilesets.py`
 (`TilesetEdits`: `capk.dat`, new tilesets from 80 on), `tileset_window.py`; `game_file.own_entries` (whole files, or pieces of
-the original's pixels). `Project.build_data` writes the data files only, `build_for_test` the own files too. Files in the pack
-are no undo steps; `asset_pack` and `tileset_edits` are. 696 tests on Linux (Tk 8.6) and under Wine; played through the whole
+the original's pixels). `Project.build_data` writes the data files only, `build_for_test` the own files too. Test play from a save
+adds the chunk `GAME` and the card (`test_play.name_the_game`), with a way back for FFSeraph up to 0.3.7. FFOracle reads
+`.ffgame` files and such saves since 2026-12-25. Files in the pack
+are no undo steps; `asset_pack` and `tileset_edits` are. 697 tests on Linux (Tk 8.6), 696 of them also under Wine; played through the whole
 chain on Linux ([what was checked](docs/pictures-and-sounds.md#what-was-checked)). Open: effects of one's own have
 not been seen in the game; a game that needs no Final Fantasy Dimensions files at all is not possible, because
 the rules tables are the original's.

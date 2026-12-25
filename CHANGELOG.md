@@ -4,6 +4,14 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+### Added
+
+- **New game...** (Game menu): how a game of your own starts, in one window: first map and tile, a party of up to five
+  with names, jobs, levels, rows, equipment and spells, gil, items, jobs to choose from, and an opening text with
+  music. It is read back from the commands, so it can be changed later, and the game's own start can be put back. For
+  FFSeraph.
+- **Test play** can start **from New Game**, without a save.
+
 ## [0.6.0] - 2026-12-25
 
 Creates things of its own, for FFSeraph: new events, dialogue, maps with doors, items, spells, monsters and abilities.

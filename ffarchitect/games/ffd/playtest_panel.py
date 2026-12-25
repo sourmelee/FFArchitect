@@ -82,7 +82,7 @@ class PlaytestPanel:
         self.start_playtest(map_arguments(executable, assets, key, cell), f"Map {key}{spawn} · event-free preview")
 
     def open_test_play(self):
-        """Test play from a save, on the selected map when a tile was pointed at."""
+        """Test play from New Game or a save, on the selected map when a tile was pointed at."""
         from .test_play_window import TestPlayWindow
         if self.needs_project():
             return None

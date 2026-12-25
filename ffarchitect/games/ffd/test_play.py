@@ -183,17 +183,18 @@ def check_save_data(executable: Path, assets: Path, save: Path) -> dict:
         raise ValueError(f"The game could not check the save: {reason[-1] if reason else 'no answer'}") from exc
 
 
-def prepare_run(folder: Path, save: Path) -> Path:
-    """Make ``folder`` the game's own save and settings folder; returns the saves folder in it."""
+def prepare_run(folder: Path, homes) -> Path:
+    """Make ``folder`` the game's own save and settings folder, with the player's settings from the first of ``homes``
+    that has some; returns the saves folder in it."""
     saves = folder / "saves"
     saves.mkdir()
-    for home in (save.parent.parent, save.parent):
+    for home in homes:
         found = [home / name for name in SETTINGS if (home / name).is_file()]
         if found:
             for path in found:
                 (folder / path.name).write_bytes(path.read_bytes())
             break
-    display = next((home / DISPLAY for home in (save.parent.parent, save.parent) if (home / DISPLAY).is_file()), None)
+    display = next((home / DISPLAY for home in homes if (home / DISPLAY).is_file()), None)
     text = display.read_text(encoding="utf-8", errors="replace") if display else ""
     if text.startswith("FFSERAPH_DISPLAY 2"):       # a window beside the editor, everything else as chosen
         text = re.sub(r"(?m)^fullscreen .*$", "fullscreen 0", text)
@@ -203,9 +204,16 @@ def prepare_run(folder: Path, save: Path) -> Path:
     return saves
 
 
-def play_arguments(executable: Path, assets: Path, saves: Path, save: Path, developer: bool = False) -> list[str]:
-    args = [str(executable), str(assets), "--save-dir", str(saves), "--load-save", str(save)]
-    return args + ["--developer"] if developer else args
+def play_arguments(executable: Path, assets: Path, saves: Path, save: Path | None, developer: bool = False) -> list[str]:
+    args = [str(executable), str(assets), "--save-dir", str(saves)]
+    return args + (["--load-save", str(save)] if save is not None else []) + (["--developer"] if developer else [])
+
+
+def start_new_game(executable: Path, assets: Path, folder: Path, developer: bool = False, save: Path | None = None) -> list[str]:
+    """The command line that shows the title screen of ``assets`` with no saves. The settings are those beside
+    ``save``, when one is chosen, or else beside the game."""
+    homes = [*((save.parent.parent, save.parent) if save is not None else ()), executable.parent]
+    return play_arguments(executable, assets, prepare_run(folder, homes), None, developer)
 
 
 def start(executable: Path, assets: Path, save: Path, folder: Path, place: Place | None = None,
@@ -213,7 +221,7 @@ def start(executable: Path, assets: Path, save: Path, folder: Path, place: Place
     """Write the copy of ``save`` for ``assets`` into the new ``folder``; returns the command line."""
     raw = save.read_bytes()
     decode_save(raw)
-    saves = prepare_run(folder, save)
+    saves = prepare_run(folder, (save.parent.parent, save.parent))
     copy = folder / "test.ffsave"
     copy.write_bytes(raw)
     data = check_save_data(executable, assets, copy)

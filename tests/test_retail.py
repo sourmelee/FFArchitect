@@ -42,7 +42,7 @@ from ffarchitect.games.ffd.encounter_references import AREA, COMMAND, STORY, sca
 from ffarchitect.games.ffd.event_commands import command_fields, is_travel, name, update_fields, validate_change
 from ffarchitect.games.ffd.event_ir import decode_event_map
 from ffarchitect.games.ffd.event_script import Command, Fragment, Script, slot_of
-from ffarchitect.games.ffd import doors, encounters, event_records, formations, map_records, shops
+from ffarchitect.games.ffd import doors, encounters, event_records, formations, map_records, new_game, shops
 from ffarchitect.games.ffd.formation_layout import record_layout
 from ffarchitect.games.ffd.messages import append_story_record, message_slots
 from ffarchitect.games.ffd.project import Project, parse_android_map_engine
@@ -406,6 +406,23 @@ class _RetailRelease:
                     self.assertEqual(packets[1], doors.TRAVEL.parts[0])
                     plain += 1
         self.assertEqual((dict(found), plain), ({"0104": 4550}, 1480))
+
+    def test_new_game_can_start_a_game_of_ones_own(self):
+        project = Project(self.source)
+        self.assertEqual(new_game.read_new_game(project), (new_game.ORIGINAL, None))
+        closet = new_game.Wardrobe(project)
+        robe = closet.of(5, 3)[0]
+        self.assertFalse(closet.fits(315, 5, 3))             # a leather shirt is not for white mages
+        party = tuple(new_game.Member(who, job, 4 + who, who % 2 == 1, gear, spells) for who, job, gear, spells in (
+            (5, 6, (85, 0, 0, robe, 0), (25, 26)), (0, 2, (20, 215, 0, 295, 0), ()), (3, 5, (70, 0, 0, robe, 0), (1,)),
+            (6, 4, (0,) * 5, ()), (7, 3, (0,) * 5, ())))
+        start = new_game.NewGame("0:0:501", 10, 10, 1, party, 500, ((420, 5),), (10,), (("One day.", ""),), 18)
+        new_game.set_new_game(project, start)
+        self.assertEqual(new_game.read_new_game(project), (new_game.OWN, start))
+        for member in party:                     # what these jobs wear in the game's own shops
+            self.assertTrue(all(closet.fits(item, member.job, slot) for slot, item in enumerate(member.equipment) if item))
+        new_game.original_new_game(project)
+        self.assertEqual((project.edits, project.message_edits), ({}, {}))
 
     def test_every_name_and_record_table_takes_new_ones(self):
         """What new records rest on: the texts of every table re-encode byte for byte; the places for new items and

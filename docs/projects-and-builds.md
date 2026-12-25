@@ -34,14 +34,15 @@ Unapplied command, database, event property, position, trigger and message draft
 
 ## Test play
 
-**Game → Test play from a save...** (F9, or **Test play** in the toolbar) starts the FFSeraph game with your
+**Game → Test play...** (F9, or **Test play** in the toolbar) starts the FFSeraph game with your
 applied edits: events, party, menus and battles all run. No build is needed first.
 
 1. **Game:** choose `ffseraph_desktop` (FFSeraph `build/sdl/Release`) or `FFSeraphGame` of FFSeraph 0.3 or later.
    The build of an `FFSeraph` checkout beside FFArchitect is found by itself.
 2. **Save:** choose an FFSeraph game file (`save-1.ffsave` and so on). The line below it names the party, chapter,
    place and play time. A suspended session (made in a battle or scene) cannot be used; save normally first.
-3. **Start** where the save was made, or on the selected map. Point at a tile and press F9 to start there, or use
+3. **Start** from New Game (the title screen, without saves; no save has to be chosen), where the save was made, or
+   on the selected map. Point at a tile and press F9 to start there, or use
    X / Y or **Choose on map...**. Layer and facing can be set too.
 
 What happens to your files:

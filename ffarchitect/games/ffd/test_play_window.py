@@ -10,7 +10,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, ttk
 
-from . import test_play
+from . import new_game, test_play
 
 LAYERS = ((0, "Lower"), (1, "Upper"))
 POLL_MS = 100
@@ -49,6 +49,8 @@ class TestPlayWindow(tk.Toplevel):
         self.path_row(outer, 2, "Save", self.file, self.choose_save, self.save_note)
         start = ttk.LabelFrame(outer, text="Start", padding=8)
         start.grid(row=4, column=0, columnspan=3, sticky="ew", pady=(8, 0))
+        ttk.Radiobutton(start, text="From New Game: the title screen, without saves", variable=self.where, value="new",
+                        command=self.show_start).pack(anchor="w")
         ttk.Radiobutton(start, text="Where the save was made", variable=self.where, value="save",
                         command=self.show_start).pack(anchor="w")
         self.here_button = ttk.Radiobutton(start, textvariable=self.here_text, variable=self.where, value="here",
@@ -93,6 +95,8 @@ class TestPlayWindow(tk.Toplevel):
         self.bind("<Escape>", lambda _event: None if self.after_id else self.destroy())
         self.bind("<Return>", lambda _event: self.start())
         self.read_save()
+        if new_game.starts_own_game(self.project) or not self.file.get():
+            self.where.set("new")
         self.use_pointed_tile()
         self.start_button.focus_set()
 
@@ -110,14 +114,16 @@ class TestPlayWindow(tk.Toplevel):
         self.key = current.ref.key if current is not None else None
         if self.key is None:
             self.here_text.set("On the selected map (select one in the editor)")
-            self.where.set("save")
+            if self.where.get() == "here":
+                self.where.set("save")
         else:
             self.here_text.set(f"On the selected map: {self.app.namer().label(('map', self.key))}")
             pointed = self.app.playtest_cell
             if pointed and pointed[0] == self.key:
                 self.x.set(str(pointed[1][0]))
                 self.y.set(str(pointed[1][1]))
-                self.where.set("here")
+                if self.where.get() != "new":
+                    self.where.set("here")
         self.show_start()
 
     def show_start(self):
@@ -214,15 +220,16 @@ class TestPlayWindow(tk.Toplevel):
                 raise ValueError("FFSeraph is still running. Close it or use Game > Stop FFSeraph.")
             if not self.game.get():
                 raise ValueError("Choose the FFSeraph game first.")
-            if self.save is None:
-                raise ValueError("Choose a save first.")
+            if self.save is None and self.where.get() != "new":
+                raise ValueError("Choose a save first, or start from New Game.")
             place = self.place()
             if (waiting := self.app.unapplied_draft()):
                 raise ValueError(waiting)
         except FAILURES as exc:
             self.note.set(str(exc))
             return
-        self.note.set("Copying the edited files..." if self.app.has_edits() else "Checking the save...")
+        self.note.set("Copying the edited files..." if self.app.has_edits() else "Checking the save..." if self.where.get() != "new"
+                      else "Starting...")
         self.answers = queue.Queue()
         self.start_button.configure(state="disabled")
         self.close_button.configure(state="disabled")
@@ -230,18 +237,21 @@ class TestPlayWindow(tk.Toplevel):
         self.progress.start(12)
         self.grab_set()                 # the edits must not change while they are written
         game, save, developer = Path(self.game.get()), Path(self.file.get()), self.developer.get()
-        threading.Thread(target=self.prepare, args=(game, save, place, developer), daemon=True).start()
+        from_start = self.where.get() == "new"
+        threading.Thread(target=self.prepare, args=(game, save, place, developer, from_start), daemon=True).start()
         self.after_id = self.after(POLL_MS, self.poll)
 
-    def prepare(self, game, save, place, developer):
+    def prepare(self, game, save, place, developer, from_start=False):
         """Worker thread: no Tk calls. The answer is (error, version, command line, folder)."""
         folder = None
         try:
             version = test_play.game_version(game)
             assets = self.app.test_assets()
             folder = Path(tempfile.mkdtemp(prefix="ffarchitect-test-"))
-            args = test_play.start(game, assets, save, folder, place, developer,
-                                   keep_actors=not self.project.edits)
+            if from_start:
+                args = test_play.start_new_game(game, assets, folder, developer, save if save.is_file() else None)
+            else:
+                args = test_play.start(game, assets, save, folder, place, developer, keep_actors=not self.project.edits)
             self.answers.put((None, version, args, folder))
         except Exception as exc:        # shown in the window; a silent worker would leave it waiting
             if folder is not None:
@@ -266,7 +276,8 @@ class TestPlayWindow(tk.Toplevel):
             return
         self.game_note.set(f"FFSeraph {version}")
         self.note.set("The game is running. The Output panel shows its messages.")
-        where = "the save's place" if self.where.get() != "here" else f"{self.key} at {self.x.get()},{self.y.get()}"
+        where = {"new": "New Game", "save": "the save's place"}.get(self.where.get(),
+                                                                   f"{self.key} at {self.x.get()},{self.y.get()}")
         self.app.start_playtest(args, f"Test play from {where} \u00b7 FFSeraph {version}", folder, closed="Test play closed.")
 
     def destroy(self):

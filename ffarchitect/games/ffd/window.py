@@ -19,6 +19,7 @@ from .authoring_panel import WINDOWS as AUTHORING_WINDOWS, AuthoringPanel
 from .brush_panel import BrushPanel
 from .event_adding import EventAdding
 from .event_panel import EventPanel
+from .game_making import GameMaking
 from .graphics import Graphics
 from .knowledge import Knowledge, fallback_map_name
 from .map_editing import MapEditing
@@ -33,7 +34,8 @@ from .tools_panel import ToolsPanel
 from .wording import START_HELP
 
 
-class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAdding, ToolsPanel, AuthoringPanel, PlaytestPanel, Shell):
+class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAdding, ToolsPanel, AuthoringPanel, GameMaking,
+          PlaytestPanel, Shell):
     EDIT_TABLES = ("edits", "database_edits", "name_edits", "message_edits", "formation_edits", "annotations")
 
     TOOLBAR = (
@@ -499,7 +501,9 @@ class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAddi
         menus.append(("Tools", tools_menu))
 
         game_menu = tk.Menu(menu, tearoff=False)
-        add(game_menu, "Test play from a save...", self.open_test_play, "test_play")
+        add(game_menu, "New game...", self.edit_new_game)
+        game_menu.add_separator()
+        add(game_menu, "Test play...", self.open_test_play, "test_play")
         add(game_menu, "Walk the selected map in FFSeraph (no events)...", self.preview)
         add(game_menu, "Stop FFSeraph", self.stop_playtest)
         game_menu.add_separator()

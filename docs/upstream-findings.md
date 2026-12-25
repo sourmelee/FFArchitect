@@ -250,14 +250,14 @@ Owner stop log: `Spell 451 execution requires its native family owner` (formatio
   Whether the game reads the word is not known.
 - **Here:** `games/ffd/formations.py` checks it and writes it.
 
-## U18 The party menu before the first battle of a new game (FFSeraph) — applied (FFSeraph `344acd3`, for 0.3.7)
+## U18 The party menu before the first battle of a new game (FFSeraph) — applied (FFSeraph `344acd3`, after 0.3.7)
 
 - **Observation (Runtime, 0.3.5 on Linux):** opening the party menu after New Game, before any battle, ends the game with
   `vector::_M_range_check: __n (which is 23)`. The list of system messages is only read when the first battle starts
   (`src/field_story.cpp`, `battleMessages_`) or a save is loaded (`src/native_save.cpp`). 0.3.6 does the same.
 - **Why it matters:** the retail story has a battle before the first menu, so it never shows. A game made in
   FFArchitect can start with free walking.
-- **Way around it up to 0.3.6:** a battle in the opening, before the player can walk.
+- **Way around it up to 0.3.7:** a battle in the opening, before the player can walk.
 - **Now:** the first use reads the messages. Checked in the game on Linux: the menu and its equipment page open in a new
   game without a battle, where the code before the change stops.
 

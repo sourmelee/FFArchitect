@@ -59,6 +59,8 @@ asks what is needed, and OK puts the event on the tile. That is one step of Undo
 - A switch that remembers something (chest opened, boss defeated, scene seen) is chosen by itself among those that
   nothing uses, and gets a name, so conditions of other events can use it: *Defeated: Lampthief*.
 - Text becomes new messages of the chapter. Sentences that stand there already, such as *Sundries*, are used again.
+- FFSeraph up to 0.3.7 ends the game when the party menu is opened before the first battle of a new game (finding U18, fixed
+  after 0.3.7). For those versions, start with a battle.
 - Leave no blank line inside a page: FFSeraph shows a small sign there (upstream finding U20).
 - Afterwards it is an ordinary event. Open it to change commands, conditions or the way it looks. A boss and a scene
   bring one or two helpers without a graphic; the list names them.

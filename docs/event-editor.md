@@ -99,8 +99,10 @@ project changes. FFD events have a single page.
 
 In the **Events** dock, or with a right-click on a tile of the map while the Events layer is shown:
 
-- **New...** makes an event without commands at the tile: **a character**, which the player talks to, or **a place to
-  step on or examine**, which has no graphic. Its window opens, and everything about it is edited as for any other
+- **Ready-made events** (a chest, a talking character, a shop, a boss and so on) come from a short form:
+  [Making a game of your own](making-a-game.md#ready-made-events).
+- **New...** also makes an event without commands at the tile: **an empty character**, which the player talks to, or **an
+  empty place to step on or examine**, which has no graphic. Its window opens, and everything about it is edited as for any other
   event: graphic, how it starts, conditions, movement, commands.
 - **Duplicate** puts a copy of the selected event beside it. **Copy** and **Paste** do the same over any distance, also
   onto another map of the project; right-click the tile to paste there. On another map the event, message and switch

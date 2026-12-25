@@ -79,6 +79,8 @@ class EventAdding:
         if index is not None:
             menu.add_command(label="Edit event...", command=lambda: self.open_event_window(index))
             menu.add_separator()
+        menu.add_cascade(label="Ready-made event", state=state("new"),
+                         menu=self.fill_ready_menu(tk.Menu(menu, tearoff=False), (x, y)))
         menu.add_command(label="New character here", state=state("new"),
                          command=lambda: self.new_event(CHARACTER, (x, y)))
         menu.add_command(label="New place to step on or examine here", state=state("new"),
@@ -97,9 +99,10 @@ class EventAdding:
 
     def choose_new_event(self):
         """The New event button: which kind, at the tile last pointed at."""
-        menu = tk.Menu(self, tearoff=False)
-        menu.add_command(label="A character", command=lambda: self.new_event(CHARACTER))
-        menu.add_command(label="A place to step on or examine", command=lambda: self.new_event(PLACE))
+        menu = self.fill_ready_menu(tk.Menu(self, tearoff=False))
+        menu.add_separator()
+        menu.add_command(label="An empty character", command=lambda: self.new_event(CHARACTER))
+        menu.add_command(label="An empty place to step on or examine", command=lambda: self.new_event(PLACE))
         menu.add_command(label="A door to another map...", command=self.new_door)
         button = self.event_buttons["new"]
         menu.tk_popup(button.winfo_rootx(), button.winfo_rooty() + button.winfo_height())

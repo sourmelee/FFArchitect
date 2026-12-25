@@ -4,7 +4,6 @@ It holds a draft; :meth:`game_making.GameMaking.edit_new_game` applies it as one
 """
 from __future__ import annotations
 
-import subprocess
 import tkinter as tk
 from dataclasses import replace
 from tkinter import messagebox, ttk
@@ -14,8 +13,8 @@ from .authoring import FAILURES, NumberField, RowList
 from .catalogs import map_label
 from .database import named_choices
 from .event_commands import DIRECTIONS
+from .making_widgets import PagesEditor, SoundField
 from .map_dialogs import Dialog, ask_destination, chosen, whole
-from .naming import SOUND_BANKS, sound_files
 from .pickers import choose_label
 
 PARTS = ("Right hand", "Left hand", "Head", "Body", "Accessory")
@@ -53,7 +52,6 @@ class NewGameWindow(Dialog):
             ttk.Button(self.ok.master, text="The game's own start...", command=self.give_back).pack(side="left")
         self.fill_party()
         self.fill_items()
-        self.fill_pages()
         self.unbind("<Return>")                    # Return belongs to the lists and the text here
 
     def first_setup(self) -> N.NewGame:
@@ -338,99 +336,10 @@ class NewGameWindow(Dialog):
         ttk.Label(page, wraplength=820, justify="left", text=(
             "Shown on a black screen before the first map, page by page. Without a page the game starts on the map at once."
             )).pack(anchor="w", pady=(0, 6))
-        body = ttk.Frame(page)
-        body.pack(fill="both", expand=True)
-        left = ttk.Frame(body)
-        left.pack(side="left", fill="both", expand=True, padx=(0, 10))
-        self.pages = RowList(left, (("Page", 50), ("Text", 280)), self.select_page, height=10)
-        self.pages.pack(fill="both", expand=True)
-        buttons = ttk.Frame(left)
-        buttons.pack(fill="x", pady=(6, 0))
-        for text, command in (("Add a page", self.add_page), ("Remove", self.remove_page), ("Up", lambda: self.move_page(-1)),
-                              ("Down", lambda: self.move_page(1))):
-            ttk.Button(buttons, text=text, command=command).pack(side="left", padx=(0, 4))
-        right = ttk.Frame(body)
-        right.pack(side="left", fill="both", expand=True)
-        self.speaker = tk.StringVar(self)
-        self.speaker_box = ttk.Entry(self.row(right, "Speaker", 8), textvariable=self.speaker)
-        self.speaker_box.pack(side="left", fill="x", expand=True)
-        self.text = tk.Text(right, wrap="word", width=40, height=7, undo=True)
-        self.text.pack(fill="both", expand=True, pady=(4, 0))
-        self.speaker.trace_add("write", lambda *_: self.write_page())
-        self.text.bind("<<Modified>>", lambda _event: self.write_page() if self.text.edit_modified() else None)
-        namer = self.app.namer()
-        self.songs = {"(silence)": 0, **{namer.label(("song", number)): number for number
-                                         in sound_files(self.project.source, SOUND_BANKS["song"]) if number}}
-        self.song = tk.StringVar(self, value=next((text for text, number in self.songs.items() if number == self.setup.song),
-                                                  str(self.setup.song)))
-        row = self.row(page, "Music", 8)
-        ttk.Combobox(row, textvariable=self.song, values=tuple(self.songs), width=36).pack(side="left")
-        ttk.Button(row, text="Listen", command=self.listen).pack(side="left", padx=4)
-        if self.app.sound_player.can_stop:
-            ttk.Button(row, text="Stop", command=self.app.sound_player.stop).pack(side="left")
-
-    def fill_pages(self, select=0):
-        rows = [(index, (index + 1, " ".join(text.split()) or "(empty)"), None) for index, (text, _who)
-                in enumerate(self.setup.opening)]
-        self.pages.fill(rows, (select,))
-        self.show_page()
-
-    def select_page(self):
-        if self.pages.selected() != self.shown_page:
-            self.show_page()
-
-    def show_page(self):
-        index = self.shown_page = self.pages.selected()
-        text, who = self.setup.opening[index] if index is not None else ("", "")
-        self.loading = True
-        self.text.configure(state="normal")
-        self.text.delete("1.0", "end")
-        self.text.insert("1.0", text)
-        self.text.edit_modified(False)
-        self.speaker.set(who)
-        for widget in (self.text, self.speaker_box):
-            widget.configure(state="normal" if index is not None else "disabled")
-        self.loading = False
-
-    def write_page(self):
-        index = self.pages.selected()
-        if self.loading or index is None:
-            return
-        self.text.edit_modified(False)
-        opening = list(self.setup.opening)
-        opening[index] = self.text.get("1.0", "end-1c"), self.speaker.get()
-        self.setup = replace(self.setup, opening=tuple(opening))
-        item = next(item for item, key in self.pages.keys.items() if key == index)
-        self.pages.tree.item(item, values=(" ".join(opening[index][0].split()) or "(empty)",))
-
-    def add_page(self):
-        index = self.pages.selected()
-        at = len(self.setup.opening) if index is None else index + 1
-        self.setup = replace(self.setup, opening=(*self.setup.opening[:at], ("", ""), *self.setup.opening[at:]))
-        self.fill_pages(at)
-        self.text.focus_set()
-
-    def remove_page(self):
-        index = self.pages.selected()
-        if index is not None:
-            self.setup = replace(self.setup, opening=tuple(page for at, page in enumerate(self.setup.opening) if at != index))
-            self.fill_pages(max(0, index - 1))
-
-    def move_page(self, step):
-        index, opening = self.pages.selected(), list(self.setup.opening)
-        if index is not None and 0 <= index + step < len(opening):
-            opening[index], opening[index + step] = opening[index + step], opening[index]
-            self.setup = replace(self.setup, opening=tuple(opening))
-            self.fill_pages(index + step)
-
-    def listen(self):
-        try:
-            number = chosen(self.song, self.songs, "Music")
-            path = sound_files(self.project.source, SOUND_BANKS["song"]).get(number)
-            if path is not None:
-                self.app.sound_player.play(path)
-        except (*FAILURES, subprocess.SubprocessError) as exc:
-            self.problem.set(str(exc))
+        self.opening = PagesEditor(page, self.setup.opening)
+        self.opening.pack(fill="both", expand=True)
+        self.song = SoundField(self.row(page, "Music", 8), self.app, "song", self.setup.song, problem=self.problem.set)
+        self.song.pack(side="left")
 
     # ---- the answer --------------------------------------------------------------------------
     def give_back(self):
@@ -445,7 +354,7 @@ class NewGameWindow(Dialog):
         setup = replace(self.setup, facing=chosen(self.facing, self.facings, "Facing"),
                         jobs=tuple(ident for ident, on in self.open_jobs.items() if on.get()
                                    and ident not in {member.job for member in self.setup.party}),
-                        song=chosen(self.song, self.songs, "Music") if self.setup.opening else 0)
+                        opening=self.opening.pages, song=self.song.get() if self.opening.pages else 0)
         N.check(self.project, setup)
         names = {ident: " ".join(name.split()) for ident, name in self.names.items()
                  if " ".join(name.split()) != self.project.record_text("characters", ident)[0]}

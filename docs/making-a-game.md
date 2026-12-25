@@ -10,7 +10,8 @@ A way through:
 
 1. **New game**: the first map, the party and the opening text.
 2. **Maps**: new ones and doors between them ([Map editor](map-editor.md#new-maps-sizes-and-doors)).
-3. **Events** on the maps ([Event editor](event-editor.md)).
+3. **Events** on the maps: [ready-made ones](#ready-made-events) from a short form, or any other in the
+   [event editor](event-editor.md).
 4. **Items, spells, monsters** of your own ([Database](database-and-dialogue.md)), then
    [shops, random encounters and battles](shops-encounters-battles.md).
 5. **Test play** from New Game as often as you like (F9).
@@ -38,6 +39,29 @@ A way through:
 
 To try it, choose **Game → Test play...** and **From New Game**.
 
+## Ready-made events
+
+Show the **Events** layer, right-click a tile and choose **Ready-made event** (or **New...** in the Events dock). A form
+asks what is needed, and OK puts the event on the tile. That is one step of Undo.
+
+| Event | What it does |
+|---|---|
+| Treasure chest | Holds an item, gil, or both. Opens once and stays open |
+| Character who talks | Pages of text. Can give something once, or say something else when a switch is on. Stands or walks about |
+| Something to read or look at | A sign, a book, a well: text when the party stands before it and presses the button |
+| Shop | Items or spells, with a title and a clerk. Prices belong to the items and spells |
+| Inn | Asks for the price, then the night. The party can wake up in a bed of the map |
+| Resting place | Asks, then heals the party for free |
+| Boss battle | Talks, fights (no fleeing), and is gone afterwards; then text and a reward |
+| Scene on arrival | Once, when the party comes to the map: it can walk some steps, text, music, a gift. Can also be the end of the game |
+
+- A switch that remembers something (chest opened, boss defeated, scene seen) is chosen by itself among those that
+  nothing uses, and gets a name, so conditions of other events can use it: *Defeated: Lampthief*.
+- Text becomes new messages of the chapter. Sentences that stand there already, such as *Sundries*, are used again.
+- Afterwards it is an ordinary event. Open it to change commands, conditions or the way it looks. A boss and a scene
+  bring one or two helpers without a graphic; the list names them.
+- Doors have [their own form](map-editor.md#new-maps-sizes-and-doors): **New door here...**.
+
 ## What was checked
 
 New game, 2026-12-25 on Linux with the 1.2.0 extract:
@@ -46,4 +70,7 @@ New game, 2026-12-25 on Linux with the 1.2.0 extract:
   start comes back without an edit.
 - **In the game** (Runtime, FFSeraph 0.3.7 in development): New Game with and without opening text; party, rows, jobs,
   levels, equipment, gil and items as set.
+- **Ready-made events** (Runtime, FFSeraph 0.3.7 in development, a test room): every kind on Linux, from the first
+  word to the end, including a won boss battle and what follows it. Corpus: the switches taken are used by no map of the
+  game. Not played there: the ending that goes back to the title screen, and a full party.
 - **Not run:** Windows, a phone. The original game cannot load such a project.

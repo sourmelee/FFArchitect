@@ -73,3 +73,27 @@ class GameMaking:
             return True
         return self.change_project(change, "Changed how New Game starts" if setup else "New Game is the game's own again",
                                    "New game") is True
+
+    def fill_ready_menu(self, menu, cell=None):
+        """The ready-made events, for the menus of the map and of the New event button."""
+        from .ready_event_window import FORMS
+        for text, form in FORMS:
+            menu.add_command(label=f"{text}...", command=lambda form=form: self.new_ready_event(form, cell))
+        return menu
+
+    def new_ready_event(self, form=None, cell=None, values=None):
+        """A ready-made event at ``cell`` of the open map; ``values`` as from its form. Returns what was made."""
+        from . import ready_events
+        if self.needs_project() or not self.can_change_events():
+            return None
+        key, (x, y) = self.current.ref.key, cell or self.event_cell()
+        try:
+            values = values or form(self, self, (key, x, y)).show()
+        except FAILURES as exc:
+            self.error(exc)
+            return None
+        if values is None:
+            return None
+        return self.change_project(lambda: ready_events.add_ready_event(self.project, key, x, y, values),
+                                   f"New {ready_events.WORDS[type(values)]} at {x}, {y} on {key}", "Ready-made event",
+                                   event=lambda made: made.event)

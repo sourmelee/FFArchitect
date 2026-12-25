@@ -10,6 +10,9 @@ All notable changes are recorded using Keep a Changelog categories.
   with names, jobs, levels, rows, equipment and spells, gil, items, jobs to choose from, and an opening text with
   music. It is read back from the commands, so it can be changed later, and the game's own start can be put back. For
   FFSeraph.
+- **Ready-made events**: chest, talking character, something to read, shop, inn, resting place, boss battle and scene on
+  arrival, each from a short form (right-click a tile on the Events layer, or **New...**). Messages, a free switch and
+  names come by themselves. For FFSeraph.
 - **Test play** can start **from New Game**, without a save.
 
 ## [0.6.0] - 2026-12-25

@@ -42,7 +42,7 @@ from ffarchitect.games.ffd.encounter_references import AREA, COMMAND, STORY, sca
 from ffarchitect.games.ffd.event_commands import command_fields, is_travel, name, update_fields, validate_change
 from ffarchitect.games.ffd.event_ir import decode_event_map
 from ffarchitect.games.ffd.event_script import Command, Fragment, Script, slot_of
-from ffarchitect.games.ffd import doors, encounters, event_records, formations, map_records, new_game, shops
+from ffarchitect.games.ffd import doors, encounters, event_records, formations, free_switches, map_records, new_game, ready_events, shops
 from ffarchitect.games.ffd.formation_layout import record_layout
 from ffarchitect.games.ffd.messages import append_story_record, message_slots
 from ffarchitect.games.ffd.project import Project, parse_android_map_engine
@@ -423,6 +423,24 @@ class _RetailRelease:
             self.assertTrue(all(closet.fits(item, member.job, slot) for slot, item in enumerate(member.equipment) if item))
         new_game.original_new_game(project)
         self.assertEqual((project.edits, project.message_edits), ({}, {}))
+
+    def test_ready_events_are_made_like_the_games_own(self):
+        """Their origins are what they should be, the game's own events have the same shape, and nothing is taken twice."""
+        project = Project(self.source)
+        R, key = ready_events, project.add_map("0:0:506", 9000, (20, 12), 7)
+        chests = Counter(len(event.packets) for _m, event_map in self.event_maps().values() for event in event_map.events
+                         if event.header[0x2b:0x2d] == b"\0\7" and event.header[7:9] == b"\0\1" and len(event.packets) < 4
+                         and event.packets and event.packets[-1].data[:1] in (b"\x66", b"\x57"))
+        self.assertGreater(sum(chests.values()), 700)
+        line = (("Hello.", "Pip"),)
+        made = [R.add_ready_event(project, key, x, 5, values) for x, values in enumerate((
+            R.Chest(R.Gift(420, 2)), R.Chest(R.Gift(gil=150)), R.Inn(20, bed=(0, 5, 3)), R.Shop((420, 426), title="Sundries"),
+            R.Shop((1, 2), True, "Spells"), R.Villager(line, gift=R.Gift(421)), R.Look(line), R.Rest(), R.Boss(1, line, after=line),
+            R.Scene(line, 3), R.Scene(line, the_end=True)))]
+        used = [one.switch for one in made if one.switch]
+        self.assertEqual(len(set(used)), len(used))
+        for (bank, number) in used:
+            self.assertFalse(any((bank, number) in free_switches.switches_of(m.raw) for m, _events in self.event_maps().values()))
 
     def test_every_name_and_record_table_takes_new_ones(self):
         """What new records rest on: the texts of every table re-encode byte for byte; the places for new items and

@@ -233,7 +233,7 @@ class ProjectTests(Base):
         project.paint(KEY, 0, 3, 3, 77)
         project.build(self.root / "build")
         report = json.loads((self.root / "build" / "ffarchitect-compatibility.json").read_text())
-        self.assertEqual((report["target"], report["project_format"], len(report["structural_changes"])), ("ffseraph", 17, 2))
+        self.assertEqual((report["target"], report["project_format"], len(report["structural_changes"])), ("ffseraph", 18, 2))
         built = Project(self.root / "build")
         self.assertEqual(contents(built), contents(project))
         self.assertEqual(built.map(KEY).tile(0, 3, 3), 77)

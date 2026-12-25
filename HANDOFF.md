@@ -189,7 +189,7 @@ changed database value or replaced command was tried in the game.
    whose guest stayed in bed for good, silence after a boss. **After a battle the map is loaded again and plays the song in variable
    2:5 of the battle call** (common event 261, blocks 57 to 63); `ready_events._song_after` puts the map's current song there.
    Sound was checked by recording FFSeraph (SDL's disk driver) and correlating with the OGG files. 659 synthetic tests (Tk 8.6 on Linux);
-   all 26 retail checks on 1.2.0 (1 skipped). **Not run:** Tk 9, real Windows, the original game. Found in FFSeraph: U20.
+   all 26 retail checks on 1.2.0 (1 skipped). **Not run:** Tk 9, real Windows, the original game. Found in FFSeraph: U20 (applied).
 
 **Windows start failure, fixed 2026-12-24:** since the menus by task, the window did not start with Tk 8.6 (Windows);
    all Linux runs had used Tk 9.0. See `docs/verification.md`, "Windows": run the suite with Tk 8.6 as well.

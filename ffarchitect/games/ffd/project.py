@@ -1065,7 +1065,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             report = {
                 "format": "ffarchitect-compatibility-report/1",
                 "editor_version": __version__,
-                "project_format": 17,
+                "project_format": 18,
                 "fforacle_version": oracle_version,
                 "fforacle_revision": None,
                 "android_version": self.android.release_id,

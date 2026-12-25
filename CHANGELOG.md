@@ -4,6 +4,11 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-25
+
+Makes a whole game by hand and gives it to others: a New game window, ready-made events, a terrain brush, walking marks, own
+pictures and sounds, own tilesets, and one game file for FFSeraph's library.
+
 ### Added
 
 - **New game...** (Game menu): how a game of your own starts, in one window: first map and tile, a party of up to five
@@ -32,7 +37,8 @@ All notable changes are recorded using Keep a Changelog categories.
   empty templates with lines where the parts go. Songs can have a loop. For FFSeraph. [Guide](docs/pictures-and-sounds.md)
 - **Tilesets...** (Tools menu): change what tiles do, such as walking, closed sides, movement, battle background; and **new tilesets**
   with pictures of your own. For FFSeraph.
-- The game file carries your pictures and sounds. Of a picture drawn over one of the game's it holds only your pixels.
+- The game file carries your pictures and sounds. Of a picture drawn over one of the game's it holds only your pixels. Players need an
+  FFSeraph with commit `ef612cc` (2026-12-25) or later: the launcher just before it adds such a game without your files and does not say so.
 - **Compare** lists changed tilesets and your own files.
 
 ### Fixed

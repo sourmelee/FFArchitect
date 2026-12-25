@@ -4,7 +4,7 @@
 
 FFArchitect lets you inspect and modify supported data from your own extracted Android game assets, using evidence-backed format models from [FFOracle](https://github.com/sourmelee/FFOracle) and targeting the reconstructed [FFSeraph](https://github.com/sourmelee/ffseraph) runtime.
 
-![Version](https://img.shields.io/badge/version-0.6.0-blue)
+![Version](https://img.shields.io/badge/version-0.7.0-blue)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 ![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-blue)
 
@@ -96,9 +96,9 @@ The project works with user-owned assets only; no commercial game data is suppli
 
 ## Development status
 
-Version **0.6.0** (2026-12-25; see the [changelog](CHANGELOG.md)) creates things of its own for [FFSeraph](https://github.com/sourmelee/FFSeraph): new events, new dialogue, new and resized maps with their doors, new items, spells, monsters and abilities, and names and descriptions. A small game made this way, with its own maps, story, monsters and boss, was played from New Game to its end in FFSeraph 0.3.6 on Linux (it is not in this repository). Everything that makes a file longer or shorter is for FFSeraph and is refused in builds for the original game. Verification is local: on 2026-12-25 `python tools/run_ci_tests.py` passed **627 tests** (3 skipped) on Linux with Python 3.12 (Tk 8.6; the day before also Tk 9.0) and on a Windows Python under Wine, against FFOracle 0.60.0 (`065c04f`); the gated retail checks passed on the Android 1.2.0 extract (the OBB rebuild was not run). What each feature was tried with is in its guide under "What was checked". Hosted CI is not used. This version was not run on a real Windows computer, and nothing of it was tried in the original game.
+Version **0.7.0** (2026-12-25; see the [changelog](CHANGELOG.md)) makes a whole small game by hand and gives it to others, for [FFSeraph](https://github.com/sourmelee/FFSeraph): a [New game window, ready-made events and a game file](docs/making-a-game.md), a [terrain brush and walking marks](docs/map-editor.md), and [your own pictures, sounds and tilesets](docs/pictures-and-sounds.md). A game file needs an FFSeraph newer than 0.3.7, and one with own pictures or sounds needs commit `ef612cc` or later. Everything that makes a file longer or shorter is for FFSeraph and is refused in builds for the original game. Verification is local: on 2026-12-25 `python tools/run_ci_tests.py` passed **697 tests** (3 skipped) on Linux with Python 3.12 (Tk 8.6) and on a Windows Python 3.11 under Wine, against FFOracle 0.62.0 (`739b024` on Linux); the gated retail checks passed on the Android 1.2.0 extract (not run: the same checks on 1.1.9, and the OBB rebuild). What each feature was tried with in the game is in its guide under "What was checked". Hosted CI is not used. This version was not run on a real Windows computer, and nothing of it was tried in the original game.
 
-Next priorities include [graphical database tooling](docs/graphical-database-roadmap.md), broader context-aware command templates, broader structure compatibility research, further GUI improvements and evidence-gated structural authoring. Palette animation, custom tileset metadata writing, standalone games and Android deployment are not current supported workflows.
+Next priorities are the owner's and are kept in the [milestone plan](docs/milestone-plan.md). Palette animation, new battle scripts, new character movements, games that need no Final Fantasy Dimensions files, and Android deployment are not supported.
 
 ## Contributing
 

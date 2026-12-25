@@ -1,20 +1,22 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-25. Version: **0.6.0** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-25. Version: **0.7.0** (`ffarchitect/__init__.py`).
 
 FFOracle moved (2026-12-22): new repository `sourmelee/FFOracle` with the same commit ids, local folder `FFOracle`
 (`oracle_checkout.py` still accepts `Python`). Repository images show only the editor's own interface (owner rule).
 
-**Own pictures and sounds (2026-12-25, owner request)**, unreleased. `games/ffd/own_assets.py` (`OwnAssets` in `Project`: the
+**Own pictures and sounds (2026-12-25, owner request)**, in 0.7.0. `games/ffd/own_assets.py` (`OwnAssets` in `Project`: the
 pack folder, `own_files`, `check_own_file`, `write_own_files`, templates), `own_assets_window.py`; `tilesets.py`
 (`TilesetEdits`: `capk.dat`, new tilesets from 80 on), `tileset_window.py`; `game_file.own_entries` (whole files, or pieces of
 the original's pixels). `Project.build_data` writes the data files only, `build_for_test` the own files too. Test play from a save
 adds the chunk `GAME` and the card (`test_play.name_the_game`), with a way back for FFSeraph up to 0.3.7. FFOracle reads
 `.ffgame` files and such saves since 2026-12-25. Files in the pack
-are no undo steps; `asset_pack` and `tileset_edits` are. 697 tests on Linux (Tk 8.6), 696 of them also under Wine; played through the whole
+are no undo steps; `asset_pack` and `tileset_edits` are. 697 tests on Linux (Tk 8.6) and under Wine; played through the whole
 chain on Linux ([what was checked](docs/pictures-and-sounds.md#what-was-checked)). Open: effects of one's own have
 not been seen in the game; a game that needs no Final Fantasy Dimensions files at all is not possible, because
 the rules tables are the original's.
+FFSeraph's tag `v0.3.8` (made by the owner at 13:52) stands on `11c86fb`, one commit before own pictures: its launcher adds a game
+file with `own` / `pictures` and leaves these files out without a word (tried 2026-12-25). No release has been made from the tag so far.
 
 Unreleased (2026-12-10): monster listings name the AI's action choices (FFOracle 0.43.20); the formation browser shows FFSeraph 0.1.315's formation-sweep verdict (U13).
 
@@ -211,12 +213,16 @@ changed database value or replaced command was tried in the game.
    has the two menu entries. A test from New Game writes the same card beside the test folder; saves with the chunk `GAME` start a
    test without it (`test_play.without_chunk`), because FFOracle's reader refuses the chunk. Checked: `tests/test_game_file.py`, 677 synthetic tests on Linux and with a Windows Python under Wine, the retail checks on 1.2.0; the village through
    the whole chain with FFSeraph's launcher as a script and packaged (Linux). **Not run:** real Windows, macOS.
-   Not in the format yet: pictures and music of one's own, one file for both editions when `system_message.msd` changes.
+   Own pictures and sounds came later the same day (top of this page). One file does not serve both editions when
+   `system_message.msd` changes; the owner accepts this.
 
 **Windows start failure, fixed 2026-12-24:** since the menus by task, the window did not start with Tk 8.6 (Windows);
    all Linux runs had used Tk 9.0. See `docs/verification.md`, "Windows": run the suite with Tk 8.6 as well.
    Confirmed the same day: the owner's Windows 11 run of `d17d53d` passed 561 tests on Python 3.11.9 and 3.12.0. This
    covers items 1 to 12 with made-up files; F9 and the sound test on Windows are still untried.
+
+**0.7.0** (2026-12-25, approved by the owner) holds items 18 and 19 and own pictures, sounds and tilesets. What comes next was
+asked on the same day and is not decided yet.
 
 **0.6.0** (2026-12-25, approved by the owner) holds items 13 to 17. Next by owner decision of the same day: `docs/milestone-plan.md`,
 "Owner decisions after 0.6.0".

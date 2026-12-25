@@ -9,15 +9,17 @@ This is a priority guide, not a release schedule or percentage-complete estimate
 | Area | Available | Boundary |
 | --- | --- | --- |
 | Maps | Pencil, rectangle, fill, stamps, navigation, layer views, properties; for FFSeraph new maps, copies, sizes, doors | No growing at the left or top |
-| Tiles | Native loop/ping-pong preview, chip inspector, passage and terrain overlays | Read-only metadata; approximate clock |
+| Tiles | Native loop/ping-pong preview, passage and terrain overlays; for FFSeraph what tiles do, walking marks, new tilesets | Approximate clock |
 | Structures | Multilayer clipboard, persistent named structures, composite gallery, management/exchange and atomic stamp | Exact original snapshot or explicitly confirmed compatible map without attribute/effect planes |
-| Events | Existing positions, triggers, selected properties and operands; branch graph | No insertion, deletion or reordering |
+| Events | Positions, triggers, properties, operands, branch graph; for FFSeraph new, copied, deleted and ready-made events, and commands inserted, deleted and moved | Not every command has a form |
 | Command clipboard | Fixed-layout copy and draft paste | Same map; branch/call context restricted |
 | Quick behaviors | Five built-in compatible-block operand recipes | No event or packet insertion |
 | Command sequences | Named 2–32 step presets, editable parameters, grouped actor substitution, operand diff review, atomic apply/undo | Existing compatible blocks only; actor context retained |
 | Command templates | Named timing/effect and map-bound direct actor presets with editable draft | Fixed layouts; no insertion or reference remapping |
-| Database | Seven browsable categories and selected numeric edits; shops, random encounters and battles in their own windows | No animation writes; no general record or text authoring |
-| Dialogue | Existing English text; separate experimental new-record drafts | New records not integrated into ordinary builds |
+| Database | Every body field of six tables, character fields; shops, random encounters and battles in their own windows; for FFSeraph new records, names and descriptions | No new jobs, commands or characters; no battle scripts or animations |
+| Dialogue | Existing English text; for FFSeraph new messages | New text is the same in all languages |
+| Pictures and sounds | For FFSeraph own files instead of or beside the game's, in a folder beside the project | Movements and rules stay the original's |
+| Games | New game window, test play, game files for other players through FFSeraph's library | Players need their own Final Fantasy Dimensions files |
 | Projects | Source-bound save, copied folder/OBB builds | Matched asset profile only |
 | Verification | Bounded original-engine tile/event experiments and event-free map preview | Not full-story/device compatibility |
 

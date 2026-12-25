@@ -95,7 +95,8 @@ game from their own files of Final Fantasy Dimensions.
   so on): Android 1.1.9 and 1.2.0 differ in the file with these texts. The launcher tells them.
 - Pictures or music that you exchanged by hand in the opened folder are not in the file. Put them into the project with
   [Pictures and sounds](pictures-and-sounds.md).
-- It needs an FFSeraph newer than 0.3.7. The format is described in FFSeraph's `docs/GAME_LIBRARY.md`.
+- It needs an FFSeraph newer than 0.3.7. With own pictures or sounds it needs commit `ef612cc` (2026-12-25) or later; the
+  launcher just before it leaves them out without saying so. The format is described in FFSeraph's `docs/GAME_LIBRARY.md`.
 
 ## What was checked
 

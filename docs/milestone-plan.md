@@ -60,8 +60,13 @@ sound effects heard. The game stays local only. **All four done 2026-12-25**, an
 Owner decisions of the same day on giving games to others: a **game file** (`.ffgame`) that others play with their own
 files of the game, and a **library in FFSeraph's launcher** with Final Fantasy Dimensions first and always selected;
 saves go on working after an update until the maker marks a version; all games share the settings. **Done 2026-12-25**:
-[Give the game to others](making-a-game.md#give-the-game-to-others). Pictures and music of one's own in the file, content
-in FFSeraph's own formats and own rules are later steps, not started.
+[Give the game to others](making-a-game.md#give-the-game-to-others). Content in FFSeraph's own formats and own rules are later
+steps, not started.
+
+Later the same day: **pictures and sounds of one's own** in a project and in the game file, single files or a whole pack made from
+scratch, and FFOracle reading game files so that its Save Editor can edit their saves. **Done 2026-12-25**:
+[Pictures and sounds](pictures-and-sounds.md). The difference between Android 1.1.9 and 1.2.0 in names and descriptions is
+accepted as a limit. All of this is **0.7.0**.
 
 ## 2. Target and evidence labels
 

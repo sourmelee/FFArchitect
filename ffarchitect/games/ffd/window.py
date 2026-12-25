@@ -104,7 +104,7 @@ class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAddi
         self.rectangle_start = None
         self.tile_selection = None
         self.tile_brush = None
-        self.layer_brush_source = None
+        self.layer_brush_source = self.brush_marks = None
         self.saved_structure = None
         self.brush_metadata = None
         self.saved_brush = None
@@ -658,7 +658,7 @@ class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAddi
         self.clear_tile_selection()
         self.cancel_palette_drag()
         self.tile_brush = None
-        self.layer_brush_source = None
+        self.layer_brush_source = self.brush_marks = None
         self.saved_structure = None
         self.brush_metadata = None
         self.saved_brush = None
@@ -712,6 +712,8 @@ class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAddi
                                       expected_hash=location[0], expected_index_hash=location[1],
                                       expected_current={(layer, x, y): after if reverse else before
                                                         for layer, x, y, before, after in old})
+            if new:                                 # the marks that came with a structure
+                self.restore_marks(key, *new, reverse)
         elif kind in ("fill", "rectangle"):
             self.project.paint_many(key, location[0],
                                     ((x, y, before if reverse else after) for x, y, before, after in old))

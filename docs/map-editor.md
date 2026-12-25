@@ -224,10 +224,12 @@ to the captured planes. The complete rectangle must fit. Placement
 checks the original map/index identity and both displayed and freshly
 read atlas graphics, then validates and publishes the tile changes as
 one operation. Undo/redo is atomic across layers and checks expected
-cell values. The native attribute/effect planes, events, and layer
-configuration are not copied.
+cell values. Events and the layer configuration are not copied.
 
-Session-only captures remain restricted to the original map snapshot. Saved structures can be activated on an explicitly confirmed compatible destination (see below).
+A structure copied in this session can also be stamped on another map of the project with the same tile pictures, when both
+maps draw their layers in the same order: open that map and click. The marks of the ground
+([Where the party can walk](#where-the-party-can-walk)) come with it, unless that would make a map of the original game longer.
+Saved structures can be activated on an explicitly confirmed compatible destination (see below) and bring no marks.
 Ordinary Copy and saved single-layer brushes continue to work as before.
 Switch projects to clear the active clipboard.
 

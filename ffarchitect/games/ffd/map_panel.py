@@ -510,7 +510,7 @@ class MapPanel:
                     # Hover is advisory only; full source hashing occurs on placement.
                     visible = visible and self.layer_brush_source is not None and (
                         self.layer_brush_source[0] == self.current.ref.key and
-                        self.layer_brush_source[2] == self.current.ref.index_hash)
+                        self.layer_brush_source[2] == self.current.ref.index_hash or self.can_stamp_elsewhere(self.current))
                     visible = visible and all(layer < len(self.current.offsets) and self.current.offsets[layer] is not None
                                               and self.layer_visible(layer) for layer, _ in brush.planes)
                 px = self.tile_px

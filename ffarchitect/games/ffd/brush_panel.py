@@ -12,10 +12,12 @@ from .brush_library import (export_brushes, library_path, load_library, merge_br
 from .brush_preview import brush_thumbnail, structure_thumbnail
 from .destination_picker import tileset_sheet
 from .event_commands import category, name
+from .map_records import lowest_layer
 from .project import digest
 from .structure_library import (export_structures, load_structures, merge_structures, read_structure_document,
                                 relabel_structure, save_structures, SavedStructure, structure_path,
                                 validate_cross_map)
+from .tile_marks import BY_VALUE
 from ...core import pickers
 
 
@@ -49,6 +51,7 @@ class BrushPanel:
             # layer roles may differ even when another map uses the same atlas.
             self.tile_brush = brush
             self.layer_brush_source = (key, source_hash, current.ref.index_hash)
+            self.brush_marks = self.copied_marks(current, x1, y1, width, height)
             self.saved_structure = None
             try:
                 self.saved_structure = SavedStructure.capture("Unsaved", "General", brush,
@@ -62,6 +65,30 @@ class BrushPanel:
             self.activate_stamp()
         except (OSError, ValueError, KeyError) as exc:
             self.error(exc)
+
+    def copied_marks(self, m, x, y, width, height):
+        """(where it was copied, threshold, the marks of the lowest layer by row): these go with a copied structure."""
+        layer = lowest_layer(m.info)
+        return self.structure_context(m), m.info["overhead_threshold"], tuple(
+            tuple(self.project.mark(m, layer, cx, cy) for cx in range(x, x + width)) for cy in range(y, y + height))
+
+    def can_stamp_elsewhere(self, fresh) -> bool:
+        """A structure copied in this session goes onto another map whose layers are drawn in the same order. Its tile
+        pictures are compared when it is stamped."""
+        return (self.brush_marks is not None and self.brush_marks[0] == self.layer_brush_source
+                and self.brush_marks[1] == fresh.info["overhead_threshold"])
+
+    def stamped_marks(self, m, x, y) -> list:
+        """(x, y, mark) for the cells under the stamp, with its mirroring; [] when neither side has marks."""
+        rows = self.brush_marks[2]
+        if self.brush_mirror_x.get():
+            rows = tuple(row[::-1] for row in rows)
+        if self.brush_mirror_y.get():
+            rows = rows[::-1]
+        layer = lowest_layer(m.info)
+        found = [(x + cx, y + cy, mark) for cy, row in enumerate(rows) for cx, mark in enumerate(row)
+                 if mark or not self.brush_skip_empty.get()]
+        return [cell for cell in found if cell[2] in BY_VALUE and cell[2] != self.project.mark(m, layer, *cell[:2])]
 
     def capture_brush_metadata(self):
         self.saved_structure = None
@@ -476,9 +503,10 @@ class BrushPanel:
             if digest(fresh.source) != digest(self.current.source) or fresh.ref.index_hash != self.current.ref.index_hash:
                 raise ValueError("Source map changed; select it again")
             if isinstance(self.tile_brush, LayerBrush):
-                if self.layer_brush_source != (key, digest(fresh.source), fresh.ref.index_hash):
-                    raise ValueError("Multilayer clipboard is restricted to its original map snapshot")
-                if self.saved_structure is not None:
+                elsewhere = self.layer_brush_source != (key, digest(fresh.source), fresh.ref.index_hash)
+                if elsewhere and not self.can_stamp_elsewhere(fresh):
+                    raise ValueError("These tiles were copied on a map whose layers are drawn in another order")
+                if self.saved_structure is not None and not elsewhere:
                     self.validate_saved_structure(self.saved_structure, fresh)
                 fresh_assets = AssetSource(raw_dir=str(self.project.source))
                 slots = {slot for _, plane in self.tile_brush.planes for slot, _ in plane.identities}
@@ -491,13 +519,23 @@ class BrushPanel:
                                         self.layer_visible, **options)
                 applied = self.project.paint_layers(key, changes, expected_hash=digest(fresh.source),
                                                     expected_index_hash=fresh.ref.index_hash)
-                if not applied:
+                marks, mark_layer = [], lowest_layer(fresh.info)
+                if self.brush_marks is not None and self.brush_marks[0] == self.layer_brush_source:
+                    marks = self.stamped_marks(fresh, x, y)
+                    if marks and (self.project.structural_changes() or not self.project.marks_make_longer(fresh, mark_layer)):
+                        marks = self.project.set_marks(key, mark_layer, marks)
+                    else:
+                        marks = []
+                if not applied and not marks:
                     self.status.set("Structure stamp made no changes.")
                     return
-                self.remember(("multilayer stamp", key, (digest(fresh.source), fresh.ref.index_hash), applied, None))
+                self.remember(("multilayer stamp", key, (digest(fresh.source), fresh.ref.index_hash), applied,
+                               (mark_layer, marks) if marks else None))
+                if marks:
+                    self.marks_changed(key, [])
                 self.clear_tile_selection()
                 self.render_map()
-                self.status.set(f"Stamped {len(applied)} cells across layers; one undo step.")
+                self.status.set(f"Stamped {len(applied)} cells across layers" + (f" and {len(marks)} marks" if marks else "") + "; one undo step.")
                 return
             if self.saved_brush is not None:
                 self.validate_saved_brush(self.saved_brush,fresh.info)

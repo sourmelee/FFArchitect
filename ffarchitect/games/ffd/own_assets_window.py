@@ -52,6 +52,8 @@ class OwnAssetsWindow(tk.Toplevel):
         self.open_button.pack(side="right", padx=4)
         self.note = tk.StringVar(self)
         ttk.Label(outer, textvariable=self.note, wraplength=960, justify="left").pack(side="bottom", fill="x", pady=(6, 0))
+        right = ttk.Frame(outer)                # first, so that the list gives way in a narrow window
+        right.pack(side="right", fill="y")
         left = ttk.Frame(outer)
         left.pack(side="left", fill="both", expand=True, padx=(0, 10))
         row = ttk.Frame(left)
@@ -66,14 +68,12 @@ class OwnAssetsWindow(tk.Toplevel):
         self.query.trace_add("write", lambda *_: self.fill())
         self.list = RowList(left, (("File", 170), ("Name", 180), ("Yours", 90)), self.show, self.listen_or_use, height=20)
         self.list.pack(fill="both", expand=True)
-        right = ttk.Frame(outer)
-        right.pack(side="left", fill="y")
         views = ttk.Frame(right)
         views.pack(fill="x")
         self.views, self.facts = {}, {}
         for column, (key, text) in enumerate((("original", "The game's"), ("own", "Yours"))):
             frame = ttk.LabelFrame(views, text=text, padding=4)
-            frame.grid(row=0, column=column, padx=(0, 6), sticky="n")
+            frame.grid(row=0, column=column, padx=(0, 6 * (1 - column)), sticky="n")
             self.views[key] = view = tk.Canvas(frame, width=SHOWN[0], height=SHOWN[1], highlightthickness=0, background="#5a6478",
                                                cursor="fleur")
             view.pack()

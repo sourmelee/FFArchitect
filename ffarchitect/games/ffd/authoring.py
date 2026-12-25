@@ -67,6 +67,8 @@ class RowList(ttk.Frame):
         bar.pack(side="right", fill="y")
         self.tree.pack(side="left", fill="both", expand=True)
         self.keys, self.images = {}, []
+        # Rows selected before the window has its size are scrolled to as if the list were tiny.
+        self.tree.bind("<Map>", lambda _event: self.after_idle(self.see_selected))
         if on_select is not None:
             self.tree.bind("<<TreeviewSelect>>", lambda _event: on_select())
         if on_open is not None:
@@ -92,6 +94,10 @@ class RowList(ttk.Frame):
     def selected(self):
         found = self.selected_all()
         return found[0] if found else None
+
+    def see_selected(self):
+        if self.tree.winfo_exists() and (items := self.tree.selection()):
+            self.tree.see(items[0])
 
     def select(self, keys):
         items = [item for item, key in self.keys.items() if key in keys]

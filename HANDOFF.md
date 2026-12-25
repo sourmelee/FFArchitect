@@ -179,6 +179,18 @@ changed database value or replaced command was tried in the game.
    itself with a switch as its condition; switch 0:10 stops the automatic fade-in. Findings for FFSeraph: U18 (applied), U19 (gone since 0.3.6).
    Not possible yet: changing which cells of a map can be walked on apart from the tile (seen, not asked for).
 
+18. **Making a game by hand** (after 0.6.0; `docs/making-a-game.md`, `docs/map-editor.md`): **New Game** (`new_game.py` reads and writes map 0:0:0
+   event 1, `new_game_window.py`), **ready-made events** (`ready_events.py`, forms in `ready_event_window.py`, commands from words in
+   `event_writing.py`, free switches in `free_switches.py`), **terrain brush** (`terrain_brush.py`: terrains and edges counted in the
+   maps with the same tilesets), **Walking** (`tile_marks.py`: the second attribute plane, project format 18; `mark_advice.py`: marks
+   as the game's maps have them). Window side: `game_making.py`, `terrain_panel.py`, `walk_panel.py`.
+   As the owner's test, Hollowmere's village was made again only through the window: a script pressed the window's own buttons, forms
+   and canvas, not a person with a mouse (81 undo steps; local only). It found and fixed: a brush that ate walls beside a road, an inn
+   whose guest stayed in bed for good, silence after a boss. **After a battle the map is loaded again and plays the song in variable
+   2:5 of the battle call** (common event 261, blocks 57 to 63); `ready_events._song_after` puts the map's current song there.
+   Sound was checked by recording FFSeraph (SDL's disk driver) and correlating with the OGG files. 659 synthetic tests (Tk 8.6 on Linux);
+   all 26 retail checks on 1.2.0 (1 skipped). **Not run:** Tk 9, real Windows, the original game. Found in FFSeraph: U20.
+
 **Windows start failure, fixed 2026-12-24:** since the menus by task, the window did not start with Tk 8.6 (Windows);
    all Linux runs had used Tk 9.0. See `docs/verification.md`, "Windows": run the suite with Tk 8.6 as well.
    Confirmed the same day: the owner's Windows 11 run of `d17d53d` passed 561 tests on Python 3.11.9 and 3.12.0. This

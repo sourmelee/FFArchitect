@@ -16,6 +16,7 @@ from ffarchitect.games.ffd.map_pack_writer import insert_chunk
 from ffarchitect.games.ffd.project import Project
 
 PARTS = "0:0:8"
+SONG_NOW = bytes.fromhex("0311000002000000000000000000000004")
 
 
 def values(count, **given):
@@ -38,14 +39,14 @@ class Base(NewGameBase):
         chest[9:14] = bytes([1, 3, 0, 4, 0])
         events = [(bytes(chest), [values(15, v12=4), call(259), END]), (header(CHARACTER, 2, 1, 0, _2c=99), [END]),
                   (header(PLACE, 3), [values(7, v0=200, v4=3, v5=3, v6=1), shop([1, 2]), shop([1], kind=1), values(8, v7=1),
-                                      bytes([4, 0, 0, 1, 1, 255, 0, 1])])]
+                                      bytes([4, 0, 0, 1, 1, 255, 0, 1]), SONG_NOW])]
         chunk = with_events((self.root / "parts" / "mpk0_0.dat").read_bytes(), events)
         pack, index = (self.source / "mpk0_0.dat").read_bytes(), (self.source / "mpkh0.dat").read_bytes()
         index, pack = insert_chunk(index, pack, 0, 8, chunk)
         (self.source / "mpk0_0.dat").write_bytes(pack)
         (self.source / "mpkh0.dat").write_bytes(index)
         for name, origin in (("CHEST", (PARTS, 0)), ("BLOCK", (PARTS, 1)), ("INN", f"{PARTS}:2:0"), ("SHOP", f"{PARTS}:2:1"),
-                             ("SPELLS", f"{PARTS}:2:2"), ("FIGHT_VALUES", f"{PARTS}:2:3")):
+                             ("SPELLS", f"{PARTS}:2:2"), ("FIGHT_VALUES", f"{PARTS}:2:3"), ("SONG_NOW", f"{PARTS}:2:5")):
             patcher = patch.object(R, name, origin)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -121,6 +122,7 @@ class EventTests(Base):
         with patch.object(Project, "formation", return_value=object()):
             made, head, packets = self.made(R.Boss(5, (("Grr.", "Thief"),), song=31, background=(8, 1), after=(("Ow.", ""),), gift=R.Gift(gil=9)))
         self.assertEqual(variables(packets[2]), {0: 5, 1: 8, 2: 1, 3: 0, 4: 31, 5: 0, 6: 0, 7: 1})
+        self.assertEqual(packets[3], SONG_NOW[:6] + bytes([5]) + SONG_NOW[7:])           # the map's song plays afterwards
         self.assertEqual((made.switch, head[9:14]), ((1, 510), bytes([1, 1, 1, 254, 0])))
         dark, then = (contents(self.project)[at] for at in made.helpers)
         self.assertEqual((dark[0][8], then[0][8], [packet[0] for packet in then[1]]), (4, 4, [0x2a, 0x32, 0, 0x36, 7, 0, 4, 4]))
@@ -213,7 +215,20 @@ class WindowTests(Base):
         self.assertEqual((shop_form.goods, shop_form.title_text.get()), ((), "Spells"))
         inn = self.form("Inn")
         inn.set_bed((0, 1, 1))
+        inn.open_side = lambda layer: lambda x, y, side: (x, y, side) == (1, 1, R.RIGHT)
         self.assertEqual(inn.values(), R.Inn(bed=(0, 1, 1)))
+        inn.side_name.set("Left")
+        with self.assertRaisesRegex(ValueError, "side"):
+            inn.values()
+        with patch("ffarchitect.games.ffd.ready_event_window.CoordinatePicker") as picker, patch.object(inn, "wait_window"), \
+                patch.object(inn, "grab_set"), patch("ffarchitect.games.ffd.ready_event_window.preview_map"), \
+                patch("ffarchitect.games.ffd.ready_event_window.messagebox.showinfo") as told:
+            picker.return_value.result = (1, 2)                     # the blanket: the pillow above it is meant
+            inn.choose_bed()
+            self.assertEqual((inn.bed, inn.side()), ((0, 1, 1), R.RIGHT))
+            picker.return_value.result = (4, 3)
+            inn.choose_bed()
+        self.assertEqual((inn.bed, told.call_count), ((0, 1, 1), 1))
         self.assertEqual(self.form("Resting place").values(), R.Rest())
         look = self.form("Something to read or look at")
         look.lines.text.insert("1.0", "A well.")

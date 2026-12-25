@@ -268,3 +268,12 @@ Owner stop log: `Spell 451 execution requires its native family owner` (formatio
   steal HP; seen here with a new item's text.
 - **Now:** the menu pages of 0.3.6 show the text without it (seen in 0.3.6). FFSeraph `344acd3` adds tests that look for
   line breaks on every menu and shop page.
+
+## U20 A blank line in a message shows a small sign (FFSeraph) — proposed
+
+- **Observation (Runtime, 0.3.7 in development on Linux):** two line breaks in a row in a message box show a small "VT" sign at the
+  start of the empty line.
+- **Why:** `src/field_sentence.cpp` gives an empty line as a line that holds the line break itself, and that byte is then drawn.
+  Not checked: how the original draws such a line.
+- **Why it matters:** 115 texts of the 1.2.0 story banks, over all six languages, hold two line breaks in a row.
+- **Way around it:** no blank lines in own messages.

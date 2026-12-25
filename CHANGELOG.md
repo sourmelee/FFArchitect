@@ -22,6 +22,13 @@ All notable changes are recorded using Keep a Changelog categories.
   Project format 18.
 - **Test play** can start **from New Game**, without a save.
 
+### Fixed
+
+- After a **Boss battle** made with the form the map stayed silent; now its song plays again. For a boss made before, delete
+  it with its helpers and make it again.
+- **Inn** form: a bed the party cannot get out of is no longer accepted. Any part of the bed can be pointed at; the form finds
+  the pillow and the side.
+
 ## [0.6.0] - 2026-12-25
 
 Creates things of its own, for FFSeraph: new events, dialogue, maps with doors, items, spells, monsters and abilities.

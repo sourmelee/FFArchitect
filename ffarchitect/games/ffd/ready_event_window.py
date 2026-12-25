@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import ttk
+from tkinter import messagebox, ttk
 
 from . import ready_events as R
 from .authoring import FAILURES, NumberField, RowList
@@ -18,6 +18,7 @@ from .making_widgets import GiftFields, PagesEditor, SoundField, SpriteField, it
 from .map_dialogs import Dialog
 from .pickers import choose_label
 from .shops import MOST, TABLES
+from .terrain_overlay import layer_cells, passage
 
 TITLES = {False: ("Weaponsmith", "Armorer", "Sundries"), True: ("Spells",)}
 UNCHANGED = "Afterwards it is an ordinary event: open it to change anything."
@@ -54,9 +55,10 @@ class ReadyEventForm(Dialog):
         if facing is not None:
             self.facing = self.pick(parent, "Faces", {text: number for number, text in DIRECTIONS}, facing)
 
-    def pick(self, parent, label, options, value, width=30):
+    def pick(self, parent, label, options, value, width=30, text=None):
         """A list to choose one of ``options`` = {text: value} from; returns a function that gives the value."""
-        text = tk.StringVar(self, value=next(text for text, number in options.items() if number == value))
+        text = text or tk.StringVar(self)
+        text.set(next(name for name, number in options.items() if number == value))
         ttk.Combobox(self.row(parent, label), textvariable=text, values=tuple(options), state="readonly", width=width).pack(side="left")
         return lambda: options[text.get()]
 
@@ -97,7 +99,8 @@ class InnForm(ReadyEventForm):
         ttk.Label(row, textvariable=self.bed_text, width=30).pack(side="left")
         ttk.Button(row, text="Choose the bed...", command=self.choose_bed).pack(side="left", padx=4)
         ttk.Button(row, text="Where it stood", command=lambda: self.set_bed(None)).pack(side="left")
-        self.side = self.pick(self.outer, "Gets up to the", {"Left": LEFT, "Right": RIGHT}, RIGHT, 10)
+        self.side_name = tk.StringVar(self)
+        self.side = self.pick(self.outer, "Gets up to the", {"Left": LEFT, "Right": RIGHT}, RIGHT, 10, self.side_name)
         self.set_bed(None)
 
     def set_bed(self, bed):
@@ -106,16 +109,32 @@ class InnForm(ReadyEventForm):
 
     def choose_bed(self):
         m = self.project.map(self.at[0])
-        picker = CoordinatePicker(self, preview_map(self.project, self.app.assets, m), "Choose the bed",
+        picker = CoordinatePicker(self, preview_map(self.project, self.app.assets, m), "Choose the bed: its pillow",
                                   self.bed[1:] if self.bed else None)
         picker.grab_set()
         self.wait_window(picker)
         self.grab_set()
-        if picker.result is not None:
-            self.set_bed((m.info["spawn_layer"], *picker.result))
+        if picker.result is None:
+            return
+        layer = m.info["spawn_layer"]
+        found = R.way_out_of_bed(self.open_side(layer), *picker.result, self.side())
+        if found is None:
+            messagebox.showinfo("Bed", "The party cannot get up there. Choose the pillow of a bed with free floor beside it.", parent=self)
+            return
+        self.side_name.set("Left" if found[2] == LEFT else "Right")
+        self.set_bed((layer, *found[:2]))
+
+    def open_side(self, layer):
+        """Whether one can step from a tile to the left or right, as the marks and tiles of the map say."""
+        m = self.project.map(self.at[0])
+        width, height = m.info["w"], m.info["h"]
+        cells, _warnings = layer_cells(self.project, self.app.assets, m, layer)
+        return lambda x, y, side: 0 <= x < width and 0 <= y < height and passage(cells, width, height, x, y, 2 if side == LEFT else 3) is not False
 
     def values(self):
         self.price.commit()
+        if self.bed and not self.open_side(self.bed[0])(*self.bed[1:], self.side()):
+            raise ValueError("The party cannot get up to that side; choose the other one or another bed")
         return R.Inn(self.price.value, self.sprite.value, self.facing(), self.bed, self.side())
 
 

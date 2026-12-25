@@ -51,7 +51,7 @@ asks what is needed, and OK puts the event on the tile. That is one step of Undo
 | Character who talks | Pages of text. Can give something once, or say something else when a switch is on. Stands or walks about |
 | Something to read or look at | A sign, a book, a well: text when the party stands before it and presses the button |
 | Shop | Items or spells, with a title and a clerk. Prices belong to the items and spells |
-| Inn | Asks for the price, then the night. The party can wake up in a bed of the map |
+| Inn | Asks for the price, then the night. The party can wake up in a bed of the map: choose the pillow, where it can get up to one side |
 | Resting place | Asks, then heals the party for free |
 | Boss battle | Talks, fights (no fleeing), and is gone afterwards; then text and a reward |
 | Scene on arrival | Once, when the party comes to the map: it can walk some steps, text, music, a gift. Can also be the end of the game |
@@ -59,8 +59,10 @@ asks what is needed, and OK puts the event on the tile. That is one step of Undo
 - A switch that remembers something (chest opened, boss defeated, scene seen) is chosen by itself among those that
   nothing uses, and gets a name, so conditions of other events can use it: *Defeated: Lampthief*.
 - Text becomes new messages of the chapter. Sentences that stand there already, such as *Sundries*, are used again.
+- Leave no blank line inside a page: FFSeraph shows a small sign there (upstream finding U20).
 - Afterwards it is an ordinary event. Open it to change commands, conditions or the way it looks. A boss and a scene
   bring one or two helpers without a graphic; the list names them.
+- After a boss battle the song of the map plays again.
 - Doors have [their own form](map-editor.md#new-maps-sizes-and-doors): **New door here...**.
 
 ## What was checked
@@ -74,4 +76,9 @@ New game, 2026-12-25 on Linux with the 1.2.0 extract:
 - **Ready-made events** (Runtime, FFSeraph 0.3.7 in development, a test room): every kind on Linux, from the first
   word to the end, including a won boss battle and what follows it. Corpus: the switches taken are used by no map of the
   game. Not played there: the ending that goes back to the title screen, and a full party.
+- **A village made only in the window** (Runtime, the same FFSeraph): new map, terrain brush, houses copied from another map,
+  marks, three rooms, doors, thirteen ready-made events and the New Game window, 81 steps of Undo. Played: standing in front
+  of the signs and before and behind the well, all three houses, buying, a night at the inn, chest, gift, rest, boss. The sound
+  was recorded and compared with the game's files: the songs of opening, village, battle and victory, the inn's and the resting
+  place's jingle, and the sounds of doors, chests and gifts are the right ones, at the right moment, without distortion.
 - **Not run:** Windows, a phone. The original game cannot load such a project.

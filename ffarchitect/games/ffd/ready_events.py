@@ -26,6 +26,7 @@ from .usages import BATTLE, TREASURE
 # The game's own events and commands that these are made from.
 CHEST, BLOCK = ("0:1:608", 2), ("0:1:604", 7)              # a chest; a character without a picture
 INN, SHOP, SPELLS, FIGHT_VALUES = "5:0:101:3:0", "0:0:507:2:0", "1:0:508:2:0", "0:1:902:10:43"
+SONG_NOW = "0:6:10000:5:59"            # puts the number of the song that belongs to the map now into variable 2:0
 OPENED, FADED_IN = (0, 10), (0, 0)     # switch 0:10 on: the map does not fade in by itself; 0:0 on: the scene may start
 CHIME, SLEEP = 5, 3                    # sound "received", jingle "a night's rest"
 MOST_GIL, MOST_COUNT, MOST_PRICE, MOST_STEPS = 9_999_999, 99, 9_999, 15
@@ -232,6 +233,13 @@ def add_chest(project, key, x, y, chest: Chest) -> Made:
     return Made(index, (bank, number))
 
 
+def way_out_of_bed(is_open, x, y, side) -> tuple[int, int, int] | None:
+    """(x, y, side) where the party can get up when a bed was pointed at: that tile, or the one above or below it. On
+    the pillow the way to the side is open, on the blanket it is not, and the party would stand there for good.
+    ``is_open(x, y, side)``: whether one can step from the tile to that side."""
+    return next(((x, row, way) for row in (y, y - 1, y + 1) for way in (side, LEFT + RIGHT - side) if is_open(x, row, way)), None)
+
+
 def add_inn(project, key, x, y, inn: Inn) -> Made:
     _whole(inn.price, 0, MOST_PRICE, "Price")
     info = project.map(key).info
@@ -316,11 +324,18 @@ def add_rest(project, key, x, y, rest: Rest) -> Made:
     return Made(index)
 
 
+def _song_after(project) -> Command:
+    """Variable 2:5 is the song that plays when the map is loaded again after a battle; 0 leaves it silent."""
+    packet = bytearray(project.origin_packet(SONG_NOW))
+    packet[5:7] = word(5)
+    return Command(bytes(packet), SONG_NOW)
+
+
 def fight(project, key, battle: int, song_number: int, background=None) -> tuple[Command, ...]:
     """Starts a battle that the party cannot flee from."""
     place, variant = background or project.map_properties(project.map(key))["background"]
     return (_values(project, FIGHT_VALUES, {0: battle, 1: place, 2: variant, 3: 0, 4: song_number, 5: 0, 6: 0, 7: 1}),
-            call(BATTLE))
+            _song_after(project), call(BATTLE))
 
 
 def add_boss(project, key, x, y, boss: Boss) -> Made:

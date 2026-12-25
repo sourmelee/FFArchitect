@@ -54,7 +54,8 @@ setup** in one window (starting map, party, levels, equipment, gil, opening text
 inn, shop, villager, door, boss, arrival scene) placed with a short form; (3) a **terrain brush** that picks the edge
 tiles; (4) **walkable tiles**, tile by tile. As the test, the village of the tiny game is made again through the window
 only, with proper layers (the party walks in front of and behind a shop sign, not under it) and with its music and
-sound effects heard. The game stays local only.
+sound effects heard. The game stays local only. **All four done 2026-12-25**, and the test with them; see
+[Making a game](making-a-game.md#what-was-checked). Nothing after that is decided.
 
 ## 2. Target and evidence labels
 

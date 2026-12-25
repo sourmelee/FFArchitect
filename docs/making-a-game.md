@@ -64,8 +64,8 @@ asks what is needed, and OK puts the event on the tile. That is one step of Undo
   nothing uses, and gets a name, so conditions of other events can use it: *Defeated: Lampthief*.
 - Text becomes new messages of the chapter. Sentences that stand there already, such as *Sundries*, are used again.
 - FFSeraph up to 0.3.7 ends the game when the party menu is opened before the first battle of a new game (finding U18, fixed
-  after 0.3.7). For those versions, start with a battle.
-- FFSeraph up to 0.3.7 shows a small sign on a blank line inside a page (finding U20, fixed after 0.3.7).
+  in 0.3.9). For those versions, start with a battle.
+- FFSeraph up to 0.3.7 shows a small sign on a blank line inside a page (finding U20, fixed in 0.3.9).
 - Afterwards it is an ordinary event. Open it to change commands, conditions or the way it looks. A boss and a scene
   bring one or two helpers without a graphic; the list names them.
 - After a boss battle the song of the map plays again.
@@ -96,8 +96,7 @@ game from their own files of Final Fantasy Dimensions.
   so on): Android 1.1.9 and 1.2.0 differ in the file with these texts. The launcher tells them.
 - Pictures or music that you exchanged by hand in the opened folder are not in the file. Put them into the project with
   [Pictures and sounds](pictures-and-sounds.md).
-- It needs an FFSeraph newer than 0.3.7. With own pictures or sounds it needs commit `ef612cc` (2026-12-25) or later;
-  a launcher before that says that the game needs a newer FFSeraph. The format is described in FFSeraph's `docs/GAME_LIBRARY.md`.
+- It needs FFSeraph 0.3.9 or later (there is no 0.3.8); older launchers have no library of games. The format is described in FFSeraph's `docs/GAME_LIBRARY.md`.
 
 ## What was checked
 

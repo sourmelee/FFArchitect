@@ -10,7 +10,7 @@ from pathlib import Path
 from .test_play import _run
 
 NAMES = ("FFSeraphLauncher.exe", "FFSeraphLauncher", "FFSeraph")   # beside the game; the last one is the Mac app's
-TOO_OLD = "This FFSeraph has no game library yet. Use one that is newer than 0.3.7."
+TOO_OLD = "This FFSeraph has no game library yet. Use 0.3.9 or later."
 NO_LAUNCHER = ("The launcher was not found beside this FFSeraph game. Keep FFSeraphLauncher and FFSeraphGame together, "
                "or make a game file and add it in the launcher yourself.")
 

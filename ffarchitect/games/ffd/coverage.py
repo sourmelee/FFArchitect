@@ -173,7 +173,7 @@ FEATURES: tuple[Feature, ...] = (
     Feature("battle-behaviours", "Database", "Change what monsters do in battle", operation="battle_behaviours",
             targets={"ffseraph": (Evidence("Corpus", (RETAIL_TEST + "test_every_battle_script_reads_as_blocks",),
                                            "all 640 scripts do the same steps again in FFOracle's reference interpreter"),
-                                  Evidence("Runtime", ("doc:battle-behaviours.md#what-was-checked",), "FFSeraph after 0.3.8 on Linux"),
+                                  Evidence("Runtime", ("doc:battle-behaviours.md#what-was-checked",), "FFSeraph 0.3.9 in development on Linux"),
                                   Evidence("Synthetic", ("tests/test_behaviour.py",)))},
             notes="A script of another length moves the ones after it; the original game was not tried, so its builds refuse it."),
     Feature("character-fields", "Database", "Edit character records in place", operation="fixed_character_fields",

@@ -74,7 +74,7 @@ Checked 2026-12-25 on Linux, with the 1.2.0 extract:
   reference interpreter, 40 times each part with the same chances: every step came in the same order. 297 scripts are the same byte for
   byte; in 32 the new script is more than 15 % longer, because lines that two ways share are written twice. 478 behaviours are in words
   from top to bottom, the others have some lines with plain numbers. None of the other scripts in the file changed.
-- **In the game** (Runtime, FFSeraph after 0.3.8): two goblins with a text at the start, a second phase, striking back and last words, each
+- **In the game** (Runtime, FFSeraph 0.3.9 in development): two goblins with a text at the start, a second phase, striking back and last words, each
   on its own; a goblin that counts its turns, casts Fire on all with 300 %, turns into another monster with other music on its second turn
   and runs away on its third; one that looks at its own status and at the HP of a party member, and that ends the battle as won when it
   was hit.

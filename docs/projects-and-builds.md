@@ -52,7 +52,7 @@ What happens to your files:
 - Edits are written into a temporary copy of the opened folder. The first test copies everything; later tests only
   rewrite changed files. The copy is deleted when the project or FFArchitect closes. It is not a build.
 - A save of a game from FFSeraph's library (`library/<game>/saves`) can start a test like any other. Once the project has been made a game
-  file, a test shows the name or picture of your game, from New Game and (FFSeraph newer than 0.3.7) from a save.
+  file, a test shows the name or picture of your game, from New Game and (FFSeraph 0.3.9 or later) from a save.
 - Saves, settings, screenshots and reports made while testing stay in the test's own temporary folder, which the
   Output panel names. They never reach your own saves.
 

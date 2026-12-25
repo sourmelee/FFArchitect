@@ -1,12 +1,11 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-25. Version: **0.7.1** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-25. Version: **0.8.0** (`ffarchitect/__init__.py`).
 
 FFOracle moved (2026-12-22): new repository `sourmelee/FFOracle` with the same commit ids, local folder `FFOracle`
 (`oracle_checkout.py` still accepts `Python`). Repository images show only the editor's own interface (owner rule).
 
-**What monsters do in battle (2026-12-25)**, piece 1 of the order in `docs/milestone-plan.md`, unreleased (a MINOR bump needs the
-owner's yes). `games/ffd/behaviour.py`: a script as blocks (`Step`, `When`, `Repeat`, `Again`), read from code with jumps and written back;
+**What monsters do in battle (2026-12-25)**, piece 1 of the order in `docs/milestone-plan.md`, in 0.8.0. `games/ffd/behaviour.py`: a script as blocks (`Step`, `When`, `Repeat`, `Again`), read from code with jumps and written back;
 every step keeps its instruction's bytes. `_Reader.meeting` chooses where two ways go on together so that the least is shown twice.
 `behaviour_edits.py` (mixin; `Project.behaviour_edits`, format 20, operation `battle_behaviours`; the file is written from the stored blocks,
 so an own behaviour stays as its author left it), `behaviour_words.py` (`Kind`s: words and forms, also for a few instructions together),
@@ -31,7 +30,8 @@ the rules tables are the original's.
 FFSeraph's tag `v0.3.8` (made by the owner at 13:52) stands on `11c86fb`, one commit before own pictures: its launcher adds a game
 file with `own` / `pictures` and leaves these files out without a word (tried 2026-12-25). Since 0.7.1 such a file has
 `needs: ["own pictures and sounds"]`, which that launcher refuses with a sentence (tried too); FFSeraph's later launcher and FFOracle
-know the word. No release came out of the tag: the source there still says 0.3.7, and the release workflow stops at that check.
+know the word. No release came out of the tag: the source there still says 0.3.7, and the release workflow stops at that check. The
+next release is FFSeraph 0.3.9 (owner, 2026-12-25), so all texts here name 0.3.9 as the version that game files need.
 
 Unreleased (2026-12-10): monster listings name the AI's action choices (FFOracle 0.43.20); the formation browser shows FFSeraph 0.1.315's formation-sweep verdict (U13).
 
@@ -237,6 +237,7 @@ changed database value or replaced command was tried in the game.
    covers items 1 to 12 with made-up files; F9 and the sound test on Windows are still untried.
 
 **0.7.0** (2026-12-25, approved by the owner) holds items 18 and 19 and own pictures, sounds and tilesets; 0.7.1 the `needs` entry.
+**0.8.0** (2026-12-25, approved by the owner) holds what monsters do in battle and the places of new spells.
 Next by owner decision of the same day: `docs/milestone-plan.md`, "Owner decisions after 0.7.0".
 
 **0.6.0** (2026-12-25, approved by the owner) holds items 13 to 17. Next by owner decision of the same day: `docs/milestone-plan.md`,

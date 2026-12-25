@@ -4,6 +4,10 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-25
+
+Monsters of your own fight your way: attacks, phases, counterattacks and texts, ready-made or line by line.
+
 ### Added
 
 - **What monsters do in battle...** (Tools menu, the Database and the Battles window): the behaviour of every monster as lines in plain
@@ -20,6 +24,10 @@ All notable changes are recorded using Keep a Changelog categories.
 - **New spell...** no longer offers eight places that look free but are used by the game's battle scripts: 212, 213, 233, 288, 388, 394, 462
   and 484. The attack of a monster would have become the new spell. A spell of your own that has one of these numbers should be made
   again under another one; then delete the old one.
+
+### Changed
+
+- The guides and messages name the FFSeraph version that a game file needs: 0.3.9 or later. There is no FFSeraph 0.3.8.
 
 ## [0.7.1] - 2026-12-25
 

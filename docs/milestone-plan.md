@@ -74,7 +74,7 @@ Order (proposed by the agent, small and useful first):
 
 | | Piece | Why here |
 | --- | --- | --- |
-| 1 | **Battle scripts**: what a monster does in battle, as forms. Done 2026-12-25 ([guide](battle-behaviours.md)), not released yet | A boss of one's own needs it; before, a new monster copied another one's behaviour |
+| 1 | **Battle scripts**: what a monster does in battle, as forms. Done 2026-12-25 ([guide](battle-behaviours.md)), released in 0.8.0 | A boss of one's own needs it; before, a new monster copied another one's behaviour |
 | 2 | **Starter project** (local only) and a **step-by-step tutorial** with pictures of the editor | The owner then makes something by hand on Windows and says what is awkward; fixes follow at once |
 | 3 | **Drawing help**: tilesets, characters and monsters that fit | Own art is half of the goal, and the owner's try will show what is hard |
 | 4 | **Several games on devices**: a list on Android and consoles, Save Transfer for each game | Step 3 of the library plan |

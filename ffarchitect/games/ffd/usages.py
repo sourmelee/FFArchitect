@@ -358,7 +358,7 @@ class UsageScanner:
                           tuple(sorted(self.failed.items())))
 
     def record_uses(self):
-        """Links between database records, and the monsters of each formation."""
+        """Links between database records, what monsters use in battle, and the monsters of each formation."""
         from .database_fields import FIELDS, field_title, record_offsets, source_file
         for table, fields in FIELDS.items():
             links = [f for f in fields if f.reference in KINDS]
@@ -375,6 +375,14 @@ class UsageScanner:
                     value = int.from_bytes(data[at:at + f.size], "big", signed=f.signed)
                     if value > 0:
                         yield (f.reference, value), Use(field_title(f), record=(table, ident))
+        from .behaviour_edits import script_uses
+        try:
+            scripts = script_uses(self.project.effective_scripts_file())
+        except (ImportError, OSError, ValueError, KeyError, IndexError, struct.error):
+            scripts = ()
+        for bank, script, target, role in scripts:
+            if bank == 0 and script < 1000 and target != ("monsters", script):
+                yield target, Use(role, record=("monsters", script))
         for bank, records in self.formations.items():
             for ident, monsters in records.items():
                 for monster in sorted(set(monsters)):

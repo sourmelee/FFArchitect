@@ -39,7 +39,7 @@ back or taken over; it brings all commands of the event. A changed value of a si
 **The map** with "made from ..." is a new map, and **Size, properties and tile marks** stand together in one line; both can be put
 back or taken over. The size only goes when the events of the project fit on it.
 
-**New records** of a database table stand in one line and go together; names and descriptions have a line each. New
+**What a monster does in battle** is one line for each monster, and both sides are shown in words. **New records** of a database table stand in one line and go together; names and descriptions have a line each. New
 records that the project still uses are not taken away.
 
 When events were added or deleted, **The whole list of events** stands above the map's events. It can be put back or

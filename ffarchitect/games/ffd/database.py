@@ -153,6 +153,8 @@ class DatabaseBrowser(tk.Toplevel):
             raw_check = ttk.Checkbutton(tools, text="Decoded record as text", variable=raw,
                                         command=lambda k=key: self.show_raw(k))
             ttk.Button(tools, text="Where used...", command=lambda k=key: self.show_usages(k)).pack(side="left", padx=(0, 4))
+            if key == "monsters":
+                ttk.Button(tools, text="What it does in battle...", command=self.open_behaviour).pack(side="left", padx=(0, 4))
             if key in ("magic", "commands", "monsters"):
                 ttk.Button(tools, text="Battle script...",
                            command=lambda k=key: self.open_script(k)).pack(side="left")
@@ -573,6 +575,15 @@ class DatabaseBrowser(tk.Toplevel):
                                  values, hashlib.sha256(source).hexdigest())
         except (OSError, ValueError, KeyError, IndexError) as exc:
             messagebox.showerror("Cannot edit record", str(exc), parent=self)
+
+    def open_behaviour(self):
+        view = self.views["monsters"]
+        selection = view["rows"].curselection()
+        if not selection:
+            view["summary"].set("Select a record first.")
+            return
+        row = view["visible"][selection[0]]
+        self.parent.open_behaviours(row["id"] if isinstance(row, dict) else row.id)
 
     def open_script(self, key):
         from .battle_script_viewer import BattleScriptViewer

@@ -65,6 +65,7 @@ maps (see [upstream findings](upstream-findings.md), U3). Events can also change
 - **Add, Change, Remove** monsters, 1 to 8. **Waits until the battle script calls it** keeps a monster out of the
   battle until its script brings it in.
 - **Battle script** is a number in `bsc.dat`; **Read the scripts...** lists what it and the monsters' own scripts do.
+- **What it does...** opens the [behaviour in battle](battle-behaviours.md) of the selected monster.
 - **New battle...** and **Duplicate** make a battle with the next free number of the chapter. Only such battles can be
   deleted, and only while no map or event of the project uses them; the game's own battles are named by many events.
 - **Where is it used...** opens Find usages.

@@ -15,7 +15,7 @@ from .database_fields import TABLES, record_offsets
 LANGUAGES = 6
 ENGLISH = 1
 # (section of system_message.msd, texts per language: the name, and a description where there is one)
-TEXTS = {"characters": (5, 1), "commands": (6, 2), "items": (7, 2), "jobs": (8, 2), "magic": (9, 2),
+TEXTS = {"battle_messages": (4, 1), "characters": (5, 1), "commands": (6, 2), "items": (7, 2), "jobs": (8, 2), "magic": (9, 2),
          "abilities": (10, 2), "maps": (11, 1), "monsters": (13, 1)}
 
 
@@ -154,40 +154,41 @@ def with_english(record, name: str, description: str) -> tuple:
 
 
 # ---- battle scripts of monsters ------------------------------------------------------------
-@lru_cache(maxsize=8)
 def with_monster_scripts(data: bytes, first: int, templates: tuple) -> bytes:
     """``bsc.dat`` with a script for each monster from ``first`` on: that of the monster ``templates`` names."""
     from ffd.bsc.container import parse_bsc
-    source = parse_bsc(data)
-    start, end = source.section_bounds(0)
-    offsets = list(source.raw_offsets[0])
-    if source.end_offset != len(data):
-        raise ValueError("Unsupported battle script file")
-    parts = []
+    source, scripts = parse_bsc(data), {}
     for ident, template in enumerate(templates, first):
         script = source.record(0, template)
-        if script is None or not source.is_empty_slot(0, ident) or ident + 1 >= len(offsets):
+        if script is None or ident >= len(source.records[0]) - 1 or not source.is_empty_slot(0, ident):
             raise ValueError(f"There is no room for a battle script {ident}")
-        parts.append(data[script.offset:script.end])
-    at = offsets[first]
-    if any(offsets[ident] != at for ident in range(first, first + len(templates) + 1)) or start + at > end:
-        raise ValueError("Unsupported battle script table")
-    moved, done = sum(map(len, parts)), 0
-    for ident, part in enumerate(parts, first):
-        offsets[ident] = at + done
-        done += len(part)
-    size = end - start
-    for ident in range(first + len(parts), len(offsets)):
-        offsets[ident] += moved                          # slots after the last script stay after it
-    banks = len(source.bank_offsets)
-    header = struct.pack("<I", banks) + struct.pack(f"<{banks + 1}I", *(
+        scripts[ident] = data[script.offset:script.end]
+    return with_scripts(data, tuple(sorted(scripts.items())))
+
+
+@lru_cache(maxsize=16)
+def with_scripts(data: bytes, scripts: tuple) -> bytes:
+    """``bsc.dat`` with other bytes for some scripts of bank 0, ``((number, bytes), ...)``."""
+    from ffd.bsc.container import parse_bsc
+    source, scripts = parse_bsc(data), dict(scripts)
+    start, end = source.section_bounds(0)
+    offsets = [*source.raw_offsets[0], end - start]
+    if source.end_offset != len(data) or offsets != sorted(offsets):
+        raise ValueError("Unsupported battle script file")
+    parts, table, at = [], [], offsets[0]
+    for ident, (begins, stops) in enumerate(zip(offsets, offsets[1:])):
+        table.append(at)
+        parts.append(scripts.pop(ident, data[start + begins:start + stops]))
+        at += len(parts[-1])
+    if scripts:
+        raise ValueError(f"There is no room for a battle script {min(scripts)}")
+    moved = at - offsets[-1]
+    header = struct.pack("<I", len(source.bank_offsets)) + struct.pack(f"<{len(source.bank_offsets) + 1}I", *(
         offset + (moved if offset > start else 0) for offset in (*source.bank_offsets, source.end_offset)))
-    table = struct.pack(f">{len(offsets)}I", *offsets)
-    result = header + data[len(header):start] + table + data[start + len(table):start + at] + b"".join(parts) + data[start + at:]
+    result = b"".join((header, data[len(header):start], struct.pack(f">{len(table)}I", *table),
+                       data[start + 4 * len(table):start + offsets[0]], *parts, data[end:]))
     again = parse_bsc(result)
-    body = lambda file, bank, ident: (lambda r: None if r is None else file.data[r.offset:r.end])(file.record(bank, ident))
-    if (again.section_bounds(0) != (start, start + size + moved) or [body(again, 0, ident) for ident in range(first, first + len(parts))] != parts
-            or any(body(again, bank, ident) != body(source, bank, ident) for bank in range(banks)
-                   for ident in range(len(source.records[bank])) if bank or not first <= ident < first + len(parts))):
+    if (again.section_bounds(0) != (start, end + moved) or len(result) != len(data) + moved
+            or again.raw_offsets != {**source.raw_offsets, 0: table}):
         raise ValueError("The battle scripts could not be verified")
     return result

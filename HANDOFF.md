@@ -5,6 +5,19 @@ Snapshot: 2026-12-25. Version: **0.7.1** (`ffarchitect/__init__.py`).
 FFOracle moved (2026-12-22): new repository `sourmelee/FFOracle` with the same commit ids, local folder `FFOracle`
 (`oracle_checkout.py` still accepts `Python`). Repository images show only the editor's own interface (owner rule).
 
+**What monsters do in battle (2026-12-25)**, piece 1 of the order in `docs/milestone-plan.md`, unreleased (a MINOR bump needs the
+owner's yes). `games/ffd/behaviour.py`: a script as blocks (`Step`, `When`, `Repeat`, `Again`), read from code with jumps and written back;
+every step keeps its instruction's bytes. `_Reader.meeting` chooses where two ways go on together so that the least is shown twice.
+`behaviour_edits.py` (mixin; `Project.behaviour_edits`, format 20, operation `battle_behaviours`; the file is written from the stored blocks,
+so an own behaviour stays as its author left it), `behaviour_words.py` (`Kind`s: words and forms, also for a few instructions together),
+`behaviour_ready.py`, `behaviour_forms.py`, `behaviour_window.py` (`app.open_behaviours(monster)`; no drafts, each change is `author("behaviour")`).
+Battle texts are the table `battle_messages` (section 4 of `system_message.msd`); unused new ones at its end go by themselves.
+`record_files.with_scripts` puts scripts of any length into bank 0. `script_uses` feeds Find usages, `record_users` and the free places:
+eight nameless spells that battle scripts use had counted as free. Not done: scripts of spells (bank 1) and of whole battles (1000 and up),
+flag bank 0, which FFSeraph does not have; own numbers are actor variables 0 to 15. Tried in FFSeraph on Linux
+([what was checked](docs/battle-behaviours.md#what-was-checked)). A picture of FFSeraph's window on a virtual screen without a window
+manager hides its top line, where battle texts are: press F11 first.
+
 **Own pictures and sounds (2026-12-25, owner request)**, in 0.7.0. `games/ffd/own_assets.py` (`OwnAssets` in `Project`: the
 pack folder, `own_files`, `check_own_file`, `write_own_files`, templates), `own_assets_window.py`; `tilesets.py`
 (`TilesetEdits`: `capk.dat`, new tilesets from 80 on), `tileset_window.py`; `game_file.own_entries` (whole files, or pieces of

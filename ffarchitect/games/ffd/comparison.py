@@ -18,7 +18,7 @@ import re
 from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 
-from . import encounters, event_records, formations, map_records, record_files, records, script_edits
+from . import behaviour, behaviour_edits, encounters, event_records, formations, map_records, record_files, records, script_edits
 from .command_palette import without_destinations
 from .database_fields import FIELDS, TABLES, record_offsets, source_file
 from .event_ir import decode_event_map
@@ -44,7 +44,7 @@ OPERATIONS = {"tiles": "fixed_map_tiles", "rate": encounters.OPERATION, "areas":
               "field": "fixed_database_fields", "text": "existing_english_messages",
               "speaker": "existing_english_messages", "message": NEW_OPERATION, "battle": formations.OPERATION,
               "monsters": formations.OPERATION, "script": formations.OPERATION, "auto": formations.OPERATION,
-              "note": None}
+              "behaviour": behaviour_edits.OPERATION, "note": None}
 
 
 @dataclass(frozen=True)
@@ -59,6 +59,7 @@ class Change:
     commands (map, index): the whole list, when places or sizes differ ·
     new records (table): all of a project's new ones · name, description (table, id) ·
     field (table, id, field index) · record (table, id): only on one side, or its bytes without a field · text, speaker, message (bank, id) ·
+    behaviour (monster): what it does in battle, by part ·
     battle, monsters, script, auto (bank, number) · note (annotation key) · file (name)
     """
     kind: str
@@ -294,8 +295,10 @@ def new_records(project, table) -> NewRecords:
                      if address.split(":")[0] == table and project.is_new_record(table, int(address.split(":")[1])))
     mine = tuple(f"{table}:{number}:" for number in numbers)
     values = project.database_edits.get(records.BOOT, {}).get("values", {})
+    own = project.behaviour_edits.get("values", {}) if table == "monsters" else {}
     return NewRecords(tuple((number, project.record_text(table, number)[0]) for number in numbers), json.dumps({
-        "new": project.new_records(table) if table != "maps" else [],
+        "behaviours": {str(number): own[str(number)] for number in numbers if str(number) in own},
+        "new": project.new_records(table) if table not in records.ONLY_TEXTS else [],
         "values": {address: value for address, value in values.items() if address.startswith(mine)} if mine else {},
         "names": {f"{table}:{number}": list(project.record_text(table, number)) for number in numbers}}, sort_keys=True))
 
@@ -421,6 +424,24 @@ def battle_changes(left, right) -> list[Change]:
     return found
 
 
+def behaviour_changes(left, right) -> list[Change]:
+    """Monsters that do something else in battle. Those that only one side has come with its new records."""
+    files = [side.source / records.SCRIPT_FILE for side in (left, right)]
+    if not all(path.is_file() for path in files):
+        return []
+    count = min(side.file_records("monsters") for side in (left, right))
+    if left.source == right.source or same_file(*files):
+        numbers = sorted({int(number) for side in (left, right) for number in side.behaviour_edits.get("values", {}) if int(number) < count})
+    else:
+        numbers = range(count)
+    found = []
+    for monster in numbers:
+        one, two = left.behaviour(monster), right.behaviour(monster)
+        if one != two:
+            found.append(Change("behaviour", (monster,), one, two))
+    return found
+
+
 def note_changes(left, right) -> list[Change]:
     one, two = left.annotations, right.annotations
     return [Change("note", (key,), one.get(key), two.get(key)) for key in sorted(one.keys() | two.keys())
@@ -488,6 +509,7 @@ class Comparison:
         others = (("database", database_changes, (left.database_edits, left.name_edits), (right.database_edits, right.name_edits)),
                   ("messages", message_changes, left.message_edits, right.message_edits),
                   ("battles", battle_changes, left.formation_edits, right.formation_edits),
+                  ("behaviours", behaviour_changes, (left.behaviour_edits, left.database_edits), (right.behaviour_edits, right.database_edits)),
                   ("notes", note_changes, left.annotations, right.annotations),
                   ("pack", pack_changes, *((side.tileset_edits, [(name, path.stat().st_size, path.stat().st_mtime_ns)
                                                                  for name, path in side.own_files().items()]) for side in (left, right))))
@@ -581,7 +603,7 @@ def same_file(one, two) -> bool:
 
 
 # ---- taking over -------------------------------------------------------------------------
-TABLES_OF_EDITS = ("edits", "database_edits", "name_edits", "message_edits", "formation_edits", "annotations", "tileset_edits")
+TABLES_OF_EDITS = ("edits", "database_edits", "name_edits", "message_edits", "formation_edits", "annotations", "tileset_edits", "behaviour_edits")
 
 
 def edit_tables(project) -> dict:
@@ -643,7 +665,7 @@ def _take_records(project, table, value) -> list:
         boot["values"] = {address: v for address, v in boot["values"].items() if not address.startswith(own or (" ",))}
         project.database_edits[records.BOOT] = boot
     project._store_names({**names, **kept["names"]}, project._texts_source())
-    if table != "maps":
+    if table not in records.ONLY_TEXTS:
         if table in records.AT_THE_END:
             project._append(table, kept["new"])
         for ident in sorted({int(address.split(":")[1]) for address in kept["values"]}):
@@ -653,6 +675,11 @@ def _take_records(project, table, value) -> list:
         boot = project.database_edits.get(records.BOOT)
         if boot is not None and not boot["values"] and not boot.get("new"):
             del project.database_edits[records.BOOT]
+        if table == "monsters":
+            for number, _name in mine.names:
+                project._store_behaviour(number, None)
+            for number, parts in kept["behaviours"].items():
+                project.set_behaviour(int(number), behaviour.parts_from_json(parts))
     if any(not project.is_new_record(table, number) for number, _name in value.names):
         raise ValueError(f"The new records do not fit this project's files: {table}")
     return [(table, number) for number in sorted(gone)]
@@ -734,6 +761,8 @@ def _take_over(project, changes):
             texts[kind == "speaker"] = value
         elif kind == "message":
             listed.append(change)
+        elif kind == "behaviour":
+            project.set_behaviour(*where, value)
         elif kind == "note":
             from .annotations import EMPTY
             project.set_annotation(where[0], dict(value or EMPTY))

@@ -19,7 +19,7 @@ from typing import Mapping
 from ffd.maps.android import parse_android_map_engine
 
 from .database_edits import DatabaseEdits
-from . import encounters, event_records, formations, game_file, map_records, messages, records, script_edits, tile_marks
+from . import behaviour_edits, encounters, event_records, formations, game_file, map_records, messages, records, script_edits, tile_marks
 from .android_versions import assess_android
 from .annotations import EMPTY, validate_annotation, load_annotations
 from .appearance import validate_appearance
@@ -193,7 +193,8 @@ GAME = "ffd"                      # the game module's key, stored in project fil
 
 
 class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations.FormationEdits, script_edits.ScriptEdits,
-              event_records.EventRecords, map_records.MapRecords, tile_marks.TileMarks, records.RecordEdits, OwnAssets, TilesetEdits):
+              event_records.EventRecords, map_records.MapRecords, tile_marks.TileMarks, records.RecordEdits, OwnAssets, TilesetEdits,
+              behaviour_edits.BehaviourEdits):
     def __init__(self, source: Path):
         self.source = Path(source).resolve(strict=True)
         if not self.source.is_dir():
@@ -210,6 +211,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
         self.name_edits: dict = {}
         self.annotations: dict[str, dict] = {}
         self.tileset_edits: dict[str, dict] = {}
+        self.behaviour_edits: dict = {}
         self.game_details: dict = {}        # game_file.Details.stored(), when the project has been made a game
 
     def set_annotation(self, key, value):
@@ -721,6 +723,9 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             data["version"] = game_file.PROJECT_FORMAT
             inside = path.parent in self.asset_pack.parents     # goes along when the folder of the project moves
             data["asset_pack"] = self.asset_pack.relative_to(path.parent).as_posix() if inside else str(self.asset_pack)
+        if self.behaviour_edits or any(address.startswith("battle_messages:") for address in self.name_edits.get("values", ())):
+            data["version"] = behaviour_edits.PROJECT_FORMAT
+            data["behaviour_edits"] = self.behaviour_edits
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, name = tempfile.mkstemp(prefix=".ffarchitect-", suffix=".tmp", dir=path.parent)
         try:
@@ -736,7 +741,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
     def load(cls, path: Path) -> "Project":
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         if (not isinstance(data, dict) or data.get("format") != "ffarchitect"
-                or type(data.get("version")) is not int or data["version"] not in range(1, 20)):
+                or type(data.get("version")) is not int or data["version"] not in range(1, behaviour_edits.PROJECT_FORMAT + 1)):
             raise ValueError("Unsupported FFArchitect project format")
         if data.get("game", GAME) != GAME:         # absent in files from before 2026-12-24
             raise ValueError("This project belongs to another game module")
@@ -831,6 +836,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             project.load_scripts(key, edit.get("scripts", {}), data["version"])
         project.load_database_edits(data.get("database_edits", {}), data["version"])
         project.load_name_edits(data.get("name_edits", {}), data["version"])
+        project.load_behaviour_edits(data.get("behaviour_edits", {}), data["version"])
         project.load_message_edits(data.get("message_edits", {}), data["version"])
         project.load_formation_edits(data.get("formation_edits", {}), data["version"])
         if data["version"] < 11 and data.get("annotations"):
@@ -934,6 +940,8 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             required.add(records.TEXT_OPERATION)
             if any(self.is_new_record(address.split(":")[0], int(address.split(":")[1])) for address in self.name_edits["values"]):
                 required.add(records.NEW_OPERATION)
+        if self.behaviour_edits:
+            required.add(behaviour_edits.OPERATION)
         if self.formation_edits:
             required.add(formations.OPERATION)
         if any(edit["values"] for edit in self.message_edits.values()):
@@ -969,6 +977,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
         copied.edits = copy.deepcopy(self.edits)
         copied.load_database_edits(self.database_edits, 17)
         copied.load_name_edits(self.name_edits, 17)
+        copied.load_behaviour_edits(self.behaviour_edits, behaviour_edits.PROJECT_FORMAT)
         copied.load_message_edits(self.message_edits, 15)
         copied.load_formation_edits(self.formation_edits, 12)
         report = all_map_findings(copied) if findings else []

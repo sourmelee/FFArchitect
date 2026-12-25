@@ -100,7 +100,8 @@ class BattleEditor(Authoring):
         row.pack(fill="x", pady=(4, 0))
         self.buttons = {}
         for key, text, command in (("add", "Add monster...", self.add), ("monster", "Change monster...", self.change_monster),
-                                   ("remove", "Remove", self.remove), ("record", "Open in the database", self.open_record)):
+                                   ("remove", "Remove", self.remove), ("record", "Open in the database", self.open_record),
+                                   ("behaviour", "What it does...", self.open_behaviour)):
             self.buttons[key] = ttk.Button(row, text=text, command=command)
             self.buttons[key].pack(side="left", padx=(0, 6))
         row = ttk.Frame(right)
@@ -406,6 +407,11 @@ class BattleEditor(Authoring):
         index = self.members.selected()
         if index is not None:
             self.app.open_target(("monsters", self.battle.members[index].monster))
+
+    def open_behaviour(self):
+        index = self.members.selected()
+        if index is not None:
+            self.app.open_behaviours(self.battle.members[index].monster)
 
     def open_scripts(self):
         from .battle_script_viewer import BattleScriptViewer

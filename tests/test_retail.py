@@ -503,6 +503,84 @@ class _RetailRelease:
                 self.assertGreater(len(odd), 60)
                 self.assertGreaterEqual(round(sum(pair in pairs for pair in odd) / len(odd), 3), least)
 
+    def test_every_battle_script_reads_as_blocks(self):
+        """The 640 monsters of the game with a script of their own: as blocks and made to code again, FFOracle's reference
+        interpreter does the same steps in the same order for the same answers; most of what they do has words of its own."""
+        import random
+        from ffarchitect.games.ffd import behaviour, behaviour_words, records
+        from ffd.bsc import parse_bsc
+        from ffd.bsc.vm import BscHost, BscVM, Frame
+
+        class Host(BscHost):
+            """Answers by chance, the same for the same seed as long as the same is asked."""
+            def __init__(self, seed):
+                self.random, self.log = random.Random(seed), []
+
+            def ask(self, *what):
+                self.log.append(what)
+                return self.random.random()
+
+            def get_flag(self, _frame, bank, key): return self.ask("flag", bank, key) < 0.5
+            def set_flag(self, _frame, *what): self.log.append(("flag is", *what))
+            def get_value(self, _frame, bank, key): return key if bank == 0 else int(self.ask("value", bank, key) * 120)
+            def set_value(self, _frame, *what): self.log.append(("value is", *what))
+            def get_status(self, _frame, field): return int(self.ask("status", field) * 2 ** 32)
+            def search(self, _frame, *what): return 3 if self.ask("who", *what) < 0.7 else None
+            def rand(self, count): return int(self.ask("random", count) * max(1, count))
+            def hit_by(self, _frame, *what): return self.ask("hit by", *what) < 0.5
+            def learned(self, _frame, *what): return self.ask("learned", *what) < 0.5
+            def effect(self, _frame, ins): self.log.append(ins.raw)
+            def set_action(self, _frame, *what):
+                self.log.append(("does", *what))
+                return True
+
+        def run(code, start, seed):
+            host = Host(seed)
+            machine = BscVM(code, host)
+            machine.push(Frame(pc=start))
+            while machine.top >= 0 and machine.frames[0].pc and len(host.log) < 3000:
+                machine.exec()
+            return host.log
+
+        raw = (self.source / records.SCRIPT_FILE).read_bytes()
+        file, read, worded = parse_bsc(raw), 0, 0
+        for monster in range(645):
+            if file.is_empty_slot(0, monster):
+                continue
+            record = file.record(0, monster)
+            parts = behaviour.read_record(raw, record.offset)
+            self.assertEqual(behaviour.parts_from_json(behaviour.parts_to_json(parts)), parts)
+            self.assertFalse(any(map(behaviour.endless, parts.values())))
+            made = bytes(16) + behaviour.write_record(parts) + bytes(16)
+            made_record = behaviour.read_record(made, 16)
+            self.assertEqual(made_record.keys(), parts.keys())
+            starts = [(record.offset + 8, 24), *((record.entry(hook), 16 + 2 * hook + int.from_bytes(
+                made[16 + 2 * hook:18 + 2 * hook], "big", signed=True)) for hook in range(4) if record.entry(hook) is not None)]
+            for old, new in starts:
+                for seed in range(12):
+                    self.assertEqual(run(raw, old, seed), run(made, new, seed), (monster, old, seed))
+            read += 1
+            worded += all(behaviour_words.read_test(item.raw)[0] is not behaviour_words.OTHER_TEST if test else
+                          behaviour_words.read_steps(block, at)[0] is not behaviour_words.OTHER
+                          for block, at, item, test in self._shown(parts))
+        self.assertEqual((read, worded), (640, 478))
+
+    @staticmethod
+    def _shown(parts):
+        from ffarchitect.games.ffd import behaviour, behaviour_words
+        work = list(parts.values())
+        while work:
+            block = work.pop()
+            for at, _count in behaviour_words.slices(block):
+                item = block[at]
+                if isinstance(item, behaviour.When):
+                    yield from ((block, at, behaviour.Step(test), True) for test in item.tests)
+                    work += [item.then, item.otherwise]
+                elif isinstance(item, behaviour.Repeat):
+                    work.append(item.block)
+                elif isinstance(item, behaviour.Step):
+                    yield block, at, item, False
+
     def test_every_name_and_record_table_takes_new_ones(self):
         """What new records rest on: the texts of every table re-encode byte for byte; the places for new items and
         spells have no name in any language, and no map, shop, battle or record of the game uses one; 355 monsters and
@@ -523,7 +601,7 @@ class _RetailRelease:
         for table in record_files.TEXTS:
             self.assertEqual(record_files.with_texts(texts, table, record_files.read_texts(texts, table)), texts)
         free = {table: self.project.free_records(table) for table in records.IN_FREE_PLACES}
-        self.assertEqual((len(free["items"]), len(free["magic"]), sum(ident < records.LEARNABLE for ident in free["magic"])), (140, 44, 33))
+        self.assertEqual((len(free["items"]), len(free["magic"]), sum(ident < records.LEARNABLE for ident in free["magic"])), (140, 36, 30))
         scanner = UsageScanner(self.project)
         for _done in scanner.steps():
             pass

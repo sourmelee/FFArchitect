@@ -38,7 +38,8 @@ from .wording import START_HELP
 
 class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAdding, ToolsPanel, AuthoringPanel, GameMaking, WalkPanel, TerrainPanel,
           PlaytestPanel, Shell):
-    EDIT_TABLES = ("edits", "database_edits", "name_edits", "message_edits", "formation_edits", "annotations", "game_details", "asset_pack", "tileset_edits")
+    EDIT_TABLES = ("edits", "database_edits", "name_edits", "message_edits", "formation_edits", "annotations", "game_details", "asset_pack", "tileset_edits",
+                   "behaviour_edits")
 
     TOOLBAR = (
         (("open_folder", "Open extracted Android folder", "open_folder"),
@@ -477,6 +478,7 @@ class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAddi
         add(tools_menu, "Shops...", self.open_shops)
         add(tools_menu, "Random encounters...", self.open_encounters)
         add(tools_menu, "Battles...", self.open_battles)
+        add(tools_menu, "What monsters do in battle...", self.open_behaviours)
         add(tools_menu, "Tilesets...", self.open_tilesets)
         tools_menu.add_separator()
         add(tools_menu, "Search everything...", self.open_search, "search")

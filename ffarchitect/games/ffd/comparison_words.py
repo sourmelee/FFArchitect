@@ -1,6 +1,7 @@
 """The changes of :mod:`comparison` in words, with the names of the open project."""
 from __future__ import annotations
 
+from . import behaviour_words
 from .command_list import TAIL, command_text, structure
 from .command_words import record
 from .database_fields import FIELDS, field_title
@@ -15,14 +16,15 @@ from .usages import KINDS
 from .wording import TRIGGER_LABELS, _sentence
 
 NOTHING = "(not there)"
-KIND_NAMES = {"maps": "Map names"}
+KIND_NAMES = {"maps": "Map names", "battle_messages": "Texts in battles"}
+TEXT_NAMES = {"maps": "Map name", "battle_messages": "Text"}
 SECTIONS = {"maps": "Maps and events", "database": "Database", "battles": "Battles", "messages": "Messages",
             "notes": "Names and notes", "files": "Files"}
 MAP_KINDS = ("map", "settings", "map data", "tiles", "rate", "areas", "events")
 EVENT_KINDS = ("event", "place", "start", "conditions", "sprite", "movement", "commands", "command")
 TITLES = {"rate": "Encounter rate", "areas": "Encounter areas", "place": "Position", "start": "How it starts",
           "conditions": "Conditions", "sprite": "Graphic", "movement": "Movement", "event": "Other event data",
-          "monsters": "Monsters", "script": "Battle script", "auto": "Auto-battle", "battle": "The battle",
+          "monsters": "Monsters", "script": "Battle script", "auto": "Auto-battle", "battle": "The battle", "behaviour": "What it does in battle",
           "text": "Text", "commands": "The whole command list", "events": "The whole list of events", "settings": "Size, properties and tile marks", "new records": "New records", "name": "Name", "description": "Description", "speaker": "Speaker", "message": "The message", "record": "Other record data"}
 
 
@@ -54,9 +56,12 @@ class Words:
             return path
         if kind == "new records":
             return [("database", SECTIONS["database"]), (("table", where[0]), KIND_NAMES.get(where[0]) or KINDS[where[0]])]
-        if kind in ("name", "description") and where[0] == "maps":
-            return [("database", SECTIONS["database"]), (("table", "maps"), KIND_NAMES["maps"]),
-                    (("record", *where), f"Map name {where[1]}")]
+        if kind in ("name", "description") and where[0] in KIND_NAMES:
+            return [("database", SECTIONS["database"]), (("table", where[0]), KIND_NAMES[where[0]]),
+                    (("record", *where), f"{TEXT_NAMES[where[0]]} {where[1]}")]
+        if kind == "behaviour":
+            return [("database", SECTIONS["database"]), (("table", "monsters"), KINDS["monsters"]),
+                    (("record", "monsters", *where), self.namer.label(("monsters", *where)))]
         if kind in ("field", "record", "name", "description"):
             table, ident = where[:2]
             return [("database", SECTIONS["database"]), (("table", table), KINDS[table]),
@@ -151,6 +156,8 @@ class Words:
             return ("formation", *where) if change.after is not None else None
         if kind in ("text", "speaker", "message"):
             return ("message", *where)
+        if kind == "behaviour":
+            return "behaviour", *where
         return None
 
     # ---- the two sides -----------------------------------------------------------
@@ -181,6 +188,9 @@ class Words:
         if kind in ("record", "event", "message", "monsters", "battle"):
             return flat("; ".join(self.lines(change, value))) if kind in ("monsters", "message") else (
                 "there" if None in (change.before, change.after) else f"{self.different(change)} bytes differ")
+        if kind == "behaviour":
+            count = sum(len(behaviour_words.lines(block, self.behaviour_names())) for block in value.values())
+            return f"{count} line{'s' if count != 1 else ''}"
         if kind == "commands":
             return f"{len(value)} command{'s' if len(value) != 1 else ''}"
         if kind == "events":
@@ -241,6 +251,9 @@ class Words:
             return self.field_lines(where, value)
         if kind == "monsters":
             return self.monster_lines(value)
+        if kind == "behaviour":
+            return [line for part, title in behaviour_words.PART_NAMES.items() if value.get(part)
+                    for line in (title + ":", *behaviour_words.lines(value[part], self.behaviour_names(), 1))]
         if kind == "script":
             return [f"{value}" if value else "0 (none)"]
         if kind == "auto":
@@ -319,6 +332,9 @@ class Words:
         return [f"{self.namer.name(('monsters', m.monster)) or f'Monster {m.monster}'} at {m.x}, {m.y}"
                 + (", waits for the battle script" if m.flags & 1 else "") for m in members]
 
+    def behaviour_names(self):
+        return behaviour_words.Names(self.app)
+
     def remark(self, change) -> str:
         """One line under the title for what the words do not say."""
         if change.kind == "field":
@@ -333,6 +349,9 @@ class Words:
             return "New records come and go together, with their names and values. A project with them is for FFSeraph."
         if change.kind in ("name", "description"):
             return "A project with another name or description is for FFSeraph."
+        if change.kind == "behaviour":
+            return ("Takes over everything that the monster does in battle. Its texts are those of the project: new ones come with "
+                    "\u201cTexts in battles\u201d. A project with another behaviour is for FFSeraph.")
         if change.kind == "settings":
             return ("Takes over the size and everything in the map's properties, and the tile marks"
                     + (", and with another size the painted tiles." if change.before.size != change.after.size else "."))

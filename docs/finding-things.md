@@ -21,7 +21,7 @@ The left list holds everything of one kind with the number of uses; the right li
 
 What the scan can and cannot see:
 
-- **No use found is not proof that something is unused.** The program, battle scripts and tables outside the scan can use it as well.
+- **No use found is not proof that something is unused.** The program, the scripts of spells and battles, and tables outside the scan can use it as well. What monsters use in battle is in the list, under the monster.
 - A value that a command takes from a variable is listed as a use of the variable, not of what the variable holds at run time.
 - Chests, warps, battles and inns are common events that read work variables written just before the call. The scan follows constants in script order; it does not follow branches.
 - Messages and formations belong to the bank of the map's pack group. At run time the bank follows the active scenario, which differs on a few maps.

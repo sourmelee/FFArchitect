@@ -4,6 +4,23 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+### Added
+
+- **What monsters do in battle...** (Tools menu, the Database and the Battles window): the behaviour of every monster as lines in plain
+  words, for its turn, the start of the battle, being hit, being confused and falling. Steps and conditions are added, changed, moved
+  and copied in forms: attacks, spells and items by chance, whom they are for, strength, texts, switches and numbers, another look,
+  music and sounds, leaving, the end of the battle. **Ready-made** writes the lines for a second phase, a strong attack at low HP, an
+  attack every few turns, striking back, first and last words, and running away. **Do as another monster...** and **The game's again**
+  work on the whole behaviour. All 640 of the game can be read. Compare shows such changes in words, Find usages names the monsters
+  that use a spell, ability or item. For FFSeraph; project format 20 ([guide](docs/battle-behaviours.md)).
+- New texts in battles, up to three lines, typed where they are said.
+
+### Fixed
+
+- **New spell...** no longer offers eight places that look free but are used by the game's battle scripts: 212, 213, 233, 288, 388, 394, 462
+  and 484. The attack of a monster would have become the new spell. A spell of your own that has one of these numbers should be made
+  again under another one; then delete the old one.
+
 ## [0.7.1] - 2026-12-25
 
 ### Fixed

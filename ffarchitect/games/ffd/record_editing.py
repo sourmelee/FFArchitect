@@ -47,7 +47,7 @@ class ProjectAssets(AssetSource):
                 return project.effective_names_file()
             if name == BOOT and project.database_edits.get(BOOT, {}).get("new"):
                 return project.database_base(BOOT)
-            if name == SCRIPT_FILE and project.new_records("monsters"):
+            if name == SCRIPT_FILE and (project.new_records("monsters") or project.behaviour_edits):
                 return project.effective_scripts_file()
         except ValueError:
             pass                                   # a changed source file: show it as it is; edits refuse it
@@ -92,13 +92,14 @@ class RecordEditing:
     """Part of the FFD window (``window.App``)."""
 
     def record_state(self):
-        """What an undo step keeps: values, new records and names, and the notes about records."""
+        """What an undo step keeps: values, new records and names, behaviours in battle, and the notes about records."""
         return (copy.deepcopy(self.project.database_edits), copy.deepcopy(self.project.name_edits),
-                {key: copy.deepcopy(value) for key, value in self.project.annotations.items() if key.startswith("asset:")})
+                {key: copy.deepcopy(value) for key, value in self.project.annotations.items() if key.startswith("asset:")},
+                copy.deepcopy(self.project.behaviour_edits))
 
     def set_record_state(self, state):
-        database, names, notes = copy.deepcopy(state)
-        self.project.database_edits, self.project.name_edits = database, names
+        database, names, notes, behaviours = copy.deepcopy(state)
+        self.project.database_edits, self.project.name_edits, self.project.behaviour_edits = database, names, behaviours
         for key in [key for key in self.project.annotations if key.startswith("asset:")]:
             del self.project.annotations[key]
         self.project.annotations.update(notes)
@@ -146,7 +147,7 @@ class RecordEditing:
         self.fill_maps()
         if self.database_window is not None and self.database_window.winfo_exists():
             self.database_window.reload()
-        for name in ("shops", "encounters", "battles"):
+        for name in ("shops", "encounters", "battles", "behaviours"):
             if (window := self.tool_window(name)) is not None:
                 window.names_changed()
         if (window := self.tool_window("event")) is not None and not window.has_draft():

@@ -466,6 +466,8 @@ class ComparisonWindow(tk.Toplevel):
                 self.app.open_map_location(key, event, block, cells)
             elif target[0] == "encounters":
                 self.app.open_author("encounters", target[1])
+            elif target[0] == "behaviour":
+                self.app.open_behaviours(target[1])
             else:
                 self.app.open_target(target)
         except FAILURES as exc:

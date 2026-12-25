@@ -16,7 +16,8 @@ A way through:
    [event editor](event-editor.md).
 4. **Pictures and sounds** of your own, one or a whole pack ([guide](pictures-and-sounds.md)).
 5. **Items, spells, monsters** of your own ([Database](database-and-dialogue.md)), then
-   [shops, random encounters and battles](shops-encounters-battles.md).
+   [shops, random encounters and battles](shops-encounters-battles.md), and
+   [what the monsters do in battle](battle-behaviours.md).
 6. **Test play** from New Game as often as you like (F9).
 7. [**Make a game file**](#give-the-game-to-others) for other players, or add the game to your own FFSeraph library.
 

@@ -16,7 +16,7 @@ This is a priority guide, not a release schedule or percentage-complete estimate
 | Quick behaviors | Five built-in compatible-block operand recipes | No event or packet insertion |
 | Command sequences | Named 2–32 step presets, editable parameters, grouped actor substitution, operand diff review, atomic apply/undo | Existing compatible blocks only; actor context retained |
 | Command templates | Named timing/effect and map-bound direct actor presets with editable draft | Fixed layouts; no insertion or reference remapping |
-| Database | Every body field of six tables, character fields; shops, random encounters and battles in their own windows; for FFSeraph new records, names and descriptions | No new jobs, commands or characters; no battle scripts or animations |
+| Database | Every body field of six tables, character fields; shops, random encounters and battles in their own windows; for FFSeraph new records, names and descriptions, and what monsters do in battle | No new jobs, commands or characters; no scripts of spells and battles, no animations |
 | Dialogue | Existing English text; for FFSeraph new messages | New text is the same in all languages |
 | Pictures and sounds | For FFSeraph own files instead of or beside the game's, in a folder beside the project | Movements and rules stay the original's |
 | Games | New game window, test play, game files for other players through FFSeraph's library | Players need their own Final Fantasy Dimensions files |

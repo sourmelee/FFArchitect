@@ -13,6 +13,7 @@
 | [Event editor](event-editor.md) | Events, commands, operand clipboard, navigation, graph and search |
 | [Database and dialogue](database-and-dialogue.md) | Records, previews, English messages and experimental authoring |
 | [Shops, random encounters and battles](shops-encounters-battles.md) | What shops sell, where and how often battles start, which monsters they have |
+| [What monsters do in battle](battle-behaviours.md) | Attacks, spells, conditions, phases, counterattacks and texts of a monster, ready-made or line by line |
 | [Find, name and listen](finding-things.md) | Search everything, find usages, switch and variable names, sound test |
 | [Compare](comparing.md) | What changed against the original or another version, and taking changes back or over |
 | [Projects, builds and verification](projects-and-builds.md) | Save/build workflows, source safety, CLI and evidence boundaries |

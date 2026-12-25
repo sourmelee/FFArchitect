@@ -1,4 +1,4 @@
-"""Shops, random encounters and battles in the FFD window: opening the editors and applying their changes."""
+"""Shops, random encounters, battles and what monsters do in them, in the FFD window: opening the editors and applying their changes."""
 from __future__ import annotations
 
 from .authoring import FAILURES
@@ -6,7 +6,7 @@ from .database_fields import FIELDS
 from .encounters import Encounters
 from .project import digest
 
-WINDOWS = ("shops", "encounters", "battles")
+WINDOWS = ("shops", "encounters", "battles", "behaviours")
 PRICE = {table: next(i for i, field in enumerate(FIELDS[table]) if field.name == "price") for table in ("items", "magic")}
 
 
@@ -16,6 +16,7 @@ class AuthoringPanel:
     def open_author(self, kind, *place):
         """Open or raise one of the editors, at ``place`` when given."""
         from .battle_editor import BattleEditor
+        from .behaviour_window import BehaviourWindow
         from .encounter_editor import EncounterEditor
         from .shop_editor import ShopEditor
         if self.needs_project():
@@ -23,7 +24,8 @@ class AuthoringPanel:
         window = self.raise_tool_window(kind)
         if window is None:
             try:
-                window = {"shops": ShopEditor, "encounters": EncounterEditor, "battles": BattleEditor}[kind](self)
+                window = {"shops": ShopEditor, "encounters": EncounterEditor, "battles": BattleEditor,
+                          "behaviours": BehaviourWindow}[kind](self)
             except FAILURES as exc:
                 self.error(exc)
                 return None
@@ -40,6 +42,10 @@ class AuthoringPanel:
 
     def open_battles(self):
         return self.open_author("battles")
+
+    def open_behaviours(self, *monster):
+        """What monsters do in battle, at ``monster`` when given."""
+        return self.open_author("behaviours", *monster)
 
     def open_formation(self, bank, ident):
         return self.open_author("battles", bank, ident)
@@ -60,6 +66,20 @@ class AuthoringPanel:
             return None
         self.project.set_formation(bank, ident, new, expected_current=old)
         return "battle", f"{bank}:{ident}", (bank, ident), old, new
+
+    def author_behaviour(self, monster, make):
+        """``make()`` gives the parts of the behaviour, or None for the game's; it may add battle texts."""
+        project = self.project
+        before = project.behaviour_edits, project.name_edits
+        try:
+            project.set_behaviour(monster, make())
+            if project.name_edits:
+                project.drop_battle_texts()
+        except BaseException:
+            project.behaviour_edits, project.name_edits = before
+            raise
+        after = project.behaviour_edits, project.name_edits
+        return None if after == before else ("behaviour", str(monster), (), before, after)
 
     def author_encounters(self, key, new: Encounters):
         m = self.project.map(key)
@@ -103,6 +123,10 @@ class AuthoringPanel:
         value, expected = (old, new) if reverse else (new, old)
         if kind == "battle":
             self.project.set_formation(*location, value, expected_current=expected)
+        elif kind == "behaviour":
+            if (self.project.behaviour_edits, self.project.name_edits) != expected:
+                raise ValueError("The behaviours changed since")
+            self.project.behaviour_edits, self.project.name_edits = value
         elif kind == "encounters":
             self.project.set_encounters(key, value, expected_hash=location[0], expected_current=expected)
         elif kind == "shop":

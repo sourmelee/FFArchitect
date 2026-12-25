@@ -67,7 +67,7 @@ in shops, chests, drops, battles and event commands. **Delete** takes a new one 
 | New | Where it goes | How many |
 |---|---|---|
 | Item | The game's table has exactly 640 places. A new item takes one that has no name and that nothing uses | 140 |
-| Spell | The same, with 512 places. Only spells below number 256 can be learned; those places go first | 44, of them 33 to learn |
+| Spell | The same, with 512 places. Only spells below number 256 can be learned; those places go first | 36, of them 30 to learn |
 | Monster | After the last one, with a copy of the battle script of the monster it is a copy of | 355 |
 | Ability | After the last one | 15 |
 | Map name | After the last one: **New...** beside **In the game** in the [properties of a map](map-editor.md#new-maps-sizes-and-doors) | Enough |
@@ -77,7 +77,7 @@ What to know:
 - **Jobs, battle commands and characters cannot be added.** The game knows them by number, in its saves and its program.
   They can be renamed and changed.
 - Numbers never move. For that reason only the last new monster, ability or map name can be deleted.
-- A new monster fights like the one it is a copy of. Its battle script cannot be changed yet.
+- A new monster fights like the one it is a copy of, until you [change what it does](battle-behaviours.md).
 - A new record gets its name in all six languages.
 - An own name in **Name / notes...** still goes first in the editor's lists; it never reaches the game.
 - **All of this is for FFSeraph**: test play and FFSeraph builds have it, and builds for the original game refuse the
@@ -86,10 +86,12 @@ What to know:
 
 ### What was checked for records
 
-2026-12-24, on Linux:
+2026-12-24, on Linux; the free places again on 2026-12-25:
 
-- **The files** (Corpus, 1.2.0): the texts of all eight tables re-encode byte for byte. None of the 184 free places has a
-  name in any language, and no map, shop, battle or record of the game uses one. 355 monsters with battle scripts and
+- **The files** (Corpus, 1.2.0): the texts of all nine tables re-encode byte for byte. None of the 176 free places has a
+  name in any language, and no map, shop, battle, record or battle script of the game uses one. Up to 0.7.1 eight spells without a
+  name counted as free although battle scripts use them (212, 213, 233, 288, 388, 394, 462, 484): make a spell of your own that has
+  one of these numbers again, under another one. 355 monsters with battle scripts and
   15 abilities fit without changing anything else.
 - **The game's own loader** (Oracle, `monster-table`): the 1.2.0 library read a build with 60 new monsters, 705 in all,
   as written.

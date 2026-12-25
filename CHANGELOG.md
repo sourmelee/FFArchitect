@@ -4,6 +4,10 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-25
+
+Creates things of its own, for FFSeraph: new events, dialogue, maps with doors, items, spells, monsters and abilities.
+
 ### Added
 
 - **New events, copies and deleted events** (Events dock, right-click on the map): a new character or a new

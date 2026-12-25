@@ -1,6 +1,6 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-24. Version: **0.4.0** (`ffarchitect/__init__.py`).
+Snapshot: 2026-12-25. Version: **0.6.0** (`ffarchitect/__init__.py`).
 
 FFOracle moved (2026-12-22): new repository `sourmelee/FFOracle` with the same commit ids, local folder `FFOracle`
 (`oracle_checkout.py` still accepts `Python`). Repository images show only the editor's own interface (owner rule).
@@ -183,6 +183,9 @@ changed database value or replaced command was tried in the game.
    all Linux runs had used Tk 9.0. See `docs/verification.md`, "Windows": run the suite with Tk 8.6 as well.
    Confirmed the same day: the owner's Windows 11 run of `d17d53d` passed 561 tests on Python 3.11.9 and 3.12.0. This
    covers items 1 to 12 with made-up files; F9 and the sound test on Windows are still untried.
+
+**0.6.0** (2026-12-25, approved by the owner) holds items 13 to 17. Next by owner decision of the same day: `docs/milestone-plan.md`,
+"Owner decisions after 0.6.0".
 
 **0.5.0** (2026-12-24) holds items 8 to 12 and the Windows fix. The owner's feature list of 2026-12-24 is done; next
 by owner decision is creation for FFSeraph builds (new events first; `docs/milestone-plan.md`). A second game module (split step 4) waits for the owner.

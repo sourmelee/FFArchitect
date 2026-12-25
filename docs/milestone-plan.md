@@ -49,6 +49,13 @@ database records (all done 2026-12-24). Then a tiny original game made in FFArch
 FFSeraph as proof (done 2026-12-24, see M5 below); it stays **local only** for now (not in Git). Design of the split:
 [modular-split.md](modular-split.md).
 
+Owner decisions after 0.6.0 (2026-12-25): making a game by hand in the window, in this order: (1) a **"New game"
+setup** in one window (starting map, party, levels, equipment, gil, opening text); (2) **ready-made events** (chest,
+inn, shop, villager, door, boss, arrival scene) placed with a short form; (3) a **terrain brush** that picks the edge
+tiles; (4) **walkable tiles**, tile by tile. As the test, the village of the tiny game is made again through the window
+only, with proper layers (the party walks in front of and behind a shop sign, not under it) and with its music and
+sound effects heard. The game stays local only.
+
 ## 2. Target and evidence labels
 
 Every editor operation carries one target label and one evidence label,

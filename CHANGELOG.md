@@ -4,6 +4,14 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-25
+
+### Fixed
+
+- A **game file** with pictures or sounds of your own now says so to FFSeraph's launcher. One that cannot use them, such as the
+  one at FFSeraph's tag `v0.3.8`, answers "needs a newer FFSeraph (own pictures and sounds)" instead of leaving them out without a
+  word. Make game files from 0.7.0 again; files without own pictures and sounds are the same as before.
+
 ## [0.7.0] - 2026-12-25
 
 Makes a whole game by hand and gives it to others: a New game window, ready-made events, a terrain brush, walking marks, own

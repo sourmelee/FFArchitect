@@ -248,6 +248,7 @@ class GameFileTests(Base):
         made, archive, info = self.make()
         self.assertEqual((made.own, made.drawn_over, made.files), (3, 1, ()))
         self.assertEqual(sorted(info["own"]), ["mon3_0.png", "snd0_4.ogg"])
+        self.assertEqual(info["needs"], ["own pictures and sounds"])        # an older launcher would leave them out
         self.assertEqual(archive.read("files/snd0_4.ogg"), song)
         self.assertEqual(info["own"]["snd0_4.ogg"], G.facts(song))
         self.assertEqual((info["pictures"]["mc1_7.png"]["from"], info["pictures"]["mc1_7.png"]["size"]), ("mc1_0.png", [256, 256]))
@@ -264,7 +265,7 @@ class GameFileTests(Base):
             self.make(own=False)
         self.project.set_tiles(1, {5: T.Tile(flags=0x20)})
         made, archive, info = self.make(own=False)
-        self.assertEqual((made.files, made.own, "own" in info), (("capk.dat",), 0, False))
+        self.assertEqual((made.files, made.own, "own" in info, info["needs"]), (("capk.dat",), 0, False, []))
         self.put("mon3_1.png", Image.new("RGBA", (20, 10), "red"))
         with self.assertRaisesRegex(ValueError, "mon3_1.png is not in the game"):
             self.make(own=False)

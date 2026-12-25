@@ -68,6 +68,22 @@ scratch, and FFOracle reading game files so that its Save Editor can edit their 
 [Pictures and sounds](pictures-and-sounds.md). The difference between Android 1.1.9 and 1.2.0 in names and descriptions is
 accepted as a limit. All of this is **0.7.0**.
 
+Owner decisions after 0.7.0 (2026-12-25). The goal: **games of any length and setting, in any language the fonts can write, with
+own art or the game's**. All four large pieces are wanted, and all four kinds of help for a person who makes a game by hand.
+Order (proposed by the agent, small and useful first):
+
+| | Piece | Why here |
+| --- | --- | --- |
+| 1 | **Battle scripts**: what a monster does in battle, as forms | A boss of one's own needs it; today a new monster copies another one's behaviour |
+| 2 | **Starter project** (local only) and a **step-by-step tutorial** with pictures of the editor | The owner then makes something by hand on Windows and says what is awkward; fixes follow at once |
+| 3 | **Drawing help**: tilesets, characters and monsters that fit | Own art is half of the goal, and the owner's try will show what is hard |
+| 4 | **Several games on devices**: a list on Android and consoles, Save Transfer for each game | Step 3 of the library plan |
+| 5 | **Final Fantasy V for Android** as a second, read-only game | Split step 4; the map view moves to `core/` first |
+| 6 | **Own rules**: open project format, then rule sets (FF5 jobs, Materia, Junction) | The longest road; steps 4 and 5 of the library plan |
+
+The starter project uses the game's art, so it stays local like Hollowmere. Pictures of the editor in the tutorial follow the
+rule for repository images: the editor's own interface, no game graphics.
+
 ## 2. Target and evidence labels
 
 Every editor operation carries one target label and one evidence label,

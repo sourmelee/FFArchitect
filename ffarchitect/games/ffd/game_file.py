@@ -28,6 +28,7 @@ from PIL import Image
 
 FORMAT = "ffgame/1"
 SUFFIX = ".ffgame"
+OWN_FILES = "own pictures and sounds"   # under "needs": a launcher that would leave them out refuses the game instead
 CARD = "ffseraph-game.txt"
 PROJECT_FORMAT = 19                     # the first project format with details of the game file
 PIECE = 12                              # the shortest piece that is looked for in the player's files
@@ -347,7 +348,7 @@ def make(project, details: Details, path: Path) -> Made:
     info = {"format": FORMAT, "id": details.id, "title": details.title.strip(), "author": details.author.strip(),
             "version": details.version.strip(), "description": details.description.strip(), "saves": details.saves,
             "base": {"game": "ffd", "edition": edition(project.android.release_id), "files": base},
-            "content": "ffd-files", "ruleset": "ffd", "needs": [], "changes": listed,
+            "content": "ffd-files", "ruleset": "ffd", "needs": [OWN_FILES] if own else [], "changes": listed,
             "made_with": f"FFArchitect {__version__}"}
     if pictures := more.pop("base", None):
         info["base"]["pictures"] = pictures

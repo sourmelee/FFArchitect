@@ -38,7 +38,7 @@ from .wording import START_HELP
 
 class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAdding, ToolsPanel, AuthoringPanel, GameMaking, WalkPanel, TerrainPanel,
           PlaytestPanel, Shell):
-    EDIT_TABLES = ("edits", "database_edits", "name_edits", "message_edits", "formation_edits", "annotations")
+    EDIT_TABLES = ("edits", "database_edits", "name_edits", "message_edits", "formation_edits", "annotations", "game_details")
 
     TOOLBAR = (
         (("open_folder", "Open extracted Android folder", "open_folder"),
@@ -514,6 +514,9 @@ class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAddi
         add(game_menu, "Test play...", self.open_test_play, "test_play")
         add(game_menu, "Walk the selected map in FFSeraph (no events)...", self.preview)
         add(game_menu, "Stop FFSeraph", self.stop_playtest)
+        game_menu.add_separator()
+        add(game_menu, "Make a game file...", self.make_game_file)
+        add(game_menu, "Add to FFSeraph", self.add_to_ffseraph)
         game_menu.add_separator()
         add(game_menu, "Build folder...", self.build)
         menus.append(("Game", game_menu))

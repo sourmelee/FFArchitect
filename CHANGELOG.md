@@ -21,6 +21,10 @@ All notable changes are recorded using Keep a Changelog categories.
   trees as the game's own maps with the same tiles have them. In place where a map has room for marks, otherwise for FFSeraph.
   Project format 18.
 - **Test play** can start **from New Game**, without a save.
+- **Make a game file...** (Game menu): your game as one small `.ffgame` file for other players, with a name, maker, version,
+  description and title picture. It holds your changes and nothing of the original; FFSeraph's launcher makes the game from
+  the player's own files. **Add to FFSeraph** puts it straight into your own library there. Saves go on working after an
+  update unless you say otherwise. Needs an FFSeraph newer than 0.3.7. Project format 19.
 
 ### Fixed
 

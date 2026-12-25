@@ -20,11 +20,13 @@ byte-identical). Run with a longer watchdog, e.g.:
 from __future__ import annotations
 
 import filecmp
+import json
 import os
 import random
 import sys
 import tempfile
 import unittest
+import zipfile
 from collections import Counter
 from pathlib import Path
 
@@ -42,7 +44,7 @@ from ffarchitect.games.ffd.encounter_references import AREA, COMMAND, STORY, sca
 from ffarchitect.games.ffd.event_commands import command_fields, is_travel, name, update_fields, validate_change
 from ffarchitect.games.ffd.event_ir import decode_event_map
 from ffarchitect.games.ffd.event_script import Command, Fragment, Script, slot_of
-from ffarchitect.games.ffd import doors, encounters, event_records, formations, free_switches, map_records, new_game, ready_events, shops, terrain_brush
+from ffarchitect.games.ffd import doors, encounters, event_records, formations, free_switches, game_file, map_records, new_game, ready_events, shops, terrain_brush
 from ffarchitect.games.ffd.chip_properties import cell_attribute
 from ffarchitect.games.ffd.formation_layout import record_layout
 from ffarchitect.games.ffd.messages import append_story_record, message_slots
@@ -620,6 +622,25 @@ class _RetailRelease:
             _, mismatch, errors = filecmp.cmpfiles(self.source, destination, sorted(source_files), shallow=False)
             self.assertEqual((mismatch, errors), ([], []))
 
+
+    def test_a_game_file_carries_only_what_is_new(self):
+        """A copied map is pieces of the player's own files; a name is the maker's."""
+        project = Project(self.source)
+        key = project.add_map("0:0:1", 9000)
+        project.set_record_text("characters", 0, "Rowan")
+        details = game_file.Details("retail-check", "Retail check")
+        with tempfile.TemporaryDirectory(prefix="ffarchitect-retail-game-") as temp:
+            made = game_file.make(project, details, Path(temp) / "check.ffgame")
+            project.build(Path(temp) / "build")
+            with zipfile.ZipFile(made.path) as archive:
+                info = json.loads(archive.read("game.json"))
+                for name, facts in info["changes"].items():
+                    data = game_file.rebuild(archive.read(f"changes/{name}"),
+                                             [(self.source / one).read_bytes() for one in facts["from"]])
+                    self.assertEqual(data, (Path(temp) / "build" / name).read_bytes())
+        self.assertGreater(len(project.map(key).raw), 5000)
+        self.assertLess(made.fresh, 200)
+        self.assertEqual(info["base"]["edition"], game_file.edition(self.release_id))
 
     def test_noop_obb_rebuild_is_byte_identical(self):
         from ffarchitect.games.ffd.obb_build import build_obb

@@ -70,10 +70,11 @@ def decode_save(raw: bytes) -> dict:
     """The save as FFOracle reads it; ValueError with a plain reason when it cannot start a test.
 
     ASST (gameplay assists were used, FFSeraph 0.2+) is left out, because FFOracle before `3c036eb`
-    refuses it; the assists themselves follow the copied gameplay settings.
+    refuses it; the assists themselves follow the copied gameplay settings. So is GAME, which names the game
+    of a save from FFSeraph's library: a test starts the opened folder, whatever the game is called.
     """
     from ffd.formats import ffseraph_save
-    save = ffseraph_save.decode(without_chunk(raw, "ASST"))
+    save = ffseraph_save.decode(without_chunk(without_chunk(raw, "ASST"), "GAME"))
     if "session" in save:
         raise ValueError("This file is a suspended session (made in a battle or scene). "
                          "Save the game normally and choose that file.")
@@ -183,6 +184,12 @@ def check_save_data(executable: Path, assets: Path, save: Path) -> dict:
         raise ValueError(f"The game could not check the save: {reason[-1] if reason else 'no answer'}") from exc
 
 
+def settings_homes(save: Path) -> list[Path]:
+    """Where the settings that belong to a save can be; games of FFSeraph's library (library/<id>/saves) share those beside it."""
+    home = save.parent.parent
+    return [home, save.parent, *([home.parent.parent] if home.parent.name == "library" else [])]
+
+
 def prepare_run(folder: Path, homes) -> Path:
     """Make ``folder`` the game's own save and settings folder, with the player's settings from the first of ``homes``
     that has some; returns the saves folder in it."""
@@ -212,16 +219,16 @@ def play_arguments(executable: Path, assets: Path, saves: Path, save: Path | Non
 def start_new_game(executable: Path, assets: Path, folder: Path, developer: bool = False, save: Path | None = None) -> list[str]:
     """The command line that shows the title screen of ``assets`` with no saves. The settings are those beside
     ``save``, when one is chosen, or else beside the game."""
-    homes = [*((save.parent.parent, save.parent) if save is not None else ()), executable.parent]
+    homes = [*(settings_homes(save) if save is not None else ()), executable.parent]
     return play_arguments(executable, assets, prepare_run(folder, homes), None, developer)
 
 
 def start(executable: Path, assets: Path, save: Path, folder: Path, place: Place | None = None,
           developer: bool = False, keep_actors: bool = True) -> list[str]:
     """Write the copy of ``save`` for ``assets`` into the new ``folder``; returns the command line."""
-    raw = save.read_bytes()
+    raw = without_chunk(save.read_bytes(), "GAME")
     decode_save(raw)
-    saves = prepare_run(folder, (save.parent.parent, save.parent))
+    saves = prepare_run(folder, settings_homes(save))
     copy = folder / "test.ffsave"
     copy.write_bytes(raw)
     data = check_save_data(executable, assets, copy)

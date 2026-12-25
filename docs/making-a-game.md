@@ -4,7 +4,8 @@
 
 A game of your own has its own maps, party, story and end, and uses the graphics, sounds, items, spells and rules of the
 game files you opened. It is for [FFSeraph](https://github.com/sourmelee/FFSeraph); the original game cannot load it.
-Your files are never changed. A finished game contains data of the original, so it is for yourself: do not pass it on.
+Your files are never changed. A [game file](#give-the-game-to-others) holds only your own work, so others can play your
+game with their files. A built folder contains data of the original: keep that for yourself.
 
 A way through:
 
@@ -16,6 +17,7 @@ A way through:
 4. **Items, spells, monsters** of your own ([Database](database-and-dialogue.md)), then
    [shops, random encounters and battles](shops-encounters-battles.md).
 5. **Test play** from New Game as often as you like (F9).
+6. [**Make a game file**](#give-the-game-to-others) for other players, or add the game to your own FFSeraph library.
 
 ## New game
 
@@ -67,6 +69,31 @@ asks what is needed, and OK puts the event on the tile. That is one step of Undo
 - After a boss battle the song of the map plays again.
 - Doors have [their own form](map-editor.md#new-maps-sizes-and-doors): **New door here...**.
 
+## Give the game to others
+
+**Game → Make a game file...** writes your game as one small file that ends in `.ffgame`. It holds your changes and
+nothing of Final Fantasy Dimensions itself. Players add it with **Add game...** in FFSeraph's launcher, which makes the
+game from their own files of Final Fantasy Dimensions.
+
+| Field | What it is for |
+|---|---|
+| Name | Stands on the title screen, in the window title and over the saves |
+| Made by, Version, Description | Shown in the launcher; name and version also in the game |
+| Title picture | A PNG for the title screen instead of the name. It is shown on black first, then on white |
+| Their saves do not work any more | For a new version that cannot be finished from an old save. Without this mark all saves go on working |
+| This is another game | For a project that began as a copy of another game: it gets its own place and saves in the library |
+
+- **Add to FFSeraph** puts the game as it is now into the library of the FFSeraph that Test play uses, without a file in
+  between. Do it again after changes; the game is updated and its saves stay.
+- The project keeps these details (project format 19). **Save the project** after the first file: that is how the next file
+  is known as an update of the same game.
+- Text, scripts and map parts that are in the original are not written into the file, only where they are in the player's
+  files. The message after making a file says how many bytes are your own.
+- Players need the same edition as you if your game changes names or descriptions (items, spells, characters, monsters and
+  so on): Android 1.1.9 and 1.2.0 differ in the file with these texts. The launcher tells them.
+- Only the changes of the project are in the file. Pictures or music that you exchanged in the opened folder by hand are not.
+- It needs an FFSeraph newer than 0.3.7. The format is described in FFSeraph's `docs/GAME_LIBRARY.md`.
+
 ## What was checked
 
 New game, 2026-12-25 on Linux with the 1.2.0 extract:
@@ -83,4 +110,8 @@ New game, 2026-12-25 on Linux with the 1.2.0 extract:
   of the signs and before and behind the well, all three houses, buying, a night at the inn, chest, gift, rest, boss. The sound
   was recorded and compared with the game's files: the songs of opening, village, battle and victory, the inn's and the resting
   place's jingle, and the sounds of doors, chests and gifts are the right ones, at the right moment, without distortion.
+- **Game file** (Runtime, FFSeraph in development, Linux): the village as a file of 14 KB, added by the launcher (as a script
+  and as a packaged program) and played; the folder it makes is the same as a build. A new version with the party's tile
+  blocked continued the old save; one with the save mark refused it and said why.
+  Corpus (1.2.0): a project with a copied map and a new name has 63 bytes of its own; the rest is pieces of the player's files.
 - **Not run:** Windows, a phone. The original game cannot load such a project.

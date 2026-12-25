@@ -55,7 +55,13 @@ inn, shop, villager, door, boss, arrival scene) placed with a short form; (3) a 
 tiles; (4) **walkable tiles**, tile by tile. As the test, the village of the tiny game is made again through the window
 only, with proper layers (the party walks in front of and behind a shop sign, not under it) and with its music and
 sound effects heard. The game stays local only. **All four done 2026-12-25**, and the test with them; see
-[Making a game](making-a-game.md#what-was-checked). Nothing after that is decided.
+[Making a game](making-a-game.md#what-was-checked).
+
+Owner decisions of the same day on giving games to others: a **game file** (`.ffgame`) that others play with their own
+files of the game, and a **library in FFSeraph's launcher** with Final Fantasy Dimensions first and always selected;
+saves go on working after an update until the maker marks a version; all games share the settings. **Done 2026-12-25**:
+[Give the game to others](making-a-game.md#give-the-game-to-others). Pictures and music of one's own in the file, content
+in FFSeraph's own formats and own rules are later steps, not started.
 
 ## 2. Target and evidence labels
 

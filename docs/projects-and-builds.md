@@ -28,7 +28,7 @@ The reviewed core is associated with Android 1.1.9/code 119; the 103-file gate i
    `ffseraph_walk.exe`. This is a map explorer, not the running story or a
    validation of event behavior; it does not display event actors.
 
-Existing projects in formats 1–9 remain readable. Unannotated saves use project format 10; projects with annotations use format 11, projects with changed encounters or battles format 12, projects with inserted, deleted or moved commands format 13, projects with new or deleted events format 14, projects with new messages format 15, projects with new maps or changed map sizes or properties format 16, projects with names or new records of the database format 17, projects with tile marks format 18. Older FFArchitect versions may not open newer files. Changing source map, index or database bytes invalidates affected edits. Start a new project against a different source rather than forcing old edits onto it.
+Existing projects in formats 1–9 remain readable. Unannotated saves use project format 10; projects with annotations use format 11, projects with changed encounters or battles format 12, projects with inserted, deleted or moved commands format 13, projects with new or deleted events format 14, projects with new messages format 15, projects with new maps or changed map sizes or properties format 16, projects with names or new records of the database format 17, projects with tile marks format 18, projects that have been made a [game file](making-a-game.md#give-the-game-to-others) format 19. Older FFArchitect versions may not open newer files. Changing source map, index or database bytes invalidates affected edits. Start a new project against a different source rather than forcing old edits onto it.
 
 Unapplied command, database, event property, position, trigger and message drafts block save/build where supported. Apply or discard them before proceeding. Undo history is session-local (up to 100 operations), not a persistent version history.
 
@@ -51,6 +51,8 @@ What happens to your files:
   name the tested files (FFSeraph refuses a save made with other game data) and, for a start on the map, the place.
 - Edits are written into a temporary copy of the opened folder. The first test copies everything; later tests only
   rewrite changed files. The copy is deleted when the project or FFArchitect closes. It is not a build.
+- A save of a game from FFSeraph's library (`library/<game>/saves`) can start a test like any other. A test from New Game
+  shows the name or picture of your game once the project has been made a game file.
 - Saves, settings, screenshots and reports made while testing stay in the test's own temporary folder, which the
   Output panel names. They never reach your own saves.
 

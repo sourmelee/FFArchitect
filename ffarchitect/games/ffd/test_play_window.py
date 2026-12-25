@@ -10,7 +10,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, ttk
 
-from . import new_game, test_play
+from . import game_file, new_game, test_play
 
 LAYERS = ((0, "Lower"), (1, "Upper"))
 POLL_MS = 100
@@ -248,6 +248,8 @@ class TestPlayWindow(tk.Toplevel):
             version = test_play.game_version(game)
             assets = self.app.test_assets()
             folder = Path(tempfile.mkdtemp(prefix="ffarchitect-test-"))
+            if assets != self.project.source:
+                game_file.write_card(self.project.game_details if from_start else {}, assets.parent)
             if from_start:
                 args = test_play.start_new_game(game, assets, folder, developer, save if save.is_file() else None)
             else:

@@ -5,9 +5,12 @@ undo step or none.
 """
 from __future__ import annotations
 
-from tkinter import messagebox
+import subprocess
+import tempfile
+from pathlib import Path
+from tkinter import filedialog, messagebox
 
-from . import new_game
+from . import ffseraph_library, game_file, new_game, test_play
 from .authoring import FAILURES
 from .comparison import edit_tables, set_edit_tables
 
@@ -97,3 +100,83 @@ class GameMaking:
         return self.change_project(lambda: ready_events.add_ready_event(self.project, key, x, y, values),
                                    f"New {ready_events.WORDS[type(values)]} at {x}, {y} on {key}", "Ready-made event",
                                    event=lambda made: made.event)
+
+    # ---- the game file --------------------------------------------------------------
+    def make_game_file(self, answer=None, path=None):
+        """Ask what the game is called and make its file, or add it to FFSeraph; ``answer`` as from the window."""
+        from .game_file_window import GameFileWindow
+        if self.needs_project() or self.refuse_drafts("making a game file"):
+            return None
+        try:
+            answer = answer or GameFileWindow(self, self, game_file.read_details(self.project.game_details)).show()
+        except FAILURES as exc:
+            self.error(exc)
+            return None
+        if answer is None:
+            return None
+        details, where = answer
+        if where == "add":
+            return self.add_to_ffseraph(details)
+        path = path or filedialog.asksaveasfilename(
+            parent=self, title="Make a game file", initialfile=game_file.file_name(details), defaultextension=game_file.SUFFIX,
+            filetypes=[("FFSeraph games", f"*{game_file.SUFFIX}")])
+        if not path:
+            return None
+        made = self.write_game_file(details, path)
+        if made is not None:
+            text = (f"{made.path.name} ({max(1, round(made.size / 1024))} KB): {len(made.files)} changed "
+                    f"file{'s' if len(made.files) != 1 else ''}, {made.fresh:,} bytes of your own")
+            self.output.add("info", f"Game file: {made.path}")
+            self.status.set(text)
+            messagebox.showinfo("Game file", f"{text}.\n\nPlayers add it in FFSeraph's launcher with Add game.\n\nSave the project "
+                                "too: it now knows this game, so the next file is an update of it.", parent=self)
+        return made
+
+    def write_game_file(self, details, path):
+        """Write the file and keep the details in the project. None and a message when it does not work."""
+        self.status.set("Making the game file...")
+        self.configure(cursor="watch")
+        self.update_idletasks()
+        try:
+            made = game_file.make(self.project, details, Path(path))
+        except FAILURES as exc:
+            self.status.set("No game file was made")
+            messagebox.showerror("Game file", str(exc), parent=self)
+            return None
+        finally:
+            self.configure(cursor="")
+        self.project.game_details = details.stored()
+        self.mark_edited()
+        return made
+
+    def add_to_ffseraph(self, details=None):
+        """Put the game as it is now into the library of the FFSeraph that Test play uses."""
+        if self.needs_project() or self.refuse_drafts("adding the game to FFSeraph"):
+            return None
+        try:
+            details = details or game_file.read_details(self.project.game_details)
+            if details is None:
+                return self.make_game_file()    # the window has the same button
+            game = self.test_play_paths.get("game") or test_play.default_game()
+            if not game:
+                raise ValueError("Choose the FFSeraph game in Game, Test play first.")
+            command = ffseraph_library.launcher(Path(game))
+        except FAILURES as exc:
+            messagebox.showerror("Add to FFSeraph", str(exc), parent=self)
+            return None
+        with tempfile.TemporaryDirectory(prefix="ffarchitect-add-") as folder:
+            made = self.write_game_file(details, Path(folder) / f"game{game_file.SUFFIX}")
+            if made is None:
+                return None
+            try:
+                added = ffseraph_library.add(command, made.path)
+            except FAILURES as exc:
+                self.status.set("The game was not added to FFSeraph")
+                messagebox.showerror("Add to FFSeraph", str(exc), parent=self)
+                return None
+        text = f"{added['title']} {added['version']}".strip() + " is in FFSeraph's library"
+        self.output.add("info", f"{text}: {added['folder']}")
+        self.status.set(text)
+        if messagebox.askyesno("Add to FFSeraph", f"{text}. Open FFSeraph's launcher now?", parent=self):
+            subprocess.Popen(command)
+        return added

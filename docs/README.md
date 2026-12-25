@@ -7,7 +7,7 @@
 | Guide | What it covers |
 | --- | --- |
 | [Getting started](getting-started.md) | Requirements, installation, first session, controls, workspace and troubleshooting |
-| [Making a game of your own](making-a-game.md) | New game: first map, party, opening text; the way from there to a finished small game |
+| [Making a game of your own](making-a-game.md) | New game: first map, party, opening text; the way from there to a finished small game and a file that others can play |
 | [Map editor](map-editor.md) | Painting, layers, brushes, animations, native tile properties and overlays |
 | [Event editor](event-editor.md) | Events, commands, operand clipboard, navigation, graph and search |
 | [Database and dialogue](database-and-dialogue.md) | Records, previews, English messages and experimental authoring |

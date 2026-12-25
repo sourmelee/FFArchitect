@@ -352,7 +352,7 @@ class ProjectScriptTests(unittest.TestCase):
         self.insert()
         self.project.build(self.root / "build")
         report = json.loads((self.root / "build" / "ffarchitect-compatibility.json").read_text())
-        self.assertEqual((report["target"], report["project_format"], len(report["structural_changes"])), ("ffseraph", 18, 1))
+        self.assertEqual((report["target"], report["project_format"], len(report["structural_changes"])), ("ffseraph", 19, 1))
         self.assertEqual(self.packets(Project(self.root / "build")), [wait(9), *self.first])
         folder = self.root / "test"
         self.assertEqual(sorted(self.project.build_for_test(folder)), ["mpk0_0.dat", "mpkh0.dat"])

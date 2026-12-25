@@ -191,6 +191,17 @@ changed database value or replaced command was tried in the game.
    Sound was checked by recording FFSeraph (SDL's disk driver) and correlating with the OGG files. 659 synthetic tests (Tk 8.6 on Linux);
    all 26 retail checks on 1.2.0 (1 skipped). **Not run:** Tk 9, real Windows, the original game. Found in FFSeraph: U20 (applied).
 
+19. **Game files** (after 0.6.0; owner decisions 2026-12-25: saves survive updates until the maker raises the save number, shared
+   settings, game files can be given to others; format and rules in FFSeraph `docs/GAME_LIBRARY.md`). `game_file.py` writes
+   `.ffgame` (pieces copied from the player's files, looked for in the changed file first and then in all `.dat`, `.bin` and `.msd`
+   files; new bytes; the file is read back before it is kept), `game_file_window.py` asks for the details, which the project
+   keeps as `game_details` (project format 19, with the title picture), `ffseraph_library.py` runs the `add` command of the launcher
+   that belongs to the Test play game (`--help` of the game names `--settings-dir` when it is new enough). `game_making.py`
+   has the two menu entries. A test from New Game writes the same card beside the test folder; saves with the chunk `GAME` start a
+   test without it (`test_play.without_chunk`), because FFOracle's reader refuses the chunk. Checked: `tests/test_game_file.py`, 677 synthetic tests on Linux and with a Windows Python under Wine, the retail checks on 1.2.0; the village through
+   the whole chain with FFSeraph's launcher as a script and packaged (Linux). **Not run:** real Windows, macOS.
+   Not in the format yet: pictures and music of one's own, one file for both editions when `system_message.msd` changes.
+
 **Windows start failure, fixed 2026-12-24:** since the menus by task, the window did not start with Tk 8.6 (Windows);
    all Linux runs had used Tk 9.0. See `docs/verification.md`, "Windows": run the suite with Tk 8.6 as well.
    Confirmed the same day: the owner's Windows 11 run of `d17d53d` passed 561 tests on Python 3.11.9 and 3.12.0. This

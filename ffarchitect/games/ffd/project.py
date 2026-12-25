@@ -19,7 +19,7 @@ from typing import Mapping
 from ffd.maps.android import parse_android_map_engine
 
 from .database_edits import DatabaseEdits
-from . import encounters, event_records, formations, map_records, messages, records, script_edits, tile_marks
+from . import encounters, event_records, formations, game_file, map_records, messages, records, script_edits, tile_marks
 from .android_versions import assess_android
 from .annotations import EMPTY, validate_annotation, load_annotations
 from .appearance import validate_appearance
@@ -207,6 +207,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
         self.formation_edits: dict[str, dict] = {}
         self.name_edits: dict = {}
         self.annotations: dict[str, dict] = {}
+        self.game_details: dict = {}        # game_file.Details.stored(), when the project has been made a game
 
     def set_annotation(self, key, value):
         """Metadata is editor-only and may be edited even for inspection-only sources."""
@@ -707,6 +708,9 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             data["name_edits"] = self.name_edits
         if any("marks" in edit for edit in edits.values()):
             data["version"] = tile_marks.FORMAT
+        if self.game_details:
+            data["version"] = game_file.PROJECT_FORMAT
+            data["game_details"] = self.game_details
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, name = tempfile.mkstemp(prefix=".ffarchitect-", suffix=".tmp", dir=path.parent)
         try:
@@ -722,7 +726,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
     def load(cls, path: Path) -> "Project":
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         if (not isinstance(data, dict) or data.get("format") != "ffarchitect"
-                or type(data.get("version")) is not int or data["version"] not in range(1, 19)):
+                or type(data.get("version")) is not int or data["version"] not in range(1, 20)):
             raise ValueError("Unsupported FFArchitect project format")
         if data.get("game", GAME) != GAME:         # absent in files from before 2026-12-24
             raise ValueError("This project belongs to another game module")
@@ -819,6 +823,11 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             raise ValueError("Annotations require project format 11")
         for key, value in load_annotations(data.get("annotations", {})).items():
             project.set_annotation(key, value)
+        if details := data.get("game_details"):
+            if data["version"] < game_file.PROJECT_FORMAT or not isinstance(details, dict):
+                raise ValueError("The details of the game file are damaged")
+            game_file.read_details(details)
+            project.game_details = details
         project._loading = False
         return project
 
@@ -1065,7 +1074,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             report = {
                 "format": "ffarchitect-compatibility-report/1",
                 "editor_version": __version__,
-                "project_format": 18,
+                "project_format": 19,
                 "fforacle_version": oracle_version,
                 "fforacle_revision": None,
                 "android_version": self.android.release_id,

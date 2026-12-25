@@ -30,6 +30,7 @@ The goal is to make the original game's maps, events, database and dialogue appr
 | Compare | Every change against the original, the last saved version, another project or another folder, side by side; put any of them back or take it over ([guide](docs/comparing.md)) |
 | Finding things | Search everything (Ctrl+F); find usages of switches, variables, records, maps, events, messages, sounds and more across all maps; names for switches and variables, shown in commands and conditions; a sound test ([guide](docs/finding-things.md)) |
 | Test play | F9 plays the applied edits in FFSeraph from a copy of one of your saves, where it was made or at a tile you point at ([guide](docs/projects-and-builds.md#test-play)) |
+| Game file | Your game as one small `.ffgame` file without anything of the original; others play it with FFSeraph and their own files ([guide](docs/making-a-game.md#give-the-game-to-others)) |
 | Workspace | Menus by task (File, Edit, Mode, Draw, Scale, Tools, Game, View, Help), a map tree by chapter, a simple view with an Advanced switch for technical detail, light/dark/classic themes, editor-only names, notes, favorites and saved display preferences |
 | Projects | Source-bound edits, undo/redo, copied folder builds and limited matched-OBB repacking |
 | Verification | Scoped diagnostics, source fingerprint comparison, event-free FFSeraph map preview and bounded FFDeus experiments |

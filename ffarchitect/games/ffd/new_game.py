@@ -325,15 +325,27 @@ def starts_own_game(project) -> bool:
         return False
 
 
+def _own_messages(project, index: int) -> list[int]:
+    """The new messages that only an earlier start of one's own shows."""
+    if read_new_game(project)[0] != OWN:
+        return []
+    parsed = _parse(project, [command.packet for command in project.event_script(project.map(MAP), index)])
+    return [ident for ident in dict.fromkeys(parsed[1]) if project.is_new_message(0, ident)
+            and {(key, event) for key, event, _block in project.message_users(0, ident)} == {(MAP, index)}]
+
+
+def _drop_messages(project, idents) -> None:
+    """Only the last messages of a bank can go; the others stay, unused."""
+    for ident in sorted(idents, reverse=True):
+        if ident == project.message_count(0) - 1:
+            project.remove_message(0, ident)
+
+
 def set_new_game(project, setup: NewGame) -> None:
     """Make New Game start like this. Messages of an earlier start of one's own are used again."""
     check(project, setup)
-    index, m = start_event(project), project.map(MAP)
-    parsed = _parse(project, [command.packet for command in project.event_script(m, index)])
-    old = [ident for ident in dict.fromkeys(parsed[1] if parsed is not None and read_new_game(project)[0] == OWN else ())
-           if project.is_new_message(0, ident) and {(key, event) for key, event, _block in project.message_users(0, ident)}
-           == {(MAP, index)}]
-    messages = []
+    index = start_event(project)
+    old, messages = _own_messages(project, index), []
     for text in setup.opening:
         if old:
             messages.append(old.pop(0))
@@ -346,15 +358,15 @@ def set_new_game(project, setup: NewGame) -> None:
         if worn:
             cleared[member.character] = worn
     project.set_script(MAP, index, compose(project, setup, messages, cleared))
-    for ident in sorted(old, reverse=True):         # only the last messages of a bank can go; others stay unused
-        if ident == project.message_count(0) - 1:
-            project.remove_message(0, ident)
+    _drop_messages(project, old)
 
 
 def original_new_game(project) -> None:
     """Give New Game the game's own prologue back."""
     m, index = project.map(MAP), start_event(project)
+    old = _own_messages(project, index)
     source = next(at for at, event in enumerate(decode_event_map(m.source).events)
                   if int.from_bytes(event.header[:2], "big") == EVENT)
     project.set_script(MAP, index, [Command(packet.data, f"{MAP}:{source}:{block}") for block, packet
                                     in enumerate(decode_event_map(m.source).events[source].packets)])
+    _drop_messages(project, old)

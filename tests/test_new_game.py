@@ -77,6 +77,7 @@ class ProjectTests(Base):
         N.set_new_game(project, replace(setup, opening=(), song=0))
         self.assertEqual(project.message_count(0), 2)
         self.assertEqual(self.packets()[0], N.FADE_OUT)
+        N.set_new_game(project, setup)
         N.original_new_game(project)
         self.assertEqual((project.edits, project.message_edits, self.packets()), ({}, {}, PROLOGUE))
 

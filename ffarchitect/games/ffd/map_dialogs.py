@@ -17,7 +17,7 @@ from .destination_picker import choose_destination, tileset_sheet
 from .doors import Arrival, way_back
 from .event_commands import DIRECTIONS
 from .map_records import HIGHEST_ID, LONGEST_SIDE, lowest_layer
-from .naming import SOUND_BANKS, sound_files
+from .naming import SOUND_BANKS, project_sounds
 from .pickers import choose_into
 
 EDGE = "The map grows and shrinks at its right and bottom edges, so everything on it stays where it is."
@@ -316,7 +316,7 @@ class MapPropertiesDialog(SizeFields, Dialog):
         self.picture(box, "Tileset 1", "tileset_1", "mc", none=True)
         box = self.group("Music", right)
         namer = app.namer()
-        self.songs = {namer.label(("song", number)): number for number in sound_files(self.project.source, SOUND_BANKS["song"])}
+        self.songs = {namer.label(("song", number)): number for number in project_sounds(self.project, SOUND_BANKS["song"])}
         self.song = self.pick(box, "On the map", self.songs, now["song"])
         self.battle_song = self.pick(box, "In battle", self.songs, now["battle_song"])
         box = self.group("Battle background", right)
@@ -421,7 +421,7 @@ class NewDoorDialog(Dialog):
                      state="readonly", width=10).pack(side="left")
         namer = app.namer()
         self.sounds = {"(none)": 0, **{namer.label(("sound", number)): number
-                                       for number in sound_files(self.project.source, SOUND_BANKS["sound"]) if number}}
+                                       for number in project_sounds(self.project, SOUND_BANKS["sound"]) if number}}
         self.sound = tk.StringVar(self, value="(none)")
         row = self.row(self.outer, "Sound")
         ttk.Combobox(row, textvariable=self.sound, values=tuple(self.sounds), width=30).pack(side="left")

@@ -25,6 +25,14 @@ All notable changes are recorded using Keep a Changelog categories.
   description and title picture. It holds your changes and nothing of the original; FFSeraph's launcher makes the game from
   the player's own files. **Add to FFSeraph** puts it straight into your own library there. Saves go on working after an
   update unless you say otherwise. Needs an FFSeraph newer than 0.3.7. Project format 19.
+- **Pictures and sounds of your own** (Tools menu): tilesets, characters, monsters, battle backgrounds, effects, windows,
+  songs and sounds, instead of the game's or in addition, from single files to a whole pack made from scratch. They are in one
+  folder beside the project. The window shows the game's and yours side by side, saves the original to draw on, and saves
+  empty templates with lines where the parts go. Songs can have a loop. For FFSeraph. [Guide](docs/pictures-and-sounds.md)
+- **Tilesets...** (Tools menu): change what tiles do, such as walking, closed sides, movement, battle background; and **new tilesets**
+  with pictures of your own. For FFSeraph.
+- The game file carries your pictures and sounds. Of a picture drawn over one of the game's it holds only your pixels.
+- **Compare** lists changed tilesets and your own files.
 
 ### Fixed
 

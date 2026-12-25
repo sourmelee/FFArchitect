@@ -12,6 +12,7 @@ from .annotations import entry as annotation_entry
 from .database import DatabaseBrowser
 from .message_dialog import MessageDialog
 from .pickers import choose_bank
+from .record_editing import ProjectAssets
 from .search_catalogues import search_dialogue
 from .validation import all_map_findings, edited_map_findings, map_findings
 
@@ -232,6 +233,46 @@ class ToolsPanel:
         if target is not None:
             window.show(target)
         return window
+
+    def open_own_assets(self):
+        """The project's own pictures and sounds beside the game's."""
+        from .own_assets_window import OwnAssetsWindow
+        if self.needs_project():
+            return None
+        return self.raise_tool_window("own-assets") or self.keep_tool_window("own-assets", OwnAssetsWindow(self))
+
+    def open_tilesets(self):
+        """What the tiles of the tilesets do; opens at the tile that is selected for painting."""
+        from .tileset_window import TilesetWindow
+        if self.needs_project():
+            return None
+        ident, look, tile = 0, 0, None
+        if self.current:
+            slot, tile = self.selected_word() >> 8, self.selected_word() & 255
+            ident, look = self.current.info.get(f"mc_id_slot{slot}", 0), self.current.info.get(f"variant_slot{slot}", 0)
+        if not 0 <= ident < self.project.tileset_count():
+            ident, look, tile = 0, 0, None
+        window = self.raise_tool_window("tilesets")
+        if window is None:
+            try:
+                return self.keep_tool_window("tilesets", TilesetWindow(self, ident, look, tile))
+            except (OSError, ValueError, KeyError, IndexError) as exc:
+                self.error(exc)
+                return None
+        return window
+
+    def own_assets_changed(self):
+        """Pictures or sounds are others now: read them again and draw the open map with them."""
+        from .graphics import Graphics
+        self.assets = ProjectAssets(self.project)
+        self.graphics = Graphics(self.assets)
+        self._namer = None
+        self.mark_edited()
+        if self.current:
+            selection = self.event_list.curselection()
+            self.show_palette()
+            self.render_map()
+            self.load_events(selection[0] if selection else None)
 
     def open_comparison(self):
         """Every change of the project against the original or another version."""

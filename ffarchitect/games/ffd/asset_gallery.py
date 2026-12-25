@@ -40,14 +40,14 @@ class ImageAsset:
         return f"{FAMILIES[self.family]} · {self.stem} · {', '.join(self.formats)}"
 
 
-def catalogue(source, *, families=None):
-    """Enumerate source names, not image contents; deduplicate DAT/PNG."""
+def catalogue(source, *, families=None, own=()):
+    """Enumerate source names, not image contents; deduplicate DAT/PNG. ``own`` = files of the project's own."""
     allowed = set(FAMILIES) if families is None else set(families)
     if not allowed <= FAMILIES.keys():
         raise ValueError("Unknown source image family")
     records = {}
     root = Path(source)
-    for count,path in enumerate(root.iterdir(),1):
+    for count,path in enumerate((*root.iterdir(), *own),1):
         if count>MAX_FILES:
             raise ValueError("Source directory exceeds gallery scan limit")
         match=PATTERN.fullmatch(path.name)
@@ -72,7 +72,7 @@ def choose_asset(parent, app, *, families=None, current="", title="Choose source
     project=app.project
     if project is None:
         raise ValueError("Open an extracted source first")
-    entries=catalogue(project.source,families=families)
+    entries=catalogue(project.source,families=families,own=project.own_files().values())
     if not entries:
         raise ValueError("No matching extracted source images found")
     choices={entry.label:entry.stem for entry in entries}

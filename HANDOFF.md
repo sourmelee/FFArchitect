@@ -5,6 +5,15 @@ Snapshot: 2026-12-25. Version: **0.6.0** (`ffarchitect/__init__.py`).
 FFOracle moved (2026-12-22): new repository `sourmelee/FFOracle` with the same commit ids, local folder `FFOracle`
 (`oracle_checkout.py` still accepts `Python`). Repository images show only the editor's own interface (owner rule).
 
+**Own pictures and sounds (2026-12-25, owner request)**, unreleased. `games/ffd/own_assets.py` (`OwnAssets` in `Project`: the
+pack folder, `own_files`, `check_own_file`, `write_own_files`, templates), `own_assets_window.py`; `tilesets.py`
+(`TilesetEdits`: `capk.dat`, new tilesets from 80 on), `tileset_window.py`; `game_file.own_entries` (whole files, or pieces of
+the original's pixels). `Project.build_data` writes the data files only, `build_for_test` the own files too. Files in the pack
+are no undo steps; `asset_pack` and `tileset_edits` are. 696 tests on Linux (Tk 8.6) and under Wine; played through the whole
+chain on Linux ([what was checked](docs/pictures-and-sounds.md#what-was-checked)). Open: effects of one's own have
+not been seen in the game; a game that needs no Final Fantasy Dimensions files at all is not possible, because
+the rules tables are the original's.
+
 Unreleased (2026-12-10): monster listings name the AI's action choices (FFOracle 0.43.20); the formation browser shows FFSeraph 0.1.315's formation-sweep verdict (U13).
 
 M2 first slice (2026-12-11): selected-map preview passes the last pointed

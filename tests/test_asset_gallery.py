@@ -33,7 +33,7 @@ class AssetGalleryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             source=Path(temp)
             (source/"btlbg3_1.png").touch()
-            project=SimpleNamespace(source=source)
+            project=SimpleNamespace(source=source,own_files=dict)
             app=SimpleNamespace(project=project)
             with patch("ffarchitect.games.ffd.asset_gallery.choose_label",return_value=None):
                 self.assertIsNone(choose_asset(None,app))

@@ -70,6 +70,10 @@ v0.1.67 adds opt-in native chip animation preview and palette metadata markers. 
 
 ## Tile properties
 
+Since 2026-12-25 the Tilesets window changes base chip properties (`tilesets.py`, `tileset_window.py`): pictures and rules
+on one sheet, a selection of any size, every control one undo step, mixed values shown as *(different)*. The cell inspector
+stays read-only.
+
 v0.1.68 exposes base chip properties and per-cell flag overrides without mutating native data. Raw directional bits are not complete movement verdicts; preserve unknown override values as unresolved. Shared chip loader validates bounds before Oracle decoding.
 
 ## Terrain overlays

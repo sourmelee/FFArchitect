@@ -9,8 +9,8 @@ from tkinter import filedialog, ttk
 from . import game_file as G
 from .map_dialogs import Dialog
 
-ABOUT = ("A game file holds your changes and nothing of Final Fantasy Dimensions itself. Others add it in FFSeraph's launcher "
-         "and play it with their own files of the game.")
+ABOUT = ("A game file holds your changes, and your own pictures and sounds if you like, but nothing of Final Fantasy Dimensions "
+         "itself. Others add it in FFSeraph's launcher and play it with their own files of the game.")
 
 
 class GameFileWindow(Dialog):
@@ -43,6 +43,17 @@ class GameFileWindow(Dialog):
         self.no_picture.pack(side="left", padx=4)
         ttk.Label(row, textvariable=self.picture_note).pack(side="left", padx=4)
         self.set_picture(self.picture)
+        self.own = tk.BooleanVar(self, value=details.own)
+        files = self.project.own_files()
+        if files:
+            size = sum(path.stat().st_size for path in files.values())
+            box = self.group("Your own pictures and sounds")
+            ttk.Checkbutton(box, text=f"Put them into the file ({len(files)} file{'s' if len(files) != 1 else ''}, "
+                            f"{max(1, round(size / 1024)):,} KB)", variable=self.own).pack(anchor="w")
+            ttk.Label(box, wraplength=560, justify="left", text=(
+                "A picture that you drew over one of the game's goes in as your changes only. Everything else goes in whole, so put "
+                "in only what you made or may pass on. Without the mark, players see and hear the game's own.")
+                      ).pack(anchor="w", padx=(20, 0))
         self.old_saves, self.separate = tk.BooleanVar(self, value=False), tk.BooleanVar(self, value=False)
         if self.known:
             box = self.group("Players who have an earlier version")
@@ -85,7 +96,7 @@ class GameFileWindow(Dialog):
         values = {key: variable.get().strip() for key, variable in self.fields.items()}
         values["description"] = self.description.get("1.0", "end-1c").strip()
         known = self.known if not self.separate.get() else None
-        details = replace(known or G.Details(G.new_id(values["title"]), ""), picture=self.picture, **values)
+        details = replace(known or G.Details(G.new_id(values["title"]), ""), picture=self.picture, own=self.own.get(), **values)
         if known and self.old_saves.get():
             details = replace(details, saves=details.saves + 1)
         return details.checked(), self.where

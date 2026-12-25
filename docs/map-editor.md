@@ -352,17 +352,20 @@ off. No new chip metadata, collision flags, palette animations or
 tileset files are written; original runtime timing and specific retail
 visuals still need local confirmation.
 
-## Native tile properties
+## What a tile does
 
-Use **Tile properties** for the selected palette chip or choose **Inspect
-map cell (read only)** and click a cell on the active layer. Inspect the
+**What tiles do...** in the Tiles tab opens the tileset with the selected tile and
+[changes what its tiles do](pictures-and-sounds.md#tilesets), on every map with that tileset.
+
+Choose **Inspect map cell (read only)** and click a cell on the active layer to see all values of
+one place. Inspect the
 original directional pass bits, chip flags, decoded cell attribute
 overrides, animation mode/count/speed, palette-animation bit, terrain
 battle background and minimap color class. Cell inspection uses the
 effective edited tile word, but the original attribute plane. Unknown
 out-of-table override values are explicitly unresolved. This is not a
 complete movement verdict: neighboring cells, actor state and events
-matter. No capk or field constant serialization is authorized.
+matter.
 
 ## Map passage and terrain overlays
 

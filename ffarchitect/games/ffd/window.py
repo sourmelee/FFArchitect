@@ -38,7 +38,7 @@ from .wording import START_HELP
 
 class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAdding, ToolsPanel, AuthoringPanel, GameMaking, WalkPanel, TerrainPanel,
           PlaytestPanel, Shell):
-    EDIT_TABLES = ("edits", "database_edits", "name_edits", "message_edits", "formation_edits", "annotations", "game_details")
+    EDIT_TABLES = ("edits", "database_edits", "name_edits", "message_edits", "formation_edits", "annotations", "game_details", "asset_pack", "tileset_edits")
 
     TOOLBAR = (
         (("open_folder", "Open extracted Android folder", "open_folder"),
@@ -313,7 +313,7 @@ class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAddi
         ttk.Label(tile_controls, text="Tile ID").pack(side="left")
         ttk.Spinbox(tile_controls, textvariable=self.tile_number, from_=0, to=255, width=5).pack(side="left", padx=4)
         ttk.Button(tile_controls, text="Select tile", command=self.select_tile_number).pack(side="left")
-        ttk.Button(palette, text="Tile properties...", command=self.open_chip_inspector).pack(anchor="w")
+        ttk.Button(palette, text="What tiles do...", command=self.open_tilesets).pack(anchor="w")
         tools = ttk.LabelFrame(palette, text="Map tool")
         tools.pack(fill="x", pady=4)
         tool_row = ttk.Frame(tools)
@@ -477,12 +477,13 @@ class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAddi
         add(tools_menu, "Shops...", self.open_shops)
         add(tools_menu, "Random encounters...", self.open_encounters)
         add(tools_menu, "Battles...", self.open_battles)
-        add(tools_menu, "Tile properties...", self.open_chip_inspector)
+        add(tools_menu, "Tilesets...", self.open_tilesets)
         tools_menu.add_separator()
         add(tools_menu, "Search everything...", self.open_search, "search")
         add(tools_menu, "Find usages...", self.open_usages)
         add(tools_menu, "Switches and variables...", self.open_switches)
         add(tools_menu, "Sound test...", self.open_sound_test)
+        add(tools_menu, "Pictures and sounds...", self.open_own_assets)
         tools_menu.add_separator()
         add(tools_menu, "Search all story dialogue...", self.open_dialogue_search)
         add(tools_menu, "Names and notes...", lambda: browse_annotations(self) if self.project else None)
@@ -639,7 +640,7 @@ class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAddi
         if self.database_window is not None and self.database_window.winfo_exists():
             self.database_window.destroy()
         self.database_window = None
-        for key in ("usages", "sounds", "search", "test-play", "compare", *AUTHORING_WINDOWS):
+        for key in ("usages", "sounds", "search", "test-play", "compare", "own-assets", "tilesets", *AUTHORING_WINDOWS):
             if (window := self.tool_window(key)) is not None:
                 window.destroy()
         for window in self.message_windows:
@@ -806,6 +807,8 @@ class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAddi
             self.load_events(selected)
         if kind in ("annotation", "compared"):
             self.refresh_annotations()
+        if kind == "compared" and (window := self.tool_window("tilesets")) is not None:
+            window.show()
         self.authored(kind, key)
 
     def mark_edited(self):

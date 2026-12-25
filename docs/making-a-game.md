@@ -2,8 +2,8 @@
 
 [Documentation home](README.md) · [Map editor](map-editor.md) · [Event editor](event-editor.md) · [Database and dialogue](database-and-dialogue.md)
 
-A game of your own has its own maps, party, story and end, and uses the graphics, sounds, items, spells and rules of the
-game files you opened. It is for [FFSeraph](https://github.com/sourmelee/FFSeraph); the original game cannot load it.
+A game of your own has its own maps, party, story and end, [pictures and sounds](pictures-and-sounds.md) if you like, and
+uses everything else of the game files you opened: graphics, music, items, spells and rules. It is for [FFSeraph](https://github.com/sourmelee/FFSeraph); the original game cannot load it.
 Your files are never changed. A [game file](#give-the-game-to-others) holds only your own work, so others can play your
 game with their files. A built folder contains data of the original: keep that for yourself.
 
@@ -14,10 +14,11 @@ A way through:
    [where the party can walk](map-editor.md#where-the-party-can-walk).
 3. **Events** on the maps: [ready-made ones](#ready-made-events) from a short form, or any other in the
    [event editor](event-editor.md).
-4. **Items, spells, monsters** of your own ([Database](database-and-dialogue.md)), then
+4. **Pictures and sounds** of your own, one or a whole pack ([guide](pictures-and-sounds.md)).
+5. **Items, spells, monsters** of your own ([Database](database-and-dialogue.md)), then
    [shops, random encounters and battles](shops-encounters-battles.md).
-5. **Test play** from New Game as often as you like (F9).
-6. [**Make a game file**](#give-the-game-to-others) for other players, or add the game to your own FFSeraph library.
+6. **Test play** from New Game as often as you like (F9).
+7. [**Make a game file**](#give-the-game-to-others) for other players, or add the game to your own FFSeraph library.
 
 ## New game
 
@@ -80,6 +81,7 @@ game from their own files of Final Fantasy Dimensions.
 | Name | Stands on the title screen, in the window title and over the saves |
 | Made by, Version, Description | Shown in the launcher; name and version also in the game |
 | Title picture | A PNG for the title screen instead of the name. It is shown on black first, then on white |
+| Your pictures and sounds | Go into the file. Untick it only when your players get them another way |
 | Their saves do not work any more | For a new version that cannot be finished from an old save. Without this mark all saves go on working |
 | This is another game | For a project that began as a copy of another game: it gets its own place and saves in the library |
 
@@ -91,7 +93,8 @@ game from their own files of Final Fantasy Dimensions.
   files. The message after making a file says how many bytes are your own.
 - Players need the same edition as you if your game changes names or descriptions (items, spells, characters, monsters and
   so on): Android 1.1.9 and 1.2.0 differ in the file with these texts. The launcher tells them.
-- Only the changes of the project are in the file. Pictures or music that you exchanged in the opened folder by hand are not.
+- Pictures or music that you exchanged by hand in the opened folder are not in the file. Put them into the project with
+  [Pictures and sounds](pictures-and-sounds.md).
 - It needs an FFSeraph newer than 0.3.7. The format is described in FFSeraph's `docs/GAME_LIBRARY.md`.
 
 ## What was checked

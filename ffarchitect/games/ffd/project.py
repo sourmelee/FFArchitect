@@ -28,6 +28,8 @@ from .event_commands import is_operand_change, validate_block_targets, validate_
 from .event_ir import decode_event_map, with_scripts
 from .map_pack_ir import checked_index
 from .messages import MessageEdits
+from .own_assets import OwnAssets
+from .tilesets import FILE as TILESETS, TilesetEdits
 from .validation import all_map_findings
 
 
@@ -191,7 +193,7 @@ GAME = "ffd"                      # the game module's key, stored in project fil
 
 
 class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations.FormationEdits, script_edits.ScriptEdits,
-              event_records.EventRecords, map_records.MapRecords, tile_marks.TileMarks, records.RecordEdits):
+              event_records.EventRecords, map_records.MapRecords, tile_marks.TileMarks, records.RecordEdits, OwnAssets, TilesetEdits):
     def __init__(self, source: Path):
         self.source = Path(source).resolve(strict=True)
         if not self.source.is_dir():
@@ -207,6 +209,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
         self.formation_edits: dict[str, dict] = {}
         self.name_edits: dict = {}
         self.annotations: dict[str, dict] = {}
+        self.tileset_edits: dict[str, dict] = {}
         self.game_details: dict = {}        # game_file.Details.stored(), when the project has been made a game
 
     def set_annotation(self, key, value):
@@ -711,6 +714,13 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
         if self.game_details:
             data["version"] = game_file.PROJECT_FORMAT
             data["game_details"] = self.game_details
+        if self.tileset_edits:
+            data["version"] = game_file.PROJECT_FORMAT
+            data["tileset_edits"] = self.tileset_edits
+        if self.asset_pack is not None:
+            data["version"] = game_file.PROJECT_FORMAT
+            inside = path.parent in self.asset_pack.parents     # goes along when the folder of the project moves
+            data["asset_pack"] = self.asset_pack.relative_to(path.parent).as_posix() if inside else str(self.asset_pack)
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, name = tempfile.mkstemp(prefix=".ffarchitect-", suffix=".tmp", dir=path.parent)
         try:
@@ -734,6 +744,10 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             raise ValueError("Invalid project source or edits")
         project = cls(Path(data["source"]))
         project._loading = True
+        if (tilesets := data.get("tileset_edits")) is not None:       # before the maps, which can use new ones
+            if data["version"] < game_file.PROJECT_FORMAT:
+                raise ValueError("Invalid tileset edits")
+            project.load_tileset_edits(tilesets)
         project.load_new_maps(data["edits"], data["version"])
         for key, edit in data["edits"].items():
             if key not in project.maps or not isinstance(edit, dict) or not isinstance(edit.get("cells"), dict):
@@ -828,6 +842,10 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
                 raise ValueError("The details of the game file are damaged")
             game_file.read_details(details)
             project.game_details = details
+        if (pack := data.get("asset_pack")) is not None:
+            if data["version"] < game_file.PROJECT_FORMAT or not isinstance(pack, str) or not pack:
+                raise ValueError("Invalid folder of own pictures and sounds")
+            project.set_asset_pack(Path(path).resolve().parent / pack)
         project._loading = False
         return project
 
@@ -835,6 +853,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
         """Names of the source files that the applied edits touch."""
         return sorted({self.maps[key].filename for key in self.edits}
                       | {f"mpkh{self.maps[key].group}.dat" for key in self._resized_maps()}
+                      | ({TILESETS} if self.tileset_edits else set())
                       | set(self.record_files()) | set(self.database_edits) | set(self.message_edits) | set(self.formation_edits))
 
     def _other_areas(self, key) -> bool:
@@ -872,6 +891,9 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             if count := len(edit.get("new", ())):
                 bank = filename[3:-4]
                 found.append(f"Message bank {bank} has {count} new message{'s' if count != 1 else ''}")
+        if own := len(self.own_files()):
+            found.append(f"{own} picture{'s' if own != 1 else ''} or sound{'s' if own != 1 else ''} of your own")
+        found += self.tileset_changes()
         found += self.record_changes()
         if self.formation_edits:
             source = self.formations_of_source()
@@ -978,6 +1000,12 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             (staged / filename).write_bytes(data)
             if (staged / filename).read_bytes() != data:
                 raise OSError(f"Verification failed while writing {filename}")
+        if self.tileset_edits:
+            copied.load_tileset_edits(self.tileset_edits)
+            data = copied.effective_tileset_file()
+            (staged / TILESETS).write_bytes(data)
+            if Project(staged).effective_tileset_file() != data:
+                raise OSError(f"Verification failed while writing {TILESETS}")
         for filename in copied.formation_edits:
             data = copied.effective_formation_file()
             (staged / filename).write_bytes(data)
@@ -1050,9 +1078,17 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
         self._check_destination(folder)
         if folder.exists():
             for filename in {*previous, *self._changed_files()}:
-                shutil.copyfile(self.source / filename, folder / filename)
+                if (self.source / filename).is_file():
+                    shutil.copyfile(self.source / filename, folder / filename)
+                else:                       # an own picture or sound without an original
+                    (folder / filename).unlink(missing_ok=True)
         else:
             shutil.copytree(self.source, folder)
+        return sorted({*self.build_data(folder), *self.write_own_files(folder)})
+
+    def build_data(self, folder: Path) -> list[str]:
+        """Write the edits, without the own pictures and sounds, into ``folder``, which has the source's data files."""
+        self._check_operations()
         self._write_edits(folder)
         return self._changed_files()
 
@@ -1098,5 +1134,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
                 before, after = original_files[filename], (staged / filename).read_bytes()
                 report["changed_files"].append({"file": filename, "source_size": len(before),
                     "output_size": len(after), "source_sha256": digest(before), "output_sha256": digest(after)})
+            report["own_files"] = [{"file": name, "output_sha256": digest((staged / name).read_bytes())}
+                                   for name in self.write_own_files(staged) if (staged / name).is_file()]
             report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
             publish_directory(staged, destination)

@@ -5,7 +5,7 @@ import subprocess
 import tkinter as tk
 from tkinter import ttk
 
-from .naming import SOUND_BANKS, Namer, sound_files
+from .naming import SOUND_BANKS, Namer, project_sounds
 
 TITLES = {"song": "Songs", "jingle": "Jingles", "sound": "Sounds"}
 
@@ -21,9 +21,9 @@ class SoundTest(tk.Toplevel):
         self.minsize(420, 320)
         self.namer = Namer(app)
         self.files = {(kind, number): path for kind, bank in SOUND_BANKS.items()
-                      for number, path in sound_files(self.project.source, bank).items()}
+                      for number, path in project_sounds(self.project, bank).items()}
         self.chiptunes = {(kind, number): path for kind, bank in SOUND_BANKS.items()
-                          for number, path in sound_files(self.project.source, bank, "sndc").items()}
+                          for number, path in project_sounds(self.project, bank, "sndc").items()}
         outer = ttk.Frame(self, padding=8)
         outer.pack(fill="both", expand=True)
         row = ttk.Frame(outer)

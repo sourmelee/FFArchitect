@@ -136,8 +136,9 @@ def map_settings(project, m, tiles: bool) -> Settings:
 def without_edits(project):
     """The files the project started from, as a project."""
     blank = copy.copy(project)
-    for name in ("edits", "database_edits", "name_edits", "message_edits", "formation_edits", "annotations"):
+    for name in TABLES_OF_EDITS:
         setattr(blank, name, {})
+    blank.asset_pack = None
     return blank
 
 
@@ -426,6 +427,24 @@ def note_changes(left, right) -> list[Change]:
             if one.get(key) != two.get(key)]
 
 
+def pack_changes(left, right) -> list[Change]:
+    """Tilesets and own pictures and sounds, each as one line; they are changed back in their own windows."""
+    found, last = [], max(side.tileset_count() for side in (left, right))
+    for ident in range(last):
+        there = [ident < side.tileset_count() for side in (left, right)]
+        if not all(there):
+            found.append(Change("file", (f"Tileset {ident}",), *there))
+        elif left._tileset(ident) != right._tileset(ident):
+            count = sum(a != b for a, b in zip(left.tiles(ident), right.tiles(ident)))
+            found.append(Change("file", (f"Tileset {ident}: {count} tile{'s' if count != 1 else ''}",), True, True))
+    one, two = left.own_files(), right.own_files()
+    for name in sorted(one.keys() | two.keys()):
+        if name not in one or name not in two or not same_content(one[name], two[name]):
+            found.append(Change("file", (f"{name} (your own)",), name in one or (left.source / name).is_file(),
+                                name in two or (right.source / name).is_file()))
+    return found
+
+
 # ---- the whole comparison --------------------------------------------------------------
 class Comparison:
     """Reads what changed since the last run; exhaust :meth:`steps`, then use :attr:`changes`."""
@@ -469,7 +488,9 @@ class Comparison:
         others = (("database", database_changes, (left.database_edits, left.name_edits), (right.database_edits, right.name_edits)),
                   ("messages", message_changes, left.message_edits, right.message_edits),
                   ("battles", battle_changes, left.formation_edits, right.formation_edits),
-                  ("notes", note_changes, left.annotations, right.annotations))
+                  ("notes", note_changes, left.annotations, right.annotations),
+                  ("pack", pack_changes, *((side.tileset_edits, [(name, path.stat().st_size, path.stat().st_mtime_ns)
+                                                                 for name, path in side.own_files().items()]) for side in (left, right))))
         loose = [] if self.same_folder or "files" in self.others else [loose_files(side.source) for side in (left, right)]
         files = sorted(set().union(*loose))
         total, done = len(keys) + len(others) + len(files), 0
@@ -560,7 +581,7 @@ def same_file(one, two) -> bool:
 
 
 # ---- taking over -------------------------------------------------------------------------
-TABLES_OF_EDITS = ("edits", "database_edits", "name_edits", "message_edits", "formation_edits", "annotations")
+TABLES_OF_EDITS = ("edits", "database_edits", "name_edits", "message_edits", "formation_edits", "annotations", "tileset_edits")
 
 
 def edit_tables(project) -> dict:

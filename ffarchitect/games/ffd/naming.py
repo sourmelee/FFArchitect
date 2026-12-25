@@ -135,8 +135,15 @@ class Namer:
         if kind == "formation":
             return [("formation", *key) for key in self.formations()]
         if kind in SOUND_BANKS:
-            return [(kind, number) for number in sound_files(self.project.source, SOUND_BANKS[kind])]
+            return [(kind, number) for number in project_sounds(self.project, SOUND_BANKS[kind])]
         return []
+
+
+def project_sounds(project, bank, prefix="snd") -> dict:
+    """:func:`sound_files` of the source with the project's own sounds in place."""
+    own = {name: path for name, path in project.own_files().items() if name.startswith(f"{prefix}{bank}_")}
+    return dict(sorted({**sound_files(project.source, bank, prefix),
+                        **{int(name.rpartition("_")[2][:-4]): path for name, path in own.items()}}.items()))
 
 
 def sound_files(source, bank, prefix="snd") -> dict:

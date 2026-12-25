@@ -372,9 +372,10 @@ class MapRecords:
                     raise ValueError(f"Tiles of tileset {slot} are on the map; it cannot be taken away")
 
     def _need_picture(self, what, stem, ident, variant) -> None:
-        if not 0 <= ident <= 127 or not 0 <= variant <= 255 or not any(
-                (self.source / f"{stem}{ident}_{variant}{end}").is_file() for end in (".dat", ".png")):
-            raise ValueError(f"There is no {what} {ident}:{variant} in the source files")
+        if not 0 <= ident <= 127 or not 0 <= variant <= 255 or not self._loading and not any(
+                (folder / f"{stem}{ident}_{variant}{end}").is_file()
+                for folder in (self.source, self.asset_pack) if folder is not None for end in (".dat", ".png")):
+            raise ValueError(f"There is no {what} {ident}:{variant} in the game or among your own pictures")
 
     # ---- the project file ------------------------------------------------------------
     def load_new_maps(self, edits, version: int) -> None:

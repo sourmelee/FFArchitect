@@ -1,8 +1,10 @@
-"""One file that others can play: an ``.ffgame`` holds the changes of a project, never the game's own files.
+"""One file that others can play: an ``.ffgame`` holds the changes of a project and the maker's own pictures and
+sounds, never the game's own files.
 
 The format is in FFSeraph ``docs/GAME_LIBRARY.md``; FFSeraph's launcher makes the game playable from the player's own
 Final Fantasy Dimensions files. A changed file is written as pieces to copy from the player's files, found in the same
-file first and then in every other data file, and the bytes that are nowhere in them: the maker's own work.
+file first and then in every other data file, and the bytes that are nowhere in them: the maker's own work. A picture drawn
+over an original is stored the same way, as pieces of the original's pixels and the pixels that are new.
 """
 from __future__ import annotations
 
@@ -21,6 +23,9 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
+from PIL import Image
+
 FORMAT = "ffgame/1"
 SUFFIX = ".ffgame"
 CARD = "ffseraph-game.txt"
@@ -31,6 +36,8 @@ TITLE_LIMIT, DESCRIPTION_LIMIT, PICTURE_LIMIT = 200, 4000, 4 << 20
 ID = re.compile(r"[a-z0-9][a-z0-9-]{7,63}")
 PNG = b"\x89PNG\r\n\x1a\n"
 DATA = (".dat", ".bin", ".msd")
+RUN = 4                                 # pixels in a row that make a piece of an original picture
+ALIKE = 0.05                            # share of an original's visible pixels from which a picture counts as drawn over it
 LAST = "system_message.msd"             # differs between Android 1.1.9 and 1.2.0: a source only when nothing else has the piece
 
 
@@ -45,6 +52,7 @@ class Details:
     description: str = ""
     saves: int = 1
     picture: bytes = b""                # PNG for the title screen, or none
+    own: bool = True                    # the project's own pictures and sounds go into the file
 
     def checked(self) -> "Details":
         for what, text, limit in (("Name", self.title, TITLE_LIMIT), ("Made by", self.author, TITLE_LIMIT),
@@ -57,7 +65,8 @@ class Details:
             raise ValueError("Give the game a name")
         if not isinstance(self.description, str) or len(self.description) > DESCRIPTION_LIMIT:
             raise ValueError(f"The description can have {DESCRIPTION_LIMIT} characters")
-        if not isinstance(self.id, str) or not ID.fullmatch(self.id) or type(self.saves) is not int or not 1 <= self.saves < 10 ** 9:
+        if (not isinstance(self.id, str) or not ID.fullmatch(self.id) or type(self.saves) is not int
+                or not 1 <= self.saves < 10 ** 9 or type(self.own) is not bool):
             raise ValueError("The details of the game file are damaged")
         if self.picture:
             check_picture(self.picture)
@@ -66,7 +75,7 @@ class Details:
     def stored(self) -> dict:
         """For the project file."""
         return {"id": self.id, "title": self.title, "author": self.author, "version": self.version,
-                "description": self.description, "saves": self.saves, "picture": base64.b64encode(self.picture).decode("ascii")}
+                "description": self.description, "saves": self.saves, "own": self.own, "picture": base64.b64encode(self.picture).decode("ascii")}
 
 
 def new_id(title: str) -> str:
@@ -199,6 +208,85 @@ def rebuild(stored: bytes, sources: list) -> bytes:
     return bytes(out)
 
 
+# ---- own pictures and sounds ------------------------------------------------------------
+def rgba(path: Path) -> np.ndarray:
+    """The pixels of a picture, one number each, as rows."""
+    with Image.open(path) as image:
+        return np.array(image.convert("RGBA"), dtype=np.uint8).view("<u4")[..., 0]
+
+
+def picture_facts(pixels: np.ndarray) -> dict:
+    height, width = pixels.shape
+    return {"size": [width, height], "sha256": hashlib.sha256(pixels.tobytes()).hexdigest()}
+
+
+def drawn_over(project, name: str, pixels: np.ndarray):
+    """(name, pixels) of the original that a picture was made from, or None for one from scratch."""
+    like = project.original_like(name)
+    if like is None:
+        return None
+    stem = like.name.split("_")[0] if not like.name.startswith("efcimg") else like.name.rpartition("_")[0]
+    best, most = None, ALIKE
+    for path in sorted(project.source.glob(f"{stem}_*.png")) if "_" in like.name else [like]:
+        if path.suffix != ".png":
+            continue
+        original = rgba(path)
+        if original.shape != pixels.shape:
+            continue
+        seen = original >> 24 > 0
+        share = np.count_nonzero(seen & (original == pixels)) / max(1, np.count_nonzero(seen))
+        if share > most or share == most and path.name == name:
+            best, most = (path.name, original), share
+    return best
+
+
+def picture_pieces(pixels: np.ndarray, original: np.ndarray) -> tuple[bytes, int]:
+    """``pixels`` as pieces of ``original`` (in RGBA bytes) and new pixels; and how many pixels are new."""
+    new, old = pixels.ravel(), original.ravel()
+    edges = np.flatnonzero(np.diff(np.concatenate(([False], new == old, [False])).astype(np.int8)))
+    out, at, count = bytearray(), 0, 0
+
+    def add(end):
+        nonlocal count
+        if end > at:
+            data = new[at:end].tobytes()
+            out.extend(struct.pack("<BI", 2, len(data)) + data)
+            count += end - at
+
+    for start, end in zip(edges[::2].tolist(), edges[1::2].tolist()):
+        if end - start >= RUN:
+            add(start)
+            out.extend(struct.pack("<BHII", 1, 0, 4 * start, 4 * (end - start)))
+            at = end
+    add(len(new))
+    return bytes(out), count
+
+
+def own_entries(project) -> tuple[dict, dict, int, int]:
+    """(keys for ``game.json``, zip entries, number of own files, how many of them are drawn over an original)."""
+    if problems := project.own_problems():
+        name, text = next(iter(problems.items()))
+        raise ValueError(f"{name}: {text}" + (f" (and {len(problems) - 1} more files)" if len(problems) > 1 else ""))
+    own, pictures, base, entries = {}, {}, {}, {}
+    for name, path in project.own_files().items():
+        over = None
+        if name.endswith(".png"):
+            pixels = rgba(path)
+            over = drawn_over(project, name, pixels)
+        if over is None:
+            entries[f"files/{name}"] = data = path.read_bytes()
+            own[name] = facts(data)
+            continue
+        source, original = over
+        entries[f"pictures/{name}"], _count = picture_pieces(pixels, original)
+        if rebuild(entries[f"pictures/{name}"], [original.tobytes()]) != pixels.tobytes():
+            raise ValueError(f"{name} could not be written into the game file")
+        pictures[name] = {**picture_facts(pixels), "from": source}
+        base[source] = picture_facts(original)
+    info = {key: value for key, value in (("own", own), ("pictures", pictures)) if value}
+    return {**info, **({"base": base} if base else {})}, entries, len(own) + len(pictures), len(pictures)
+
+
 def facts(data: bytes) -> dict:
     return {"size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
 
@@ -209,6 +297,8 @@ class Made:
     files: tuple                        # the changed files
     fresh: int                          # bytes that are nowhere in the game's own files
     size: int                           # of the .ffgame
+    own: int = 0                        # pictures and sounds of the maker
+    drawn_over: int = 0                 # so many of them hold parts of an original, taken from the player's files
 
 
 def make(project, details: Details, path: Path) -> Made:
@@ -226,10 +316,14 @@ def make(project, details: Details, path: Path) -> Made:
         folder.mkdir()                  # an existing folder is taken as it is: no pictures and sounds here
         for item in data_files:
             shutil.copyfile(item, folder / item.name)
-        built = {name: (folder / name).read_bytes() for name in project.build_for_test(folder)}
+        built = {name: (folder / name).read_bytes() for name in project.build_data(folder)}
     old = {name: (project.source / name).read_bytes() for name in built}
     built = {name: data for name, data in sorted(built.items()) if data != old[name]}
-    if not built:
+    more, own, number, over = own_entries(project) if details.own else ({}, {}, 0, 0)
+    if not details.own and (added := [name for name in project.own_files() if project.original_like(name) is None
+                                      or project.original_like(name).stem != Path(name).stem]):
+        raise ValueError(f"{added[0]} is not in the game, so players need yours: put your pictures and sounds into the file")
+    if not built and not own:
         raise ValueError("The project has no changes yet, so there is no game to give to others")
     fresh = [part for name, data in built.items() for part in pieces(data, old[name]) if type(part) is bytes]
     order = sorted((item.name for item in data_files), key=lambda name: (name not in built, name == LAST, name))
@@ -255,7 +349,10 @@ def make(project, details: Details, path: Path) -> Made:
             "base": {"game": "ffd", "edition": edition(project.android.release_id), "files": base},
             "content": "ffd-files", "ruleset": "ffd", "needs": [], "changes": listed,
             "made_with": f"FFArchitect {__version__}"}
-    entries = {f"changes/{name}": data for name, data in stored.items()}
+    if pictures := more.pop("base", None):
+        info["base"]["pictures"] = pictures
+    info |= more
+    entries = {f"changes/{name}": data for name, data in stored.items()} | own
     if details.picture:
         info["title_picture"] = "own/title.png"
         entries["own/title.png"] = details.picture
@@ -264,16 +361,17 @@ def make(project, details: Details, path: Path) -> Made:
     try:
         with os.fdopen(handle, "wb") as stream, zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
             for name, data in entries.items():
-                archive.writestr(zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0)), data, zipfile.ZIP_DEFLATED)   # same work, same file
+                packed = zipfile.ZIP_STORED if name.startswith("files/") else zipfile.ZIP_DEFLATED     # these are packed already
+                archive.writestr(zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0)), data, packed)     # same work, same file
         with zipfile.ZipFile(temporary) as archive:
-            if {name: archive.read(name) for name in archive.namelist()} != entries:
+            if set(archive.namelist()) != set(entries) or any(archive.read(name) != data for name, data in entries.items()):
                 raise ValueError("The game file could not be read back")
         os.chmod(temporary, 0o644)
         os.replace(temporary, path)
     finally:
         if os.path.exists(temporary):
             os.unlink(temporary)
-    return Made(path, tuple(built), count, path.stat().st_size)
+    return Made(path, tuple(built), count, path.stat().st_size, number, over)
 
 
 def write_card(stored: dict, folder: Path) -> None:

@@ -12,7 +12,7 @@ from .annotations import label as annotation_label
 from .authoring import FAILURES, NumberField, RowList
 from .database import named_choices
 from .graphics import fit_image
-from .naming import SOUND_BANKS, sound_files
+from .naming import SOUND_BANKS, project_sounds
 from .pickers import choose_label
 from .ready_events import Gift
 
@@ -121,7 +121,7 @@ class SoundField(ttk.Frame):
         super().__init__(parent)
         self.app, self.kind, self.problem = app, kind, problem
         namer = app.namer()
-        self.files = sound_files(app.project.source, SOUND_BANKS[kind])
+        self.files = project_sounds(app.project, SOUND_BANKS[kind])
         self.choices = {none: 0, **{namer.label((kind, number)): number for number in self.files if number}}
         self.variable = tk.StringVar(self, value=next((text for text, number in self.choices.items() if number == value), str(value)))
         ttk.Combobox(self, textvariable=self.variable, values=tuple(self.choices), width=width).pack(side="left")

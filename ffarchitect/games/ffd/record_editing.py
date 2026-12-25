@@ -13,6 +13,7 @@ from ffd.services.assets import AssetSource
 from .authoring import FAILURES
 from .map_dialogs import Dialog
 from .records import BOOT, LEARNABLE, SCRIPT_FILE, TEXT_FILE, WORDS
+from .tilesets import FILE as TILESETS
 
 FOR_FFSERAPH = ("This makes files of the game longer or shorter. The project is then for FFSeraph: test play and FFSeraph "
                 "builds work, builds for the original game do not. Undo takes it back.")
@@ -26,15 +27,22 @@ ABOUT = {
 
 
 class ProjectAssets(AssetSource):
-    """The source files, with the project's names, new records and battle scripts in place."""
+    """The source files, with the project's names, new records, battle scripts, pictures and sounds in place."""
 
     def __init__(self, project):
         super().__init__(raw_dir=str(project.source))
         self.project = project
+        self.own = project.own_files()             # as they are now; make a new ProjectAssets when they change
 
     def get(self, name):
         project = self.project
+        if name in self.own:
+            return self.own[name].read_bytes()
+        if name.endswith(".dat") and f"{name[:-4]}.png" in self.own:
+            return None                            # the original's packing of a picture that is another one now
         try:
+            if name == TILESETS and project.tileset_edits:
+                return project.effective_tileset_file()
             if name == TEXT_FILE and project.name_edits:
                 return project.effective_names_file()
             if name == BOOT and project.database_edits.get(BOOT, {}).get("new"):

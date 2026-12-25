@@ -126,6 +126,8 @@ class GameMaking:
         if made is not None:
             text = (f"{made.path.name} ({max(1, round(made.size / 1024))} KB): {len(made.files)} changed "
                     f"file{'s' if len(made.files) != 1 else ''}, {made.fresh:,} bytes of your own")
+            if made.own:
+                text += f", {made.own} picture{'s' if made.own != 1 else ''} or sound{'s' if made.own != 1 else ''} of yours"
             self.output.add("info", f"Game file: {made.path}")
             self.status.set(text)
             messagebox.showinfo("Game file", f"{text}.\n\nPlayers add it in FFSeraph's launcher with Add game.\n\nSave the project "

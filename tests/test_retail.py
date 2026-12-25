@@ -42,7 +42,7 @@ from ffarchitect.games.ffd.encounter_references import AREA, COMMAND, STORY, sca
 from ffarchitect.games.ffd.event_commands import command_fields, is_travel, name, update_fields, validate_change
 from ffarchitect.games.ffd.event_ir import decode_event_map
 from ffarchitect.games.ffd.event_script import Command, Fragment, Script, slot_of
-from ffarchitect.games.ffd import doors, encounters, event_records, formations, free_switches, map_records, new_game, ready_events, shops
+from ffarchitect.games.ffd import doors, encounters, event_records, formations, free_switches, map_records, new_game, ready_events, shops, terrain_brush
 from ffarchitect.games.ffd.chip_properties import cell_attribute
 from ffarchitect.games.ffd.formation_layout import record_layout
 from ffarchitect.games.ffd.messages import append_story_record, message_slots
@@ -471,6 +471,35 @@ class _RetailRelease:
                     values.update(m.raw[start:start + m.info["w"] * m.info["h"]])
         self.assertEqual(sum(planes.values()), 1655)
         self.assertEqual(set(values) - set(BY_VALUE), {12, 158})          # 6 and 175 cells: the tile decides
+
+    def test_the_terrain_brush_uses_pairs_of_the_games_own_maps(self):
+        """An odd shape in three strokes: 85 to 99 of 100 pairs of neighbours that differ are somewhere in the game."""
+        project, shape = Project(self.source), {(x, y) for left, top, w, h in ((4, 4, 7, 5), (8, 8, 9, 4), (4, 12, 3, 5), (17, 5, 4, 5))
+                                                for x in range(left, left + w) for y in range(top, top + h)}
+        for key, one, other, least in (("0:0:500", 20, 36, .98), ("0:0:500", 157, 36, .9), ("3:0:100", 256 + 76, 36, .93),
+                                       ("3:0:100", 20, 36, .98), ("4:1:500", 2, 1, .87), ("4:1:500", 1, 2, .87), ("0:1:1000", 1, 128, .85)):
+            with self.subTest(key=key, one=one, other=other):
+                m = project.map(key)
+                samples = terrain_brush.samples_for(project, m)
+                maker = terrain_brush.TerrainMaker(samples, m.info)
+                a, b = (next(t for t in maker.terrains if word in map(maker.word, t.tiles)) for word in (one, other))
+                size = 24
+                words, above = [maker.word(b.pattern[x % 2 + 2 * (y % 2)]) for y in range(size) for x in range(size)], [0] * size ** 2
+                cells = sorted(shape)
+                for part in (cells[:40], cells[40:80], cells[80:]):
+                    for (layer, x, y), word in maker.stroke(size, size, words, above, a, part).items():
+                        (above if layer else words)[y * size + x] = word
+                pairs = set()
+                for sample in samples:
+                    w, g = sample.width, sample.tiles
+                    pairs |= {(0, g[at], g[at + 1]) for at in range(len(g) - 1) if (at + 1) % w} | {
+                        (1, g[at], g[at + w]) for at in range(len(g) - w)}
+                tiles = terrain_brush.words_to_tiles(words, m.info)
+                mine = [(0, tiles[at], tiles[at + 1]) for at in range(size ** 2 - 1) if (at + 1) % size] + [
+                    (1, tiles[at], tiles[at + size]) for at in range(size ** 2 - size)]
+                odd = [pair for pair in mine if pair[1] != pair[2]]
+                self.assertGreater(len(odd), 60)
+                self.assertGreaterEqual(round(sum(pair in pairs for pair in odd) / len(odd), 3), least)
 
     def test_every_name_and_record_table_takes_new_ones(self):
         """What new records rest on: the texts of every table re-encode byte for byte; the places for new items and

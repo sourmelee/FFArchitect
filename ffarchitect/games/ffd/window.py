@@ -29,13 +29,14 @@ from .map_tree import MapTree
 from .playtest_panel import PlaytestPanel
 from .record_editing import ProjectAssets, RecordEditing
 from .terrain_overlay import MODES, TerrainOverlay
+from .terrain_panel import TerrainPanel
 from .tile_animation import TileAnimationPreview
 from .tools_panel import ToolsPanel
 from .walk_panel import WalkPanel
 from .wording import START_HELP
 
 
-class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAdding, ToolsPanel, AuthoringPanel, GameMaking, WalkPanel,
+class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAdding, ToolsPanel, AuthoringPanel, GameMaking, WalkPanel, TerrainPanel,
           PlaytestPanel, Shell):
     EDIT_TABLES = ("edits", "database_edits", "name_edits", "message_edits", "formation_edits", "annotations")
 
@@ -47,7 +48,7 @@ class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAddi
         ("layer", (("layer_lower", "Lower layer", "lower"), ("layer_upper", "Upper layers", "upper"),
                    ("layer_event", "Events", "event"), ("layer_walk", "Where the party can walk", "walk"))),
         ("tool", (("pencil", "Pencil", "Pencil"), ("rectangle", "Rectangle", "Rectangle"),
-                  ("fill", "Fill connected area", "Fill"), ("select", "Select (then copy)", "Select"),
+                  ("fill", "Fill connected area", "Fill"), ("terrain", "Terrain, with its edges", "Terrain"), ("select", "Select (then copy)", "Select"),
                   ("stamp", "Stamp", "Stamp"), ("inspect", "Inspect map cell (read only)", "Inspect"))),
         ("zoom", (("zoom_1", "Zoom 1\u00d7", 1), ("zoom_2", "Zoom 2\u00d7", 2),
                   ("zoom_3", "Zoom 3\u00d7", 3))),
@@ -320,6 +321,7 @@ class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAddi
         ttk.Radiobutton(tool_row, text="Pencil", variable=self.tile_tool, value="Pencil").pack(side="left", padx=4)
         ttk.Radiobutton(tool_row, text="Rectangle", variable=self.tile_tool, value="Rectangle").pack(side="left", padx=4)
         ttk.Radiobutton(tools, text="Fill connected area", variable=self.tile_tool, value="Fill").pack(anchor="w", padx=4)
+        self.build_terrain_tool(tools)
         ttk.Radiobutton(tools, text="Inspect map cell (read only)", variable=self.tile_tool, value="Inspect").pack(anchor="w", padx=4)
         brush_row = ttk.Frame(tools)
         brush_row.pack(fill="x")
@@ -450,7 +452,7 @@ class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAddi
         menus.append(("Mode", mode_menu))
 
         draw_menu = tk.Menu(menu, tearoff=False)
-        for value, label in (("Pencil", "Pencil"), ("Rectangle", "Rectangle"), ("Fill", "Fill connected area"),
+        for value, label in (("Pencil", "Pencil"), ("Rectangle", "Rectangle"), ("Fill", "Fill connected area"), ("Terrain", "Terrain, with its edges"),
                              ("Select", "Select"), ("Stamp", "Stamp"), ("Inspect", "Inspect map cell (read only)")):
             draw_menu.add_radiobutton(label=label, variable=self.tile_tool, value=value,
                                       command=self.toolbar_tool_chosen)

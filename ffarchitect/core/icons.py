@@ -81,6 +81,12 @@ def _fill(d):
     d.polygon([(10, 9), (13, 9), (14, 13), (11, 14)], fill=BLUE)
 
 
+def _terrain(d):
+    d.rectangle([1, 1, 14, 14], fill=GREEN, outline=INK)
+    d.polygon([(4, 14), (4, 9), (6, 7), (9, 7), (11, 5), (14, 5), (14, 14)], fill=BLUE)
+    d.line([(4, 14), (4, 9), (6, 7), (9, 7), (11, 5), (14, 5)], fill=GOLD)
+
+
 def _select(d):
     for x in range(2, 14, 3):
         d.line([(x, 3), (x + 1, 3)], fill=INK)
@@ -142,7 +148,7 @@ DRAW = {
     "open_folder": _folder, "open_project": _project, "save": _save,
     "undo": lambda d: _arrow(d, False), "redo": lambda d: _arrow(d, True),
     "layer_lower": lambda d: _layer(d, 2), "layer_upper": lambda d: _layer(d, 0), "layer_event": _event, "layer_walk": _walk,
-    "pencil": _pencil, "rectangle": _rectangle, "fill": _fill, "select": _select, "stamp": _stamp,
+    "pencil": _pencil, "rectangle": _rectangle, "fill": _fill, "terrain": _terrain, "select": _select, "stamp": _stamp,
     "inspect": _inspect, "zoom_1": lambda d: _zoom(d, 1), "zoom_2": lambda d: _zoom(d, 2),
     "zoom_3": lambda d: _zoom(d, 3), "database": _database, "messages": _messages,
     "build": _build, "playtest": _playtest,

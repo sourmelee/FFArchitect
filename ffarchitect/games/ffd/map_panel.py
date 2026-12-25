@@ -129,6 +129,7 @@ class MapPanel:
             self.layers.configure(values=available)
             self.layer.set(available[0] if available else "")
             self.set_walk_levels()
+            self.show_terrains()
             self.show_palette()
             self.render_map()
             self.load_events()
@@ -605,6 +606,8 @@ class MapPanel:
         elif self.tabs.select() == str(self.palette_tab):
             if self.tile_tool.get() == "Fill":
                 self.fill(event)
+            elif self.tile_tool.get() == "Terrain":
+                self.terrain_press(event)
             elif self.tile_tool.get() in ("Rectangle", "Select"):
                 self.start_rectangle(event)
             elif self.tile_tool.get() == "Stamp":
@@ -645,12 +648,17 @@ class MapPanel:
         elif self.tabs.select() == str(self.palette_tab):
             if self.tile_tool.get() == "Pencil":
                 self.paint(event)
+            elif self.terrain_stroke is not None:
+                self.terrain_drag(event)
             elif self.rectangle_start:
                 self.preview_rectangle(event)
 
     def canvas_release(self, event):
         if self.walk_stroke is not None or self.walk_start is not None:
             self.walk_release(event)
+            return
+        if self.terrain_stroke is not None:
+            self.terrain_release()
             return
         if not self.rectangle_start:
             return

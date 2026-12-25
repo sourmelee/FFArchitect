@@ -19,7 +19,7 @@ from typing import Mapping
 from ffd.maps.android import parse_android_map_engine
 
 from .database_edits import DatabaseEdits
-from . import encounters, event_records, formations, map_records, messages, records, script_edits
+from . import encounters, event_records, formations, map_records, messages, records, script_edits, tile_marks
 from .android_versions import assess_android
 from .annotations import EMPTY, validate_annotation, load_annotations
 from .appearance import validate_appearance
@@ -191,7 +191,7 @@ GAME = "ffd"                      # the game module's key, stored in project fil
 
 
 class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations.FormationEdits, script_edits.ScriptEdits,
-              event_records.EventRecords, map_records.MapRecords, records.RecordEdits):
+              event_records.EventRecords, map_records.MapRecords, tile_marks.TileMarks, records.RecordEdits):
     def __init__(self, source: Path):
         self.source = Path(source).resolve(strict=True)
         if not self.source.is_dir():
@@ -269,7 +269,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
         if len(raw) != ref.size:
             raise ValueError(f"Truncated map {key}")
         source, edit = raw, self.edits.get(key) or {}
-        if edit.get("size") or edit.get("properties"):
+        if edit.get("size") or edit.get("properties") or edit.get("marks"):
             raw = map_records.base_chunk(source, edit)
         info = parse_android_map_engine(raw)
         if not info or not (1 <= info["w"] <= 1024 and 1 <= info["h"] <= 1024):
@@ -323,7 +323,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
         return edit or {"chunk_hash": digest(m.source), "index_hash": m.ref.index_hash,
                         "cells": {}, "events": {}, "triggers": {}, "commands": {}, "sprites": {},
                         "appearance": {}, "movement": {}, "encounters": None, "scripts": {}, "structure": None,
-                        "like": m.ref.like or None, "size": None, "properties": None}
+                        "like": m.ref.like or None, "size": None, "properties": None, "marks": None}
 
     def _store_edit(self, key: str, edit: dict) -> None:
         if (edit["cells"] or edit["events"] or edit["triggers"] or edit["commands"]
@@ -705,6 +705,8 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
         if self.name_edits or any("new" in edit for edit in self.database_edits.values()):
             data["version"] = 17
             data["name_edits"] = self.name_edits
+        if any("marks" in edit for edit in edits.values()):
+            data["version"] = tile_marks.FORMAT
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, name = tempfile.mkstemp(prefix=".ffarchitect-", suffix=".tmp", dir=path.parent)
         try:
@@ -720,7 +722,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
     def load(cls, path: Path) -> "Project":
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         if (not isinstance(data, dict) or data.get("format") != "ffarchitect"
-                or type(data.get("version")) is not int or data["version"] not in range(1, 18)):
+                or type(data.get("version")) is not int or data["version"] not in range(1, 19)):
             raise ValueError("Unsupported FFArchitect project format")
         if data.get("game", GAME) != GAME:         # absent in files from before 2026-12-24
             raise ValueError("This project belongs to another game module")
@@ -835,7 +837,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
         """Maps that are written anew, with the pack and the index they are in."""
         return [key for key, edit in self.edits.items()
                 if edit["scripts"] or edit.get("structure") is not None or edit.get("like") or edit.get("size")
-                or self._other_areas(key)]
+                or self._other_areas(key) or self.longer_through_marks(key)]
 
     def structural_changes(self) -> list[str]:
         """Why this project is for FFSeraph: changes that make a file longer or shorter, in words."""
@@ -848,6 +850,8 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             if edit.get("size"):
                 source = parse_android_map_engine(self.map(key).source)
                 found.append(f"Map {key} has {edit['size']['w']} × {edit['size']['h']} tiles instead of {source['w']} × {source['h']}")
+            if self.longer_through_marks(key):
+                found.append(f"Map {key} has marks on a layer that had none")
             if edit.get("structure") is not None:
                 new = sum(type(entry) is not int for entry in edit["structure"])
                 gone = len(decode_event_map(self.map(key).source).events) - len(edit["structure"]) + new
@@ -889,7 +893,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             if edit.get("structure") is not None and not edit.get("like"):
                 required.add(event_records.OPERATION)
             for name, operation in (("like", map_records.NEW_OPERATION), ("size", map_records.SIZE_OPERATION),
-                                    ("properties", map_records.PROPERTY_OPERATION)):
+                                    ("properties", map_records.PROPERTY_OPERATION), ("marks", tile_marks.OPERATION)):
                 if edit.get(name):
                     required.add(operation)
         for filename in self.database_edits:

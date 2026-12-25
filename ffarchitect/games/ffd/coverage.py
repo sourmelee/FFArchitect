@@ -53,6 +53,7 @@ EVENT_GUIDE = "doc:event-editor.md#what-was-checked"
 DATABASE_GUIDE = "doc:database-and-dialogue.md#what-was-checked-for-records"
 GUIDE = "doc:shops-encounters-battles.md#what-was-checked"
 MAP_GUIDE = "doc:map-editor.md#what-was-checked"
+MARKS_GUIDE = "doc:map-editor.md#where-the-party-can-walk"
 _round_trip = Evidence("Corpus", (RETAIL_TEST + "test_every_event_section_and_editable_packet_round_trips",))
 
 FEATURES: tuple[Feature, ...] = (
@@ -78,6 +79,11 @@ FEATURES: tuple[Feature, ...] = (
                                    "every map's header values read and write back in place"),
                           Evidence("Synthetic", ("tests/test_map_records.py",))),
             notes="What a changed value does in the original game was not run."),
+    Feature("tile-marks", "Map", "Where the party can walk, tile by tile", operation="tile_marks",
+            targets=_both(Evidence("Oracle", (MARKS_GUIDE,), "FFOracle: what each value does, native CheckMovePass and draw order"),
+                          Evidence("Corpus", (RETAIL_TEST + "test_every_map_takes_marks",)),
+                          Evidence("Synthetic", ("tests/test_tile_marks.py",))),
+            notes="In place on layers with marks; the first mark on another layer makes the map longer, which is for FFSeraph."),
     Feature("map-size", "Map", "Make a map larger or smaller", operation="map_size",
             targets={"ffseraph": (Evidence("Oracle", (MAP_GUIDE,), "native LoadMapInfo reads maps with another size"),
                                   Evidence("Corpus", (RETAIL_TEST + "test_every_map_takes_another_size_and_other_properties",)),

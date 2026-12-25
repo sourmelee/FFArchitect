@@ -43,9 +43,11 @@ from ffarchitect.games.ffd.event_commands import command_fields, is_travel, name
 from ffarchitect.games.ffd.event_ir import decode_event_map
 from ffarchitect.games.ffd.event_script import Command, Fragment, Script, slot_of
 from ffarchitect.games.ffd import doors, encounters, event_records, formations, free_switches, map_records, new_game, ready_events, shops
+from ffarchitect.games.ffd.chip_properties import cell_attribute
 from ffarchitect.games.ffd.formation_layout import record_layout
 from ffarchitect.games.ffd.messages import append_story_record, message_slots
 from ffarchitect.games.ffd.project import Project, parse_android_map_engine
+from ffarchitect.games.ffd.tile_marks import BY_VALUE, plane_offsets
 
 SNAPSHOT = {"maps": 1679, "events": 18833, "packets": 166863, "opcodes": 88,
             "start_battle_packets": 15, "story_call_sites": 421, "resolved_call_sites": 374,
@@ -441,6 +443,34 @@ class _RetailRelease:
         self.assertEqual(len(set(used)), len(used))
         for (bank, number) in used:
             self.assertFalse(any((bank, number) in free_switches.switches_of(m.raw) for m, _events in self.event_maps().values()))
+
+    def test_every_map_takes_marks(self):
+        """In place on a layer that has marks; on others the map grows by one byte per tile and nothing else moves."""
+        project = Project(self.source)
+        planes, values = Counter(), Counter()
+        for key, (m, event_map) in self.event_maps().items():
+            if not any(flags[0] for flags in m.info["layer_flags"]):       # the common events and 9 maps without tiles
+                continue
+            layer = next(i for i, flags in enumerate(m.info["layer_flags"]) if flags[0])
+            corner = m.info["w"] - 1, m.info["h"] - 1
+            old, had = project.mark(m, layer, *corner), bool(m.info["layer_flags"][layer][2])
+            new = 1 if old != 1 else 2
+            self.assertEqual(project.set_marks(key, layer, [(*corner, new)]), [(*corner, old, new)])
+            made = project.map(key)
+            self.assertEqual((project.mark(made, layer, *corner), cell_attribute(made, layer, *corner)), (new, new))
+            self.assertEqual(len(made.raw) - len(m.raw), 0 if had else m.info["w"] * m.info["h"])
+            self.assertEqual({**made.info, "layer_flags": 0}, {**m.info, "layer_flags": 0})
+            self.assertEqual([event.header for event in decode_event_map(made.raw).events], [event.header for event in event_map.events])
+            self.assertEqual(bool(project.structural_changes()), not had)
+            project.set_marks(key, layer, [(*corner, old)])
+            self.assertEqual(project.edits, {})
+            planes[had] += 1
+            for at, (tiles, _other, marked) in enumerate(m.info["layer_flags"]):
+                if tiles and marked:
+                    start = plane_offsets(m.info)[at]
+                    values.update(m.raw[start:start + m.info["w"] * m.info["h"]])
+        self.assertEqual(sum(planes.values()), 1655)
+        self.assertEqual(set(values) - set(BY_VALUE), {12, 158})          # 6 and 175 cells: the tile decides
 
     def test_every_name_and_record_table_takes_new_ones(self):
         """What new records rest on: the texts of every table re-encode byte for byte; the places for new items and

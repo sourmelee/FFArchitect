@@ -13,6 +13,9 @@ All notable changes are recorded using Keep a Changelog categories.
 - **Ready-made events**: chest, talking character, something to read, shop, inn, resting place, boss battle and scene on
   arrival, each from a short form (right-click a tile on the Events layer, or **New...**). Messages, a free switch and
   names come by themselves. For FFSeraph.
+- **Walking** tab (F8): the map shows where the party can walk, and marks change it tile by tile: blocked, free, in front
+  of the upper layer, counter, water, damage, bridges. In place where a map has room for marks, otherwise for FFSeraph.
+  Project format 18.
 - **Test play** can start **from New Game**, without a save.
 
 ## [0.6.0] - 2026-12-25

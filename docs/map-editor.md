@@ -103,6 +103,34 @@ What to know:
 - **Not run:** the original game, also for changed properties; Windows itself for this change; what every single
   property does in the game.
 
+## Where the party can walk
+
+The **Walking** tab (F8) shows over the map what the game does at each tile. Red is blocked, a red edge is closed on that
+side only. By itself every tile picture brings its own answer; a **mark** on a cell of the map replaces it.
+
+Choose a mark, then draw with the pencil or drag a rectangle. A stroke is one step of Undo. Right-click takes the mark of
+a tile; **As the tile says** removes marks.
+
+| Mark | Use |
+|---|---|
+| Blocked, Free | Walls, water, roofs on the upper layer; carpets and bridges that look like walls |
+| In front of the upper layer | Who stands here is drawn over the tiles of layer 1 instead of under them |
+| Counter | The party talks across it to the clerk behind |
+| Only for the party | Walking characters stay out of a doorway |
+| Shallow water, Damage | Wet feet and the water battle background; every step costs HP |
+| Out of sight, Steps to layer ..., In front of layer 2 | Bridges with a way below and above, places behind walls (a check box shows these) |
+
+**In front and behind.** The lowest layer lies under every character, layer 1 over them (when *Overhead threshold* of the
+map is 0, as on most maps). So put on layer 1 only what hangs over the party: the top of a tree, a sign that sticks out.
+The foot of it belongs on layer 0. When a character before the thing still disappears under it, give the tile it stands on
+**In front of the upper layer**.
+
+- Marks belong to the layer the party walks on, usually 0. Choose another one only for bridges.
+- Characters and other events that block the way are not shown here.
+- On a layer that has room for marks they change in place, and builds for the original game take them. About half of the
+  game's maps have none on their lowest layer. There the first mark makes the map longer, and the project is then for
+  FFSeraph; the editor asks first. Projects with marks use project format 18.
+
 ## Grouped map explorer
 
 Switch on **Group by bank / pack** in the map browser or select

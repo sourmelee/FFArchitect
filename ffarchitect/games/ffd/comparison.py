@@ -52,7 +52,7 @@ class Change:
     """One difference. ``where`` by kind:
 
     tiles (map, layer): {(x, y): word} on both sides · map data (map, name) · map (map): only on one side, or new
-    on both but made from different maps · settings (map): size and properties together ·
+    on both but made from different maps · settings (map): size, properties and tile marks together ·
     events (map): the whole list of events with everything about them, when events were added or deleted ·
     rate, areas (map) · event (map, left index, right index): only on one side, or its other header bytes ·
     place, start, conditions, sprite, movement (map, index) · command (map, index, left block, right block) ·
@@ -95,7 +95,7 @@ class OwnMap:
 
 @dataclass(frozen=True)
 class Settings:
-    """Size and properties of a map on one side (JSON); with the painted tiles when the sizes differ."""
+    """Size, properties and tile marks of a map on one side (JSON); with the painted tiles when the sizes differ."""
     size: tuple
     stored: str
 
@@ -129,7 +129,7 @@ def map_side(project, key):
 
 def map_settings(project, m, tiles: bool) -> Settings:
     edit = project.edits.get(m.ref.key) or {}
-    kept = {"size": edit.get("size"), "properties": edit.get("properties"), **({"cells": edit.get("cells", {})} if tiles else {})}
+    kept = {"size": edit.get("size"), "properties": edit.get("properties"), "marks": edit.get("marks"), **({"cells": edit.get("cells", {})} if tiles else {})}
     return Settings((m.info["w"], m.info["h"]), json.dumps(kept, sort_keys=True))
 
 
@@ -643,7 +643,7 @@ def _take_map(project, key, value) -> None:
     if value is None:
         return
     edit = json.loads(value.stored)
-    project.load_new_maps({key: edit}, 16)
+    project.load_new_maps({key: edit}, 18)
     if any(project.edits[key][name] != edit[name] for name in ("chunk_hash", "index_hash")):
         raise ValueError(f"Map {value.like}, which map {key} was made from, is another one in this project's files")
     project.edits[key] = edit

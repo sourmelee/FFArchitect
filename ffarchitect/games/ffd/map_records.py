@@ -23,6 +23,7 @@ import copy
 import re
 
 from ffd.maps.android import parse_android_map_engine
+from .tile_marks import with_marks
 
 SIZE_OPERATION, NEW_OPERATION, PROPERTY_OPERATION = "map_size", "new_maps", "map_properties"
 COMMON_EVENTS = 10000                  # the map ID of a chapter's common events
@@ -30,7 +31,7 @@ HIGHEST_ID = 9999                      # field_constant.dat 0x89 and 0x8b: the m
 LONGEST_SIDE = 255                     # positions of events and encounter areas are one byte
 MOST_TILES = 63750                     # the largest of the game's own maps (255 x 250)
 LAYERS_AT, LAYER_SIZE = 26, 7
-OWN = ("like", "size", "properties")   # the parts of a map's edit that are kept here
+OWN = ("like", "size", "properties", "marks")   # the parts of a map's edit that are kept here (marks: tile_marks)
 # Header bytes by name: (offset, length, signed). The rest of the header follows the tiles (see ``_places``).
 HEADER = {"name": (6, 2, True), "show_name": (5, 1, False), "around": (12, 2, True), "song": (18, 1, False),
           "battle_song": (19, 1, False)}
@@ -134,13 +135,15 @@ def with_properties(chunk: bytes, info, values) -> bytes:
 
 
 def base_chunk(source: bytes, edit) -> bytes:
-    """The bytes of a map with its size and properties, before the project's list of events."""
+    """The bytes of a map with its size, properties and tile marks, before the project's list of events."""
     chunk, info = source, None
     if size := edit.get("size"):
         info = parse_android_map_engine(chunk)
         chunk = with_size(chunk, info, size["w"], size["h"], size["tile"], size["blank"])
     if values := edit.get("properties"):
         chunk = with_properties(chunk, parse_android_map_engine(chunk), values)
+    if marks := edit.get("marks"):
+        chunk = with_marks(chunk, parse_android_map_engine(chunk), marks)
     return chunk
 
 
@@ -288,6 +291,8 @@ class MapRecords:
         if (values := edit["properties"]) and "start" in values:
             layer, x, y, facing = values["start"]
             edit["properties"] = {**values, "start": [layer, min(x, width - 1), min(y, height - 1), facing]}
+        edit["marks"] = {cell: value for cell, value in (edit["marks"] or {}).items()
+                         if int(cell.split(":")[1]) < width and int(cell.split(":")[2]) < height} or None
         edit["cells"] = {}
         self.edits[key] = edit
         try:
@@ -398,3 +403,4 @@ class MapRecords:
             self._store_edit(key, {**self._checked_edit(m), "size": dict(size)})
         if values is not None:
             self.set_map_properties(key, values)
+        self.load_marks(key, edit.get("marks"), version)

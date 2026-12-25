@@ -23,7 +23,7 @@ class MapPanel:
     def toolbar_tool_chosen(self):
         """A map tool picked on the toolbar implies tile editing."""
         if self.current and self.tabs.select() != str(self.palette_tab):
-            self.set_layer_mode("lower" if self.layer_mode.get() == "event" else self.layer_mode.get())
+            self.set_layer_mode("lower" if self.layer_mode.get() in ("event", "walk") else self.layer_mode.get())
 
     def toggle_map_view(self):
         if self.grouped_maps.get():
@@ -128,6 +128,7 @@ class MapPanel:
             available = [str(i) for i, offset in enumerate(m.offsets) if offset is not None]
             self.layers.configure(values=available)
             self.layer.set(available[0] if available else "")
+            self.set_walk_levels()
             self.show_palette()
             self.render_map()
             self.load_events()
@@ -407,8 +408,17 @@ class MapPanel:
                         word = snapshot.tile(layer, x, y)
                         if word:
                             out.alpha_composite(tile_image(word), ((x - x0) * px, (y - y0) * px))
+            if walking:
+                for y in range(y0, y1):
+                    for x in range(x0, x1):
+                        picture = self.walk_picture(snapshot, x, y, px)
+                        if picture is not None:
+                            out.alpha_composite(picture, ((x - x0) * px, (y - y0) * px))
             return out
 
+        walking = self.walking() and bool(self.walk_level.get())
+        self.walk_shown = walking
+        self.walk_records = {}
         self.tile_px = px
         self.tile_cache = cache
         self.render_sheets = sheets
@@ -461,6 +471,8 @@ class MapPanel:
                     raise ValueError(f"Tile {tile} is outside sheet slot {slot}")
                 self.tile_cache[word] = atlas.crop((tx, ty, tx + size, ty + size)).resize((px, px), Image.Resampling.NEAREST)
             image.alpha_composite(self.tile_cache[word])
+        if self.walk_shown and (picture := self.walk_picture(snapshot, x, y, px)) is not None:
+            image.alpha_composite(picture)
         self.surface.update_cell(x, y, image)
         was_blocked=self.tile_animation.blocked
         self.tile_animation.update_cell(x,y,snapshot)
@@ -536,12 +548,12 @@ class MapPanel:
         return " \u00b7 ".join(parts)
 
     def set_layer_mode(self, mode):
-        """F5 lower layer, F6 next upper layer (cycles), F7 events."""
+        """F5 lower layer, F6 next upper layer (cycles), F7 events, F8 walking."""
         if not self.current:
             return
         self.layer_mode.set(mode)
-        if mode == "event":
-            self.tabs.select(self.event_tab)
+        if mode in ("event", "walk"):
+            self.tabs.select(self.event_tab if mode == "event" else self.walk_tab)
             self.change_tab()
             return
         layers = [i for i, offset in enumerate(self.current.offsets) if offset is not None]
@@ -588,7 +600,9 @@ class MapPanel:
             self.error(exc)
 
     def canvas_click(self, event):
-        if self.tabs.select() == str(self.palette_tab):
+        if self.walking():
+            self.walk_press(event)
+        elif self.tabs.select() == str(self.palette_tab):
             if self.tile_tool.get() == "Fill":
                 self.fill(event)
             elif self.tile_tool.get() in ("Rectangle", "Select"):
@@ -626,13 +640,18 @@ class MapPanel:
                 return
 
     def canvas_drag(self, event):
-        if self.tabs.select() == str(self.palette_tab):
+        if self.walking():
+            self.walk_drag(event)
+        elif self.tabs.select() == str(self.palette_tab):
             if self.tile_tool.get() == "Pencil":
                 self.paint(event)
             elif self.rectangle_start:
                 self.preview_rectangle(event)
 
     def canvas_release(self, event):
+        if self.walk_stroke is not None or self.walk_start is not None:
+            self.walk_release(event)
+            return
         if not self.rectangle_start:
             return
         start = self.rectangle_start
@@ -756,16 +775,23 @@ class MapPanel:
         self.cancel_palette_drag()
         self.canvas.delete("stamp-footprint")
         self.clear_tile_selection()
+        self.walk_stroke = self.walk_start = None
+        if self.current and self.walking() != self.walk_shown:
+            self.show_walking()
         self.draw_event_markers()
         self.update_target_info()
         if self.tabs.select() == str(self.event_tab):
             self.layer_mode.set("event")
-        elif self.layer_mode.get() == "event":
+        elif self.walking():
+            self.layer_mode.set("walk")
+        elif self.layer_mode.get() in ("event", "walk"):
             self.layer_mode.set("upper" if self.layer.get() not in ("", "0") else "lower")
 
     def canvas_pick(self, event):
         if self.tabs.select() == str(self.palette_tab):
             self.pick(event)
+        elif self.walking():
+            self.walk_pick(event)
         elif self.current and self.tabs.select() == str(self.event_tab):
             self.event_menu(event)
 

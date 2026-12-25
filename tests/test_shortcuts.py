@@ -27,8 +27,8 @@ class KeymapTests(unittest.TestCase):
             self.assertFalse(valid_sequence(bad), bad)
 
     def test_overrides_reject_unknown_invalid_and_conflicts(self):
-        self.assertEqual(validate_overrides({"layer_event": "<F8>"}), {"layer_event": "<F8>"})
-        for bad in ({"fly": "<F8>"}, {"undo": "<a>"}, {"undo": "<Control-y>"},
+        self.assertEqual(validate_overrides({"layer_event": "<F11>"}), {"layer_event": "<F11>"})
+        for bad in ({"fly": "<F11>"}, {"undo": "<a>"}, {"undo": "<Control-y>"},
                     {"zoom_1": "<Control-2>"}, []):
             with self.assertRaises(ValueError):
                 validate_overrides(bad)
@@ -36,7 +36,7 @@ class KeymapTests(unittest.TestCase):
     def test_sequence_from_event(self):
         def event(keysym, state=0):
             return SimpleNamespace(keysym=keysym, state=state)
-        self.assertEqual(sequence_from_event(event("F8")), "<F8>")
+        self.assertEqual(sequence_from_event(event("F11")), "<F11>")
         self.assertEqual(sequence_from_event(event("K", 0x4 | 0x1)), "<Control-Shift-k>")
         self.assertEqual(sequence_from_event(event("2", 0x4)), "<Control-Key-2>")
         self.assertIsNone(sequence_from_event(event("Control_L", 0x4)))
@@ -67,18 +67,18 @@ class ShortcutGuiTests(unittest.TestCase):
                 self.assertIs(app.tool_window("shortcuts"), dialog)       # single instance
                 dialog.tree.selection_set("layer_event")
                 dialog.start_capture()
-                self.assertEqual(dialog.key_pressed(SimpleNamespace(keysym="F8", state=0)), "break")
-                self.assertEqual(app.shortcut_overrides, {"layer_event": "<F8>"})
-                self.assertTrue(app.bind("<F8>"))
+                self.assertEqual(dialog.key_pressed(SimpleNamespace(keysym="F11", state=0)), "break")
+                self.assertEqual(app.shortcut_overrides, {"layer_event": "<F11>"})
+                self.assertTrue(app.bind("<F11>"))
                 self.assertFalse(app.bind("<F7>"))
-                self.assertEqual(load_workspace(path)[0].shortcuts, {"layer_event": "<F8>"})
+                self.assertEqual(load_workspace(path)[0].shortcuts, {"layer_event": "<F11>"})
                 self.assertIn("custom", dialog.tree.item("layer_event", "values")[1])
                 # Conflicts are refused with a message and change nothing.
                 dialog.tree.selection_set("undo")
                 dialog.start_capture()
-                dialog.key_pressed(SimpleNamespace(keysym="F8", state=0))
+                dialog.key_pressed(SimpleNamespace(keysym="F11", state=0))
                 self.assertIn("both", dialog.note.get())
-                self.assertEqual(app.shortcut_overrides, {"layer_event": "<F8>"})
+                self.assertEqual(app.shortcut_overrides, {"layer_event": "<F11>"})
                 dialog.reset_all()
                 self.assertEqual((app.shortcut_overrides, load_workspace(path)[0].shortcuts), ({}, {}))
                 self.assertTrue(app.bind("<F7>"))

@@ -31,10 +31,11 @@ from .record_editing import ProjectAssets, RecordEditing
 from .terrain_overlay import MODES, TerrainOverlay
 from .tile_animation import TileAnimationPreview
 from .tools_panel import ToolsPanel
+from .walk_panel import WalkPanel
 from .wording import START_HELP
 
 
-class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAdding, ToolsPanel, AuthoringPanel, GameMaking,
+class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAdding, ToolsPanel, AuthoringPanel, GameMaking, WalkPanel,
           PlaytestPanel, Shell):
     EDIT_TABLES = ("edits", "database_edits", "name_edits", "message_edits", "formation_edits", "annotations")
 
@@ -44,7 +45,7 @@ class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAddi
          ("save", "Save project", "save_project")),
         (("undo", "Undo", "undo"), ("redo", "Redo", "redo")),
         ("layer", (("layer_lower", "Lower layer", "lower"), ("layer_upper", "Upper layers", "upper"),
-                   ("layer_event", "Events", "event"))),
+                   ("layer_event", "Events", "event"), ("layer_walk", "Where the party can walk", "walk"))),
         ("tool", (("pencil", "Pencil", "Pencil"), ("rectangle", "Rectangle", "Rectangle"),
                   ("fill", "Fill connected area", "Fill"), ("select", "Select (then copy)", "Select"),
                   ("stamp", "Stamp", "Stamp"), ("inspect", "Inspect map cell (read only)", "Inspect"))),
@@ -56,6 +57,7 @@ class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAddi
 
     TOOLBAR_ACTIONS = {"open_project": "open_project", "save": "save_project", "undo": "undo", "redo": "redo",
                        "layer_lower": "layer_lower", "layer_upper": "layer_upper", "layer_event": "layer_event",
+                       "layer_walk": "layer_walk",
                        "select": "copy_selection", "stamp": "activate_stamp",
                        "zoom_1": "zoom_1", "zoom_2": "zoom_2", "zoom_3": "zoom_3"}
 
@@ -291,12 +293,15 @@ class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAddi
         self.tabs.pack(fill="both", expand=True)
         palette = ttk.Frame(self.tabs)
         events = ttk.Frame(self.tabs)
-        self.palette_tab, self.event_tab = palette, events
+        walk = ttk.Frame(self.tabs)
+        self.palette_tab, self.event_tab, self.walk_tab, self.walk_shown = palette, events, walk, False
         self.tabs.add(palette, text="Tiles")
         self.tabs.add(events, text="Events")
+        self.tabs.add(walk, text="Walking")
         self.tabs.bind("<<NotebookTabChanged>>", self.change_tab)
         self.build_tiles_tab(palette)
         self.build_events_tab(events)
+        self.build_walk_tab(walk)
         return right
 
     def build_tiles_tab(self, palette):
@@ -437,7 +442,8 @@ class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAddi
     def game_menus(self, menu, add):
         menus = []
         mode_menu = tk.Menu(menu, tearoff=False)
-        for value, label in (("lower", "Lower layer"), ("upper", "Upper layers"), ("event", "Events")):
+        for value, label in (("lower", "Lower layer"), ("upper", "Upper layers"), ("event", "Events"),
+                             ("walk", "Walking")):
             mode_menu.add_radiobutton(label=label, variable=self.layer_mode, value=value,
                                       command=lambda v=value: self.set_layer_mode(v))
             self.menu_shortcuts.append((mode_menu, label, f"layer_{value}"))
@@ -536,6 +542,7 @@ class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAddi
             "layer_lower": lambda: self.set_layer_mode("lower"),
             "layer_upper": lambda: self.set_layer_mode("upper"),
             "layer_event": lambda: self.set_layer_mode("event"),
+            "layer_walk": lambda: self.set_layer_mode("walk"),
             **{f"zoom_{f}": (lambda f=f: self.set_zoom(f)) for f in ZOOM_FACTORS},
         }
 
@@ -706,6 +713,8 @@ class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAddi
         elif kind in ("fill", "rectangle"):
             self.project.paint_many(key, location[0],
                                     ((x, y, before if reverse else after) for x, y, before, after in old))
+        elif kind == "marks":
+            self.restore_marks(key, location[0], old, reverse)
         elif kind == "event":
             self.project.move_event(key, location[0], *value)
         elif kind == "trigger":
@@ -773,7 +782,7 @@ class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAddi
             self.records_changed()
         if kind in ("maps", "compared"):
             self.maps_changed(self.restored_maps if kind == "maps" else tuple(self.project.maps))
-        if kind == "maps":
+        if kind in ("maps", "marks"):
             return
         if kind == "events":
             self.events_changed(key)

@@ -23,7 +23,7 @@ EVENT_KINDS = ("event", "place", "start", "conditions", "sprite", "movement", "c
 TITLES = {"rate": "Encounter rate", "areas": "Encounter areas", "place": "Position", "start": "How it starts",
           "conditions": "Conditions", "sprite": "Graphic", "movement": "Movement", "event": "Other event data",
           "monsters": "Monsters", "script": "Battle script", "auto": "Auto-battle", "battle": "The battle",
-          "text": "Text", "commands": "The whole command list", "events": "The whole list of events", "settings": "Size and properties", "new records": "New records", "name": "Name", "description": "Description", "speaker": "Speaker", "message": "The message", "record": "Other record data"}
+          "text": "Text", "commands": "The whole command list", "events": "The whole list of events", "settings": "Size, properties and tile marks", "new records": "New records", "name": "Name", "description": "Description", "speaker": "Speaker", "message": "The message", "record": "Other record data"}
 
 
 def _s16(raw, at):
@@ -163,7 +163,7 @@ class Words:
             return ", ".join(f"{name} [{number}]" for number, name in value.names) or "none"
         if kind == "settings":
             return f"{value.size[0]} × {value.size[1]} tiles" + (
-                ", other properties" if change.before.size == change.after.size else "")
+                ", other properties or tile marks" if change.before.size == change.after.size else "")
         if kind in ("file", "map"):
             return NOTHING if not value else "different" if change.before and change.after else "there"
         if value is None:
@@ -326,7 +326,7 @@ class Words:
         if change.kind == "file":
             return "This file is not taken apart here; only that it differs is known."
         if change.kind == "map data":
-            return "Size and properties are taken over together, in their own line. FFArchitect cannot change the rest."
+            return "Size, properties and tile marks are taken over together, in their own line. FFArchitect cannot change the rest."
         if change.kind == "map" and change.can_take_over:
             return "A map that was made in a project comes and goes as a whole, with its tiles and events."
         if change.kind == "new records":
@@ -334,7 +334,7 @@ class Words:
         if change.kind in ("name", "description"):
             return "A project with another name or description is for FFSeraph."
         if change.kind == "settings":
-            return ("Takes over the size and everything in the map's properties"
+            return ("Takes over the size and everything in the map's properties, and the tile marks"
                     + (", and with another size the painted tiles." if change.before.size != change.after.size else "."))
         if change.kind in ("event", "record", "map", "message") and not change.can_take_over:
             return "FFArchitect cannot change this yet; it can only be looked at."

@@ -9,7 +9,8 @@ Your files are never changed. A finished game contains data of the original, so 
 A way through:
 
 1. **New game**: the first map, the party and the opening text.
-2. **Maps**: new ones and doors between them ([Map editor](map-editor.md#new-maps-sizes-and-doors)).
+2. **Maps**: new ones and doors between them ([Map editor](map-editor.md#new-maps-sizes-and-doors)), and
+   [where the party can walk](map-editor.md#where-the-party-can-walk).
 3. **Events** on the maps: [ready-made ones](#ready-made-events) from a short form, or any other in the
    [event editor](event-editor.md).
 4. **Items, spells, monsters** of your own ([Database](database-and-dialogue.md)), then

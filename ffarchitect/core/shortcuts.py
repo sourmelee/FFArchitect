@@ -23,6 +23,7 @@ ACTIONS = {
     "layer_lower": ("Lower layer", "<F5>", "app"),
     "layer_upper": ("Next upper layer", "<F6>", "app"),
     "layer_event": ("Events", "<F7>", "app"),
+    "layer_walk": ("Walking", "<F8>", "app"),
     "zoom_1": ("Zoom 1×", "<Control-Key-1>", "app"),
     "zoom_2": ("Zoom 2×", "<Control-Key-2>", "app"),
     "zoom_3": ("Zoom 3×", "<Control-Key-3>", "app"),

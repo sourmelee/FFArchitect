@@ -60,6 +60,13 @@ def _event(d):
     d.rectangle([4, 9, 11, 11], fill=RED)
 
 
+def _walk(d):
+    d.rectangle([1, 1, 14, 14], fill=GREEN, outline=INK)
+    d.rectangle([8, 1, 14, 14], fill=RED, outline=INK)
+    d.ellipse([3, 9, 5, 12], fill=PAPER)
+    d.ellipse([4, 4, 6, 7], fill=PAPER)
+
+
 def _pencil(d):
     d.polygon([(3, 12), (11, 4), (13, 6), (5, 14), (2, 14)], fill=GOLD, outline=INK)
     d.line([(10, 5), (12, 7)], fill=INK)
@@ -134,7 +141,7 @@ def _playtest(d):
 DRAW = {
     "open_folder": _folder, "open_project": _project, "save": _save,
     "undo": lambda d: _arrow(d, False), "redo": lambda d: _arrow(d, True),
-    "layer_lower": lambda d: _layer(d, 2), "layer_upper": lambda d: _layer(d, 0), "layer_event": _event,
+    "layer_lower": lambda d: _layer(d, 2), "layer_upper": lambda d: _layer(d, 0), "layer_event": _event, "layer_walk": _walk,
     "pencil": _pencil, "rectangle": _rectangle, "fill": _fill, "select": _select, "stamp": _stamp,
     "inspect": _inspect, "zoom_1": lambda d: _zoom(d, 1), "zoom_2": lambda d: _zoom(d, 2),
     "zoom_3": lambda d: _zoom(d, 3), "database": _database, "messages": _messages,

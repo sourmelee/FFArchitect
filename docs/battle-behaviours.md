@@ -78,4 +78,5 @@ Checked 2026-12-25 on Linux, with the 1.2.0 extract:
   on its own; a goblin that counts its turns, casts Fire on all with 300 %, turns into another monster with other music on its second turn
   and runs away on its third; one that looks at its own status and at the HP of a party member, and that ends the battle as won when it
   was hit.
-- **Not run:** Windows, a phone, and the original game (its builds refuse such a project).
+- **The editor**: 726 tests on Linux (Tk 8.6) and on a Windows Python under Wine; the retail checks on 1.2.0.
+- **Not run:** a real Windows computer, a phone, and the original game (its builds refuse such a project).

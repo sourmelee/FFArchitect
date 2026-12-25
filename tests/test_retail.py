@@ -172,7 +172,8 @@ class _RetailRelease:
         self.assertEqual(sorted(wanted.values()), [])
 
     def test_find_usages_reads_every_map(self):
-        """The index against counts measured on 2026-12-24 (checked command by command against FFOracle's links)."""
+        """The index against counts measured on 2026-12-24 (checked command by command against FFOracle's links); since
+        2026-12-25 with the four songs that monsters start in battle."""
         from ffarchitect.games.ffd.usages import UsageScanner
         scanner = UsageScanner(self.project)
         for _done in scanner.steps():
@@ -186,7 +187,7 @@ class _RetailRelease:
         self.assertEqual({kind: (len(index.targets(kind)), uses(kind)) for kind in
                           ("switch", "variable", "map", "common", "song", "sprite")},
                          {"switch": (853, 24438), "variable": (178, 94720), "map": (1574, 4271),
-                          "common": (19, 7418), "song": (44, 3342), "sprite": (269, 9005)})
+                          "common": (19, 7418), "song": (44, 3346), "sprite": (269, 9005)})
 
     def test_every_packet_of_a_described_opcode_matches_its_layout(self):
         """FFOracle's byte-exact layouts must cover every retail packet of their opcodes."""

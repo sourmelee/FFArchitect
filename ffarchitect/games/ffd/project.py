@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import copy
-import errno
 import hashlib
 import json
 import os
@@ -10,7 +9,6 @@ import re
 import shutil
 import stat
 import tempfile
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
@@ -18,6 +16,7 @@ from typing import Mapping
 
 from ffd.maps.android import parse_android_map_engine
 
+from ...core.paths import publish_directory
 from .database_edits import DatabaseEdits
 from . import behaviour_edits, encounters, event_records, formations, game_file, map_records, messages, records, script_edits, tile_marks
 from .android_versions import assess_android
@@ -38,26 +37,6 @@ SUPPORTED_TRIGGERS = frozenset(range(9))
 
 def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
-
-
-def publish_directory(staged: Path, destination: Path) -> None:
-    """Atomically publish without replacing even an empty destination directory."""
-    if os.name == "nt":
-        os.rename(staged, destination)
-        return
-    if not sys.platform.startswith("linux"):
-        raise OSError(errno.ENOTSUP, "Atomic no-replace directory publication is unavailable")
-    import ctypes
-    libc = ctypes.CDLL(None, use_errno=True)
-    try:
-        rename = libc.renameat2
-    except AttributeError as exc:
-        raise OSError(errno.ENOTSUP, "renameat2 is unavailable") from exc
-    rename.argtypes = (ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint)
-    rename.restype = ctypes.c_int
-    if rename(-100, os.fsencode(staged), -100, os.fsencode(destination), 1) != 0:
-        code = ctypes.get_errno()
-        raise OSError(code, os.strerror(code), str(destination))
 
 
 @dataclass(frozen=True)

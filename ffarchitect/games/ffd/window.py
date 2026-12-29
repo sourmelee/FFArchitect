@@ -9,7 +9,8 @@ from ffd.services.tables import DataContext
 from ffd.text.system_message import parse_system_message_msd
 
 from ... import games
-from ...core.map_surface import ZOOM_FACTORS, ChunkedSurface
+from ...core.map_surface import ZOOM_FACTORS
+from ...core.map_view import map_canvas
 from ...core.sound_player import SoundPlayer
 from ...core.tooltips import Tooltip
 from ...shell import Draft, Shell
@@ -42,7 +43,7 @@ class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAddi
                    "behaviour_edits")
 
     TOOLBAR = (
-        (("open_folder", "Open extracted Android folder", "open_folder"),
+        (("open_folder", "Open extracted Android folder or FFSeraph module", "open_folder"),
          ("open_project", "Open project", "open_project"),
          ("save", "Save project", "save_project")),
         (("undo", "Undo", "undo"), ("redo", "Redo", "redo")),
@@ -72,6 +73,8 @@ class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAddi
         "The status bar shows the active target and the evidence behind the current tool.",
         "Your files are never modified. Edits live in an FFArchitect project file, and builds "
         "write a new folder (or a new main.obb) at a location you choose.",
+        "Use File → Choose game → FFSeraph modules to prepare a module with FFOracle, "
+        "or open a folder containing module.json.",
     )
 
     def __init__(self, workspace_path=None, game=None):
@@ -257,37 +260,16 @@ class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAddi
                             width=5, state="readonly")
         zoom.pack(side="left", padx=4)
         zoom.bind("<<ComboboxSelected>>", self.change_zoom)
-        frame = ttk.Frame(map_area)
-        frame.pack(fill="both", expand=True)
-        self.canvas = tk.Canvas(frame, background="#252525")
-        ys = ttk.Scrollbar(frame, orient="vertical", command=self.canvas.yview)
-        xs = ttk.Scrollbar(frame, orient="horizontal", command=self.canvas.xview)
-        self.surface = ChunkedSurface(self.canvas)
-        def scroll_changed(scrollbar, first, last):
-            scrollbar.set(first, last)
-            self.overview.viewport()
-            self.surface.schedule()
-        self.canvas.configure(yscrollcommand=lambda a, b: scroll_changed(ys, a, b),
-                              xscrollcommand=lambda a, b: scroll_changed(xs, a, b))
-        self.canvas.grid(row=0, column=0, sticky="nsew")
-        ys.grid(row=0, column=1, sticky="ns")
-        xs.grid(row=1, column=0, sticky="ew")
-        frame.rowconfigure(0, weight=1)
-        frame.columnconfigure(0, weight=1)
+        self.canvas, self.surface = map_canvas(map_area, lambda: self.overview.viewport())
         self.canvas.bind("<Button-1>", self.canvas_click)
         self.canvas.bind("<B1-Motion>", self.canvas_drag)
-        self.canvas.bind("<Configure>", lambda _event: self.surface.schedule(), add="+")
         self.canvas.bind("<ButtonRelease-1>", self.canvas_release)
         self.canvas.bind("<Double-Button-1>", self.canvas_double_click)
         self.canvas.bind("<Button-3>", self.canvas_pick)
-        self.canvas.bind("<Button-2>", lambda event: self.canvas.scan_mark(event.x, event.y))
-        self.canvas.bind("<B2-Motion>", lambda event: self.canvas.scan_dragto(event.x, event.y, gain=1))
         self.canvas.bind("<Motion>", self.canvas_motion)
         self.canvas.bind("<Leave>", self.leave_map)
         self.canvas.bind("<MouseWheel>", self.scroll_map)
         self.canvas.bind("<Shift-MouseWheel>", self.scroll_map_horizontal)
-        self.canvas.bind("<Button-4>", lambda _: self.canvas.yview_scroll(-3, "units"))
-        self.canvas.bind("<Button-5>", lambda _: self.canvas.yview_scroll(3, "units"))
 
     def build_right(self, panes):
         right = ttk.Frame(panes, width=380)

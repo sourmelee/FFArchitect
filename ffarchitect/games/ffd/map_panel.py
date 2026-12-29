@@ -7,6 +7,7 @@ from tkinter import messagebox, ttk
 from PIL import Image, ImageTk
 
 from ...core.map_surface import ZOOM_FACTORS
+from ...core.map_view import TileView, draw_grid
 from ...core.tile_brush import LayerBrush, MAX_BRUSH_CELLS, palette_brush, palette_rectangle, TileBrush
 from .annotation_gui import edit_annotation
 from .annotations import display as annotation_name, entry as annotation_entry
@@ -377,54 +378,20 @@ class MapPanel:
         snapshot = self.project.tile_snapshot(m)
         layers = [layer for layer, offset in enumerate(m.offsets)
                   if offset is not None and self.layer_visible(layer)]
-        # Validate every referenced tile up front so errors surface now, not
-        # when a chunk is first scrolled into view.
-        for word in {snapshot.tile(layer, i % width, i // width) for layer in layers for i in range(width * height)}:
-            if word == 0:
-                continue
-            slot, tile = word >> 8, word & 255
-            if slot not in sheets or sheets[slot] is None:
-                raise ValueError(f"Map references unavailable sheet slot {slot}")
-            image, size = sheets[slot]
-            if px % size:
-                raise ValueError(f"Sheet slot {slot} tile size {size} does not divide {px} px")
-            if (tile // (image.width // size)) * size + size > image.height:
-                raise ValueError(f"Tile {tile} is outside sheet slot {slot}")
-        cache = {}
-
-        def tile_image(word):
-            if word not in cache:
-                image, size = sheets[word >> 8]
-                cols = image.width // size
-                x, y = (word & 255) % cols * size, (word & 255) // cols * size
-                # Whole-number factor only (px is a multiple of size).
-                cache[word] = image.crop((x, y, x + size, y + size)).resize((px, px), Image.Resampling.NEAREST)
-            return cache[word]
-
-        def compose(x0, y0, x1, y1):
-            out = Image.new("RGBA", ((x1 - x0) * px, (y1 - y0) * px), (0, 0, 0, 255))
-            for layer in layers:
-                for y in range(y0, y1):
-                    for x in range(x0, x1):
-                        word = snapshot.tile(layer, x, y)
-                        if word:
-                            out.alpha_composite(tile_image(word), ((x - x0) * px, (y - y0) * px))
-            if walking:
-                for y in range(y0, y1):
-                    for x in range(x0, x1):
-                        picture = self.walk_picture(snapshot, x, y, px)
-                        if picture is not None:
-                            out.alpha_composite(picture, ((x - x0) * px, (y - y0) * px))
-            return out
-
         walking = self.walking() and bool(self.walk_level.get())
+        overlay = (lambda x, y, px: self.walk_picture(snapshot, x, y, px)) if walking else None
+        view = TileView(sheets, px, layers, snapshot.tile, overlay)
+        # Report unavailable sheets now, even for cells outside the viewport.
+        for word in {snapshot.tile(layer, i % width, i // width) for layer in layers for i in range(width * height)}:
+            if word:
+                view.locate(word)
         self.walk_shown = walking
         self.walk_records = {}
         self.tile_px = px
-        self.tile_cache = cache
+        self.tile_cache = view.cache
         self.render_sheets = sheets
         self.canvas.delete("all")
-        self.surface.reset(width, height, px, compose)
+        self.surface.reset(width, height, px, view.compose)
         self.surface.refresh()
         self.draw_grid()
         self.draw_tile_selection()
@@ -440,13 +407,7 @@ class MapPanel:
         if not self.current or not self.show_grid.get():
             return
         width, height = self.current.info["w"], self.current.info["h"]
-        px = self.tile_px
-        for x in range(width + 1):
-            self.canvas.create_line(x * px, 0, x * px, height * px, fill="#888888", tags="tile-grid")
-        for y in range(height + 1):
-            self.canvas.create_line(0, y * px, width * px, y * px, fill="#888888", tags="tile-grid")
-        if self.canvas.find_withtag("map-image"):
-            self.canvas.tag_raise("tile-grid", "map-image")
+        draw_grid(self.canvas, width, height, self.tile_px)
         self.canvas.tag_raise("rectangle-preview")
 
     def redraw_cell(self, x, y):

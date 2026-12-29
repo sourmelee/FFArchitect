@@ -1,0 +1,189 @@
+"""Named rows and schema-driven field editing for module tables."""
+from __future__ import annotations
+
+import json
+import tkinter as tk
+from tkinter import simpledialog, ttk
+
+from ...core.pickers import choose_label
+
+
+def title(name):
+    return name.replace("_", " ").capitalize()
+
+
+def row_name(project, name, index):
+    table = project.tables[name]
+    for column in ("name", "en", "title", "name_ja", "map", "number"):
+        if column in table["kinds"]:
+            text = str(project.value(name, index, column)).strip().splitlines()
+            if text:
+                return f"{text[0][:80]}  [{index}]"
+    return f"Row {index}"
+
+
+def display(project, kind, value):
+    if kind[0] == "ref":
+        return "None" if value is None else row_name(project, kind[1], value)
+    if kind[0] == "list":
+        return json.dumps(value)
+    return str(value)
+
+
+class FieldDialog(simpledialog.Dialog):
+    """Keep multiline text intact and let a failed validation leave the form open."""
+    def __init__(self, parent, key, kind, value):
+        self.editor, self.key, self.kind, self.value = parent, key, kind, value
+        super().__init__(parent, title(key.split(":")[1]))
+
+    def body(self, frame):
+        hint = "Text"
+        if self.kind[0] == "list":
+            hint = "Enter a list in brackets, e.g. [1, 2, 3]."
+            if self.kind[1] == "ref":
+                hint += f" Use row numbers in {title(self.kind[-1])} or null."
+        elif self.kind[0] != "text":
+            from .format import checker
+            lo, hi = checker().NUMBERS[self.kind[0]][2:]
+            hint = f"Whole number from {lo} to {hi}"
+        ttk.Label(frame, text=hint, wraplength=480).pack(anchor="w", pady=6)
+        self.field = tk.Text(frame, width=58, height=7 if self.kind[0] in ("text", "list") else 1, wrap="word")
+        self.field.pack()
+        self.field.insert("1.0", display(self.editor.app.project, self.kind, self.value))
+        self.problem = ttk.Label(frame, wraplength=480)
+        self.problem.pack(anchor="w")
+        return self.field
+
+    def validate(self):
+        raw = self.field.get("1.0", "end-1c")
+        try:
+            value = raw if self.kind[0] == "text" else json.loads(raw)
+            self.editor.change(self.key, value)
+            return True
+        except (ValueError, RecursionError) as exc:
+            self.problem.config(text=str(exc))
+            return False
+
+
+class Database(tk.Toplevel):
+    def __init__(self, app):
+        super().__init__(app)
+        self.app = app
+        self.title("Module database")
+        self.geometry("900x560")
+        self.minsize(630, 400)
+        self.names = sorted(app.project.tables)
+        self.query = tk.StringVar(self)
+        self.caption = tk.StringVar(self)
+        left = ttk.Frame(self, padding=8)
+        left.pack(side="left", fill="y")
+        self.table = ttk.Combobox(left, state="readonly", width=28,
+                                  values=[f"{title(n)} ({len(app.project.tables[n]['rows'])})" for n in self.names])
+        self.table.pack(fill="x")
+        self.table.bind("<<ComboboxSelected>>", self.select_table)
+        ttk.Label(left, text="Find a row by name or number").pack(anchor="w", pady=(8, 2))
+        ttk.Entry(left, textvariable=self.query).pack(fill="x")
+        self.rows = tk.Listbox(left, exportselection=False)
+        scroll = ttk.Scrollbar(left, command=self.rows.yview)
+        scroll.pack(side="right", fill="y", pady=6)
+        self.rows.config(yscrollcommand=scroll.set)
+        self.rows.pack(fill="both", expand=True, pady=6)
+        self.rows.bind("<<ListboxSelect>>", self.select_row)
+        right = ttk.Frame(self, padding=8)
+        right.pack(side="left", fill="both", expand=True)
+        ttk.Label(right, textvariable=self.caption, wraplength=490).pack(anchor="w", pady=(0, 6))
+        self.edit = ttk.Button(right, text="Edit selected field…", command=self.edit_field)
+        self.edit.pack(side="bottom", anchor="e", pady=(6, 0))
+        self.fields = ttk.Treeview(right, columns=("value", "type"), selectmode="browse")
+        self.fields.heading("#0", text="Field", anchor="w")
+        self.fields.column("#0", width=160)
+        for column, width in (("value", 240), ("type", 95)):
+            self.fields.heading(column, text=title(column), anchor="w")
+            self.fields.column(column, width=width)
+        scroll = ttk.Scrollbar(right, command=self.fields.yview)
+        scroll.pack(side="right", fill="y")
+        self.fields.config(yscrollcommand=scroll.set)
+        self.fields.pack(fill="both", expand=True)
+        self.fields.bind("<Double-Button-1>", self.edit_field)
+        self.fields.bind("<Return>", self.edit_field)
+        self.query.trace_add("write", lambda *_: self.refresh())
+        self.table.current(self.names.index("characters") if "characters" in self.names else 0)
+        self.select_table()
+
+    def select_table(self, _event=None):
+        self.name = self.names[self.table.current()]
+        self.index = 0
+        self.query.set("")
+
+    def refresh(self):
+        term = self.query.get().strip().casefold()
+        table = self.app.project.tables[self.name]
+        self.indices = []
+        labels = []
+        for i in range(len(table["rows"])):
+            label = row_name(self.app.project, self.name, i)
+            if term in label.casefold():
+                self.indices.append(i)
+                labels.append(label)
+        self.rows.delete(0, "end")
+        if labels:
+            self.rows.insert("end", *labels)
+            selected = self.indices.index(self.index) if self.index in self.indices else 0
+            self.rows.selection_set(selected)
+            self.rows.see(selected)
+        self.select_row()
+
+    def select_row(self, _event=None):
+        project = self.app.project
+        table = project.tables[self.name]
+        advanced = self.app.advanced.get()
+        self.fields.configure(displaycolumns=("value", "type") if advanced else ("value",))
+        previous = self.fields.selection()
+        self.fields.delete(*self.fields.get_children())
+        self.edit.configure(state="disabled")
+        if not self.rows.curselection():
+            self.caption.set("No matching rows")
+            return
+        self.index = self.indices[self.rows.curselection()[0]]
+        label = row_name(project, self.name, self.index)
+        if self.name == "figures":
+            label += "  ·  Walking sheets are read-only"
+        else:
+            self.edit.configure(state="normal")
+        self.caption.set(label + ("\n" + table["source"]["from"] if advanced else ""))
+        for column, kind in table["kinds"].items():
+            value = project.value(self.name, self.index, column)
+            changed = value != table["rows"][self.index][column]
+            text = display(project, kind, value).replace("\n", " ")[:250]
+            self.fields.insert("", "end", iid=column, text=("* " if changed else "") + title(column),
+                               values=(text, ":".join(kind)))
+        if previous and self.fields.exists(previous[0]):
+            self.fields.selection_set(previous[0])
+            self.fields.see(previous[0])
+
+    def edit_field(self, _event=None):
+        if not self.fields.selection() or self.name == "figures":
+            return
+        column = self.fields.selection()[0]
+        project = self.app.project
+        kind = project.tables[self.name]["kinds"][column]
+        value = project.value(self.name, self.index, column)
+        key = f"{self.index}:{column}"
+        if kind[0] == "ref":
+            choices = {"None": None}
+            for i in range(len(project.tables[kind[1]]["rows"])):
+                choices[row_name(project, kind[1], i)] = i
+            label = choose_label(self, title(column), choices, display(project, kind, value))
+            if label is not None:
+                try:
+                    self.change(key, choices[label])
+                except ValueError as exc:
+                    self.app.error(exc)
+        else:
+            FieldDialog(self, key, kind, value)
+
+    def change(self, key, value):
+        self.app.apply_edit("field", self.name, lambda: self.app.project.set_fields(self.name, {key: value}))
+        if self.name in ("maps", "maps_android"):
+            self.app.fill_maps()
+        self.refresh()

@@ -33,9 +33,6 @@ def main(workspace_path=None):
 def open_path(window, kind, path):
     """Open a source folder or project file that another game's window handed over."""
     try:
-        if kind == "project":
-            window.set_project(window.game.load_project(path), path)
-        else:
-            window.set_project(window.game.open_source(path))
+        window.load_path(kind, path)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         window.error(exc)

@@ -1,6 +1,85 @@
 # FFArchitect handoff
 
-Snapshot: 2026-12-25. Version: **0.8.0** (`ffarchitect/__init__.py`).
+Updated 2026-12-29. Released version **0.8.0** (`ffarchitect/__init__.py`).
+
+**Unreleased · FFSeraph modules (2026-12-29)**. The [module guide](docs/seraph-modules.md)
+covers preparation, editing and [the Windows checks](docs/seraph-modules.md#what-was-checked).
+FFSentinel’s M8 is in progress. Windows F9 tests covered the example room, the
+[Dimensions module in Lux](docs/seraph-modules.md#walk-the-dimensions-module)
+and the VII Items page. The M6 battle and menu room remains unavailable.
+No version bump, device deployment or changes to the other repositories.
+
+**Dimensions module player check (2026-12-29)**. The installed Windows test
+player was already at `53c0a04` according to its README. Its SHA-256 was
+`f23ed86e6eb7a690990f545827e9bcebc16f899e8581aa93b59a226e8817e639`.
+The original FFSeraph player and its settings are separate.
+
+- For modules requesting `ffd-atb`, **Check with FFSeraph** and **F9** query
+  `--list-providers` first. The archived `e582e50` produced a prompt to choose
+  a newer player in under a second, before any map build. An inconclusive list
+  falls through to the regular build and `--check-module` gate. The file picker
+  suggests the sibling Windows test build and still requires selection.
+- In the same session, choosing `53c0a04` let F9 launch two temporary copies of
+  the 1,192-map, 17-table module. The hidden desktop test compared rendered pixels.
+  From (6, 10) on `lux-501` the saved and reopened right-edge edit at (4, 10)
+  stopped movement at (5, 10). The untouched source allowed movement to (1, 10).
+  Both runs opened Items and resumed at the same position. A third F9 run on the
+  narrower, centred `lux-506` moved from (4, 10) to (1, 10) while the project
+  retained `lux-501` as its first map. All three exited cleanly and removed their
+  temporary folders. Source and player fingerprints were unchanged.
+  The player lists 20 planned rules including `ffd-atb`. This checks walking
+  and menu navigation only. Battles, progression, doors and saves remain open.
+- The same player passed a VII Items check with the 21-table module (3 → 55 → 3)
+  and file checks on staged IV, V and VI Advance modules. An extra III Famicom
+  check exposed a separate gap. This player reads it directly, but FFOracle
+  `9a2c439` rejects `ff3-rounds` during import. Its checks remain in force.
+
+**Editor implementation and earlier checks**
+
+- `games/seraph/` registers `game="seraph"`, project version 1. Builds replay
+  sparse edits against the fingerprinted source and publish a new folder only after
+  FFOracle reads back the maps and tables. Layout imports retain references to the
+  exported JSON and sheets. Only a unique visual and structural match supplies
+  original walls and start. Otherwise check the suggested walls by hand.
+- The reader and builders come from FFOracle. The older Dimensions pin lacks them.
+  Windows checks covered `75838db`, `0262efb` and `9a2c439`. On the middle revision
+  the checker required tables its own builders omitted. For VII the supplementary
+  reader from FFSentinel `b8042e6` agreed on all shared disc tables. For IV, V and VI
+  FFArchitect added two explicitly empty inventory tables to temporary builds.
+  Newer builders include inventory tables. The VII disc import passed with the
+  newer builder too. The installed 14-table IV and V Advance folders, 20-table
+  VII and 17-table Dimensions all opened with their fingerprints unchanged.
+- FFSeraph `modules` at `522e45c` ran the wall test and `e582e50` ran the menu test.
+  The separate D1 module (FFOracle `9a2c439`, FFSentinel `ea337f8`) has id `ffd`,
+  ruleset `dimensions` and project key `seraph`. Both raw Android versions produced
+  1,192 maps and 17 tables. Directional edits round-tripped. The converted 1.1.9
+  folder worked for the starting room, but its `mc60_0` failed the all-map export.
+  FFSeraph main at `f2a561f` remains the native project workflow’s reconstructed runtime.
+- `core/map_view.py` shares the canvas, grid and tile composition. The Dimensions
+  editor retains its original brushes, animations, overlays, project formats and
+  release gates. Android checks filter by filename before requesting file metadata
+  and continue hashing the selected assets on each write check.
+
+**Dimensions compatibility checks** on Windows, Python 3.12.0 and Tk 8.6.
+
+- Baseline `e4920ba` ran 726 tests with three skips. After the Dimensions player
+  check, `tools/run_ci_tests.py` ran 756 tests in 291 seconds with two skips and no
+  failures. The 30 new tests cover validation, GUI history, inventory, directional
+  walls, background jobs, settings isolation and player compatibility. The FFSeraph
+  checkout scan was enabled. The two skipped retail classes were run separately
+  before the player check was added.
+- Six existing Hollowmere files across versions 17 to 19 produced identical
+  re-saved project bytes, change lists and all 130 rebuilt data files per project
+  on the baseline and updated code. Five used their stored paths. One duplicate
+  differed only by a missing Linux source path. Only its temporary copy was
+  pointed to the matching Windows source.
+- Unedited asset builds and OBB rebuilds for Android 1.1.9 and 1.2.0 matched the
+  originals byte for byte. All five ARM oracle checks passed on each library.
+  The raw 1.1.9 extract with `.dat` messages gave the same three errors and one
+  skip on both revisions for names, game files, new games and ready-made events.
+  All four passed with the `.msd` extraction. Both all-map mark tests passed
+  (1,655 maps per version). The other 54 checks passed together on matching
+  extracts and OBBs. No retail device, FFDeus replay or Linux run was performed.
 
 FFOracle moved (2026-12-22): new repository `sourmelee/FFOracle` with the same commit ids, local folder `FFOracle`
 (`oracle_checkout.py` still accepts `Python`). Repository images show only the editor's own interface (owner rule).

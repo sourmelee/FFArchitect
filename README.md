@@ -4,6 +4,8 @@
 
 FFArchitect lets you inspect and modify supported data from your own extracted Android game assets, using evidence-backed format models from [FFOracle](https://github.com/sourmelee/FFOracle) and targeting the reconstructed [FFSeraph](https://github.com/sourmelee/ffseraph) runtime.
 
+**New in the working tree** — [FFSeraph modules](docs/seraph-modules.md). Use **File → Choose game… → FFSeraph modules** to prepare or open local modules for IV Advance, V Advance, V Android, VI Advance, VII and Dimensions. Edit maps, walls, starts and database fields, import FFOracle layouts and test supported maps with an experimental modules build of FFSeraph. The original Dimensions editor remains the default.
+
 ![Version](https://img.shields.io/badge/version-0.8.0-blue)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 ![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-blue)
@@ -41,7 +43,7 @@ For detailed workflows and limitations, see the [documentation index](docs/READM
 
 ## Quick start
 
-1. Obtain Python 3.11 or 3.12 with Tkinter, and the compatible FFOracle checkout (see [the CI dependency pin](.github/workflows/ci.yml)).
+1. Obtain Python 3.11 or 3.12 with Tkinter and a compatible FFOracle checkout. The [older CI pin](.github/workflows/ci.yml) covers Dimensions only. For modules use recent FFOracle and FFSentinel checkouts. See the [module guide](docs/seraph-modules.md) for tested revisions.
 2. From the FFArchitect directory, install Pillow and NumPy:
 
    ```sh
@@ -55,7 +57,7 @@ For detailed workflows and limitations, see the [documentation index](docs/READM
    python architect.py
    ```
 
-5. Choose **File → Open extracted folder...**, select your own Android asset folder, and check the compatibility banner.
+5. For Dimensions, choose **File → Open extracted folder...**, select your own Android asset folder, and check the compatibility banner. Use the extraction with `system_message.msd` and `msg*.msd` for name and story editing. For other modules follow the [module guide](docs/seraph-modules.md).
 
 See the [installation guide](docs/getting-started.md) for Windows and Linux commands, keyboard controls and troubleshooting.
 

@@ -4,6 +4,15 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ## [Unreleased]
 
+### Added
+
+- [FFSeraph module editor](docs/seraph-modules.md) alongside Dimensions. Prepare modules with FFOracle or open an existing `module/1` folder. Paint layers and directional walls, choose the party start, import Record Keeper layouts and edit typed database fields and starting inventory. Save sparse projects, build a separate local copy and check or walk it with an experimental FFSeraph player.
+- [Dimensions module playtest](docs/seraph-modules.md#walk-the-dimensions-module). FFArchitect detects older players missing `ffd-atb` before building the temporary copy. The Windows file picker suggests the local test player when available.
+
+### Changed
+
+- Both editors use the same scrolling canvas, integer tile renderer, grid and no-replace build publication. Android release checks skip filesystem lookups for irrelevant filenames and still hash every selected asset.
+
 ## [0.8.0] - 2026-12-25
 
 Monsters of your own fight your way: attacks, phases, counterattacks and texts, ready-made or line by line.

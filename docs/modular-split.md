@@ -2,7 +2,7 @@
 
 [Documentation home](README.md) · [Architecture](architecture.md) · [Milestone plan](milestone-plan.md)
 
-Status 2026-12-24: **steps 1 to 3 done**. This is milestone A1 of the FFSentinel
+As of 2026-12-29 **steps 1 to 3 are complete and step 4 is available for FFOracle-built modules.** This is milestone A1 of the FFSentinel
 roadmap ("split shared editor core from the FFD module"), started by owner
 decision on 2026-12-24. Acceptance for A1: the existing suite stays green and
 FFD output stays byte-identical.
@@ -24,6 +24,7 @@ code before a second game arrives.
 | Shared core | `ffarchitect/core/` | Imports no game module and no FFOracle. Checked by `tests/test_modular_split.py` |
 | Game registry | `ffarchitect/games/__init__.py` | `GameModule`: key, title, platforms, capabilities, `recognises`, `open_source`, `load_project`, `window` (without one the plain shell is used) |
 | FFD module | `ffarchitect/games/ffd/` | Everything about Final Fantasy Dimensions (Android 1.1.9 and 1.2.0); FFOracle is its authority |
+| FFSeraph modules | `ffarchitect/games/seraph/` | [Module projects](seraph-modules.md) use the checker and importers in FFOracle. A single editor follows each module’s schema. |
 
 Inside `games/ffd/`, the window is `window.py` (`App`: state, docks, menus,
 history kinds) with five parts mixed in: `map_panel.py`, `brush_panel.py`,
@@ -45,11 +46,10 @@ as the new path. Tests, tools and the launcher use the new paths.
 ## How a game is chosen
 
 `games.module_for(folder)` returns the first registered module whose
-`recognises(folder)` is true, else the module of the open window: with one
-module, an unsuitable folder reaches the FFD project code, which reports what is
-wrong. A project file names its game (`"game": "ffd"`, since 2026-12-24); files
-without the key belong to FFD and load unchanged. A file of a game this
-FFArchitect does not have is refused with its name.
+`recognises(folder)` is true. When no module recognizes a folder, the current
+editor explains which files it needs. Projects name their editor with
+`"game": "ffd"` or `"game": "seraph"`. Files without the key belong to FFD
+and load unchanged. An error identifies any unknown game key.
 
 Each game has its own window. Opening a folder or project of another game, or
 **File → Choose game...** (shown when more than one module is registered), closes
@@ -70,8 +70,8 @@ checks that starting it loads neither FFOracle nor FFD code.
 
 | What | Plan |
 | --- | --- |
-| The map view (`map_panel.py`) draws FFD chips, layers and sheets; only the canvas surface and brush model are shared | Lift the general part to `core/` when a second module needs a map view, not before |
-| Workspace settings hold map options (grid, zoom, overview, chapter tree) by name | They are kept when another game's window saves; give modules their own section with the second module |
+| Dimensions chips, animations, event sprites and terrain overlays remain in its own map panel | Both windows use `core/map_view.py` for the canvas, layer composition and grid and `core/map_surface.py` for visible chunks |
+| Existing workspace settings keep the Dimensions grid, zoom, overview and chapter tree | The module editor uses `modules.seraph` for its player, zoom, grid and walls |
 | `core/shortcuts.py` lists layer, stamp and zoom actions | A window binds only the actions it offers |
 | What a brush, structure, template or sequence contains and where it fits | Stays with the game; the file handling is shared |
 
@@ -82,9 +82,11 @@ checks that starting it loads neither FFOracle nor FFD code.
 | 1 | Folders, registry, checkout helper, old paths kept | Synthetic suite green; retail suite green including the byte-identical no-op build | **Done 2026-12-24** (406 synthetic tests, CPython 3.12.16, Linux; 9 retail tests on the 1.2.0 extract; Windows and 3.11 not run) |
 | 2 | Event dialogs and FFD panels out of `gui.py`; module-provided docks, menus and tool windows; generic pickers and library storage in `core/` | As step 1, plus a shell test that opens the window with a stub module | **Done 2026-12-24** (457 synthetic tests, CPython 3.12.16, Linux; 11 retail tests on the 1.2.0 extract; Windows and 3.11 not run) |
 | 3 | Game key in the project file and workspace; game picker when more than one module is registered | Old project files load unchanged | **Done 2026-12-24** (same runs) |
-| 4 | A second module, read-only (FFSentinel roadmap A5) | Its edition is explorable | Waits for the owner |
+| 4 | Second project kind, FFSentinel M8 | Explore the edition and edit a separate copy | Available for FFOracle’s `module/1` folders. Native game data remains read-only. |
 
-### Step 4 candidate: Final Fantasy V for Android (proposal, 2026-12-24)
+### Earlier proposal for native FFV Android inspection (2026-12-24)
+
+The module editor works on FFOracle’s exported data. The wider native inspection proposal below remains separate.
 
 FFOracle reads this edition through FFSentinel's readers (`ffd/titles/ff5/`, without Tk): 582 maps with their
 events and encounter areas, 7,433 events with 81,668 commands in words, 21 record tables from a schema with

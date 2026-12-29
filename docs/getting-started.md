@@ -6,7 +6,8 @@
 
 - Python 3.11 or 3.12 with Tkinter available.
 - Pillow and NumPy, plus the dependencies of the matching FFOracle checkout.
-- A legitimately obtained, extracted Final Fantasy Dimensions Android asset folder. Game assets, APKs and OBBs are not supplied by this project.
+- For Dimensions, use your own extracted Android assets. Choose FFOracle’s proper extraction with `system_message.msd` and `msg*.msd` to edit names and dialogue. A raw extract with `.dat` message files can match the release checks but lacks the filenames those editors require.
+- For the [experimental module editor](seraph-modules.md), use a recent FFOracle with the FFSentinel module checker and your own game files. No Dimensions folder is needed to edit a module.
 - FFOracle 0.43.14 ([`0b06e36`](https://github.com/sourmelee/FFOracle/commit/0b06e36)) or later for event operand layouts; 0.43.3 (the revision pinned in [the workflow](../.github/workflows/ci.yml)) still runs, without them.
 - Optional: an FFSeraph checkout beside FFArchitect (or `FFSERAPH_DIR`) to mark commands FFSeraph cannot run. FFArchitect prefers FFSeraph's own manifest (`ffseraph --field-capabilities`, found through `FFSERAPH_EXE` or a build folder of the checkout, or saved to a file named by `FFSERAPH_CAPABILITIES`). FFSeraph 0.1.308 or later also names the missing owner of commands that run but then stop.
 

@@ -4,7 +4,7 @@
 
 ## Ecosystem
 
-FFArchitect is the desktop authoring and inspection layer for Final Fantasy Dimensions Android data. [FFOracle](https://github.com/sourmelee/FFOracle) supplies format decoders and evidence-backed models. [FFSeraph](https://github.com/sourmelee/ffseraph) is the reconstructed runtime target. FFDeus is an additional original-engine verification environment; FFLmod is a modified reference, not a retail oracle. FFSmith is a discontinued prototype pending a ground-up remake; it is not an authority, reference implementation or dependency.
+FFArchitect edits Final Fantasy Dimensions Android data and experimental [FFSeraph modules](seraph-modules.md). [FFOracle](https://github.com/sourmelee/FFOracle) supplies format decoders, models and the FFSentinel module checker. [FFSeraph](https://github.com/sourmelee/ffseraph) is the reconstructed runtime target. For Dimensions, FFDeus is an additional original-engine verification environment and FFLmod is a modified reference. FFSmith is a discontinued prototype and has no role in this workflow.
 
 ```mermaid
 flowchart TD
@@ -16,6 +16,12 @@ flowchart TD
     E --> F[FFSeraph map preview]
     E --> G[Scoped FFDeus verification]
     C --> H[Local workspace and brush library]
+    I[Local game files] --> J[FFOracle module builder]
+    J --> K[Original module folder]
+    K --> L[FFArchitect module project]
+    M[Optional Record Keeper layout and sheets] --> L
+    L --> N[Checked local module copy]
+    N --> O[FFSeraph modules test player]
 ```
 
 Arrows describe data flow, not a guarantee of runtime compatibility. The original source is never the build destination.
@@ -29,7 +35,15 @@ Since 2026-12-24 the package has these parts ([modular split](modular-split.md))
 | Starter | `ffarchitect/gui.py` | Opens one game window after another |
 | Shared window | `ffarchitect/shell.py` | Menus, toolbar, dock frame, Output panel, history, drafts, workspace; names no game |
 | Shared core | `ffarchitect/core/` | Icons, tooltips, themes, shortcuts, preferences, Output panel, searchable pickers, local library storage, generic map surface and tile brushes, checkout paths. Imports no game and no FFOracle |
-| Game modules | `ffarchitect/games/` | The registry (`games/__init__.py`) and one package per game. `games/ffd/` is Final Fantasy Dimensions |
+| Game modules | `ffarchitect/games/` | The registry selects `games/ffd/` for Dimensions and `games/seraph/` for FFOracle’s `module/1` folders |
+
+Both editors share the canvas, layer renderer and grid in `core/map_view.py`.
+The module editor loads its reader only when needed. `prepare.py` invokes
+FFOracle’s builders and `format.py` uses its checker to read and pack tables
+and maps. `project.py` validates changes against a fingerprinted source,
+replays them on a staged copy and publishes a new folder. `play.py` checks
+a temporary build before starting the selected map. Each editor keeps its
+own project format, player selection and build commands.
 
 Inside `ffarchitect/games/ffd/`:
 

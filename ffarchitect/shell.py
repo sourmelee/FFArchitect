@@ -33,6 +33,7 @@ class Shell(tk.Tk):
     # ---- extension points -------------------------------------------------
     EDIT_TABLES = ("edits",)            # project attributes that hold its unsaved state
     WELCOME_STEPS = ()
+    OPEN_FOLDER = "Open extracted folder..."
     DOCK_PX = (540, 380)                # left and right dock widths in the RPG Maker layout
     TOOLBAR = (
         (("open_folder", "Open extracted folder", "open_folder"),
@@ -294,7 +295,7 @@ class Shell(tk.Tk):
                 self.menu_shortcuts.append((target, label, action))
 
         file_menu = tk.Menu(menu, tearoff=False)
-        add(file_menu, "Open extracted folder...", self.open_folder)
+        add(file_menu, self.OPEN_FOLDER, self.open_folder)
         add(file_menu, "Open project...", self.open_project, "open_project")
         add(file_menu, "Save project", self.save_project, "save_project")
         add(file_menu, "Save project as...", lambda: self.save_project(save_as=True))
@@ -483,7 +484,7 @@ class Shell(tk.Tk):
                 if game is not self.game:
                     self.switch_game(game, "source", Path(path))
                     return
-                self.set_project(game.open_source(Path(path)))
+                self.load_path("source", Path(path))
             except FAILURES as exc:
                 self.error(exc)
 
@@ -497,9 +498,16 @@ class Shell(tk.Tk):
                 if game is not self.game:
                     self.switch_game(game, "project", Path(path))
                     return
-                self.set_project(game.load_project(Path(path)), Path(path))
+                self.load_path("project", Path(path))
             except (*FAILURES, TypeError) as exc:
                 self.error(exc)
+
+    def load_path(self, kind, path):
+        """A module may read large folders in the background before replacing the project."""
+        if kind == "project":
+            self.set_project(self.game.load_project(path), path)
+        else:
+            self.set_project(self.game.open_source(path))
 
     def choose_game(self):
         """Pick another registered game; it gets its own window in place of this one."""
@@ -580,7 +588,7 @@ class Shell(tk.Tk):
             ttk.Label(frame, text=f"{number}. {text}", wraplength=520, justify="left").pack(anchor="w", pady=4)
         buttons = ttk.Frame(frame)
         buttons.pack(anchor="w", pady=(8, 0))
-        ttk.Button(buttons, text="Open extracted folder...", command=self.open_folder).pack(side="left")
+        ttk.Button(buttons, text=self.OPEN_FOLDER, command=self.open_folder).pack(side="left")
         ttk.Button(buttons, text="Open project...", command=self.open_project).pack(side="left", padx=8)
         self.welcome_frame = frame
         self.welcome_shown(frame)

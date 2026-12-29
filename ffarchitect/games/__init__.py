@@ -2,9 +2,8 @@
 
 A module is registered with :func:`register`. The editor asks :func:`module_for`
 which module recognises a source folder and opens the project through it, so the
-shared editor never names a game. Only Final Fantasy Dimensions (``ffd``) exists
-today; folders no module recognises still go to the default module, which
-reports what is wrong with them, exactly as before the split.
+shared editor never names a game. The current or default module reports errors
+for folders that no module recognises.
 """
 from __future__ import annotations
 
@@ -99,5 +98,5 @@ def module_for_project(path: Path) -> GameModule:
 
 
 def _load_builtin() -> None:
-    if not _MODULES:
-        from . import ffd  # noqa: F401  (registers itself)
+    # A caller may already have imported one package (or registered a plug-in).
+    from . import ffd, seraph  # noqa: F401  (register themselves)

@@ -150,8 +150,6 @@ def _comparison_files(source: Path) -> dict[str, tuple[str, Path]]:
         raise ValueError(f"Not an asset folder: {source}")
     files = {}
     for path in source.iterdir():
-        if not path.is_file():
-            continue
         name = path.name.lower()
         if re.fullmatch(r"mpkh\d+\.dat", name):
             key, category = name, "map index"
@@ -162,6 +160,10 @@ def _comparison_files(source: Path) -> dict[str, tuple[str, Path]]:
         elif re.fullmatch(r"(?:msg\d+|system_message)\.(?:msd|dat)", name):
             key, category = name.rsplit(".", 1)[0], "message"
         else:
+            continue
+        # A typical extract also has thousands of pictures and sounds. Only
+        # stat candidate names. All selected files are still hashed on every edit.
+        if not path.is_file():
             continue
         if key in files:
             raise ValueError(f"Ambiguous asset {key} in {source}")

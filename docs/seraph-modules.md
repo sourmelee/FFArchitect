@@ -6,6 +6,53 @@
 
 FFArchitect uses the module tools bundled with FFOracle. When those tools predate vehicle support and a newer FFSentinel checkout is available, the editor uses the standalone tools together. Set `FFSENTINEL_DIR` to a trusted checkout or place it beside FFArchitect. Restart the editor after switching checkouts. **Rules and sources** identifies the active checker.
 
+## Compare the two Prism Halls
+
+**Module → Prism Hall setup…** and `tools/prism_studio.py` open the same
+local setup window. This experiment expects the sibling
+`FFSeraph-modules-test` installation with `modules/prism-courtyard` and
+`FFSeraphGame-Courtyard.exe`. The comparison button uses the earlier
+`prism-hall` and its own player. No games, presets or player are bundled.
+
+Choose **Mixed training** for the three-room game with VII battles,
+Materia, Jobs, Junctions and equipment learning. Switching off starting
+Materia empties the initial inventory and sockets and removes its menus.
+Training still needs the underlying socket rules. Try changing AP rewards
+and turning on random encounters in Brassworks. Gold and blue circles
+lead to the side rooms. Use the south exit to return.
+
+An edition in **Rules** keeps that edition’s interdependent systems together.
+VII and IX can run trainer battles. The others have field and menu support
+to varying degrees. **Menu pages** controls visibility and separate optional
+rules. Actions that need a disabled system disappear. **Play source game**
+opens the edition selected under **Import**, with its own events and maps.
+
+In **Import**, filter a category, select a row and click **Add selection**.
+Slot order is the order of addition within each category. Recheck names if
+you replace an edition, as presets refer to its table row numbers.
+
+* Visit up to three imported layouts through the north portals. Press
+  Enter at the arrival point to return. Walls and layers travel with the
+  map. Events, vehicles and inhabitants stay in the donor. Missing tiles
+  use cell zero. Edition rules accept map visits only.
+* Mixed training also accepts up to three active heroes, three trainer
+  opponents and eight items. Heroes keep names, figures and compatible
+  stats. Opponents take bounded stats and available pictures. Gear,
+  battle patterns and progression belong to the court. Items give five
+  copies of a named consumable with the effect you specify.
+
+**Save preset** records settings in the installation’s `Prism Studio`
+folder. **Play courtyard** uses the installed game for the default rules
+and stages changed rules in a temporary directory. Save games live beside
+the player under `library`. Different rule or import choices use different
+save IDs. **Export copy** writes a checked editable module to a new folder.
+Open that folder in the editor and use F9 for a temporary playtest.
+
+Press Tab and open **Config** in play for safe changes, including the
+blue-and-brass Sunstone style, VII, VIII, both IX looks, FFD, Classic
+(Advance) and Pixel Remaster style. Setup passes the initial look to
+the player. Select built-in styles through Config on standalone exports.
+
 ## Open a module
 
 Start FFArchitect as usual. **File → Choose game… → FFSeraph modules** opens the module editor. To go back, choose **Final Fantasy Dimensions**. FFArchitect remembers the last editor and keeps separate map settings and player paths.

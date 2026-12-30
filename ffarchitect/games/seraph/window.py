@@ -78,6 +78,7 @@ class App(MapPanel, Shell):
         add(menu, "New module…", self.new_module)
         add(menu, "Create from current module…", lambda: self.new_module(derived=True))
         add(menu, "Open from modules folder…", self.open_library)
+        add(menu, "Prism Hall setup…", self.courtyard)
         menu.add_separator()
         imports = tk.Menu(menu, tearoff=False)
         pixel = tk.Menu(imports, tearoff=False)
@@ -139,6 +140,10 @@ class App(MapPanel, Shell):
             return None, None
         data = project.map(name)
         return name, (data, project.sheets(name, data))
+
+    def courtyard(self):
+        from .courtyard_window import show
+        show(self, checkout_root().parent / "FFSeraph-modules-test")
 
     def open_library(self):
         if not self.can_close():

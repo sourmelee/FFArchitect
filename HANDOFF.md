@@ -2,6 +2,23 @@
 
 Updated 2026-12-31. Released version **0.8.0** (`ffarchitect/__init__.py`).
 
+**Unreleased · [Sunstone Court](docs/seraph-modules.md#compare-the-two-prism-halls).**
+The module editor and standalone launcher share a local Prism Hall setup
+window. The optional sibling game, original artwork, player and examples
+stay outside Git. Tested on Windows with FFSeraph modules `22a7bd09`
+and FFSentinel `1e4b6ea`. F9 opened the new field and menu, won the
+first battle, started the rematch and returned without source changes.
+The standalone setup launched the mixed Visitors preset. The native
+preset test visited both side rooms and all three imported maps. All
+18 local edition choices passed module and player startup checks. Only
+VII, IX and mixed training have working battles. No claim of full
+gameplay coverage for those editions or compatibility with Android.
+
+The Windows regression run covered 769 tests with three skips. The local
+FFSeraph source scan passed separately. Retail extracts were not configured.
+Run `tools/run_ci_tests.py --pattern test_courtyard.py` for the additional
+synthetic preset and map tests.
+
 **Unreleased · Rematches and [Prism Hall](docs/seraph-modules.md#play-and-edit-prism-hall).**
 FFSentinel `1e4b6ea` and the FFSeraph modules branch `2958cd9` support
 interaction-only rematches. The Battle tool writes the optional flag on a

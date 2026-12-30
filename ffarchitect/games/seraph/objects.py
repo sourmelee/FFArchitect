@@ -112,11 +112,13 @@ def rows_for(project, items=None):
             if next_fight > 65535:
                 raise ValueError("No unused victory marks remain")
             fields = {"map": indexes[name], "x": x, "y": y, "battle": item["battle"], "mark": next_fight,
+                      "repeat": int(item.get("repeat", False)),
                       "needs": item["needs"], "asked": int(item["asked"]), "figure": item["figure"],
                       "facing": item["facing"], "there": 1, "wide": 1, "high": 1,
                       "says": dialogue("", item["before"]), "after": dialogue("", item["after"])}
             required = {key: battles.COLUMNS[key] for key in ("map", "x", "y", "battle", "mark")}
             _append(project, pending, "fights", required if "fights" in project.tables else battles.COLUMNS, fields)
+            pending["fights"][-1]["repeat"] = fields["repeat"]
             next_fight += 1
         else:
             while next_mark in used:

@@ -187,6 +187,10 @@ class BattleDialog(simpledialog.Dialog):
         self.trigger = ttk.Checkbutton(frame, text="Start with Enter instead of stepping on the square",
                                        variable=self.asked, command=self.update_trigger)
         self.trigger.grid(row=2, columnspan=2, sticky="w")
+        self.repeat = tk.BooleanVar(self, item.get("repeat", False))
+        self.rematch = ttk.Checkbutton(frame, text="Allow rematches after victory (requires updated player)",
+                                       variable=self.repeat)
+        self.rematch.grid(row=3, columnspan=2, sticky="w")
         self.figures = [None, *range(len(project.tables.get("figures", {}).get("rows", ())))]
         self.figure = ttk.Combobox(frame, values=["None", *[row_name(project, "figures", i)
                                                               for i in self.figures[1:]]], state="readonly")
@@ -204,18 +208,19 @@ class BattleDialog(simpledialog.Dialog):
         self.after_text.insert("1.0", item.get("after", ""))
         fields = (("Opponent figure", self.figure), ("Facing", self.facing), ("Required victory", self.prerequisite),
                   ("Before battle", self.before), ("After victory", self.after_text))
-        for i, (label, widget) in enumerate(fields, 3):
+        for i, (label, widget) in enumerate(fields, 4):
             ttk.Label(frame, text=label).grid(row=i, column=0, sticky="nw", padx=4)
             widget.grid(row=i, column=1, sticky="ew", pady=3)
         if self.item:
-            ttk.Button(frame, text="Remove battle", command=self.remove).grid(row=8, columnspan=2, sticky="w")
+            ttk.Button(frame, text="Remove battle", command=self.remove).grid(row=9, columnspan=2, sticky="w")
         self.problem = ttk.Label(frame, wraplength=410)
-        self.problem.grid(row=9, columnspan=2)
+        self.problem.grid(row=10, columnspan=2)
         self.update_trigger()
         return button
 
     def update_trigger(self):
         state = "readonly" if self.asked.get() else "disabled"
+        self.rematch.config(state="normal" if self.asked.get() else "disabled")
         self.figure.config(state=state)
         self.facing.config(state=state)
 
@@ -233,6 +238,7 @@ class BattleDialog(simpledialog.Dialog):
 
     def validate(self):
         item = {"kind": "battle", "at": list(self.point), "battle": self.battle, "asked": self.asked.get(),
+                "repeat": self.asked.get() and self.repeat.get(),
                 "figure": self.figures[self.figure.current()] if self.asked.get() else None,
                 "facing": self.facing.current(), "needs": self.needs[self.prerequisite.current()],
                 "before": self.before.get("1.0", "end-1c"), "after": self.after_text.get("1.0", "end-1c")}

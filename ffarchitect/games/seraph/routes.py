@@ -202,5 +202,13 @@ def write(project, folder, manifest):
             manifest["tables"][name] = filename
             table = {"table": name, "columns": columns, "rows": [],
                      "source": {**manifest["sources"][0], "from": "FFArchitect map authoring"}}
+        if name == "fights" and "repeat" not in table["columns"]:
+            if any(row["repeat"] for row in additions):
+                table["columns"] = {**table["columns"], "repeat": "u8"}
+                for row in table["rows"]:
+                    row["repeat"] = 0
+            else:
+                for row in additions:
+                    del row["repeat"]
         table["rows"].extend(additions)
         write_json(path, table)

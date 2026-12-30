@@ -144,8 +144,9 @@ class ModuleTests(Base):
                         "speaker": "Guide", "text": "Good morning!", "radius": 2})
         fight = {"kind": "battle", "at": ["garden", 4, 2], "battle": 1, "asked": True, "figure": 0,
                  "facing": 2, "needs": -1, "before": "Ready?", "after": "Done."}
-        p.place_object(fight)
-        for bad in ({"battle": 0}, {"asked": False}, {"needs": 99}):
+        p.place_object({**fight, "repeat": True})
+        for bad in ({"battle": 0}, {"asked": False}, {"needs": 99}, {"repeat": 1},
+                    {"repeat": True, "asked": False, "figure": None}):
             with self.assertRaises(ValueError):
                 p.place_object({**fight, **bad})
         p.place_object({**fight, "at": ["garden", 5, 1], "asked": False, "figure": None})
@@ -158,6 +159,7 @@ class ModuleTests(Base):
         first, second = built.tables["fights"]["rows"]
         self.assertEqual((first["map"], first["battle"], first["says"], first["after"]), (1, 1, [1], [2]))
         self.assertEqual((first["mark"], second["mark"], second["asked"]), (0, 1, 0))
+        self.assertEqual((first["repeat"], second["repeat"]), (1, 0))
         self.assertEqual([r["text"] for r in built.tables["talk"]["rows"]][:3],
                          ["Good morning!", "Ready?", "Done."])
 

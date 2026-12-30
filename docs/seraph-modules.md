@@ -67,6 +67,12 @@ Start with a **Starter** module or open a module with a map and a walking figure
 4. If the module has encounters, choose **Battle** and click a free square. Choose a formation. For VII the list shows its monsters. For IX it shows the possible opponents. The default trigger is stepping on the square. Check **Start with Enter** to use an interaction and optionally show an opponent figure. Add dialogue before the fight or after victory. You can require a victory already recorded in the source module. New battles get their own victory marks.
 5. Save the project. Press **F9** from the map you want to test. Selecting a different map for F9 leaves the project’s first map as chosen.
 
+For a sparring partner, select **Start with Enter** and **Allow rematches after victory**.
+The first victory counts toward other battles' requirements. The opponent stays on the
+map for another challenge. Leave this option off for a one-time encounter. Older
+players may ignore the rematch setting. Existing rows get a zero when the editor
+first adds the optional `repeat` column to a copy.
+
 Click a new marker with its tool to edit or remove it. Blue marks exits, purple **P** marks people, yellow **C** marks chests and red **B** marks battles. Orange marks come from the source module. Click one with the corresponding tool to open its Database row. A return connection is one undo step. The editor checks the squares against walls and other field markers before applying the edit.
 
 The tools write the shared field tables. Existing rows keep their numbers. Some editions have additional game-specific columns or require a map number supplied by the game. In those modules use Database for existing rows. FFArchitect refuses to invent missing values for new rows.
@@ -106,6 +112,27 @@ The project stores a reference to the layout and its sheets. Keep them in place.
 - **Module → Build local module…** asks for a parent directory and creates a new folder named after the module. It rebuilds the game card, packed tables and maps, checks them against the written data and publishes the folder only after validation. The build uses the edits applied when you started it. Later edits go into your next build.
 
 A module project has its own game key and format version. It cannot be used for a Dimensions OBB rebuild or an `.ffgame` export. Existing Dimensions projects, including files with no game key, open in the Dimensions editor.
+
+### Play and edit Prism Hall
+
+The local training module needs FFSentinel `1e4b6ea` and the FFSeraph
+`modules` player `2958cd9` or compatible later versions. Open
+`modules/prism-hall`, then use **Module → Choose FFSeraph player…** to
+select `FFSeraphGame-Prism.exe`. Press **F9**. Use **Tab** to try Materia,
+Junction, Abilities and Jobs on the same party. Outside the editor,
+`Play Prism Hall.cmd` starts the local game with persistent save slots.
+
+The left chest contains five Hi-Potions. Face the guard on the right and
+press **Enter** for 4 AP. A second trainer farther right gives 6 AP.
+The medic above the rug restores the party. Try learning Second Wind from
+the Bronze Bangle, then change armour. Two wins worth 10 AP in the same job
+teach its mastery skill. Choose which skills to set within three Focus points.
+
+In **Database**, use **Prism jobs** for stat bonuses, rank costs and mastery,
+**Prism skills** for equipment rows, AP and Focus costs, **Prism spells**
+for junction stocks and bonuses, and **Materia** for socketed magic.
+The junctions affect stats directly. These are original training mechanics
+using VII battles. Keep the module local along with its imported artwork.
 
 ### Walk the Dimensions module
 

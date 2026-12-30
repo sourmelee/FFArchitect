@@ -1,6 +1,23 @@
 # FFArchitect handoff
 
-Updated 2026-12-30. Released version **0.8.0** (`ffarchitect/__init__.py`).
+Updated 2026-12-31. Released version **0.8.0** (`ffarchitect/__init__.py`).
+
+**Unreleased · Rematches and [Prism Hall](docs/seraph-modules.md#play-and-edit-prism-hall).**
+FFSentinel `1e4b6ea` and the FFSeraph modules branch `2958cd9` support
+interaction-only rematches. The Battle tool writes the optional flag on a
+staged copy. Existing projects default to one victory. The local training
+game and its art remain outside Git.
+
+On Windows, F9 opened the training hall, the chest, all four development
+menus and a warm-up battle. A second interaction after victory started
+the rematch dialogue. Closing the player returned to the editor and
+removed the temporary build. A separate project round trip changed all
+four tables and added a gated rematch. The original game stayed unchanged.
+The new player accepted the 18 existing modules and Prism Hall in file checks.
+The rematch checkbox passed a Windows create, undo and redo test. The Python
+3.12 suite ran 769 tests with zero failures and three skips after raising the
+three-minute timeout. The optional FFSeraph source scan passed separately.
+The two Android retail classes were outside this module-only change.
 
 **Unreleased · Battles and walking levels (2026-12-30)**. See [field tools](docs/seraph-modules.md#connect-maps-and-add-interactions).
 Windows modules player `5a44fe0`, SHA-256

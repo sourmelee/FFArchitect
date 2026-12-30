@@ -57,12 +57,14 @@ def marks(project):
 
 
 def validate(project, item):
-    if set(item) != {"kind", "at", "battle", "asked", "figure", "facing", "needs", "before", "after"}:
+    if set(item) - {"repeat"} != {"kind", "at", "battle", "asked", "figure", "facing", "needs", "before", "after"}:
         raise ValueError("Invalid battle fields")
     if type(item["battle"]) is not int or item["battle"] not in choices(project):
         raise ValueError("Choose a battle with a valid formation in this module")
     if type(item["asked"]) is not bool:
         raise ValueError("Choose how this battle starts")
+    if type(item.get("repeat", False)) is not bool or item.get("repeat") and not item["asked"]:
+        raise ValueError("Rematches require a battle started with Enter")
     if type(item["needs"]) is not int or (item["needs"] != -1 and item["needs"] not in marks(project)):
         raise ValueError("Choose an existing victory or allow the battle immediately")
     if item["figure"] is not None:

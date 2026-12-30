@@ -6,10 +6,22 @@ All notable changes are recorded using Keep a Changelog categories.
 
 ### Added
 
+- Place field battles using existing encounters, optional opponents and dialogue, with a choice of step or interaction triggers. Set a walking radius for new speakers.
+- Inspect level changes and edit walls independently on maps with several walking levels.
+
+- Add blank maps using the current sheets, connect them with one-way or two-way exits, and place speakers and item chests. Open the corresponding Database row from an existing marker. New connections and objects support undo, redo, project save and F9.
+
+- Create a starter or empty FFSeraph module. Use custom PNGs or bring a map, figure and menu style from another module into a new copy with its own ID. Choose compatible rules and browse a folder of modules by title.
+- Prepare Famicom I–III, Pixel Remaster I–VI, IV PSP, VIII and IX with recent FFOracle tools.
+
 - [FFSeraph module editor](docs/seraph-modules.md) alongside Dimensions. Prepare modules with FFOracle or open an existing `module/1` folder. Paint layers and directional walls, choose the party start, import Record Keeper layouts and edit typed database fields and starting inventory. Save sparse projects, build a separate local copy and check or walk it with an experimental FFSeraph player.
 - [Dimensions module playtest](docs/seraph-modules.md#walk-the-dimensions-module). FFArchitect detects older players missing `ffd-atb` before building the temporary copy. The Windows file picker suggests the local test player when available.
 
 ### Changed
+
+- Use the newer standalone FFSentinel checker when the FFOracle copy predates vehicles. Preserve earlier Pixel Remaster layer values, Famicom script records and V Android whole-track loops in compatible builds.
+
+- F9 runs a temporary copy of the modules player to isolate saves and settings. The editor uses FFOracle’s current module helpers, displays additive light layers and preserves the clipped tile in Famicom III world maps.
 
 - Both editors use the same scrolling canvas, integer tile renderer, grid and no-replace build publication. Android release checks skip filesystem lookups for irrelevant filenames and still hash every selected asset.
 

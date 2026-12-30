@@ -2,25 +2,30 @@
 
 [Documentation home](README.md) · [Dimensions projects](projects-and-builds.md) · [Modular split](modular-split.md)
 
-**Experimental, local only.** A module is a folder of maps, pictures and tables for FFSeraph’s second engine. The Windows test player can walk the selected map and open an early menu in Dimensions and VII. Battles, saves and full chapters are still in development. Keep the module, imports, builds and project on your machine.
+**Experimental.** A module is a folder of maps, pictures and tables for FFSeraph’s second engine. The Windows test player can walk a selected map. Menus, battles and progression depend on the rules in the module and the player build. Keep modules using game files, their imports, builds and projects on your machine.
+
+FFArchitect uses the module tools bundled with FFOracle. When those tools predate vehicle support and a newer FFSentinel checkout is available, the editor uses the standalone tools together. Set `FFSENTINEL_DIR` to a trusted checkout or place it beside FFArchitect. Restart the editor after switching checkouts. **Rules and sources** identifies the active checker.
 
 ## Open a module
 
 Start FFArchitect as usual. **File → Choose game… → FFSeraph modules** opens the module editor. To go back, choose **Final Fantasy Dimensions**. FFArchitect remembers the last editor and keeps separate map settings and player paths.
 
-If you have a module already, open the folder that contains `module.json`. The usual **File → Open extracted folder…** in Dimensions also recognizes it. Choose the individual module inside `modules`, for example `modules/ff7`. Keep the JSON files that FFOracle wrote. The player’s packed tables, map or card alone cannot supply an editable project.
+If you have a module already, open the folder that contains `module.json`. The usual **File → Open extracted folder…** in Dimensions also recognizes it. To browse a collection, choose **Module → Open from modules folder…** and select the parent folder. The picker shows each title and folder name. Keep the JSON files that FFOracle wrote. The player’s packed tables, map or card alone cannot supply an editable project.
 
 Otherwise choose **Module → Prepare with FFOracle**. Use a recent checkout with `ffd/titles/ffsentinel/tools/module_check.py` and the builder for your edition. The older FFOracle pin for Dimensions lacks these tools.
 
 | Choice | Select | New folder |
 | --- | --- | --- |
 | Final Fantasy Dimensions (module copy) | Starting map or all supported maps, then an extracted Android folder | `ffd` |
+| I, II or III Famicom | Japanese cartridge file. For II, also select Dawn of Souls or the US prototype for names | `ff1-famicom` to `ff3-famicom` |
+| I through VI Pixel Remaster | Folder for the selected game | `ff1-pixel` to `ff6-pixel` |
+| IV PSP | US Advance cartridge file, then the PSP disc or extracted PAC0.BIN and PAC1.BIN folder | `ff4-psp` |
 | Final Fantasy IV Advance | US Game Boy Advance file | `ff4-advance` |
 | Final Fantasy V Advance | US Game Boy Advance file | `ff5-advance` |
 | Final Fantasy V Advance with Android walls | US Game Boy Advance file, then the extracted FFV Android folder | `ff5-advance` |
 | Final Fantasy V (Android) | Extracted FFV folder containing `boot_data_ad.dat` | `ff5-android` |
 | Final Fantasy VI Advance | US Game Boy Advance file | `ff6-advance` |
-| Final Fantasy VII | US PlayStation disc image, then the Record Keeper data folder | `ff7` |
+| VII, VIII or IX | US PlayStation disc image (disc 1 for VIII), then the complete Record Keeper folder or ZIP | `ff7`, `ff8`, `ff9` |
 
 Choose an existing parent outside the source and Git repositories. FFArchitect asks FFOracle to prepare the maps and tables, including the sheets and figures they need. The import runs in the background. FFArchitect checks the result and opens the new folder when ready. An existing folder of the same name is protected. If you have unsaved work you can keep it and open the prepared folder later.
 
@@ -33,6 +38,46 @@ FFOracle’s own Tool Runner can also build a module. Its additional options inc
 **Inventory.** Newer IV, V and VI builders provide the inventory layout. Their starting contents are unknown. Older exports can lack both tables needed by the newer player. In that case FFArchitect labels the omission in **Rules and sources** and supplies two empty tables in new copies. It leaves any existing inventory intact.
 
 **VII starting data.** Some FFOracle revisions require more tables than their disc reader writes. When preparation reports the missing `new_game` table, FFArchitect can use a trusted sibling `FFSentinel` checkout or one set with `FFSENTINEL_DIR`. It reads the same disc, compares every shared table, then adds only `new_game`, `bag` and `starting_bag`. A mismatch stops the import. Rebuild older walk tests that lack these tables in a new folder. The 20-table and 21-table VII modules tested here already have them.
+
+**Older exports.** FFArchitect checks the original written tables against any packed twins. In a new build, Pixel Remaster drawing layers become `source_level` in the exits, people and chests tables. The Famicom II and III script records become `source_scenes`. For V Android music, an exact range from zero to the sample count becomes the whole-file setting. The project still uses the original source fields.
+
+## Make a module
+
+Choose **Module → New module…**. Enter a title and a new folder ID of 2 to 57 lowercase letters, digits or hyphens. FFSeraph uses this ID for the game's saves. Choose an existing parent outside the source folders and repositories. FFArchitect creates and opens the new folder after validation.
+
+- **Starter** makes a 16 × 12 courtyard, a walking lantern and one item. Press **F9** to walk, **Tab** to open the menu and **Enter** for Items. The starter uses the FF1 scale and the shared field and menu. Its battle and progression rules are planned.
+- **Empty** starts with six editable table definitions and no rows. Leave the additions blank for an empty folder. To make a walkable project, choose **Map → Own PNG…** and **Walking figure → Own PNG…**, then name the character and choose **Begin on the new map**. Use **Create from current module…** to add these later.
+- For a new blank map use a PNG sheet exactly 16 tiles wide with whole rows of 16 or 32 pixel tiles. Enter the size in squares. The new ground and overhead layers start empty. Paint with the palette. Tile zero of the first sheet erases. A walking sheet is 256 × 512 or 512 × 1024. The first three rows hold down, up and left, with standing and two steps in the first three columns. At normal size the cells are 48 × 48 with a pitch of 50 and a one-pixel margin. The player mirrors the left pose for right.
+
+### Mix modules
+
+Open a base module, make any edits, then choose **Module → Create from current module…**. Give the copy a new ID. Choose a donor folder and select a map, a walking figure or both. You can combine a donor map with an original figure or use your own tileset with a donor figure. The copy includes current edits. It can be opened and edited independently of both source folders.
+
+The map brings its layers, tile sheets, walls and starting square. Give it a unique name. Choose **Begin on the new map** to make it the first map. Otherwise select it in the map list and press **F9**. The first character gets the selected walking sheet. Job-specific outfits may override it. The donor's exits, people, events, battles and inventory stay with the donor. A module with donor assets is marked local. To add more maps, repeat the operation on the new copy.
+
+When the donor has a menu style, **Use donor menu style and sounds** brings its look provider, pictures and menu sounds into the copy. This choice replaces the copy's menu style. It works across game scales. **Rules…** lists providers from the installed FFOracle checker. The checker verifies their needs, game scale, required tables and columns before the new folder is published. Other rule changes use the base module's existing data. The shared scale for combining different games' combat systems is still under development.
+
+## Connect maps and add interactions
+
+Start with a **Starter** module or open a module with a map and a walking figure. **Module → Add blank map…** makes a new ground layer and overhead layer using the current map’s sheets. Enter a unique name and dimensions from 1 to 1,024 squares. Paint the floor and choose the start. The new map lives in your project until you build a module.
+
+1. Select the first map and choose **Exit**. Click a free square. Choose the destination and its arrival coordinates. They start at the destination’s starting square. Leave **Add a return exit** checked for a two-way connection. Walk off the arrival square and back onto it to return.
+2. Choose **Person**, click an open square away from the start and exits, then choose a walking figure and facing. Enter a name and dialogue. Leave **Walk radius** at zero to keep the person in place, or choose up to 16 squares around their starting position. The editor clips the walking area to the map. Face them in the player and press **Enter**.
+3. Pick a visible tile on the palette, choose **Chest**, then click a free square. Choose a named item and a quantity within the bag’s stack limit. The tile appears while the chest is closed. Press **Enter** facing it to collect its contents. The underlying map shows through once it opens.
+4. If the module has encounters, choose **Battle** and click a free square. Choose a formation. For VII the list shows its monsters. For IX it shows the possible opponents. The default trigger is stepping on the square. Check **Start with Enter** to use an interaction and optionally show an opponent figure. Add dialogue before the fight or after victory. You can require a victory already recorded in the source module. New battles get their own victory marks.
+5. Save the project. Press **F9** from the map you want to test. Selecting a different map for F9 leaves the project’s first map as chosen.
+
+Click a new marker with its tool to edit or remove it. Blue marks exits, purple **P** marks people, yellow **C** marks chests and red **B** marks battles. Orange marks come from the source module. Click one with the corresponding tool to open its Database row. A return connection is one undo step. The editor checks the squares against walls and other field markers before applying the edit.
+
+The tools write the shared field tables. Existing rows keep their numbers. Some editions have additional game-specific columns or require a map number supplied by the game. In those modules use Database for existing rows. FFArchitect refuses to invent missing values for new rows.
+
+### Walking levels
+
+On maps with multiple walking levels, choose **Walking level 0** or another level above the layer list. The tile layers are shared. **Wall**, **Free**, **Sides** and **Match tiles on this layer** edit the selected level’s movement rules. With **Walls** visible, a turquoise arrow and number show where stepping on a square changes levels. Use level 0 for the start and new field markers. F9 starts on level 0.
+
+### Try the courtyard route
+
+Create a starter and add a 16 × 12 map called `garden`. Paint its floor. On `court`, connect (7, 6) to (8, 6) in `garden` with a return exit. Put a speaker at (7, 6) and a chest at (8, 7) in `garden`. Set the chest to two glass beads. Return to `court` and press **F9**. The first step left takes you to the garden. Press **Enter** to speak, then face down and press **Enter** to open the chest. The bag should hold three beads. Step right and then left to return to the courtyard.
 
 ## Try a change
 
@@ -56,7 +101,7 @@ The project stores a reference to the layout and its sheets. Keep them in place.
 - **Module → Rules and sources…** lists the rules requested by this module and their status in FFOracle’s copy of FFSentinel. A rule marked planned can appear in the data before FFSeraph implements it.
 - **Module → Choose FFSeraph player…** selects a trusted local executable built with `SERAPH_MODULES=ON`. On Windows the picker suggests `FFSeraphGame-modules-test.exe` if it is in the neighbouring `FFSeraph-modules-test` folder. You confirm the selection. The standard FFSeraph 0.3.10 release lacks this mode. This selection is separate from the original Dimensions player.
 - **Module → Check with FFSeraph** builds a temporary copy and runs `--check-module` on it. Read **Output** for the installed player’s report. A successful check establishes file compatibility only.
-- **F9** checks a temporary copy starting on the selected map and opens it with `--module`. Walk with the arrow keys or WASD. From the map, **Escape** closes the player. The test does not change the first map in your project or ask for a personal save. Close the player before leaving the editor.
+- **F9** checks a temporary copy starting on the selected map and opens it with `--module`. Walk with the arrow keys or WASD. From the map, **Escape** closes the player. FFArchitect also copies the player, neighbouring DLLs and fonts into the temporary folder. Playtest saves and settings disappear when you close the player. The first map in your project stays as chosen. Close the player before leaving the editor.
 - In Dimensions and VII, press **Tab** to open the menu and **Enter** to see Items. **Backspace** goes back a page. **Tab** returns to the map. The Dimensions export starts with an empty bag. In VII you can change the initial quantities in **Database → Starting bag → Count**. Each item must have a unique number and slot, and its count must fit the limit in **Bag**. Player changes last for that session. If the player reports that its menu is unavailable, see **Output** after closing it.
 - **Module → Build local module…** asks for a parent directory and creates a new folder named after the module. It rebuilds the game card, packed tables and maps, checks them against the written data and publishes the folder only after validation. The build uses the edits applied when you started it. Later edits go into your next build.
 
@@ -73,6 +118,18 @@ To repeat the Windows movement check, allow a few minutes for two temporary buil
 3. Open the original `modules/ffd` folder and press **F9**. The same movement should now reach (1, 10). Press **Escape** to return to the editor.
 
 ## What was checked
+
+**Battles and levels, 2026-12-30.** The installed Windows player `5a44fe0` accepted temporary builds of the 18 local modules. F9 opened new arenas with VII battle 300 and IX battle 6. Both encounters displayed dialogue, ran through victory and stayed cleared on a second interaction. Two speakers in a starter courtyard demonstrated the walking and stationary settings. The Dimensions export contained 1,655 maps. F9 walked out of Lux and back. On a copied Castle Avalon map, changing one wall on level 1 changed where the player stopped after stepping onto a level transition. These tests used the existing encounters and transitions.
+
+**Field authoring, 2026-12-30.** The Windows test created the courtyard route through the editor, undid and redid the connection, saved and reopened the project and pressed F9. FFOracle’s reference reader and the player agreed on the outward and return destinations. The player displayed dialogue and opened the chest once. The inventory matched a separate run starting with three beads. In a separate VII build the additional map, exits, person, dialogue and chest preserved all original table rows. Clicking existing markers selected the corresponding Database rows.
+
+**2026-12-30.** The installed Windows player `2da21e6` accepted temporary FFArchitect builds of all 18 local modules. The checks covered Famicom I–III, Pixel Remaster I–VI, IV Advance and PSP, V Advance and Android, VI Advance, VII–IX and Dimensions. The III world sheets use tile 128 beyond their last row. FFArchitect preserves this existing word and shows the same empty space as the player. It refuses to paint new out-of-sheet tiles.
+
+The new starter passed F9 before and after a wall edit, save and reload. The lantern moved from column 8 to 1 on the original courtyard and stopped at 5 with the new wall. A new copy retained that edit and opened the selected donor map and figure with the donor menu style and sound files. Both runs and the mixed copy passed menu, Items and return to the field. The temporary folders were removed.
+
+Fresh preparation also passed for Famicom I–III, IV PSP and I Pixel Remaster. An FFOracle revision filled unused optional fields with scalar zeroes in the Pixel Remaster export. FFArchitect omitted those placeholders from the private build after checking every row. The available partial IX archive lacked a required figure. The existing IX module passed the build check.
+
+### Earlier checks
 
 The first five Windows checks on 2026-12-29 used FFOracle `0262efb`, FFSentinel `b8042e6` and FFSeraph’s `modules` branch at `e582e50`. Each check changed a character name and the party’s facing, saved and reopened the project, built a copy and ran `--check-module`. The original module folders retained their fingerprints. The IV, V and VI table counts include the two empty inventory tables added for these older builders.
 

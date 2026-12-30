@@ -186,4 +186,6 @@ class Database(tk.Toplevel):
         self.app.apply_edit("field", self.name, lambda: self.app.project.set_fields(self.name, {key: value}))
         if self.name in ("maps", "maps_android"):
             self.app.fill_maps()
+        if self.name in ("maps", "exits", "people", "chests", "fights", "battles"):
+            self.app.render()
         self.refresh()

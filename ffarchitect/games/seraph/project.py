@@ -9,9 +9,10 @@ from pathlib import Path
 
 from ...core.paths import checkout_root, publish_directory
 from . import MODULE
-from .format import (EMPTY_BAG, checker, checking, check_tiles, fingerprint, load, needs_bag, pack, read_json,
+from .format import (EMPTY_BAG, checker, checking, check_tiles, clipped_tiles, fingerprint, load, needs_bag, pack, read_json,
                      sheet, snapshot, write_json)
-from .layouts import read_layout
+from .layouts import blank_map, check_map_name, read_layout
+from . import objects, routes
 
 
 def _index(text, limit):
@@ -20,8 +21,18 @@ def _index(text, limit):
     return int(text)
 
 
+def _walls(data, plane):
+    if plane == "wall":
+        return data["walls"]
+    level = _index(plane[4:], len(data.get("levels", ())) + 1)
+    if level == 0:
+        raise ValueError("Use wall for the first level")
+    return data["levels"][level - 1]["walls"]
+
+
 def _outside(path, source):
-    if path == source or source in path.parents or any((p / "module.json").is_file() for p in path.parents):
+    if (source is not None and (path == source or source in path.parents)
+            or any((p / "module.json").is_file() for p in path.parents)):
         raise ValueError("Choose a destination outside the source and other modules")
 
 
@@ -50,7 +61,31 @@ class Project:
 
     @property
     def maps(self):
-        return self.names + tuple(self.edits["imports"])
+        return self.names + tuple(self.edits["imports"]) + tuple(self.edits.get("rooms", {}))
+
+    def add_room(self, name, source, width, height):
+        check_map_name(name)
+        if name in self.maps:
+            raise ValueError(f"This module already has a map called {name}")
+        if source not in self.maps:
+            raise ValueError("Select an existing map to supply the tileset")
+        # Point directly at the original sheet owner, even when adding a room from a room.
+        source = self.edits.get("rooms", {}).get(source, {}).get("source", source)
+        data = self._original(source)
+        blank_map(name, data["sheets"], (width, height), data["dots"])
+        self.edits.setdefault("rooms", {})[name] = {"source": source, "size": [width, height]}
+
+    def connect(self, origin, destination, *, both=True):
+        routes.connect(self, origin, destination, both)
+
+    def disconnect(self, origin):
+        routes.disconnect(self, origin)
+
+    def place_object(self, item):
+        objects.place(self, item)
+
+    def remove_object(self, point):
+        objects.remove(self, point)
 
     @property
     def empty_inventory(self):
@@ -102,15 +137,20 @@ class Project:
             return read_json(self.source / "maps" / (name + ".json"))
         if name in self.edits["imports"]:
             return copy.deepcopy(self._layout(name)[0])
+        if name in self.edits.get("rooms", {}):
+            room = self.edits["rooms"][name]
+            source = self._original(room["source"])
+            return blank_map(name, source["sheets"], room["size"], source["dots"])
         raise ValueError(f"Unknown map {name!r}")
 
     def sheets(self, name, data):
+        name = self.edits.get("rooms", {}).get(name, {}).get("source", name)
         if name in self.names:
             paths = [self.source / "tilesets" / (stem + ".png") for stem in data["sheets"]]
         else:
             paths = self._layout(name)[1]
         images = [sheet(path, data["dots"]) for path in paths]
-        check_tiles(data, images)
+        check_tiles(data, images, clipped=clipped_tiles(self.manifest) and name in self.names)
         return images
 
     def _paint(self, name, changes):
@@ -124,11 +164,12 @@ class Project:
                 continue
             plane, xx, yy = key.split(":")
             x, y = _index(xx, w), _index(yy, h)
-            if plane == "wall":
+            if plane.startswith("wall"):
                 if not isinstance(value, str) or len(value) != 1 or value not in checker().WALLS:
                     raise ValueError("Choose a wall sign supported by this version of FFOracle")
-                row = data["walls"][y]
-                data["walls"][y] = row[:x] + value + row[x+1:]
+                walls = _walls(data, plane)
+                row = walls[y]
+                walls[y] = row[:x] + value + row[x+1:]
             else:
                 layer = _index(plane, len(data["layers"]))
                 data["layers"][layer]["tiles"][y][x] = value
@@ -143,13 +184,19 @@ class Project:
         base = self._original(name)
         merged = {**self.edits["maps"].get(name, {}), **changes}
         data = self._paint(name, merged)
-        self.sheets(name, data)
+        if self.edits.get("routes") or self.edits.get("objects"):
+            routes.check_walls(self, name, data)
+        images = self.sheets(name, data)
+        for key, word in changes.items():
+            if key != "start" and not key.startswith("wall"):
+                if (word & 255) >= 16 * images[word >> 8].height // data["dots"]:
+                    raise ValueError("Choose a tile on the sheet")
         for key in changes:
             if key == "start":
                 old = base["start"]
             else:
                 plane, x, y = key.split(":")
-                old = (base["walls"][int(y)][int(x)] if plane == "wall" else
+                old = (_walls(base, plane)[int(y)][int(x)] if plane.startswith("wall") else
                        base["layers"][int(plane)]["tiles"][int(y)][int(x)])
             if merged[key] == old:
                 del merged[key]
@@ -198,6 +245,13 @@ class Project:
                     merged[key] = value
         if name in ("bag", "starting_bag") and {"bag", "starting_bag"} <= self.tables.keys():
             self._check_inventory(name, merged)
+        if name in ("maps", "exits", "bag", "chests", "people", "battles", "fights") and (
+                self.edits.get("routes") or self.edits.get("objects")):
+            draft = copy.copy(self)
+            draft.edits = self.edit_snapshot()
+            draft._store("tables", name, merged)
+            routes.validate(draft)
+            objects.validate(draft, draft.edits.get("objects", ()))
         self._store("tables", name, merged)
 
     def _check_inventory(self, name, merged):
@@ -240,7 +294,7 @@ class Project:
         self.edits["begin"] = name
 
     def _restore(self, edits):
-        if not isinstance(edits, dict) or set(edits) != set(self.edits):
+        if not isinstance(edits, dict) or set(edits) - {"rooms", "routes", "objects"} != set(self.edits):
             raise ValueError("Unsupported module edits")
         with checking():
             for name, item in edits["imports"].items():
@@ -249,12 +303,18 @@ class Project:
                 self.import_layout(name, item["path"])
                 if self.edits["imports"][name] != item:
                     raise ValueError(f"The layout or sheets for {name} changed")
+            for name, room in edits.get("rooms", {}).items():
+                self.add_room(name, room["source"], *room["size"])
             for name, changes in edits["maps"].items():
                 self.paint(name, changes)
             for name, changes in edits["tables"].items():
                 self.set_fields(name, changes)
             if edits["begin"] is not None:
                 self.begin_on(edits["begin"])
+            for route in edits.get("routes", []):
+                self.connect(route["from"], route["to"], both=route["both"])
+            for item in edits.get("objects", []):
+                self.place_object(item)
             if self.edits != edits:
                 raise ValueError("Inconsistent module edits")
 
@@ -299,20 +359,23 @@ class Project:
             raise ValueError("The source module changed. Reopen it before building.")
         with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
             staged = Path(temp) / self.manifest["id"]
-            shutil.copytree(self.source, staged, symlinks=True, copy_function=shutil.copyfile)
-            if snapshot(staged) != self.digest:
-                raise ValueError("Source changed during the copy")
-            # Replay through the same validators used on opening, even for scripted edits.
-            other = copy.copy(self)
-            other.source = staged
-            other.manifest = read_json(staged / "module.json")
-            other.edits = {"imports": {}, "maps": {}, "tables": {}, "begin": other.initial_map}
-            other._layouts = {}
-            other._restore(self.edits)
-            if preview is not None:
-                other.begin_on(preview)
-            other._write(staged)
+            self.stage(staged, preview)
             publish_directory(staged, destination)
+
+    def stage(self, staged, preview=None):
+        """Materialize edits in a private folder before a build or a new module."""
+        shutil.copytree(self.source, staged, symlinks=True, copy_function=shutil.copyfile)
+        if snapshot(staged) != self.digest:
+            raise ValueError("Source changed during the copy")
+        other = copy.copy(self)
+        other.source = staged
+        other.manifest = read_json(staged / "module.json")
+        other.edits = {"imports": {}, "maps": {}, "tables": {}, "begin": other.initial_map}
+        other._layouts = {}
+        other._restore(self.edits)
+        if preview is not None:
+            other.begin_on(preview)
+        other._write(staged)
 
     def _write(self, folder):
         manifest = copy.deepcopy(self.manifest)
@@ -336,7 +399,7 @@ class Project:
             write_json(folder / "module.json", manifest)
         # A matched import must read the source walls and start before we replace
         # any original map in the staged folder. Write edited imports only once.
-        for name in self.edits["imports"] | self.edits["maps"]:
+        for name in self.edits["imports"] | self.edits["maps"] | self.edits.get("rooms", {}):
             write_json(folder / "maps" / (name + ".json"), self.map(name))
         for name, changes in self.edits["tables"].items():
             path = folder / manifest["tables"][name]
@@ -345,4 +408,7 @@ class Project:
                 index, column = key.split(":")
                 table["rows"][int(index)][column] = value
             write_json(path, table)
+        if self.edits.get("routes") or self.edits.get("objects"):
+            routes.write(self, folder, manifest)
+            write_json(folder / "module.json", manifest)
         pack(folder, manifest, self.maps)

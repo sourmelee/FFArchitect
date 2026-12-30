@@ -4,7 +4,7 @@
 
 FFArchitect lets you inspect and modify supported data from your own extracted Android game assets, using evidence-backed format models from [FFOracle](https://github.com/sourmelee/FFOracle) and targeting the reconstructed [FFSeraph](https://github.com/sourmelee/ffseraph) runtime.
 
-**New in the working tree** — [FFSeraph modules](docs/seraph-modules.md). Use **File → Choose game… → FFSeraph modules** to prepare or open local modules for IV Advance, V Advance, V Android, VI Advance, VII and Dimensions. Edit maps, walls, starts and database fields, import FFOracle layouts and test supported maps with an experimental modules build of FFSeraph. The original Dimensions editor remains the default.
+**New in the working tree** — [FFSeraph modules](docs/seraph-modules.md). Use **File → Choose game… → FFSeraph modules** to open an FFOracle module, make a starter or empty module, or combine a map and figure with your own edits in a new copy. Connect maps, edit walking levels, add dialogue, chests and battles, edit database fields and test the selected map with F9. The original Dimensions editor remains the default.
 
 ![Version](https://img.shields.io/badge/version-0.8.0-blue)
 ![Status](https://img.shields.io/badge/status-experimental-orange)

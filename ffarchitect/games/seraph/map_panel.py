@@ -6,12 +6,21 @@ from PIL import Image, ImageDraw, ImageTk
 
 from ...core.map_view import TileView, draw_grid, map_canvas
 from ...shell import FAILURES
-from .format import checker
+from .format import checker, clipped_tiles
+from . import battles, objects, routes
 
 
 SIDES = ("up", "down", "left", "right")
 SIDE_MARKS = "123456789abcde0+"
 WALL_TOOLS = ("Wall", "Free", "Sides")
+
+
+def layer_label(layer):
+    if layer.get("light"):
+        return "light"
+    if layer.get("top"):
+        return "top"
+    return "ground" if layer["under"] else "overhead"
 
 
 def wall_label(sign):
@@ -98,12 +107,14 @@ class MapPanel:
         right = ttk.Frame(panes, padding=8)
         self.details = ttk.Label(right, text="Select a map", wraplength=270)
         self.details.pack(anchor="w", pady=5)
+        self.level = ttk.Combobox(right, state="readonly")
+        self.level.bind("<<ComboboxSelected>>", self.change_level)
         self.layer = ttk.Combobox(right, state="readonly")
         self.layer.pack(fill="x", pady=3)
         self.layer.bind("<<ComboboxSelected>>", lambda _: self.render())
         tools = ttk.Frame(right)
         tools.pack(fill="x", pady=4)
-        for i, label in enumerate(("Inspect", "Tile", "Wall", "Free", "Start", "Sides")):
+        for i, label in enumerate(("Inspect", "Tile", "Wall", "Free", "Start", "Sides", "Exit", "Person", "Chest", "Battle")):
             button = ttk.Radiobutton(tools, text=label, variable=self.tool, value=label, command=self.tool_changed)
             button.grid(row=i//3, column=i%3, sticky="w", padx=4, pady=2)
             if label == "Sides":
@@ -151,9 +162,10 @@ class MapPanel:
         labels = {}
         for table in ("maps", "maps_android"):
             for index, row in enumerate(self.project.tables.get(table, {}).get("rows", ())):
-                if "map" in row and "name" in row:
+                field = "title" if "title" in row else "name"
+                if "map" in row and field in row:
                     name = self.project.value(table, index, "map")
-                    label = self.project.value(table, index, "name")
+                    label = self.project.value(table, index, field)
                     if isinstance(name, str) and name and label:
                         labels[name] = str(label)
         term = self.query.get().strip().casefold()
@@ -191,11 +203,12 @@ class MapPanel:
             self.canvas.delete("all")
             self.palette.delete("all")
             self.layer.set("")
+            self.level.pack_forget()
             self.sheet.set("")
             self.layer.config(values=())
             self.sheet.config(values=())
             self.tile_label.config(text="")
-            self.details.config(text="No maps. Use Database or import a layout.")
+            self.details.config(text="No maps. Create a map or import a layout.")
             return
         if prepared:
             data, images = prepared
@@ -204,7 +217,12 @@ class MapPanel:
             images = self.project.sheets(name, data)
         self.current, self.data, self.images = name, data, images
         self.select_current()
-        self.layer.config(values=[f"Layer {n+1} · {'ground' if layer['under'] else 'overhead'}"
+        self.level.pack_forget()
+        self.level.config(values=[f"Walking level {i}" for i in range(1 + len(data.get("levels", ())))])
+        self.level.current(0)
+        if data.get("levels"):
+            self.level.pack(before=self.layer, fill="x", pady=3)
+        self.layer.config(values=[f"Layer {n+1} · {layer_label(layer)}"
                                   for n, layer in enumerate(data["layers"])])
         self.layer.current(0)
         self.sheet.config(values=data["sheets"])
@@ -217,6 +235,20 @@ class MapPanel:
         self.facing.set(data["start"]["facing"])
         self.palette_image()
         self.render(center=True)
+
+    def change_level(self, _event=None):
+        self.escape()
+        self.tool.set("Inspect")
+        self.tool_changed()
+        self.render()
+
+    def walking_level(self):
+        number = self.level.current()
+        return self.data["levels"][number-1] if number else self.data
+
+    def wall_plane(self):
+        number = self.level.current()
+        return f"wall{number}" if number else "wall"
 
     def palette_image(self):
         if not self.current:
@@ -259,6 +291,10 @@ class MapPanel:
             "Free": "Drag to open squares for walking.",
             "Sides": "Choose the open sides. Orange edges are closed. A plus allows entry from any side.",
             "Start": "Choose a facing, then click a free square. Begin here chooses this map for the game.",
+            "Exit": "Click a free square to connect maps. Blue edits open here. Orange marks open Database.",
+            "Person": "Click a free square to add a speaker. Click a marker to edit or remove it.",
+            "Chest": "Pick a tile on the sheet, then choose Chest and click a free square.",
+            "Battle": "Click a free square to place a battle. Orange markers open Database.",
         }[tool])
         if tool in WALL_TOOLS and self.match_tiles.get():
             self.hint.config(text="Click to mark every matching tile on this map. The start stays free.")
@@ -277,16 +313,19 @@ class MapPanel:
         self.canvas.delete("all")
         layers = [self.layer.current()] if self.solo.get() else range(len(data["layers"]))
         wall_images = {}
+        level = self.walking_level()
 
         def overlay(x, y, _px):
-            sign = data["walls"][y][x]
+            sign = level["walls"][y][x]
             if sign not in wall_images:
                 wall_images[sign] = wall_image(sign, px)
             return wall_images[sign]
 
         view = TileView({n: (image, data["dots"]) for n, image in enumerate(self.images)}, px, layers,
                         lambda layer, x, y: data["layers"][layer]["tiles"][y][x],
-                        overlay if self.walls.get() else None, columns=16)
+                        overlay if self.walls.get() else None, columns=16,
+                        light={i for i, layer in enumerate(data["layers"]) if layer.get("light")},
+                        clip=clipped_tiles(self.project.manifest))
         self.surface.reset(w, h, px, view.compose)
         x, y = start["x"] * px, start["y"] * px
         if center:
@@ -295,11 +334,56 @@ class MapPanel:
         self.surface.refresh()
         if self.grid_on.get():
             draw_grid(self.canvas, w, h, px)
-        self.canvas.create_rectangle(x+1, y+1, x+px-1, y+px-1, outline="#73ffc5", width=2)
-        dx, dy = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}[start["facing"]]
-        cx, cy = x + px/2, y + px/2
-        self.canvas.create_line(cx-dx*px/3, cy-dy*px/3, cx+dx*px/3, cy+dy*px/3,
-                                arrow="last", fill="#73ffc5", width=2)
+        if self.walls.get():
+            for cy, row in enumerate(level.get("lifts", ())):
+                for cx, dest in enumerate(row):
+                    if dest != ".":
+                        self.canvas.create_text((cx+.5)*px, (cy+.5)*px, text="→"+dest,
+                                                fill="#70faff", tags="lift")
+        if not self.level.current():
+            self.canvas.create_rectangle(x+1, y+1, x+px-1, y+px-1, outline="#73ffc5", width=2)
+            dx, dy = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}[start["facing"]]
+            cx, cy = x + px/2, y + px/2
+            self.canvas.create_line(cx-dx*px/3, cy-dy*px/3, cx+dx*px/3, cy+dy*px/3,
+                                    arrow="last", fill="#73ffc5", width=2)
+        self.exit_regions = [(i, region) for i, region in routes.existing(self.project, self.current, indexed=True)
+                             if self.on_level("exits", i)]
+        self.residents = [entry for entry in objects.existing(self.project, self.current)
+                          if self.on_level(entry[0], entry[1])]
+        self.encounters = list(battles.existing(self.project, self.current))
+        for _, x, y, wide, high, _ in self.encounters:
+            self.canvas.create_rectangle(x*px+3, y*px+3, (x+wide)*px-3, (y+high)*px-3,
+                                         outline="#ffbc66", dash=(4, 3), width=2, tags="source-battle")
+            self.canvas.create_text((x+.5)*px, (y+.5)*px, text="B", fill="#ffbc66", tags="source-battle")
+        for _, (x, y, wide, high, _) in self.exit_regions:
+            self.canvas.create_rectangle(x*px+2, y*px+2, (x+wide)*px-2, (y+high)*px-2,
+                                         outline="#ffbc66", width=2, tags="source-exit")
+        for route in self.project.edits.get("routes", ()):
+            for key in ("from", "to") if route["both"] else ("from",):
+                name, x, y = route[key]
+                if name == self.current and not self.level.current():
+                    self.canvas.create_rectangle(x*px+3, y*px+3, (x+1)*px-3, (y+1)*px-3,
+                                                 outline="#55cbff", width=3, tags="exit")
+        for table, index, x, y in self.residents:
+            if 0 <= x < w and 0 <= y < h:
+                self.canvas.create_text((x+.5)*px, (y+.5)*px, text="P" if table == "people" else "C",
+                                        fill="#ffbc66", tags="source-object")
+        for item in self.project.edits.get("objects", ()):
+            name, x, y = item["at"]
+            if name == self.current and not self.level.current():
+                color, letter = {"person": ("#deabff", "P"), "chest": ("#ffdd65", "C"),
+                                 "battle": ("#ff8392", "B")}[item["kind"]]
+                self.canvas.create_rectangle(x*px+2, y*px+2, (x+1)*px-2, (y+1)*px-2,
+                                             outline=color, width=2, tags=item["kind"])
+                self.canvas.create_text((x+.5)*px, (y+.5)*px, text=letter,
+                                        fill=color, tags=item["kind"])
+
+    def on_level(self, table, row):
+        if not self.data.get("levels"):
+            return True
+        fields = self.project.tables[table]["kinds"]
+        number = self.project.value(table, row, "level") if "level" in fields else -1 if table == "exits" else 0
+        return number in (-1, self.level.current())
 
     def cell(self, event):
         if self.current:
@@ -316,7 +400,35 @@ class MapPanel:
             return
         x, y = place
         word = self.data["layers"][self.layer.current()]["tiles"][y][x]
-        wall = wall_label(self.data["walls"][y][x])
+        level = self.walking_level()
+        wall = wall_label(level["walls"][y][x])
+        if "lifts" in level and level["lifts"][y][x] != ".":
+            wall += f"  ·  To level {level['lifts'][y][x]}"
+        item = None if self.level.current() else objects.find(self.project, (self.current, x, y))
+        if item:
+            if item["kind"] == "battle":
+                label = f"Battle {item['battle']}"
+            else:
+                label = (item["speaker"] or "Person") if item["kind"] == "person" else f"Chest × {item['count']}"
+            self.cell_info.set(f"({x}, {y})  ·  {label}")
+            return
+        _, target = (None, None) if self.level.current() else routes.find(self.project, (self.current, x, y))
+        if target:
+            self.cell_info.set(f"({x}, {y})  →  {target[0]} ({target[1]}, {target[2]})")
+            return
+        for index, left, top, wide, high, number in self.encounters:
+            if left <= x < left + wide and top <= y < top + high:
+                self.cell_info.set(f"({x}, {y})  ·  Battle {number}  [{index}]")
+                return
+        for table, index, left, top in self.residents:
+            if (left, top) == (x, y):
+                title = "Person" if table == "people" else "Chest"
+                self.cell_info.set(f"({x}, {y})  ·  {title}  [{index}]")
+                return
+        for _, (left, top, wide, high, dest) in self.exit_regions:
+            if left <= x < left + wide and top <= y < top + high:
+                self.cell_info.set(f"({x}, {y})  ·  Existing exit → {dest}")
+                return
         self.cell_info.set(f"({x}, {y})  ·  {wall}  ·  {self.data['sheets'][word >> 8]} / {word & 255}")
 
     def pick(self, event):
@@ -340,15 +452,52 @@ class MapPanel:
         if self.tool.get() == "Inspect":
             self.status.set(self.cell_info.get())
             return
+        if self.level.current() and self.tool.get() in ("Start", "Exit", "Battle", "Person", "Chest"):
+            self.status.set("Choose walking level 0 to edit the start and field markers.")
+            return
+        if self.tool.get() == "Exit":
+            x, y = self.cell(event)
+            for index, (left, top, wide, high, _) in self.exit_regions:
+                if left <= x < left + wide and top <= y < top + high:
+                    self.open_record("exits", index)
+                    return
+            self.edit_exit(x, y)
+            return
+        if self.tool.get() == "Battle":
+            x, y = self.cell(event)
+            for index, left, top, wide, high, _ in self.encounters:
+                if left <= x < left + wide and top <= y < top + high:
+                    self.open_record("fights", index)
+                    return
+            item = objects.find(self.project, (self.current, x, y))
+            if item and item["kind"] != "battle":
+                self.status.set("This square already has a person or chest.")
+                return
+            self.edit_object(x, y)
+            return
+        if self.tool.get() in ("Person", "Chest"):
+            x, y = self.cell(event)
+            item = objects.find(self.project, (self.current, x, y))
+            if item and item["kind"] == "battle":
+                self.status.set("Choose Battle to edit this encounter.")
+                return
+            for table, index, left, top in self.residents:
+                if (left, top) == (x, y):
+                    self.open_record(table, index)
+                    return
+            self.edit_object(x, y)
+            return
         if self.tool.get() in WALL_TOOLS and self.match_tiles.get():
             x, y = self.cell(event)
             tiles = self.data["layers"][self.layer.current()]["tiles"]
             start = self.data["start"]
             mark = self.wall_mark()
-            self.stroke = {f"wall:{cx}:{cy}": mark
+            plane = self.wall_plane()
+            walls = self.walking_level()["walls"]
+            self.stroke = {f"{plane}:{cx}:{cy}": mark
                            for cy, row in enumerate(tiles) for cx, word in enumerate(row)
-                           if word == tiles[y][x] and self.data["walls"][cy][cx] != mark
-                           and (cx, cy) != (start["x"], start["y"])}
+                           if word == tiles[y][x] and walls[cy][cx] != mark
+                           and (self.level.current() or (cx, cy) != (start["x"], start["y"]))}
             count = len(self.stroke)
             self.release()
             self.status.set(f"{count} matching squares selected")
@@ -366,7 +515,7 @@ class MapPanel:
             key, value = "start", {"x": x, "y": y, "facing": self.facing.get()}
             self.canvas.delete("stroke")
         elif tool in WALL_TOOLS:
-            key, value = f"wall:{x}:{y}", self.wall_mark()
+            key, value = f"{self.wall_plane()}:{x}:{y}", self.wall_mark()
         else:
             key, value = f"{self.layer.current()}:{x}:{y}", self.word
         if self.stroke.get(key) != value:

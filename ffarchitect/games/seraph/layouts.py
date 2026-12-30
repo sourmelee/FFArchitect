@@ -1,7 +1,25 @@
 """Read the JSON layouts and PNG sheets written by FFOracle's Record Keeper tiles tool."""
 from pathlib import Path, PureWindowsPath
 
-from .format import checking, check_tiles, fingerprint, read_json, regular, sheet
+from .format import checker, checking, check_tiles, fingerprint, read_json, regular, sheet
+
+
+def check_map_name(name):
+    check = checker()
+    if (not isinstance(name, str) or not check.FILE.fullmatch(name + ".json")
+            or check.FFD_NAMES.fullmatch(name + ".png")):
+        raise ValueError("Choose a map name with lowercase letters, digits, hyphens or underscores")
+
+
+def blank_map(name, sheets, size, dots):
+    check_map_name(name)
+    w, h = size
+    if not all(type(v) is int and 1 <= v <= 1024 for v in (w, h)):
+        raise ValueError("Map width and height must be between 1 and 1024")
+    return {"map": name, "size": [w, h], "dots": dots, "sheets": list(sheets),
+            "layers": [{"under": under, "tiles": [[0] * w for _ in range(h)]} for under in (True, False)],
+            "walls": ["." * w for _ in range(h)],
+            "start": {"x": w//2, "y": h//2, "facing": "down"}}
 
 
 def read_layout(name, path):

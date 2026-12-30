@@ -14,7 +14,14 @@ from .project import Project, check_destination
 EDITIONS = {"ffd": "Final Fantasy Dimensions (module copy)",
             "ff4-advance": "Final Fantasy IV Advance", "ff5-advance": "Final Fantasy V Advance",
             "ff5-android": "Final Fantasy V (Android)", "ff6-advance": "Final Fantasy VI Advance",
-            "ff7": "Final Fantasy VII (PlayStation and Record Keeper)"}
+            "ff7": "Final Fantasy VII (PlayStation and Record Keeper)",
+            "ff8": "Final Fantasy VIII (PlayStation and Record Keeper)",
+            "ff9": "Final Fantasy IX (PlayStation and Record Keeper)",
+            "ff4-psp": "Final Fantasy IV (PSP with Advance)"}
+for number, title in enumerate(("I", "II", "III", "IV", "V", "VI"), 1):
+    EDITIONS[f"ff{number}-pixel"] = f"Final Fantasy {title} Pixel Remaster"
+    if number <= 3:
+        EDITIONS[f"ff{number}-famicom"] = f"Final Fantasy {title} Famicom"
 
 
 def _run(tool, args, folder):
@@ -57,7 +64,29 @@ def _complete_disc_tables(staged, source, manifest):
     write_json(staged / "module.json", manifest)
 
 
-def _complete_inventory(edition, staged, source, result):
+def _recover_pixel_columns(staged, manifest, result):
+    """Some PR writers fill absent optional fields with a scalar zero, even lists."""
+    if b"module_check.Wrong: people row 0, keeps: a list" not in result.stderr:
+        return False
+    for name, optional in (("people", {"keeps": "list:u16", "heals": "u8"}), ("chests", {"stone": "i32"})):
+        file = f"tables/{name}.json"
+        if manifest["tables"].get(name) != file:
+            return False
+        data = read_json(staged / file)
+        if not data["rows"]:
+            continue
+        for key, kind in optional.items():
+            if data["columns"].get(key) == kind and all(type(row.get(key)) is int and row[key] == 0
+                                                       for row in data["rows"]):
+                del data["columns"][key]
+                for row in data["rows"]:
+                    del row[key]
+                data["source"]["from"] += f" (FFArchitect omitted the unused {key} placeholders.)"
+        write_json(staged / file, data)
+    return True
+
+
+def _finish_incomplete_export(edition, staged, source, result):
     """Only finish known incomplete exports. Any other importer failure stays a failure."""
     if not (staged / "module.json").is_file() or (staged / "tables.ffmd").exists():
         return False
@@ -65,10 +94,17 @@ def _complete_inventory(edition, staged, source, result):
     manifest = read_json(staged / "module.json")
     if manifest.get("id") != edition or manifest.get("local") is not True:
         return False
-    if edition == "ff7" and b"Wrong: the ruleset needs the table new_game" in result.stdout:
+    if edition.endswith("-pixel") and _recover_pixel_columns(staged, manifest, result):
+        pass
+    elif edition == "ff7" and b"Wrong: the ruleset needs the table new_game" in result.stdout:
         _complete_disc_tables(staged, source, manifest)
     elif b"module_check.Wrong: the ruleset needs the table bag" in result.stderr and needs_bag(manifest):
         add_empty_bag(staged, manifest)
+    elif ((edition.endswith("-pixel") and b"is a level its map does not have" in result.stderr)
+          or (edition in ("ff2-famicom", "ff3-famicom") and b"scenes has no column map" in result.stderr)
+          or (edition == "ff5-android" and b"lies behind the end of music/" in result.stderr)):
+        # Project and pack below apply the same checks as opening an existing export.
+        pass
     else:
         return False
     project = Project(staged)
@@ -95,13 +131,32 @@ def prepare(edition, source, parent, dump=None, walls=None, *, maps="start"):
             raise ValueError("Choose the starting map or all supported maps")
         tool = root / "tools" / "ffd_module.py"
         args = ["--android", source, "--maps", maps]
-    elif edition == "ff7":
+    elif edition in ("ff7", "ff8", "ff9"):
         if not dump:
             raise ValueError("Select the Record Keeper dump too")
         dump = Path(dump).resolve(strict=True)
         check_destination(target, dump)
-        tool = root / "tools" / "ff7_module.py"
+        tool = root / "tools" / (edition + "_module.py")
         args = ["--disc", source, "--ffrk", dump]
+        if edition != "ff7" or (tool.is_file() and "def add_songs(" in tool.read_text(encoding="utf-8")):
+            args += ["--songs", "none"]
+    elif edition.endswith("-pixel"):
+        tool = root / "ffd/titles/ffsentinel/tools/pr_module.py"
+        args = [source, "--only", "tables,maps"]
+    elif edition.endswith("-famicom"):
+        tool = root / "ffd/titles/ffsentinel/tools" / (edition[:3] + "_module.py")
+        args = ["--nes", source, "--only", "tables,maps"]
+        if edition == "ff2-famicom" and dump:
+            dump = Path(dump).resolve(strict=True)
+            check_destination(target, dump)
+            args += ["--names" if dump.suffix.lower() == ".gba" else "--english", dump]
+    elif edition == "ff4-psp":
+        if not dump:
+            raise ValueError("Select the PSP disc or extracted folder too")
+        dump = Path(dump).resolve(strict=True)
+        check_destination(target, dump)
+        tool = root / "ffd/titles/ffsentinel/tools/ff4_module.py"
+        args = ["--look", "psp", "--gba", source, "--psp", dump, "--only", "tables,maps"]
     else:
         game, look = edition.split("-")
         tool = root / "ffd" / "titles" / "ffsentinel" / "tools" / (game + "_module.py")
@@ -115,10 +170,13 @@ def prepare(edition, source, parent, dump=None, walls=None, *, maps="start"):
     with tempfile.TemporaryDirectory(dir=parent) as temp:
         staged = Path(temp) / edition
         result = _run(tool, [*args, "--out", staged], temp)
-        if result.returncode and not _complete_inventory(edition, staged, source, result):
+        if result.returncode and not _finish_incomplete_export(edition, staged, source, result):
             detail = (result.stderr or result.stdout).decode("utf-8", "replace").strip().splitlines()
-            raise ValueError(f"FFOracle could not prepare {EDITIONS[edition]}. " +
-                             (detail[-1][:500] if detail else "Check your source files."))
+            reason = detail[-1][:500] if detail else "Check your source files."
+            if edition in ("ff7", "ff8", "ff9") and reason == "LookupError" and any(
+                    "in figure_sheet" in line for line in detail):
+                reason = "The Record Keeper data is missing a required figure. Select the full dump."
+            raise ValueError(f"FFOracle could not prepare {EDITIONS[edition]}. {reason}")
         if walls is not None:
             if not any("#" in row for path in (staged / "maps").glob("*.json") for row in read_json(path)["walls"]):
                 raise ValueError("FFOracle supplied no walls. Check the FFV Android files and the FFOracle version.")

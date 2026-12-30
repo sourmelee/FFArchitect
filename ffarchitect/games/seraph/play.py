@@ -1,4 +1,5 @@
 """Run the neutral-core player only on a fresh module, isolated from the editor's source."""
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -25,6 +26,16 @@ def _check_dimensions_player(program, temp):
                          "(FFSeraphGame-modules-test.exe on Windows).")
 
 
+def _playtest_player(program, folder):
+    """SDL_GetBasePath points to the executable, even with a temporary cwd."""
+    folder.mkdir()
+    files = [program, *program.parent.glob("*.dll"), *program.parent.glob("*.ttf")]
+    for path in files:
+        if path.is_file():
+            shutil.copyfile(path, folder / path.name)
+    return folder / program.name
+
+
 def play(project, executable, name=None):
     """Check the staged build. With a selected map, also request the walking window."""
     program = Path(executable).resolve(strict=True)
@@ -44,7 +55,9 @@ def play(project, executable, name=None):
             raise ValueError(reason or "Select an FFSeraph build with module support (--check-module and --module).")
         if name is None:
             return report.strip()
-        result = subprocess.run([program, "--module", folder], cwd=temp, capture_output=True)
+        # A dot cannot occur in a module ID.
+        isolated = _playtest_player(program, Path(temp) / ".player")
+        result = subprocess.run([isolated, "--module", folder], cwd=temp, capture_output=True)
         if result.returncode:
             raise ValueError(result.stderr.decode("utf-8", "replace").strip() or
                              f"FFSeraph exited with code {result.returncode}")

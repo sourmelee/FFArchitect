@@ -4,7 +4,7 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import ttk
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 from .map_surface import ChunkedSurface
 
@@ -42,10 +42,12 @@ def map_canvas(parent, viewport=None):
 class TileView:
     """A tile word gives the sheet slot in its high byte and the tile in its low byte."""
 
-    def __init__(self, sheets, px, layers, tile, overlay=None, *, columns=None):
+    def __init__(self, sheets, px, layers, tile, overlay=None, *, columns=None, light=(), clip=False):
         self.sheets, self.px = sheets, px
         self.layers, self.tile, self.overlay = layers, tile, overlay
         self.columns = columns
+        self.light = light
+        self.clip = clip
         self.cache = {}
 
     def locate(self, word):
@@ -57,7 +59,7 @@ class TileView:
         if self.px % size:
             raise ValueError(f"Sheet slot {slot} tile size {size} does not divide {self.px} px")
         cols = self.columns or image.width // size
-        if not cols or cols * size > image.width or (tile // cols + 1) * size > image.height:
+        if not cols or cols * size > image.width or (not self.clip and (tile // cols + 1) * size > image.height):
             raise ValueError(f"Tile {tile} is outside sheet slot {slot}")
         return image, size, tile % cols * size, tile // cols * size
 
@@ -76,7 +78,15 @@ class TileView:
                 for x in range(x0, x1):
                     word = self.tile(layer, x, y)
                     if word:
-                        out.alpha_composite(self.picture(word), ((x - x0) * px, (y - y0) * px))
+                        point = ((x - x0) * px, (y - y0) * px)
+                        tile = self.picture(word)
+                        if layer in self.light:
+                            # FFSeraph adds RGB wherever the source alpha is nonzero.
+                            old = out.crop((*point, point[0] + px, point[1] + px))
+                            mask = tile.getchannel("A").point(lambda a: 255 if a else 0)
+                            out.paste(ImageChops.add(old, tile), point, mask)
+                        else:
+                            out.alpha_composite(tile, point)
         if self.overlay:
             for y in range(y0, y1):
                 for x in range(x0, x1):

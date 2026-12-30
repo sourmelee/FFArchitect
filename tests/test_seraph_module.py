@@ -13,8 +13,10 @@ from PIL import Image
 from ffarchitect import games
 from ffarchitect.core.preferences import Workspace, load_workspace, save_workspace
 from ffarchitect.games.seraph import MODULE, play
+from ffarchitect.games.seraph.battles import choices
+from ffarchitect.games.seraph.author import create
 from ffarchitect.games.seraph.format import checker, read_json, snapshot, write_json
-from ffarchitect.games.seraph.prepare import _complete_disc_tables, prepare
+from ffarchitect.games.seraph.prepare import _complete_disc_tables, _recover_pixel_columns, prepare
 from ffarchitect.games.seraph.project import Project
 
 RULES = {"name": "sample", "party": {"active": 2, "reserve": 1, "parties": 1},
@@ -37,15 +39,20 @@ def fixture(folder):
         write_json(folder / path, {"table": name, "source": dict(source, **{"from": "a fixture"}),
                                    "columns": columns, "rows": [dict(zip(columns, row)) for row in rows]})
 
-    table("figures", {"name": "text", "cell_w": "u16", "cell_h": "u16", "foot_x": "u16", "foot_y": "u16",
-                      "walk": "list:u8", "ticks": "u8"}, [("star", 8, 8, 4, 6, [0], 1)])
+    current = hasattr(checker(), "FIGURE_SHEET")
+    columns = {"name": "text", "walk": "list:u8", "ticks": "u8"}
+    if current:
+        table("figures", columns, [("star", [0], 1)])
+    else:
+        table("figures", {**columns, "cell_w": "u16", "cell_h": "u16", "foot_x": "u16", "foot_y": "u16"},
+              [("star", [0], 1, 8, 8, 4, 6)])
     table("characters", {"name": "text", "figure": "ref:figures", "score": "i16", "bag": "list:ref:items"},
           [("Fern", 0, -4, [None, 0])])
     table("items", {"name": "text", "price": "u8"}, [("Pebble", 3), ("Shell", 10)])
     table("bag", {"table": "text", "first": "u16", "many": "u16", "most": "u8"}, [("items", 0, 2, 9)])
     table("starting_bag", {"slot": "u16", "number": "u16", "count": "u8"}, [(0, 0, 2), (1, 1, 3)])
     write_json(folder / "module.json", manifest)
-    Image.new("RGBA", (8, 32), "white").save(folder / "figures/star.png")
+    Image.new("RGBA", (256, 512) if current else (8, 32), "white").save(folder / "figures/star.png")
     image = Image.new("RGBA", (256, 16), "navy")
     image.paste("red", (16, 0, 32, 16))
     image.save(folder / "tilesets/land.png")
@@ -119,6 +126,242 @@ class Base(unittest.TestCase):
 
 
 class ModuleTests(Base):
+    def test_field_battles_and_walking_area_round_trip(self):
+        manifest = self.p.manifest
+        for name, columns, rows in (
+                ("monsters", {"name": "text"}, [{"name": "Moth"}]),
+                ("battles", {"kinds": "list:u16"}, [{"kinds": []}, {"kinds": [0]}])):
+            path = f"tables/{name}.json"
+            manifest["tables"][name] = path
+            write_json(self.source / path, {"table": name, "source": self.p.tables["items"]["source"],
+                                            "columns": columns, "rows": rows})
+        write_json(self.source / "module.json", manifest)
+        p = Project(self.source)
+        self.assertEqual(list(choices(p)), [1])
+        self.assertIn("Moth", choices(p)[1])
+        p.add_room("garden", "pier", 6, 4)
+        p.place_object({"kind": "person", "at": ["garden", 0, 1], "figure": 0, "facing": 3,
+                        "speaker": "Guide", "text": "Good morning!", "radius": 2})
+        fight = {"kind": "battle", "at": ["garden", 4, 2], "battle": 1, "asked": True, "figure": 0,
+                 "facing": 2, "needs": -1, "before": "Ready?", "after": "Done."}
+        p.place_object(fight)
+        for bad in ({"battle": 0}, {"asked": False}, {"needs": 99}):
+            with self.assertRaises(ValueError):
+                p.place_object({**fight, **bad})
+        p.place_object({**fight, "at": ["garden", 5, 1], "asked": False, "figure": None})
+        p.save(self.path)
+        Project.load(self.path).build(self.output)
+        built = Project(self.output)
+        walker = built.tables["people"]["rows"][0]
+        self.assertEqual([walker[k] for k in ("moves", "area_x", "area_y", "area_wide", "area_high")],
+                         [1, 0, 0, 3, 4])
+        first, second = built.tables["fights"]["rows"]
+        self.assertEqual((first["map"], first["battle"], first["says"], first["after"]), (1, 1, [1], [2]))
+        self.assertEqual((first["mark"], second["mark"], second["asked"]), (0, 1, 0))
+        self.assertEqual([r["text"] for r in built.tables["talk"]["rows"]][:3],
+                         ["Good morning!", "Ready?", "Done."])
+
+    def test_pixel_layer_survives_as_source_data_and_packed_twin_is_checked(self):
+        self.p.add_room("garden", "pier", 6, 4)
+        self.p.connect(("pier", 2, 0), ("garden", 3, 2))
+        self.p.build(self.output)
+        manifest = read_json(self.output / "module.json")
+        manifest["id"] = "ff1-pixel"
+        origin = {"game": "ff1", "edition": "pixel-remaster-steam"}
+        manifest["sources"].append(origin)
+        write_json(self.output / "module.json", manifest)
+        path = self.output / "tables/exits.json"
+        exits = read_json(path)
+        exits["source"] = {**origin, "from": "level: the layer it is on"}
+        exits["columns"]["level"] = "u8"
+        for row in exits["rows"]:
+            row["level"] = 2
+        write_json(path, exits)
+        packed = self.output / "tables.ffmd"
+        with self.assertRaisesRegex(ValueError, "packed tables disagree"):
+            Project(self.output)
+        tables = self.check.read(packed.read_bytes())
+        tables["exits"] = self.check.table("exits", exits, {("ff1", "pixel-remaster-steam")})
+        packed.write_bytes(self.check.pack(tables))
+        before = snapshot(self.output)
+        project = Project(self.output)
+        self.assertEqual(project.value("exits", 0, "level"), 2)
+        project.build(self.root / "updated")
+        self.assertEqual(Project(self.root / "updated").value("exits", 0, "source_level"), 2)
+        self.assertEqual(snapshot(self.output), before)
+
+    def test_rooms_routes_and_objects_round_trip(self):
+        if not hasattr(self.check, "ways"):
+            self.skipTest("Requires FFOracle field tables")
+        self.p.add_room("garden", "pier", 6, 4)
+        self.p.add_room("shed", "garden", 5, 5)
+        self.p.paint("garden", {"0:1:1": 1})
+        self.p.connect(("pier", 2, 0), ("garden", 3, 2))
+        self.p.connect(("garden", 1, 0), ("shed", 2, 2), both=False)
+        person = {"kind": "person", "at": ["garden", 2, 2], "figure": 0, "facing": 3,
+                  "speaker": "Guide", "text": "Good morning!"}
+        chest = {"kind": "chest", "at": ["garden", 4, 2], "tile": 1, "number": 0, "count": 2}
+        self.p.place_object(person)
+        self.p.place_object(chest)
+        self.p.save(self.path)
+        restored = Project.load(self.path)
+        self.assertEqual(restored.edits, self.p.edits)
+        restored.build(self.output)
+        built = Project(self.output)
+        self.assertEqual(built.map("garden")["sheets"], ["land"])
+        self.assertEqual(built.map("garden")["layers"][0]["tiles"][1][1], 1)
+        self.assertEqual([r["map"] for r in built.tables["maps"]["rows"]], ["pier", "garden", "shed"])
+        self.assertEqual([r["to_map"] for r in built.tables["exits"]["rows"]], [1, 0, 2])
+        self.assertEqual(built.tables["people"]["rows"][0]["says"], [0])
+        self.assertEqual(built.tables["talk"]["rows"], [{"speaker": "Guide", "text": "Good morning!"}])
+        self.assertEqual(built.tables["chests"]["rows"][0]["count"], 2)
+        self.assertEqual(self.before, snapshot(self.source))
+        from ffd.titles.ffsentinel import tool
+        ways = tool("module_ways").Ways(self.output)
+        arrived, _ = ways.step(ways.begin, 3)
+        self.assertEqual(arrived[:3], (1, 3, 2))
+        restored.disconnect(("garden", 3, 2))
+        restored.remove_object(("garden", 4, 2))
+        self.assertEqual(len(restored.edits["routes"]), 1)
+        self.assertEqual(restored.edits["objects"], [person])
+
+    def test_invalid_connections_and_objects_are_atomic(self):
+        self.p.add_room("room", "pier", 4, 4)
+        self.p.connect(("pier", 2, 0), ("room", 2, 2))
+        before = self.p.edit_snapshot()
+        for origin, target in ((("pier", 0, 0), ("room", 0, 0)), (("pier", 1, 1), ("room", 5, 1)),
+                               (("pier", 1, 1), ("room", 2, 2))):
+            with self.assertRaises(ValueError):
+                self.p.connect(origin, target)
+        with self.assertRaises(ValueError):
+            self.p.paint("room", {"wall:2:2": "#"})
+        with self.assertRaises(ValueError):
+            self.p.place_object({"kind": "chest", "at": ["room", 1, 1], "tile": 1, "number": 0, "count": 10})
+        with self.assertRaises(ValueError):
+            self.p.place_object({"kind": "person", "at": ["pier", 2, 0], "figure": 0, "facing": 1,
+                                 "speaker": "", "text": "Hello"})
+        self.assertEqual(self.p.edits, before)
+
+    def test_mix_look_keeps_the_base_scale_and_copies_named_assets(self):
+        if not hasattr(self.check, "LOOK_COLUMNS") or not hasattr(self.check, "FIGURE_SHEET"):
+            self.skipTest("Requires current FFOracle look sheets")
+        manifest = read_json(self.source / "module.json")
+        manifest["tables"]["look"] = "tables/look.json"
+        manifest["tables"]["menu_sounds"] = "tables/menu_sounds.json"
+        manifest["ruleset"]["look"] = "ff7-look"
+        write_json(self.source / "module.json", manifest)
+        write_json(self.source / "tables/menu_sounds.json", {"table": "menu_sounds",
+                   "source": self.p.tables["items"]["source"], "columns": {"event": "text", "sound": "text"},
+                   "rows": []})
+        (self.source / "icons").mkdir()
+        for stem in ("frame", "pointer"):
+            Image.new("RGBA", (3, 3), "orange").save(self.source / "icons" / (stem + ".png"))
+        row = {"name": "Autumn", "frame": "frame", "hand": "pointer", "corner": 1, "inset": 1,
+               "corners": [0] * 12, "ink": [255] * 3, "ink_heading": [255] * 3,
+               "ink_dim": [128] * 3, "ink_shadow": []}
+        write_json(self.source / "tables/look.json", {"table": "look", "source": self.p.tables["items"]["source"],
+                   "columns": {key: ":".join(kind) for key, kind in self.check.LOOK_COLUMNS.items()}, "rows": [row]})
+        donor = Project(self.source)
+        base = create(self.root, "base", "Base", starter=True)
+        mixed = create(self.root, "mix", "Mix", base=base, donor=donor, donor_look=True)
+        self.assertEqual(mixed.manifest["ruleset"], {**base.manifest["ruleset"], "look": "ff7-look"})
+        self.assertEqual(mixed.initial_map, "court")
+        self.assertTrue(mixed.manifest["local"])
+        self.assertEqual(snapshot(self.source), donor.digest)
+        self.assertEqual(snapshot(base.source), base.digest)
+        for key in ("hand", "frame"):
+            path = mixed.source / "icons" / (mixed.value("look", 0, key) + ".png")
+            self.assertEqual(path.read_bytes(), (self.source / "icons" / (row[key] + ".png")).read_bytes())
+
+    def test_pixel_recovery_keeps_real_data(self):
+        manifest = {"tables": {"people": "tables/people.json", "chests": "tables/chests.json"}}
+        people = {"source": {"from": "Synthetic"}, "columns": {"keeps": "list:u16", "heals": "u8"},
+                  "rows": [{"keeps": 0, "heals": 0}, {"keeps": 0, "heals": 1}]}
+        chests = {"source": {"from": "Synthetic"}, "columns": {"stone": "i32"}, "rows": [{"stone": 0}]}
+        for name, data in (("people", people), ("chests", chests)):
+            write_json(self.source / manifest["tables"][name], data)
+        failure = subprocess.CompletedProcess([], 1, b"", b"module_check.Wrong: people row 0, keeps: a list")
+        self.assertTrue(_recover_pixel_columns(self.source, manifest, failure))
+        self.assertEqual(read_json(self.source / "tables/people.json")["rows"], [{"heals": 0}, {"heals": 1}])
+        self.assertEqual(read_json(self.source / "tables/chests.json")["rows"], [{}])
+
+    def test_clipped_famicom_world_tile_cannot_be_painted(self):
+        manifest = read_json(self.source / "module.json")
+        manifest["sources"].append({"game": "ff3", "edition": "nes-japan"})
+        write_json(self.source / "module.json", manifest)
+        Image.new("RGBA", (256, 128), "navy").save(self.source / "tilesets/land.png")
+        data = self.p.map("pier")
+        data["layers"][0]["tiles"][0][0] = 128
+        write_json(self.source / "maps/pier.json", data)
+        project = Project(self.source)
+        with self.assertRaisesRegex(ValueError, "Choose a tile"):
+            project.paint("pier", {"0:1:0": 128})
+        project.build(self.output)
+        self.assertEqual(Project(self.output).map("pier"), data)
+
+    def test_create_starter_empty_and_mix_preserve_sources_and_edits(self):
+        if not hasattr(self.check, "FIGURE_SHEET"):
+            self.skipTest("Requires current FFOracle figure sheets")
+        blank = create(self.root, "blank", "Blank")
+        self.assertEqual(blank.maps, ())
+        self.assertIsNone(blank.initial_map)
+        starter = create(self.root, "starter", "First room", starter=True)
+        self.assertEqual(starter.initial_map, "court")
+        starter.paint("court", {"wall:4:6": "#"})
+        starter.set_fields("characters", {"0:name": "Firefly"})
+        mix = create(self.root, "mix", "Mix", base=starter, donor=self.p,
+                     donor_map="pier", donor_figure=0, begin=True)
+        self.assertEqual(mix.initial_map, "pier")
+        self.assertTrue(mix.manifest["local"])
+        self.assertEqual(mix.map("court")["walls"][6][4], "#")
+        self.assertEqual(mix.map("pier")["walls"], self.p.map("pier")["walls"])
+        self.assertEqual(mix.value("characters", 0, "name"), "Firefly")
+        self.assertEqual(mix.value("characters", 0, "figure"), 1)
+        self.assertEqual(snapshot(self.source), self.before)
+        self.assertEqual(snapshot(starter.source), starter.digest)
+        mix.save(self.path)
+        Project.load(self.path).build(self.output)
+        self.assertEqual(Project(self.output).map("pier"), mix.map("pier"))
+
+    def test_empty_to_own_art_and_invalid_combinations(self):
+        if not hasattr(self.check, "FIGURE_SHEET"):
+            self.skipTest("Requires current FFOracle figure sheets")
+        blank = create(self.root, "blank", "Empty")
+        room = create(self.root, "home", "Home", base=blank, tileset=self.source / "tilesets/land.png",
+                      figure=self.source / "figures/star.png", size=(10, 7), dots=16, character="Pip")
+        self.assertEqual(room.map("room")["size"], [10, 7])
+        self.assertEqual(room.value("characters", 0, "name"), "Pip")
+        self.assertEqual(room.initial_map, "room")
+        rules = dict(room.manifest["ruleset"], turns="ff5-atb")
+        with self.assertRaisesRegex(ValueError, "scale"):
+            create(self.root, "bad", "Bad", base=room, rules=rules)
+        self.assertFalse((self.root / "bad").exists())
+        with self.assertRaises(ValueError):
+            create(self.root, "bad", "Bad", base=room, donor=self.p, donor_map="pier", map_name="../escape")
+        self.assertFalse((self.root / "bad").exists())
+        self.assertEqual(snapshot(self.source), self.before)
+
+    def test_f9_separates_player_library_from_installed_files(self):
+        program = self.root / "test.exe"
+        program.touch()
+        (self.root / "font.ttf").touch()
+        library = self.root / "library"
+        library.mkdir()
+        (library / "save").write_bytes(b"original")
+
+        def run(args, **kw):
+            if args[1] == "--module":
+                self.assertNotEqual(args[0].parent, program.parent)
+                self.assertTrue((args[0].parent / "font.ttf").is_file())
+                saves = args[0].parent / "library"
+                saves.mkdir()
+                (saves / "save").write_bytes(b"test")
+            return subprocess.CompletedProcess(args, 0, b"Module: Sample", b"")
+
+        with patch.object(play.subprocess, "run", side_effect=run):
+            play.play(self.p, program, "pier")
+        self.assertEqual((library / "save").read_bytes(), b"original")
+
     def test_inventory_matches_the_item_provider(self):
         for table, field, value in (("bag", "table", "missing"), ("bag", "many", 3), ("bag", "most", 2),
                                     ("starting_bag", "slot", 1), ("starting_bag", "number", 1),
@@ -458,13 +701,44 @@ class ModuleTests(Base):
 
     def test_optional_reader_is_not_a_dimensions_requirement(self):
         import sys
-        with patch.dict(sys.modules, {"ffd.titles.ffsentinel.tools": None}):
+        with patch.dict(sys.modules, {"ffd.titles.ffsentinel": None}):
             with self.assertRaisesRegex(ValueError, "FFORACLE_DIR"):
                 MODULE.open_source(self.source)
             self.assertIs(games.module_for(self.root), games.module("ffd"))
 
 
 class WindowTests(Base):
+    def test_existing_locations_open_the_exact_database_row(self):
+        if not hasattr(self.check, "ways"):
+            self.skipTest("Requires FFOracle field tables")
+        self.p.add_room("room", "pier", 6, 5)
+        self.p.connect(("pier", 2, 0), ("room", 3, 2))
+        self.p.place_object({"kind": "person", "at": ["room", 2, 2], "figure": 0, "facing": 1,
+                             "speaker": "Guide", "text": "Good morning"})
+        self.p.place_object({"kind": "chest", "at": ["room", 4, 2], "tile": 1, "number": 0, "count": 2})
+        self.p.build(self.output)
+        app = self.window()
+        app.set_project(Project(self.output))
+        app.show_map("room")
+        for tool, x, table, row in (("Exit", 3, "exits", 1), ("Person", 2, "people", 0), ("Chest", 4, "chests", 0)):
+            app.tool.set(tool)
+            app.tool_changed()
+            px = app.surface.px
+            app.press(SimpleNamespace(x=(x+.5)*px-app.canvas.canvasx(0), y=2.5*px-app.canvas.canvasy(0)))
+            db = app.tool_window("database")
+            self.assertEqual((db.name, db.index), (table, row))
+        self.assertFalse(app.dirty)
+
+    def test_open_from_module_library(self):
+        app = self.window()
+        with patch("tkinter.filedialog.askdirectory", return_value=str(self.root)), \
+                patch("ffarchitect.games.seraph.window.choose_label", return_value="Cove  [sample]") as picker:
+            app.open_library()
+        self.finish_job(app)
+        self.assertEqual(picker.call_args.args[2], {"Cove  [sample]": self.source})
+        self.assertEqual(app.project.source, self.source)
+        self.assertEqual(app.current, "pier")
+
     def window(self):
         self.workspace = self.root / "workspace.json"
         save_workspace(self.workspace, Workspace(zoom=3, modules={"ffd": {"keep": "yes"}}))
@@ -560,6 +834,34 @@ class WindowTests(Base):
         app.undo()
         self.assertEqual(app.data["walls"], ["#..", "..."])
         self.assertFalse(app.dirty)
+
+    def test_walking_levels_keep_independent_walls_and_lifts(self):
+        if not hasattr(self.check, "LEVELS"):
+            self.skipTest("Requires a module checker with walking levels")
+        path = self.source / "maps/pier.json"
+        data = read_json(path)
+        data.update(lifts=["...", "1.."], levels=[{"walls": ["...", "..."], "lifts": ["...", "..0"]}])
+        write_json(path, data)
+        self.p = Project(self.source)
+        app = self.window()
+        self.assertEqual(app.level.current(), 0)
+        app.level.current(1)
+        app.change_level()
+        self.assertTrue(app.canvas.find_withtag("lift"))
+        app.tool.set("Wall")
+        app.tool_changed()
+        app.press(SimpleNamespace(x=24-app.canvas.canvasx(0), y=8-app.canvas.canvasy(0)))
+        app.release()
+        self.assertEqual(app.data["levels"][0]["walls"][0], ".#.")
+        self.assertEqual(app.data["walls"], data["walls"])
+        app.undo()
+        self.assertEqual(app.data["levels"], data["levels"])
+        app.redo()
+        self.p.save(self.path)
+        Project.load(self.path).build(self.output)
+        self.assertEqual(Project(self.output).map("pier"), app.data)
+        with self.assertRaises(ValueError):
+            self.p.paint("pier", {"wall2:1:0": "#"})
 
     def test_directional_walls_render_and_round_trip(self):
         if "+" not in self.check.WALLS:

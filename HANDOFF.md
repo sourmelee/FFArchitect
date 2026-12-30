@@ -1,8 +1,117 @@
 # FFArchitect handoff
 
-Updated 2026-12-29. Released version **0.8.0** (`ffarchitect/__init__.py`).
+Updated 2026-12-30. Released version **0.8.0** (`ffarchitect/__init__.py`).
 
-**Unreleased · FFSeraph modules (2026-12-29)**. The [module guide](docs/seraph-modules.md)
+**Unreleased · Battles and walking levels (2026-12-30)**. See [field tools](docs/seraph-modules.md#connect-maps-and-add-interactions).
+Windows modules player `5a44fe0`, SHA-256
+`ea8cdd24dee5bda9e238d91c265f87893c497958e17ae33c4daa847fdf186d16`.
+FFOracle moved from `154958a` to `191cee2` and FFSentinel from
+`39ff24e` to `0e6717a` during development. The editor uses the newer
+standalone checker when the bundled copy predates vehicles.
+
+- New battle markers use existing encounters. Enter interactions can have a
+  visible opponent. Step triggers, dialogue and an optional existing victory
+  requirement are stored in the project's `objects` edits. New speakers can
+  walk about a bounded area. A zero radius keeps the earlier behavior.
+- F9 on saved, reopened VII and IX arenas reached battles 300 and 6
+  respectively, displayed dialogue and returned to the field after victory.
+  Enter did not trigger a second battle. The IX arena used map row 13 after
+  the existing 13 rows, of which 11 had drawable maps. A separate starter
+  test tracked a wandering speaker and a stationary one in the same courtyard.
+- The new Dimensions export has 1,655 maps, 137 with a second walking
+  level. F9 walked out of Lux and returned to the starting view. A new
+  module combined a Castle Avalon map and figure. A wall at (11, 10)
+  on level 1 changed the result of holding Right from (9, 10) in F9.
+  FFSentinel's reference reader stopped at (10, 10) with the wall and
+  (12, 10) without it. The editor preserves the level transitions.
+- Earlier Pixel Remaster layers, Famicom II and III script tables and V
+  Android whole-file music ranges have compatibility handling on a copy.
+  All 18 installed modules passed FFArchitect builds and the Windows player's
+  file check across the test runs. All 18 also opened in the Windows editor,
+  including the 256 × 256 Famicom III world preview. The gameplay runs
+  covered the cases above. The 43 focused tests passed with both sets of
+  tools. FFSentinel's checker self-test passed. The full Python 3.12 and
+  Tk 8.6 suite ran 769 tests with zero failures and two retail classes
+  skipped in that run.
+- Both Android retail groups passed separately across several runs, 28 tests
+  per release. The first 1.1.9 folder lacked `system_message.msd`. The three
+  affected tests passed with the complete extract. Both original OBBs
+  rebuilt byte for byte. The combined run reached its 900-second limit on
+  the 1.2.0 tile marks test. That test passed separately in 402 seconds,
+  and the remaining tests passed in separate runs.
+- New field markers use level 0. Additional levels support wall editing.
+  The editor still needs tools for creating level transitions, vehicle routes,
+  scripted scenes and new formations. Importing systems across game scales
+  still depends on compatible providers and the required tables.
+
+**Unreleased · Field authoring (2026-12-30)**. See [the courtyard route](docs/seraph-modules.md#try-the-courtyard-route).
+FFOracle `154958a`, FFSentinel `39ff24e`, Windows modules player `2da21e6`.
+
+- **Add blank map** reuses the selected map's sheets. **Exit**, **Person**
+  and **Chest** add connections, stationary speakers and item chests. New
+  markers are editable or removable. Existing markers open their Database rows.
+  Version 1 projects can now carry optional `rooms`, `routes` and `objects`
+  edits. Existing sparse projects still load. The staged build resolves map
+  names to row numbers, appends compatible rows and reserves unused chest marks.
+  Extra game-specific columns require the edition's own authoring support.
+- Windows F9 on a saved, reopened starter project took the player from
+  `court` (8, 6) to `garden` (8, 6) and back to `court` (7, 6).
+  FFOracle's `module_ways` produced the same route. A speaker answered and a
+  chest opened once. The Items view matched a separate control starting with
+  three beads after collecting two from a starting count of one. Return to the
+  editor and temporary cleanup passed. The two-way exit was also undone and redone.
+- A VII copy gained one map, two exits, one person, one line of dialogue and
+  one chest. All original table rows matched. The player accepted the build.
+  Clicking two people, a chest and an exit on the original module selected
+  their respective records in the editor. All 40 focused module tests passed.
+  Scripted scenes, moving people, conditional exits and new battle authoring
+  remain open.
+- All 18 installed modules opened in the Windows editor with field markers.
+  The 256 × 256 Famicom III world map also rendered. The clean full run
+  on Python 3.12 and Tk 8.6 ran 766 tests with zero failures and two retail
+  classes skipped. A prior run had loaded the old exit reader before the
+  marker update. The fresh process used the final code throughout.
+
+**Unreleased · New modules and mixing (2026-12-30)**. See [the module guide](docs/seraph-modules.md#make-a-module).
+FFArchitect uses FFOracle's tool loader for the checker and its sibling readers.
+The installed Windows modules player was `2da21e6`, SHA-256
+`cf349e3b4d6bf2aebf19d53a1badd3de9b2171eda97b2cd9110a98dd8a497a83`.
+FFOracle moved from `d7d0984` to `154958a` during these checks.
+
+- **New module** creates a courtyard with an original lantern or six empty
+  table definitions. Own PNGs can supply the tileset and figure. **Create from
+  current module** stages the current edits under a new ID, optionally importing
+  a map, first character's figure and menu style with its sounds. Donor copies
+  are local. Names are assigned in the new folder. FFOracle checks the result
+  before publication. Rules can be changed within the provider, table and scale
+  constraints. Cross-scale combat still requires FFSentinel's M10.
+- **Open from modules folder** lists titles from the selected collection. The
+  editor opened all 18 installed modules, checked their initial maps and staged
+  temporary copies accepted by the player. The Famicom III world sheet has a
+  clipped tile 128. The editor preserves the word and refuses to paint it.
+  Additive light layers use the player's RGB addition rule.
+- **F9** stages the executable, fonts and DLLs beside the test copy so SDL's
+  executable-relative library stays temporary. The Windows test opened VII
+  through the folder picker, created an empty module, rejected mixed scales and
+  walked the starter. A saved and reopened wall at (4, 6) changed the stopping
+  point from (1, 6) to (5, 6). A new copy retained that edit, used VII's
+  `md1stin`, first figure and menu look with its sound files, and kept the
+  starter's turn rules. Menu, Items, return to the field and cleanup passed.
+  Original module and player fingerprints matched. Sound output and saving
+  inside the player were not exercised.
+- Fresh preparation and player checks passed for Famicom I, II with Dawn of
+  Souls, III, IV PSP with Advance and I Pixel Remaster. The PR writer used
+  zero placeholders for optional columns. The private copy omits them only
+  when the specific checker error occurs and every value is a scalar zero.
+  The partial IX archive lacked a figure. Its installed module passed.
+  Other new preparation routes need their own source checks.
+- Windows Python 3.12 and Tk 8.6 ran 759 tests with two retail classes skipped
+  and zero failures. After the last additions all 37 module tests passed.
+  The current editor follows FFOracle's bundled checker. FFSentinel's newer
+  scenes, wrapping, levels and moving tiles need the updated reader and player.
+  Donor maps bring geometry and graphics. Field authoring is covered above.
+
+**Earlier work · FFSeraph modules (2026-12-29)**. The [module guide](docs/seraph-modules.md)
 covers preparation, editing and [the Windows checks](docs/seraph-modules.md#what-was-checked).
 FFSentinel’s M8 is in progress. Windows F9 tests covered the example room, the
 [Dimensions module in Lux](docs/seraph-modules.md#walk-the-dimensions-module)

@@ -8,6 +8,7 @@
 | --- | --- |
 | [Getting started](getting-started.md) | Requirements, installation, first session, controls, workspace and troubleshooting |
 | [FFSeraph modules](seraph-modules.md) | Prepare IV, V, VI, VII or a separate Dimensions module, import layouts, edit walls and tables, test a local copy |
+| [FFKeymaker cartridges](ffkeymaker.md) | Inspect form 8 GBA maps, change new-game values, save a new cartridge and check a source map |
 | [Pictures and sounds of your own](pictures-and-sounds.md) | Changed or new tilesets, characters, monsters, songs and sounds; what tiles do; packs made from scratch |
 | [Making a game of your own](making-a-game.md) | New game: first map, party, opening text; the way from there to a finished small game and a file that others can play |
 | [Map editor](map-editor.md) | Painting, layers, brushes, animations, native tile properties and overlays |

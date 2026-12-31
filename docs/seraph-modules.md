@@ -6,6 +6,8 @@
 
 FFArchitect uses the module tools bundled with FFOracle. When those tools predate vehicle support and a newer FFSentinel checkout is available, the editor uses the standalone tools together. Set `FFSENTINEL_DIR` to a trusted checkout or place it beside FFArchitect. Restart the editor after switching checkouts. **Rules and sources** identifies the active checker.
 
+For compiled GBA games use **Module → FFKeymaker (GBA)**. See the [cartridge editor and compatibility assessment](ffkeymaker.md).
+
 ## Compare the Prism Halls
 
 The third option, **Slatewatch — Original inventory**, appears when

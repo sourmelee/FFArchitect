@@ -2,6 +2,13 @@
 
 Updated 2026-12-31. Released version **0.8.0** (`ffarchitect/__init__.py`).
 
+**Unreleased · [FFKeymaker GBA form 8](docs/ffkeymaker.md).** The Module
+menu has a separate cartridge copy editor and selected-map compatibility
+check. Six synthetic tests passed on Windows. The real III Pixel cartridge
+opened alongside Slatewatch and the GUI saved an edited copy without
+changing the project. FFKeymaker's reader separately confirmed the edits.
+The map scan covers 21 local modules. No emulator or device test.
+
 **Unreleased · Field services and treasure.** The module Person and Chest
 tools support the new FFSeraph shop and healing choices, gil, Materia and
 opened pictures. Tested with FFOracle `191cee2`, FFSentinel `dca6a7d` and

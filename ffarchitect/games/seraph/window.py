@@ -79,6 +79,10 @@ class App(MapPanel, Shell):
         add(menu, "Create from current module…", lambda: self.new_module(derived=True))
         add(menu, "Open from modules folder…", self.open_library)
         add(menu, "Prism Hall setup…", self.courtyard)
+        gba = tk.Menu(menu, tearoff=False)
+        add(gba, "Open cartridge copy editor…", self.open_cartridge)
+        add(gba, "Check selected map…", self.check_gba_map)
+        menu.add_cascade(label="FFKeymaker (GBA)", menu=gba)
         menu.add_separator()
         imports = tk.Menu(menu, tearoff=False)
         pixel = tk.Menu(imports, tearoff=False)
@@ -144,6 +148,35 @@ class App(MapPanel, Shell):
     def courtyard(self):
         from .courtyard_window import show
         show(self, checkout_root().parent / "FFSeraph-modules-test")
+
+    def open_cartridge(self):
+        from .cartridge import Cartridge
+        from .cartridge_window import CartridgeWindow
+        if not self.can_close():
+            return
+        nearby = checkout_root().parent / "FFKeymaker" / "local"
+        selected = filedialog.askopenfilename(parent=self, title="Open an FFKeymaker form 8 cartridge",
+            initialdir=str(nearby) if nearby.is_dir() else None, filetypes=[("GBA cartridge", "*.gba")])
+        if selected:
+            path = Path(selected)
+
+            def show(cart):
+                self.status.set(f"Opened {path.name} · separate cartridge editor")
+                CartridgeWindow(self, path, cart)
+
+            self.start_job("Reading cartridge…", show, Cartridge.open, path)
+
+    def check_gba_map(self):
+        from .cartridge_map import assess
+        if not self.project or not self.current:
+            self.status.set("Open a source module and select a map first.")
+            return
+        self.start_job("Checking map for FFKeymaker…", self.show_gba_result,
+                       assess, self.build_snapshot(), self.current)
+
+    def show_gba_result(self, result):
+        self.status.set("FFKeymaker map check complete.")
+        messagebox.showinfo("GBA map compatibility", result, parent=self)
 
     def open_library(self):
         if not self.can_close():

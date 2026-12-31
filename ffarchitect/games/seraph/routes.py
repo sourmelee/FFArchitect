@@ -182,10 +182,10 @@ def disconnect(project, origin):
 
 def write(project, folder, manifest):
     """Extend written tables only on the staged copy. The normal packer verifies both."""
+    from .objects import OPTIONAL, rows_for
     places, rows = _layout(project, project.edits.get("routes", []))
     tables = [("maps", places, MAP_COLUMNS), ("exits", rows, EXIT_COLUMNS)]
     if project.edits.get("objects"):
-        from .objects import rows_for
         tables.extend(rows_for(project))
     for name, additions, columns in tables:
         if not additions:
@@ -202,13 +202,15 @@ def write(project, folder, manifest):
             manifest["tables"][name] = filename
             table = {"table": name, "columns": columns, "rows": [],
                      "source": {**manifest["sources"][0], "from": "FFArchitect map authoring"}}
-        if name == "fights" and "repeat" not in table["columns"]:
-            if any(row["repeat"] for row in additions):
-                table["columns"] = {**table["columns"], "repeat": "u8"}
+        for key, (kind, default) in OPTIONAL.get(name, {}).items():
+            if key in table["columns"]:
+                continue
+            if any(row[key] != default for row in additions):
+                table["columns"] = {**table["columns"], key: kind}
                 for row in table["rows"]:
-                    row["repeat"] = 0
+                    row[key] = default
             else:
                 for row in additions:
-                    del row["repeat"]
+                    del row[key]
         table["rows"].extend(additions)
         write_json(path, table)

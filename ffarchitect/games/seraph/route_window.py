@@ -97,7 +97,7 @@ class ObjectDialog(simpledialog.Dialog):
         self.point = point
         self.item = objects.find(app.project, point)
         self.kind = self.item["kind"] if self.item else kind
-        super().__init__(app, "Person and dialogue" if self.kind == "person" else "Item chest")
+        super().__init__(app, "Person and dialogue" if self.kind == "person" else "Treasure chest")
 
     def body(self, frame):
         name, x, y = self.point
@@ -115,18 +115,37 @@ class ObjectDialog(simpledialog.Dialog):
             self.text.insert("1.0", item.get("text", ""))
             self.radius = ttk.Spinbox(frame, from_=0, to=16, width=5)
             self.radius.set(str(item.get("radius", 0)))
+            healing = ttk.Frame(frame)
+            self.heals = []
+            for bit, caption in enumerate(("HP", "MP", "Status")):
+                flag = tk.BooleanVar(self, bool(item.get("heals", 0) & (1 << bit)))
+                self.heals.append(flag)
+                ttk.Checkbutton(healing, text=caption, variable=flag).pack(side="left")
+            shops = [row_name(project, "shops", i) for i in objects.available(project, "shops")]
+            self.shop = ttk.Combobox(frame, values=["None", *shops], state="readonly" if shops else "disabled")
+            self.shop.current(item.get("opens_shop", -1) + 1)
             fields = (("Speaker", self.speaker), ("Facing", self.facing),
-                      ("Walk radius (0 stays put)", self.radius), ("Dialogue", self.text))
+                      ("Walk radius (0 stays put)", self.radius), ("Restore party", healing),
+                      ("Shop (skips dialogue)", self.shop), ("Dialogue", self.text))
             label, selection = "Figure", item.get("figure", 0)
         else:
-            choices = {f"{label}  [{number}] · max {limit}": number
+            choices = {"Gil": -1}
+            choices.update({f"Materia · {row_name(project, 'materia', i)}": -2-i
+                            for i in objects.available(project, "materia")})
+            rewards = {f"{label}  [{number}] · max {limit}": number
                        for number, label, limit in objects.inventory(project)}
+            choices.update(rewards)
             self.count = ttk.Entry(frame)
-            self.count.insert(0, str(item.get("count", 1)))
+            self.count.insert(0, str(item.get("gil") or item.get("count", 1)))
             self.tile_field = ttk.Entry(frame)
             self.tile_field.insert(0, str(item.get("tile", self.parent.word)))
-            fields = (("Quantity", self.count), ("Chest tile", self.tile_field))
-            label, selection = "Item", item.get("number")
+            self.opened = ttk.Entry(frame)
+            self.opened.insert(0, str(item.get("opened", 0)))
+            fields = (("Quantity (1 for Materia)", self.count), ("Closed tile", self.tile_field),
+                      ("Open tile (0 hides)", self.opened))
+            label, selection = "Reward", item.get("number", next(iter(rewards.values()), -1))
+            if item.get("stone", -1) >= 0:
+                selection = -2-item["stone"]
         self.choices = choices
         self.choice = ttk.Combobox(frame, state="readonly", values=list(choices), width=36)
         if choices:
@@ -135,9 +154,9 @@ class ObjectDialog(simpledialog.Dialog):
             ttk.Label(frame, text=caption).grid(row=i, column=0, sticky="nw", padx=5)
             widget.grid(row=i, column=1, sticky="ew", pady=3)
         if self.item:
-            ttk.Button(frame, text="Remove", command=self.remove).grid(row=6, columnspan=2, sticky="w")
+            ttk.Button(frame, text="Remove", command=self.remove).grid(row=len(fields)+2, columnspan=2, sticky="w")
         self.problem = ttk.Label(frame, wraplength=380)
-        self.problem.grid(row=7, columnspan=2)
+        self.problem.grid(row=len(fields)+3, columnspan=2)
         return self.choice
 
     def remove(self):
@@ -154,10 +173,14 @@ class ObjectDialog(simpledialog.Dialog):
         try:
             if self.kind == "person":
                 item.update(figure=choice, speaker=self.speaker.get(), facing=self.facing.current(),
-                            radius=int(self.radius.get()),
+                            radius=int(self.radius.get()), opens_shop=self.shop.current()-1,
+                            heals=sum(1 << i for i, flag in enumerate(self.heals) if flag.get()),
                             text=self.text.get("1.0", "end-1c"))
             else:
-                item.update(number=choice, count=int(self.count.get()), tile=int(self.tile_field.get()))
+                amount = int(self.count.get())
+                item.update(number=max(-1, choice), count=1 if choice == -1 else amount,
+                            gil=amount if choice == -1 else 0, stone=-2-choice if choice < -1 else -1,
+                            tile=int(self.tile_field.get()), opened=int(self.opened.get()))
             self.parent.apply_edit(self.kind, self.point[0], lambda: self.parent.project.place_object(item))
         except ValueError as exc:
             self.problem.config(text=str(exc))

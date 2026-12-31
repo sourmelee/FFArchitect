@@ -12,6 +12,24 @@ TALK = {"speaker": "text", "text": "text"}
 CHEST = {"map": "ref:maps", "x": "i16", "y": "i16", "mark": "u16", "number": "i32",
          "count": "u16", "closed": "u16", "opened": "u16", "solid": "u8"}
 
+# Add these columns to a derived copy only when a new row actually needs them.
+OPTIONAL = {
+    "people": {"opens_shop": ("i16", -1), "heals": ("u8", 0), "moves": ("u8", 0),
+               "pace": ("u8", 12), "pause": ("u16", 95), "area_x": ("i16", 0),
+               "area_y": ("i16", 0), "area_wide": ("u16", 0), "area_high": ("u16", 0)},
+    "chests": {"gil": ("u32", 0), "stone": ("i32", -1)},
+    "fights": {"repeat": ("u8", 0)},
+}
+
+
+def available(project, table):
+    rules = project.manifest["ruleset"]
+    if table == "shops" and not set(rules["resources"]).intersection({"ff7-shops", "ff8-shops", "ff9-shops"}):
+        return range(0)
+    if table == "materia" and "ff7-materia" not in rules["abilities"]:
+        return range(0)
+    return range(len(project.tables.get(table, {}).get("rows", ())))
+
 
 def find(project, point):
     return next((item for item in project.edits.get("objects", ()) if tuple(item["at"]) == tuple(point)), None)
@@ -45,7 +63,8 @@ def inventory(project):
             continue
         for i in range(min(bag["many"], len(project.tables[name]["rows"]))):
             row = project.tables[name]["rows"][i]
-            label = project.value(name, i, "name") if "name" in row else ""
+            label = next((project.value(name, i, key) for key in ("name", "name_en", "en", "name_ja")
+                          if key in row and project.value(name, i, key)), "")
             # Use restrictions (e.g. FFVII's not_allowed bit mask) are
             # distinct from whether the bag can hold a numbered item.
             if label and str(label).strip():
@@ -56,16 +75,14 @@ def _append(project, pending, name, columns, fields):
     existing = project.tables.get(name)
     if existing:
         kinds = existing["kinds"]
-        required = set(columns)
-        if name == "people" and not fields["moves"]:
-            required -= {"moves", "pace", "pause", "area_x", "area_y", "area_wide", "area_high"}
+        required = set(columns) - OPTIONAL.get(name, {}).keys()
         if not kinds.keys() <= fields.keys() or not required <= kinds.keys():
             raise ValueError(f"This edition has a different {name} table. Edit its existing rows in Database.")
         with checking() as check:
             for key in kinds:
                 check.value(f"{name}.{key}", fields[key], kinds[key])
     keys = existing["kinds"] if existing else columns
-    pending.setdefault(name, []).append({key: fields[key] for key in keys})
+    pending.setdefault(name, []).append({key: fields[key] for key in (*keys, *OPTIONAL.get(name, {}))})
 
 
 def rows_for(project, items=None):
@@ -94,7 +111,9 @@ def rows_for(project, items=None):
         name, x, y = item["at"]
         if name not in indexes:
             raise ValueError(f"{name} needs a unique row in the Maps table")
-        spot = {"map": indexes[name], "x": x, "y": y, "solid": 1, "there": 1}
+        # New neutral rows have no original Pixel script or Dimensions event.
+        spot = {"map": indexes[name], "x": x, "y": y, "solid": 1, "there": 1, "level": 0,
+                "source_level": 0, "scene": "", "script": 0, "event": 0}
         if item["kind"] == "person":
             radius = item.get("radius", 0)
             left, top = max(0, x-radius), max(0, y-radius)
@@ -105,7 +124,11 @@ def rows_for(project, items=None):
                 "treads": 0, "pace": 12, "pause": 30 if radius else 95,
                 "area_x": left if radius else 0, "area_y": top if radius else 0,
                 "area_wide": min(w, x+radius+1)-left if radius else 0,
-                "area_high": min(h, y+radius+1)-top if radius else 0, "keeps": [], "over": 0, "heals": 0})
+                "area_high": min(h, y+radius+1)-top if radius else 0, "keeps": [], "over": 0,
+                "heals": item.get("heals", 0), "opens_shop": item.get("opens_shop", -1),
+                "from": 0, "before": -1, "needs": -1, "without": -1,
+                "picture": "", "shop": 0, "way": 0, "layer": 0, "sheet_number": 0, "variant": 0,
+                "record": 0, "group": 0, "animation": 0, "start": 0, "blocks": 0, "movement": 0, "inn": 0})
         elif item["kind"] == "battle":
             while next_fight in fight_marks:
                 next_fight += 1
@@ -118,7 +141,6 @@ def rows_for(project, items=None):
                       "says": dialogue("", item["before"]), "after": dialogue("", item["after"])}
             required = {key: battles.COLUMNS[key] for key in ("map", "x", "y", "battle", "mark")}
             _append(project, pending, "fights", required if "fights" in project.tables else battles.COLUMNS, fields)
-            pending["fights"][-1]["repeat"] = fields["repeat"]
             next_fight += 1
         else:
             while next_mark in used:
@@ -127,7 +149,8 @@ def rows_for(project, items=None):
                 raise ValueError("No unused chest marks remain")
             _append(project, pending, "chests", CHEST, {
                 **spot, "mark": next_mark, "number": item["number"], "count": item["count"],
-                "closed": item["tile"], "opened": 0, "gil": 0, "stone": -1})
+                "closed": item["tile"], "opened": item.get("opened", 0), "gil": item.get("gil", 0),
+                "stone": item.get("stone", -1), "battle": -1, "locked": 0})
             next_mark += 1
     schemas = {"people": SPEAKER, "talk": TALK, "chests": CHEST, "fights": battles.COLUMNS}
     return [(key, rows, schemas[key]) for key, rows in pending.items()]
@@ -163,11 +186,16 @@ def validate(project, items):
             raise ValueError("Choose a square away from other field markers")
         seen.add(tuple(point))
         if item["kind"] == "person":
-            if set(item) - {"radius"} != {"kind", "at", "speaker", "text", "figure", "facing"}:
+            if set(item) - {"radius", "heals", "opens_shop"} != {"kind", "at", "speaker", "text", "figure", "facing"}:
                 raise ValueError("Invalid speaker fields")
+            shop, heals = item.get("opens_shop", -1), item.get("heals", 0)
+            if type(shop) is not int or shop != -1 and shop not in available(project, "shops"):
+                raise ValueError("Choose a shop supported by this module")
+            if type(heals) is not int or not 0 <= heals <= 7 or (heals and shop != -1):
+                raise ValueError("Choose healing or a shop. Opening a shop skips healing.")
             if type(item.get("radius", 0)) is not int or not 0 <= item.get("radius", 0) <= 16:
                 raise ValueError("Choose a walking radius from 0 to 16 squares")
-            if not isinstance(item["text"], str) or not item["text"].strip():
+            if not isinstance(item["text"], str) or (shop == -1 and not item["text"].strip()):
                 raise ValueError("Enter what the person says")
             with checking() as check:
                 for key in ("speaker", "text"):
@@ -181,16 +209,22 @@ def validate(project, items):
         elif item["kind"] == "battle":
             battles.validate(project, item)
         elif item["kind"] == "chest":
-            if set(item) != {"kind", "at", "number", "count", "tile"}:
+            if set(item) - {"gil", "stone", "opened"} != {"kind", "at", "number", "count", "tile"}:
                 raise ValueError("Invalid chest fields")
             number, count, tile = item["number"], item["count"], item["tile"]
-            if type(number) is not int or type(count) is not int or not 1 <= count <= limits.get(number, 0):
+            gil, stone = item.get("gil", 0), item.get("stone", -1)
+            if (any(type(v) is not int for v in (number, count, gil, stone))
+                    or not 0 <= gil <= 0xffffffff or (stone != -1 and stone not in available(project, "materia"))
+                    or sum((number != -1, gil > 0, stone != -1)) != 1):
+                raise ValueError("Choose one item, a positive gil amount or one available Materia")
+            if not 1 <= count <= (1 if number == -1 else limits.get(number, 0)):
                 raise ValueError("Choose an item and a quantity within its stack limit")
-            if type(tile) is not int or not 1 <= tile < 256 * len(land["sheets"]):
-                raise ValueError("Pick a visible tile for the chest")
-            sheet = project.sheets(name, land)[tile >> 8]
-            if (tile & 255) >= 16 * sheet.height // land["dots"]:
-                raise ValueError("Pick a tile on the current sheet")
+            for value, minimum in ((tile, 1), (item.get("opened", 0), 0)):
+                if type(value) is not int or not minimum <= value < 256 * len(land["sheets"]):
+                    raise ValueError("Pick a visible tile for the chest")
+                sheet = project.sheets(name, land)[value >> 8]
+                if (value & 255) >= 16 * sheet.height // land["dots"]:
+                    raise ValueError("Pick a tile on the current sheet")
         else:
             raise ValueError("Choose a person, chest or battle")
     rows_for(project, items)

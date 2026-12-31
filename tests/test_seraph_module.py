@@ -126,6 +126,48 @@ class Base(unittest.TestCase):
 
 
 class ModuleTests(Base):
+    def test_field_services_and_treasure(self):
+        if not hasattr(self.check, "ways"):
+            self.skipTest("Requires FFOracle field tables")
+        person = dict(kind="person", at=["pier", 0, 1], figure=0, facing=1, speaker="Fern", text="Rest.")
+        chest = dict(kind="chest", at=["pier", 1, 1], tile=1, number=-1, count=1)
+        for bad in (dict(person, heals=8), dict(person, opens_shop=0), dict(chest, stone=0),
+                    dict(chest, gil=0), dict(chest, gil=5, number=0), dict(chest, gil=1, opened=16)):
+            with self.assertRaises(ValueError):
+                self.p.place_object(bad)
+        self.assertNotIn("objects", self.p.edits)
+        self.p.place_object(person)
+        self.p.place_object(dict(chest, number=1))
+        self.p.build(self.output)
+        old = Project(self.output)
+        self.assertNotIn("gil", old.tables["chests"]["kinds"])
+        old.add_room("garden", "pier", 6, 4)
+        old.place_object(dict(person, at=["garden", 0, 1], heals=5))
+        old.place_object(dict(chest, at=["garden", 1, 1], gil=70000, opened=2))
+        old.save(self.path)
+        Project.load(self.path).build(self.root / "second")
+        new = Project(self.root / "second")
+        self.assertEqual([r["heals"] for r in new.tables["people"]["rows"]], [0, 5])
+        self.assertEqual([(r["gil"], r["opened"]) for r in new.tables["chests"]["rows"]], [(0, 0), (70000, 2)])
+        self.assertEqual(self.before, snapshot(self.source))
+
+    def test_shop_and_materia_require_enabled_providers(self):
+        from ffarchitect.games.seraph.objects import rows_for
+        self.p.manifest["ruleset"]["resources"].append("ff7-shops")
+        self.p.manifest["ruleset"]["abilities"].append("ff7-materia")
+        for name in ("shops", "materia"):
+            self.p.tables[name] = self.p.tables["items"]
+        person = dict(kind="person", at=["pier", 0, 1], figure=0, facing=1, speaker="", text="", opens_shop=1)
+        self.p.place_object(person)
+        self.p.place_object(dict(kind="chest", at=["pier", 1, 1], tile=1, number=-1, count=1, stone=0))
+        rows = {name: data[0] for name, data, _ in rows_for(self.p)}
+        self.assertEqual(rows["people"]["opens_shop"], 1)
+        self.assertEqual(rows["chests"]["stone"], 0)
+        self.assertNotIn("talk", rows)
+        for bad in (dict(person, heals=1), dict(person, opens_shop=2)):
+            with self.assertRaises(ValueError):
+                self.p.place_object(bad)
+
     def test_field_battles_and_walking_area_round_trip(self):
         manifest = self.p.manifest
         for name, columns, rows in (

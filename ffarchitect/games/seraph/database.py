@@ -14,7 +14,7 @@ def title(name):
 
 def row_name(project, name, index):
     table = project.tables[name]
-    for column in ("name", "en", "title", "name_ja", "map", "number"):
+    for column in ("name", "name_en", "en", "title", "name_ja", "map", "number"):
         if column in table["kinds"]:
             text = str(project.value(name, index, column)).strip().splitlines()
             if text:

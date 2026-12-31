@@ -2,6 +2,15 @@
 
 Updated 2026-12-31. Released version **0.8.0** (`ffarchitect/__init__.py`).
 
+**Unreleased · Field services and treasure.** The module Person and Chest
+tools support the new FFSeraph shop and healing choices, gil, Materia and
+opened pictures. Tested with FFOracle `191cee2`, FFSentinel `dca6a7d` and
+FFSeraph modules `929bea00`. On Windows 45 module tests passed. Temporary
+projects for Slatewatch, III Pixel, IX and Dimensions were saved, reopened,
+built with healers and treasure and accepted by the Slate player's
+`--check-module`. Slatewatch also included a new Materia chest and both
+Slatewatch and IX included shopkeepers. These were structural checks only.
+
 **Unreleased · [Slatewatch](docs/seraph-modules.md#compare-the-prism-halls).**
 The third local module uses its own player, saves and original inventory.
 FFSentinel `dca6a7d` and FFSeraph modules `929bea00` support field remedies

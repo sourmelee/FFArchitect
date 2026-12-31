@@ -66,6 +66,16 @@ class FieldDialog(simpledialog.Dialog):
             return False
 
 
+def remedy_help(effect, amount):
+    if not effect:
+        return "Battle only."
+    if effect == "revive":
+        return f"Revives with {amount} HP."
+    if effect == "both":
+        return f"Restores {amount} HP and {amount} MP."
+    return f"Restores {amount} {effect.upper()}."
+
+
 class RemedyDialog(simpledialog.Dialog):
     """The player reads the effect and amount together."""
     def body(self, frame):
@@ -80,6 +90,16 @@ class RemedyDialog(simpledialog.Dialog):
         self.amount = ttk.Spinbox(frame, from_=1, to=65535)
         self.amount.set(str(project.value(name, i, "amount") or 1))
         self.amount.pack(fill="x")
+        self.update_help = tk.BooleanVar(self, False)
+        if project.tables[name]["kinds"].get("help") == ("text",):
+            ttk.Label(frame, text="Current help", padding=(0, 8, 0, 0)).pack(anchor="w")
+            ttk.Label(frame, text=project.value(name, i, "help"), wraplength=320).pack(anchor="w")
+            ttk.Checkbutton(frame, text="Update menu help to match the field effect",
+                            variable=self.update_help).pack(anchor="w", pady=6)
+            self.preview = ttk.Label(frame, wraplength=320)
+            self.preview.pack(anchor="w")
+            self.amount.bind("<KeyRelease>", self.preview_help)
+            self.amount.configure(command=self.preview_help)
         self.toggle()
         self.problem = ttk.Label(frame, wraplength=300)
         self.problem.pack()
@@ -87,6 +107,20 @@ class RemedyDialog(simpledialog.Dialog):
 
     def toggle(self, event=None):
         self.amount.configure(state="normal" if self.effect.current() > 0 else "disabled")
+        self.preview_help()
+
+    def preview_help(self, event=None):
+        if not hasattr(self, "preview"):
+            return
+        index = self.effect.current()
+        try:
+            amount = int(self.amount.get())
+        except ValueError:
+            amount = 0
+        text = ""
+        if index == 0 or (index > 0 and 1 <= amount <= 65535):
+            text = remedy_help(list(objects.REMEDIES)[index], amount)
+        self.preview.config(text=text)
 
     def validate(self):
         if self.effect.current() < 0:
@@ -95,7 +129,11 @@ class RemedyDialog(simpledialog.Dialog):
         effect = list(objects.REMEDIES)[self.effect.current()]
         i = self.parent.index
         try:
-            self.parent.change_fields({f"{i}:field": effect, f"{i}:amount": int(self.amount.get()) if effect else 0})
+            amount = int(self.amount.get()) if effect else 0
+            changes = {f"{i}:field": effect, f"{i}:amount": amount}
+            if self.update_help.get():
+                changes[f"{i}:help"] = remedy_help(effect, amount)
+            self.parent.change_fields(changes)
         except ValueError as exc:
             self.problem.config(text=str(exc))
             return False

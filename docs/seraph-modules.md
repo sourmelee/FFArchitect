@@ -24,7 +24,9 @@ the first weapon number. Adding guests is optional.
 
 In **Database**, choose **Items** or **Attacks** and double-click **Field**
 or **Amount**. Select HP, MP, both, revival or battle only. Enter the
-amount per target for a remedy. One undo restores both values. In
+amount per target for a remedy. Check **Update menu help to match the
+field effect** to replace the current description with the preview. Leave
+it unchecked to keep custom wording. One undo restores the entire edit. In
 **People**, edit **Opens shop** to link an existing shop by name or
 choose **None** to restore ordinary dialogue.
 

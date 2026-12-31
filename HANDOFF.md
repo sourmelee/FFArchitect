@@ -2,13 +2,25 @@
 
 Updated 2026-12-31. Released version **0.8.0** (`ffarchitect/__init__.py`).
 
+**Unreleased · Gameplay checks.** Windows F9 walks through the new links
+from Lux to Abyssal Shrine and from Ur to the world map, returning both
+times. Slatewatch opened the new equipment shop and collected 555 gil
+and Kiln Rose. Redleaf Wrap restored 5 MP and consumed one item. Mend
+Thread restored 3 HP and 3 MP, spending 4 MP. The healer refilled the
+party. The optional remedy help update was verified in both menus.
+The [mGBA check](docs/ffkeymaker.md#check-a-cartridge-in-mgba) verified
+the edited III Pixel cartridge's start, stats, menu, bag and movement.
+A second start beside a chest verified one-time collection.
+Windows passed 787 regression tests with two retail classes skipped
+because their extract paths were unset. The proof report found zero problems.
+
 **Unreleased · Remedies and exits.** Database edits a Slatewatch item or
 attack's field effect and amount together. The Windows editor test covered
 undo, redo and assigning a shop to an existing person. Saved and reopened
 projects passed the Slate player's `--check-module` with revised remedies
 in Slatewatch and new two-way exits in Dimensions and III Pixel. The
 FFSentinel ways reader resolved both directions for each new link. These
-checks cover the records and destinations. Gameplay verification is pending.
+checks cover the records and destinations. See the gameplay checks above.
 The Windows regression run passed 786 tests with both retail classes skipped
 because their extract paths were unset. The proof report found zero problems.
 
@@ -17,7 +29,7 @@ menu has a separate cartridge copy editor and selected-map compatibility
 check. Six synthetic tests passed on Windows. The real III Pixel cartridge
 opened alongside Slatewatch and the GUI saved an edited copy without
 changing the project. FFKeymaker's reader separately confirmed the edits.
-The map scan covers 21 local modules. No emulator or device test.
+The map scan covers 21 local modules. See the mGBA observations above.
 
 **Unreleased · Field services and treasure.** The module Person and Chest
 tools support the new FFSeraph shop and healing choices, gil, Materia and

@@ -127,6 +127,10 @@ class Base(unittest.TestCase):
 
 class ModuleTests(Base):
     def test_remedy_effect_and_amount_are_one_validated_edit(self):
+        from ffarchitect.games.seraph.database import remedy_help
+        self.assertEqual(remedy_help("both", 3), "Restores 3 HP and 3 MP.")
+        self.assertEqual(remedy_help("revive", 10), "Revives with 10 HP.")
+        self.assertEqual(remedy_help("", 0), "Battle only.")
         self.p.manifest["ruleset"]["resources"].append("prism-use")
         for name in ("items", "attacks"):
             self.p.tables[name] = {"kinds": {"field": ("text",), "amount": ("u16",)},

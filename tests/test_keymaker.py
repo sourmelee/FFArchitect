@@ -41,6 +41,31 @@ def sample(game=True):
 
 
 class CartridgeTests(unittest.TestCase):
+    def test_emulator_check_compares_actual_new_game_state(self):
+        from tools.check_keymaker_play import check, script
+        cart = Cartridge(sample())
+        _, screens = script(cart, None)
+        field = bytearray(64)
+        field[:4] = b"KMST"
+        struct.pack_into("<hhB", field, 12, 0, 1, 1)
+        struct.pack_into("<H", field, 20, 7)
+        game = bytearray(72)
+        game[:4] = b"KMGA"
+        struct.pack_into("<I", game, 4, 30)
+        struct.pack_into("<BxH", game, 28, 1, 4)
+        struct.pack_into("<BxHH", game, 32, 1, 12, 15)
+        struct.pack_into("<HBB", game, 56, 3, 2, 1)
+        def output():
+            return f"peek 0203fc00: {field.hex()}\npeek 0203e000: {game.hex()}"
+        check(cart, output(), screens, None)
+        for pos in (4, 13, 30, 32, 58):
+            game[pos] ^= 1
+            with self.assertRaises(ValueError):
+                check(cart, output(), screens, None)
+            game[pos] ^= 1
+        with self.assertRaises(ValueError):
+            check(cart, output(), screens, "RIGHT")
+
     def test_round_trip_only_whitelisted_bytes_change(self):
         src = sample()
         c = Cartridge(src)

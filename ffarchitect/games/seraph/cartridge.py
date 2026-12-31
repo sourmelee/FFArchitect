@@ -91,6 +91,8 @@ class Cartridge:
         self.title = data[0xa0:0xac].rstrip(b"\0 ").decode("ascii", "replace")
         self.base = base
         self.maps, self.fields, self.party = {}, [], []
+        self.bag, self.pages = [], []
+        self.slots = self.initial_page = 0
         view = memoryview(self.data)[base:]
         parts = {}
         for kind, number, at, length in struct.iter_unpack("<HHII", view[16:cursor]):
@@ -115,6 +117,10 @@ class Cartridge:
                  and helps == labels + _align(names*2) and helps + _align(names*2) == len(blob),
                  "new game section boundaries")
         self.fields.append(Field("Starting gil", base, "I", 0xffffffff))
+        self.slots = slots
+        commands_in_order = sorted(struct.iter_unpack("<BBH", blob[commands:labels]), key=lambda row: -row[1])
+        self.pages = [page for page, _, _ in commands_in_order]
+        self.initial_page = next((i for i, (_, above, _) in enumerate(commands_in_order) if not above), 0)
         for i in range(players):
             at = base + members + 12*i
             self.party.append(len(self.fields))
@@ -132,6 +138,7 @@ class Cartridge:
                      and 1 <= count <= limits.get(number, 0), "starting bag")
             places.add(place)
             items.add(number)
+            self.bag.append((place, number, count))
             self.fields.append(Field(f"Slot {place} · Item {number}", base+bag+8*i+4, "B", limits[number], 1))
         self._check_party(self.data)
 

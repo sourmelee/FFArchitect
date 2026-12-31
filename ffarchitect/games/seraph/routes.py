@@ -83,7 +83,18 @@ def _layout(project, links):
     exits = project.tables.get("exits")
     columns = exits["kinds"] if exits else EXIT_COLUMNS
     required = {"map", "x", "y", "to_map", "to_x", "to_y", "way"}
-    if not required <= columns.keys() or not columns.keys() <= required | DEFAULTS.keys():
+    defaults = DEFAULTS.copy()
+    # Keep FFOracle's source-only fields neutral for a new direct step exit.
+    # A Pixel drawing layer may already have been renamed by a previous build.
+    identity = project.manifest["id"]
+    if identity == "ffd":
+        defaults.update(event=0, layer=0, start=6, to_layer=0, sound=0, dark=0,
+                        scene=0, level=0, to_level=0)
+    elif identity.endswith("-pixel"):
+        defaults.update(scene="", level=0, source_level=0, script=0, to_point=0)
+    if (identity == "ffd" or identity.endswith("-pixel")) and "number" in project.tables.get("maps", {}).get("kinds", {}):
+        defaults["to_number"] = 0
+    if not required <= columns.keys() or not columns.keys() <= required | defaults.keys():
         raise ValueError("This edition has additional exit fields. Use its Database to edit existing exits.")
     rows = []
     for route in links:
@@ -93,8 +104,10 @@ def _layout(project, links):
             for key in (name, other):
                 if key not in indexes:
                     raise ValueError(f"{key} needs a unique row in the Maps table to connect it")
-            values = {**DEFAULTS, "map": indexes[name], "x": x, "y": y,
+            values = {**defaults, "map": indexes[name], "x": x, "y": y,
                       "to_map": indexes[other], "to_x": tx, "to_y": ty}
+            if "to_number" in columns:
+                values["to_number"] = project.value("maps", indexes[other], "number")
             rows.append({key: values[key] for key in columns})
     return extra, rows
 

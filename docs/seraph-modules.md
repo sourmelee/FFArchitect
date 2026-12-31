@@ -22,6 +22,12 @@ effects directly from item and attack rows. Each shopkeeper uses the
 optional `people.opens_shop` column. Guest items occupy the gap before
 the first weapon number. Adding guests is optional.
 
+In **Database**, choose **Items** or **Attacks** and double-click **Field**
+or **Amount**. Select HP, MP, both, revival or battle only. Enter the
+amount per target for a remedy. One undo restores both values. In
+**People**, edit **Opens shop** to link an existing shop by name or
+choose **None** to restore ordinary dialogue.
+
 The left seal leads to the Ash Foundry and the right to Moonwell. Talk
 to the blue merchant for supplies. The foundry sells equipment and the
 well sells stones. Press Enter at the starting position for a first
@@ -142,7 +148,7 @@ first adds the optional `repeat` column to a copy.
 
 Click a new marker with its tool to edit or remove it. Blue marks exits, purple **P** marks people, yellow **C** marks chests and red **B** marks battles. Orange marks come from the source module. Click one with the corresponding tool to open its Database row. A return connection is one undo step. The editor checks the squares against walls and other field markers before applying the edit.
 
-The tools write the shared field tables. Existing rows keep their numbers. Some editions have additional game-specific columns or require a map number supplied by the game. In those modules use Database for existing rows. FFArchitect refuses to invent missing values for new rows.
+The tools write the shared field tables. Existing rows keep their numbers. In Dimensions and Pixel Remaster exports, **Exit** can connect two existing maps with a direct step on level 0. FFArchitect looks up the destination's original map number and writes the corresponding Maps row. For other edition-specific fields, use Database to edit existing rows.
 
 ### Walking levels
 

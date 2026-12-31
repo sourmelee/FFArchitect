@@ -20,6 +20,13 @@ OPTIONAL = {
     "chests": {"gil": ("u32", 0), "stone": ("i32", -1)},
     "fights": {"repeat": ("u8", 0)},
 }
+REMEDIES = {"": "Battle only", "hp": "Restore HP", "mp": "Restore MP",
+            "both": "Restore HP and MP", "revive": "Revive with HP"}
+
+
+def has_remedies(project, name):
+    return (name in ("items", "attacks") and "prism-use" in project.manifest["ruleset"].get("resources", ())
+            and {"field", "amount"} <= project.tables[name]["kinds"].keys())
 
 
 def available(project, table):

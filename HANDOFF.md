@@ -2,6 +2,16 @@
 
 Updated 2026-12-31. Released version **0.8.0** (`ffarchitect/__init__.py`).
 
+**Unreleased · Remedies and exits.** Database edits a Slatewatch item or
+attack's field effect and amount together. The Windows editor test covered
+undo, redo and assigning a shop to an existing person. Saved and reopened
+projects passed the Slate player's `--check-module` with revised remedies
+in Slatewatch and new two-way exits in Dimensions and III Pixel. The
+FFSentinel ways reader resolved both directions for each new link. These
+checks cover the records and destinations. Gameplay verification is pending.
+The Windows regression run passed 786 tests with both retail classes skipped
+because their extract paths were unset. The proof report found zero problems.
+
 **Unreleased · [FFKeymaker GBA form 8](docs/ffkeymaker.md).** The Module
 menu has a separate cartridge copy editor and selected-map compatibility
 check. Six synthetic tests passed on Windows. The real III Pixel cartridge

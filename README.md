@@ -6,6 +6,8 @@ FFArchitect lets you inspect and modify supported data from your own extracted A
 
 **New in the working tree** — [FFSeraph modules](docs/seraph-modules.md). Use **File → Choose game… → FFSeraph modules** to open an FFOracle module, make a starter or empty module, or combine a map and figure with your own edits in a new copy. Connect maps, edit walking levels, add dialogue, chests and battles, edit database fields and test the selected map with F9. The original Dimensions editor remains the default.
 
+The module workspace also opens [FFKeymaker GBA cartridges](docs/ffkeymaker.md) in pack form 8. Preview maps, choose a starting location and edit the initial party and bag in a new copy. Use **Module → FFKeymaker (GBA) → Check selected map…** to check a source map before building.
+
 ![Version](https://img.shields.io/badge/version-0.8.0-blue)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 ![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-blue)

@@ -243,6 +243,13 @@ class Project:
                     merged.pop(key, None)
                 else:
                     merged[key] = value
+        if objects.has_remedies(self, name):
+            for index in {key.split(":")[0] for key in changes if key.endswith((":field", ":amount"))}:
+                original = table["rows"][int(index)]
+                effect = merged.get(f"{index}:field", original["field"])
+                amount = merged.get(f"{index}:amount", original["amount"])
+                if effect not in objects.REMEDIES or (effect and not 1 <= amount <= 65535):
+                    raise ValueError("Choose a field remedy and an amount from 1 to 65535, or Battle only.")
         if name in ("bag", "starting_bag") and {"bag", "starting_bag"} <= self.tables.keys():
             self._check_inventory(name, merged)
         if name in ("maps", "exits", "bag", "chests", "people", "battles", "fights") and (

@@ -6,6 +6,7 @@ import tkinter as tk
 from tkinter import simpledialog, ttk
 
 from ...core.pickers import choose_label
+from . import objects
 
 
 def title(name):
@@ -63,6 +64,42 @@ class FieldDialog(simpledialog.Dialog):
         except (ValueError, RecursionError) as exc:
             self.problem.config(text=str(exc))
             return False
+
+
+class RemedyDialog(simpledialog.Dialog):
+    """The player reads the effect and amount together."""
+    def body(self, frame):
+        editor = self.parent
+        project, name, i = editor.app.project, editor.name, editor.index
+        ttk.Label(frame, text=row_name(project, name, i)).pack(anchor="w", pady=6)
+        self.effect = ttk.Combobox(frame, state="readonly", values=list(objects.REMEDIES.values()))
+        self.effect.set(objects.REMEDIES.get(project.value(name, i, "field"), ""))
+        self.effect.pack(fill="x")
+        self.effect.bind("<<ComboboxSelected>>", self.toggle)
+        ttk.Label(frame, text="Amount per target").pack(anchor="w", pady=(8, 2))
+        self.amount = ttk.Spinbox(frame, from_=1, to=65535)
+        self.amount.set(str(project.value(name, i, "amount") or 1))
+        self.amount.pack(fill="x")
+        self.toggle()
+        self.problem = ttk.Label(frame, wraplength=300)
+        self.problem.pack()
+        return self.effect
+
+    def toggle(self, event=None):
+        self.amount.configure(state="normal" if self.effect.current() > 0 else "disabled")
+
+    def validate(self):
+        if self.effect.current() < 0:
+            self.problem.config(text="Choose an effect.")
+            return False
+        effect = list(objects.REMEDIES)[self.effect.current()]
+        i = self.parent.index
+        try:
+            self.parent.change_fields({f"{i}:field": effect, f"{i}:amount": int(self.amount.get()) if effect else 0})
+        except ValueError as exc:
+            self.problem.config(text=str(exc))
+            return False
+        return True
 
 
 class Database(tk.Toplevel):
@@ -155,6 +192,13 @@ class Database(tk.Toplevel):
             value = project.value(self.name, self.index, column)
             changed = value != table["rows"][self.index][column]
             text = display(project, kind, value).replace("\n", " ")[:250]
+            if column == "field" and objects.has_remedies(project, self.name):
+                text = objects.REMEDIES.get(value, text)
+            if self.name == "people" and column == "opens_shop":
+                if value == -1:
+                    text = "None"
+                elif value in objects.available(project, "shops"):
+                    text = row_name(project, "shops", value)
             self.fields.insert("", "end", iid=column, text=("* " if changed else "") + title(column),
                                values=(text, ":".join(kind)))
         if previous and self.fields.exists(previous[0]):
@@ -169,11 +213,17 @@ class Database(tk.Toplevel):
         kind = project.tables[self.name]["kinds"][column]
         value = project.value(self.name, self.index, column)
         key = f"{self.index}:{column}"
-        if kind[0] == "ref":
-            choices = {"None": None}
-            for i in range(len(project.tables[kind[1]]["rows"])):
-                choices[row_name(project, kind[1], i)] = i
-            label = choose_label(self, title(column), choices, display(project, kind, value))
+        merchant = self.name == "people" and column == "opens_shop"
+        if column in ("field", "amount") and objects.has_remedies(project, self.name):
+            RemedyDialog(self, "Field remedy")
+        elif kind[0] == "ref" or merchant:
+            target = "shops" if merchant else kind[1]
+            choices = {"None": -1 if merchant else None}
+            indices = objects.available(project, target) if merchant else range(len(project.tables[target]["rows"]))
+            for i in indices:
+                choices[row_name(project, target, i)] = i
+            current = next((label for label, number in choices.items() if number == value), "None")
+            label = choose_label(self, title(column), choices, current)
             if label is not None:
                 try:
                     self.change(key, choices[label])
@@ -183,7 +233,10 @@ class Database(tk.Toplevel):
             FieldDialog(self, key, kind, value)
 
     def change(self, key, value):
-        self.app.apply_edit("field", self.name, lambda: self.app.project.set_fields(self.name, {key: value}))
+        self.change_fields({key: value})
+
+    def change_fields(self, changes):
+        self.app.apply_edit("field", self.name, lambda: self.app.project.set_fields(self.name, changes))
         if self.name in ("maps", "maps_android"):
             self.app.fill_maps()
         if self.name in ("maps", "exits", "people", "chests", "fights", "battles"):

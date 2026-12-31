@@ -126,6 +126,39 @@ class Base(unittest.TestCase):
 
 
 class ModuleTests(Base):
+    def test_remedy_effect_and_amount_are_one_validated_edit(self):
+        self.p.manifest["ruleset"]["resources"].append("prism-use")
+        for name in ("items", "attacks"):
+            self.p.tables[name] = {"kinds": {"field": ("text",), "amount": ("u16",)},
+                                   "rows": [{"field": "", "amount": 0}]}
+            with self.assertRaises(ValueError):
+                self.p.set_fields(name, {"0:field": "hp"})
+            self.p.set_fields(name, {"0:field": "both", "0:amount": 25})
+            saved = self.p.edit_snapshot()
+            for bad in ({"0:amount": 0}, {"0:field": "unknown", "0:amount": 5}):
+                with self.assertRaises(ValueError):
+                    self.p.set_fields(name, bad)
+                self.assertEqual(self.p.edits, saved)
+            self.p.set_fields(name, {"0:field": "", "0:amount": 0})
+
+    def test_new_exits_keep_source_map_numbers(self):
+        self.p.add_room("garden", "pier", 6, 4)
+        self.p.tables["maps"] = {"kinds": {"map": ("text",), "number": ("u16",)},
+                                 "rows": [{"map": "pier", "number": 45}, {"map": "garden", "number": 100}]}
+        columns = {"map": "ref:maps", "x": "u8", "y": "u8", "way": "u8", "to_map": "i32",
+                   "to_x": "u8", "to_y": "u8", "to_number": "u16", "there": "u8"}
+        for game, extra in (("ffd", {"level": "i8", "start": "u8", "scene": "u8", "event": "u16"}),
+                            ("ff3-pixel", {"source_level": "u8", "scene": "text", "script": "u16"})):
+            self.p.manifest["id"] = game
+            self.p.tables["exits"] = {"kinds": {k: tuple(v.split(":")) for k, v in (columns | extra).items()},
+                                      "rows": []}
+            self.p.connect(("pier", 2, 0), ("garden", 3, 2))
+            from ffarchitect.games.seraph.routes import _layout
+            _, rows = _layout(self.p, self.p.edits["routes"])
+            self.assertEqual([(r["to_map"], r["to_number"]) for r in rows], [(1, 100), (0, 45)])
+            self.assertEqual(rows[0]["scene"], 0 if game == "ffd" else "")
+            self.p.disconnect(("pier", 2, 0))
+
     def test_field_services_and_treasure(self):
         if not hasattr(self.check, "ways"):
             self.skipTest("Requires FFOracle field tables")

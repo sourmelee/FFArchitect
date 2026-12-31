@@ -39,14 +39,16 @@ def listing(parent, width):
 def play(root, options, original=None):
     """Keep the temporary build alive until the game has exited."""
     with tempfile.TemporaryDirectory() as temp:
-        player = root / ("FFSeraphGame-Prism.exe" if original == "prism-hall" else "FFSeraphGame-Courtyard.exe")
+        base = original or options["engine"]
+        players = {"prism-hall": "FFSeraphGame-Prism.exe", court.SLATE: "FFSeraphGame-Slate.exe"}
+        player = root / players.get(base, "FFSeraphGame-Courtyard.exe")
         args = []
         if original:
             folder = court.child(root / "modules", original, directory=True)
         else:
             court.validate(options, court.library(root))
-            if options == dict(court.DEFAULTS, style=options["style"]):
-                folder = root / "modules" / court.COURT
+            if base in court.MIXED and options == dict(court.DEFAULTS, engine=base, style=options["style"]):
+                folder = root / "modules" / base
             else:
                 folder = court.build(root, options, Path(temp))
             args = ["--look", options["style"]]
@@ -61,7 +63,7 @@ class Studio(ttk.Frame):
         if court.COURT not in self.books:
             raise ValueError(f"Install Sunstone Court in {root / 'modules'} first.")
         self.editions = [k for k in self.books if k.startswith("ff")]
-        self.engines = [court.COURT, *self.editions]
+        self.engines = [k for k in court.MIXED if k in self.books] + self.editions
         self.sources = list(self.books)
         self.worker = ThreadPoolExecutor(1)
         self.bind("<Destroy>", lambda e: self.worker.shutdown(wait=False) if e.widget is self else None)
@@ -70,7 +72,7 @@ class Studio(ttk.Frame):
         self.name = tk.StringVar(self)
         banner = tk.Frame(self, bg="#132d49", padx=16, pady=10)
         banner.pack(fill="x")
-        tk.Label(banner, text="PRISM HALL    /    SUNSTONE COURT", font=("Segoe UI", 13, "bold"),
+        tk.Label(banner, text="PRISM HALL    /    TRAINING SETUP", font=("Segoe UI", 13, "bold"),
                  bg="#132d49", fg="#ffda91").pack(side="left")
         tk.Label(banner, text="EXPERIMENTAL     •     LOCAL PLAY", bg="#132d49", fg="#cbe4fa").pack(side="right")
         row = ttk.Frame(self, padding=(12, 8))
@@ -99,7 +101,8 @@ class Studio(ttk.Frame):
             tabs.add(frame, text=title)
         left = ttk.Frame(main)
         left.pack(side="left", anchor="n", padx=(0, 15))
-        self.engine = picker(left, ["Mixed training", *[self.books[k]["title"] for k in self.editions]], self.rules, 38)
+        names = {court.COURT: "Mixed training — Sunstone Court", court.SLATE: "Slatewatch — Original inventory"}
+        self.engine = picker(left, [names.get(k, self.books[k]["title"]) for k in self.engines], self.rules, 38)
         self.style = picker(left, court.STYLES, width=28)
         self.room = picker(left, ROOMS.values(), self.preview, 28)
         self.reward = picker(left, ("1× AP", "2× AP", "5× AP"), width=12)
@@ -183,7 +186,9 @@ class Studio(ttk.Frame):
 
     def preview(self):
         room = court.ROOMS[self.room.current()]
-        path = self.root / "Prism Studio" / "art" / (room + ".png")
+        slate = self.engines[self.engine.current()] == court.SLATE
+        art = "Slatewatch/packed/preview" if slate else "art"
+        path = self.root / "Prism Studio" / art / (room + ".png")
         if path.is_file():
             self.photo = tk.PhotoImage(master=self, file=path).subsample(2)
             self.image.configure(image=self.photo)
@@ -192,7 +197,11 @@ class Studio(ttk.Frame):
 
     def rules(self):
         key = self.engines[self.engine.current()]
-        mixed = key == court.COURT
+        mixed = key in court.MIXED
+        index = max(0, self.room.current())
+        self.room.configure(values=("Slatewatch", "Ash Foundry", "Moonwell") if key == court.SLATE else tuple(ROOMS.values()))
+        self.room.current(index)
+        self.preview()
         active = {"cheats", "party"}
         if key in (court.COURT, "ff7", "ff9"):
             active.update(("trainers", "repeat"))
@@ -224,6 +233,8 @@ class Studio(ttk.Frame):
         note = ("Mix all four systems with VII battles. Import maps, heroes, enemies and items." if mixed else
                 ("Trainer battles available." if key in ("ff7", "ff9") else "Field and menus only. Battles are unfinished.") +
                 " Edition rules support map imports. Use Mixed training for other imports.")
+        if key == court.SLATE:
+            note = "Original supplies, gear and rivals. Talk to the blue merchant for provisions. Use the left seal for gear and the right for Materia."
         self.guide.configure(text=note + "\n\nTab opens the menu. Use Config for live changes. Play source game opens the edition selected on Import, with its own maps and events.")
 
     def import_panel(self, parent):

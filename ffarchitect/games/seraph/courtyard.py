@@ -12,6 +12,8 @@ from ...core.paths import publish_directory
 from .format import pack, read_json, regular, write_json
 
 COURT = "prism-courtyard"
+SLATE = "prism-slate"
+MIXED = (COURT, SLATE)
 BUILTIN = ("FFD", "Classic (Advance)", "Pixel Remaster style")
 STYLES = ("Sunstone", "Final Fantasy VII", "Final Fantasy VIII", "Final Fantasy IX", "Final Fantasy IX, blue", *BUILTIN)
 ROOMS = ("court", "forge", "garden")
@@ -126,7 +128,7 @@ def validate(settings, books):
         if type(settings[key]) is not type(default):
             raise ValueError(f"Invalid setting: {key}")
     engine = settings["engine"]
-    if engine not in books or (engine != COURT and not engine.startswith("ff")):
+    if engine not in books or (engine not in MIXED and not engine.startswith("ff")):
         raise ValueError("This preset needs an installed edition or mixed training")
     if settings["style"] not in STYLES or settings["start"] not in ROOMS or settings["rewards"] not in (1, 2, 5):
         raise ValueError("Choose a listed style, starting room and reward rate")
@@ -149,7 +151,7 @@ def validate(settings, books):
             raise ValueError("Invalid import source or row")
         if kind == "items" and entry["effect"] not in EFFECTS:
             raise ValueError("Choose a training effect for the item")
-        if kind != "maps" and settings["engine"] != COURT:
+        if kind != "maps" and settings["engine"] not in MIXED:
             raise ValueError("Use the mixed rules for party, opponent and item imports")
         counts[kind] += 1
         if counts[kind] > LIMITS[kind]:
@@ -163,7 +165,7 @@ def room_link(a, x, y, b, u, v, asked):
                 remembers=0, facing_to=1, asked=asked)
 
 
-def import_map(folder, out, data, row, number):
+def import_map(folder, out, data, row, number, slate=False):
     """A visit has no donor events. Enter on the arrival tile always takes the party back."""
     stem = f"visit-{number}"
     layout = read_json(child(child(folder, "maps", directory=True), row["map"], ".json"))
@@ -195,9 +197,9 @@ def import_map(folder, out, data, row, number):
     dest = len(data["maps"]["rows"])
     data["maps"]["rows"].append(dict(data["maps"]["rows"][0], map=stem, title=display(row, number)))
     land = layout["start"]
-    x, y = 6 + 3 * number, 4
     field = read_json(out / "maps/court.json")
-    field["layers"][1]["tiles"][y][x] = 263
+    x, y = ((5, 6, 9)[number] if slate else 6 + 3 * number), 4
+    field["layers"][1]["tiles"][y][x] = 259 if slate else 263
     write_json(out / "maps/court.json", field)
     # The healer stands immediately below the middle portal.
     data["exits"]["rows"].extend([room_link(0, x, y, dest, land["x"], land["y"], 0),
@@ -212,14 +214,14 @@ def bounded(row, keys, fallback, low, high):
     return fallback
 
 
-def import_row(folder, out, data, entry, number):
+def import_row(folder, out, data, entry, number, slate=False):
     kind, index = entry["kind"], entry["row"]
     row = catalogue(folder, kind).get(index)
     if row is None:
         raise ValueError(f"{folder.name} no longer contains {kind} row {index}")
     name = display(row, index)
     if kind == "maps":
-        import_map(folder, out, data, row, number)
+        import_map(folder, out, data, row, number, slate)
         return
     if kind == "characters":
         fig = tables(folder, "figures")["rows"][row["figure"]]
@@ -235,7 +237,7 @@ def import_row(folder, out, data, entry, number):
         for key, low, high in (("hp", 100, 1500), ("mp", 10, 300)):
             initial[key] = initial[key + "_own"] = bounded(row, (key,), initial[key + "_own"], low, high)
     elif kind == "monsters":
-        slot = (16, 18, 17)[number]
+        slot = number if slate else (16, 18, 17)[number]
         target = data["monsters"]["rows"][slot]
         target.update(name=name, hp=bounded(row, ("hp", "max_hp"), target["hp"], 1, 5000),
                       strength=bounded(row, ("strength", "power", "attack"), target["strength"], 3, 60),
@@ -256,12 +258,24 @@ def import_row(folder, out, data, entry, number):
         data["talk"]["rows"][text]["text"] = f"Guest trial! Face {name}."
     else:
         items = data["items"]["rows"]
-        free = next(i for i in range(len(items) - 1, 0, -1) if not items[i]["name"])
+        if slate:
+            # The original Slatewatch bag reserves eight numbers before weapons.
+            free = len(items)
+            kinds = {r["table"]: r for r in data["bag"]["rows"]}
+            if free != kinds["items"]["many"] or free >= kinds["weapons"]["first"]:
+                raise ValueError("No free guest item numbers remain")
+            kinds["items"]["many"] += 1
+            items.append({})
+        else:
+            free = next(i for i in range(len(items) - 1, 0, -1) if not items[i]["name"])
         effect = entry["effect"]
-        target = dict(items[EFFECTS[effect]], name=name)
+        templates = {"Restore HP": 1, "Restore MP": 0, "Revive": 6, "Clear poison": 9, "Full recovery": 8}
+        target = dict(items[(templates if slate else EFFECTS)[effect]], name=name)
         if effect in ("Restore HP", "Restore MP"):
             target["power"] = bounded(row, ("power",), target["power"], 1, 50)
             target["help"] = f"{effect} | {target['power'] * 20} points"
+            if slate:
+                target["amount"] = target["power"] * 20
         items[free] = target
         bag = data["starting_bag"]["rows"]
         bag.append(dict(slot=max((r["slot"] for r in bag), default=-1) + 1, number=free, count=5))
@@ -313,21 +327,24 @@ def configure(folder, out, data, module, settings):
     rules["look"] = "ff9-look"
     module["start"]["map"] = settings["start"]
     talk = data["talk"]["rows"]
-    mixed = settings["engine"] == COURT
-    if not mixed or not settings["abilities"]:
+    slate = settings["engine"] == SLATE
+    mixed = settings["engine"] in MIXED
+    if not slate and (not mixed or not settings["abilities"]):
         talk[6]["text"] = "Open the menu to check the party before you set out."
-    if not mixed or not settings["junction"]:
+    if not slate and (not mixed or not settings["junction"]):
         talk[7]["text"] = "Moonwell restores the party. Take a moment to rest."
         talk[8]["text"] = "The glowing circle will take you back to the court."
     if "fights" not in data or not settings["trainers"]:
-        talk[4]["text"] = "The trainers are resting. Explore at your own pace."
+        if not slate:
+            talk[4]["text"] = "The trainers are resting. Explore at your own pace."
     elif not settings["repeat"]:
-        talk[4]["text"] = "Each trainer will spar with you once."
+        if not slate:
+            talk[4]["text"] = "Each trainer will spar with you once."
         for fight in data["fights"]["rows"]:
             for line in fight["after"]:
                 talk[line]["text"] = "Well struck!"
     if mixed:
-        for i in (9, 11):
+        for i in ((6, 8) if slate else (9, 11)):
             talk[i]["text"] = re.sub(r"(\d+) AP", lambda m: f"{int(m[1]) * settings['rewards']} AP", talk[i]["text"])
     looks = data["look"]["rows"]
     looks.sort(key=lambda r: r["name"] != settings["style"])
@@ -349,6 +366,9 @@ def configure(folder, out, data, module, settings):
         hidden.add("ability")
     if not settings["shops"]:
         disabled.update(("ff7-shops", "ff8-shops", "ff9-shops"))
+        if slate:
+            for person in data["people"]["rows"]:
+                person["opens_shop"] = -1
     for key in ("resources", "abilities"):
         rules[key] = [p for p in rules[key] if p not in disabled]
     if not settings["limit"]:
@@ -361,7 +381,7 @@ def configure(folder, out, data, module, settings):
             for key in ("weapon_materia", "armour_materia"):
                 c[key] = [4294967295] * 8
         data["new_game"]["rows"][0]["materia"] = []
-    if settings["engine"] == COURT:
+    if mixed:
         for name, table in (("jobs", "prism_jobs"), ("junction", "prism_spells"), ("abilities", "prism_skills")):
             if not settings[name]:
                 hidden.add(name)
@@ -369,12 +389,15 @@ def configure(folder, out, data, module, settings):
         if not settings["abilities"]:
             for job in data["prism_jobs"]["rows"]:
                 job["mastery"] = None
-        for foe in data["monsters"]["rows"][16:22]:
+        first = 0 if slate else 16
+        for foe in data["monsters"]["rows"][first:first + 6]:
             foe["ap"] *= settings["rewards"]
         if settings["encounters"]:
             data["encounters"]["rows"] = [dict(map=1, second=0, x=0, y=0, wide=19, high=13,
                 rareness=128, scale=1024, battles=[300, 302, 303, 0, 0, 0, 304, 304, 0, 0],
                 weights=[24, 22, 18, 0, 0, 0, 4, 4, 0, 0])]
+            if slate:
+                data["encounters"]["rows"][0].update(wide=15, high=11, battles=[1, 2, 3, 0, 0, 0, 4, 4, 0, 0])
     rules["menus"] = [n for n in rules["menus"] if n not in hidden]
     exits = data["exits"]
     exits["columns"]["asked"] = "u8"
@@ -386,7 +409,7 @@ def configure(folder, out, data, module, settings):
         for source in manifest(donor)["sources"]:
             if source not in module["sources"]:
                 module["sources"].append(source)
-        import_row(donor, out, data, entry, used[entry["kind"]])
+        import_row(donor, out, data, entry, used[entry["kind"]], slate)
         used[entry["kind"]] += 1
     if "fights" in data:
         if not settings["trainers"]:
@@ -401,14 +424,15 @@ def build(root, settings, parent):
     validate(settings, books)
     if any((p / "module.json").exists() for p in (parent.resolve(), *parent.resolve().parents)):
         raise ValueError("Choose an export folder outside existing modules")
-    source = child(root / "modules", COURT, directory=True)
-    module = books[COURT]
+    base = SLATE if settings["engine"] == SLATE else COURT
+    source = child(root / "modules", base, directory=True)
+    module = books[base]
     structural = {k: v for k, v in settings.items() if k not in ("style", "hidden")}
     encoded = json.dumps(structural, sort_keys=True, ensure_ascii=True).encode()
     identity = "court-" + hashlib.sha256(encoded).hexdigest()[:16]
-    module.update(id=identity, title="Sunstone Court - " + settings["engine"])
+    module.update(id=identity, title="Prism Hall - Slatewatch" if base == SLATE else "Sunstone Court - " + settings["engine"])
     data = {n: tables(source, n) for n in module["tables"]}
-    if settings["engine"] != COURT:
+    if settings["engine"] not in MIXED:
         native(root / "modules" / settings["engine"], data, module)
     with tempfile.TemporaryDirectory(dir=parent) as temp:
         out = Path(temp) / identity

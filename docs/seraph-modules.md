@@ -6,7 +6,24 @@
 
 FFArchitect uses the module tools bundled with FFOracle. When those tools predate vehicle support and a newer FFSentinel checkout is available, the editor uses the standalone tools together. Set `FFSENTINEL_DIR` to a trusted checkout or place it beside FFArchitect. Restart the editor after switching checkouts. **Rules and sources** identifies the active checker.
 
-## Compare the two Prism Halls
+## Compare the Prism Halls
+
+The third option, **Slatewatch — Original inventory**, appears when
+`modules/prism-slate` is installed. It uses `FFSeraphGame-Slate.exe` and
+its own saves. Select this player for F9. Use the other halls' players
+for their original versions. The game files and art stay local.
+
+Slatewatch starts with original party, item, equipment, spell, rival,
+shop and progression tables. It shares the VII combat scale and the local
+interface pack with Sunstone Court. The `prism-use` provider takes field
+effects directly from item and attack rows. Each shopkeeper uses the
+optional `people.opens_shop` column. Guest items occupy the gap before
+the first weapon number. Adding guests is optional.
+
+The left seal leads to the Ash Foundry and the right to Moonwell. Talk
+to the blue merchant for supplies. The foundry sells equipment and the
+well sells stones. Press Enter at the starting position for a first
+trial. The first victory is worth 12 AP at the standard rate.
 
 **Module → Prism Hall setup…** and `tools/prism_studio.py` open the same
 local setup window. This experiment expects the sibling
@@ -14,7 +31,7 @@ local setup window. This experiment expects the sibling
 `FFSeraphGame-Courtyard.exe`. The comparison button uses the earlier
 `prism-hall` and its own player. No games, presets or player are bundled.
 
-Choose **Mixed training** for the three-room game with VII battles,
+Choose **Mixed training — Sunstone Court** for the earlier three-room game with VII battles,
 Materia, Jobs, Junctions and equipment learning. Switching off starting
 Materia empties the initial inventory and sockets and removes its menus.
 Training still needs the underlying socket rules. Try changing AP rewards

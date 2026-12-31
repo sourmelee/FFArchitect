@@ -2,7 +2,18 @@
 
 Updated 2026-12-31. Released version **0.8.0** (`ffarchitect/__init__.py`).
 
-**Unreleased · [Sunstone Court](docs/seraph-modules.md#compare-the-two-prism-halls).**
+**Unreleased · [Slatewatch](docs/seraph-modules.md#compare-the-prism-halls).**
+The third local module uses its own player, saves and original inventory.
+FFSentinel `dca6a7d` and FFSeraph modules `929bea00` support field remedies
+and shopkeepers. On Windows, F9 reached the first victory and rematch.
+The native test covered the six trials, shops, spell, gear learning,
+levelled stones, side rooms and save round trip. All three local presets,
+a guest build with full import slots, a stripped build and an earlier
+mixed build passed player checks. The regression run covered 774 tests
+with three skips. Additional synthetic tests cover player selection and
+guest item boundaries. No new Android verification.
+
+**Unreleased · [Sunstone Court](docs/seraph-modules.md#compare-the-prism-halls).**
 The module editor and standalone launcher share a local Prism Hall setup
 window. The optional sibling game, original artwork, player and examples
 stay outside Git. Tested on Windows with FFSeraph modules `22a7bd09`

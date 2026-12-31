@@ -79,3 +79,24 @@ class CourtyardTests(unittest.TestCase):
         with patch("subprocess.run") as run:
             play(self.root, dict(court.DEFAULTS, style="FFD"))
             self.assertEqual(run.call_args.args[0][1:], ["--module", self.source, "--look", "FFD"])
+
+    def test_slate_uses_its_own_player_and_module(self):
+        slate = self.source.with_name(court.SLATE)
+        slate.mkdir()
+        court.write_json(slate / "module.json", dict(self.books[court.COURT], id=slate.name))
+        with patch("subprocess.run") as run:
+            play(self.root, dict(court.DEFAULTS, engine=slate.name))
+            self.assertEqual(run.call_args.args[0][:3], [self.root / "FFSeraphGame-Slate.exe", "--module", slate])
+
+    def test_slate_guest_remedy_stops_before_weapon_numbers(self):
+        data = dict(bag=dict(rows=[dict(table="items", many=2), dict(table="weapons", first=3)]),
+                    items=dict(rows=[{}, dict(field="hp", amount=10, power=1)]),
+                    starting_bag=dict(rows=[]))
+        item = dict(self.entry, kind="items")
+        with patch.object(court, "catalogue", return_value={1: dict(name="New fruit", power=7)}):
+            court.import_row(self.donor, self.source, data, item, 0, slate=True)
+            self.assertEqual(data["items"]["rows"][2]["amount"], 140)
+            self.assertEqual(data["starting_bag"]["rows"][0]["number"], 2)
+            with self.assertRaises(ValueError):
+                court.import_row(self.donor, self.source, data, item, 1, slate=True)
+        self.assertEqual(len(data["items"]["rows"]), 3)

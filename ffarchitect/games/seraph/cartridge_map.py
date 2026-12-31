@@ -58,38 +58,59 @@ def _tiles(land):
     return bytes(out)
 
 
-def preview(land, left, top, width, height):
-    """Read only the requested viewport. Actors are shown separately as markers."""
-    if not (0 <= left < land.width and 0 <= top < land.height and 1 <= width <= 64 and 1 <= height <= 64):
-        raise ValueError("Invalid viewport")
+def _pictures(land):
     try:
         pixels = _tiles(land)
     except IndexError as exc:
         raise ValueError("Truncated tile data") from exc
     colours = struct.unpack_from(f"<{land.colours}H", land.blob, land.palette)
     palette = [((c >> shift) & 31)*255//31 for c in colours for shift in (0, 5, 10)]
+    cache = {}
+    def square(block):
+        if block >= land.squares:
+            raise ValueError("Missing square in map layer")
+        result = Image.new("RGBA", (16, 16))
+        for q, entry in enumerate(struct.unpack_from("<4H", land.blob, land.blocks+8*block)):
+            if entry not in cache:
+                index = entry & 1023
+                if index >= land.tiles:
+                    raise ValueError("Missing tile in map square")
+                pic = Image.frombytes("P", (8, 8), pixels[index*64:index*64+64])
+                pic.putpalette(palette)
+                pic.info["transparency"] = 0
+                if entry & 1024:
+                    pic = pic.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+                if entry & 2048:
+                    pic = pic.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+                cache[entry] = pic.convert("RGBA")
+            result.paste(cache[entry], ((q%2)*8, (q//2)*8))
+        return result
+    return square
+
+
+def palette(land, first, columns=12, rows=8):
+    """A bounded page of the map's own 16-pixel squares, including transparent zero."""
+    square = _pictures(land)
+    result = Image.new("RGB", (columns*16, rows*16), "#354354")
+    for i in range(min(columns*rows, land.squares-first)):
+        pic = square(first+i)
+        result.paste(pic, ((i%columns)*16, (i//columns)*16), pic)
+    return result.resize((result.width*2, result.height*2), Image.Resampling.NEAREST)
+
+
+def preview(land, left, top, width, height):
+    """Read only the requested viewport. Actors are shown separately as markers."""
+    if not (0 <= left < land.width and 0 <= top < land.height and 1 <= width <= 64 and 1 <= height <= 64):
+        raise ValueError("Invalid viewport")
     result = Image.new("RGB", (width*16, height*16))
+    picture = _pictures(land)
     cache = {}
     for layer in range(land.layers):
         for y in range(top, min(top+height, land.height)):
             for x in range(left, min(left+width, land.width)):
-                address = land.cells + 2*((layer*land.height+y)*land.width+x)
-                block, = struct.unpack_from("<H", land.blob, address)
-                if block >= land.squares:
-                    raise ValueError("Missing square in map layer")
-                for q, entry in enumerate(struct.unpack_from("<4H", land.blob, land.blocks+8*block)):
-                    if entry not in cache:
-                        index = entry & 1023
-                        if index >= land.tiles:
-                            raise ValueError("Missing tile in map square")
-                        pic = Image.frombytes("P", (8, 8), pixels[index*64:index*64+64])
-                        pic.putpalette(palette)
-                        pic.info["transparency"] = 0
-                        if entry & 1024:
-                            pic = pic.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-                        if entry & 2048:
-                            pic = pic.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-                        cache[entry] = pic.convert("RGBA")
-                    tile = cache[entry]
-                    result.paste(tile, ((x-left)*16+(q%2)*8, (y-top)*16+(q//2)*8), tile)
+                block = land.square(layer, x, y)
+                if block not in cache:
+                    cache[block] = picture(block)
+                tile = cache[block]
+                result.paste(tile, ((x-left)*16, (y-top)*16), tile)
     return result

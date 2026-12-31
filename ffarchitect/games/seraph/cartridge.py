@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import struct
+from collections import namedtuple
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -10,6 +11,10 @@ from .format import regular
 MAX_ROM = 32 * 1024 * 1024
 MAP = struct.Struct("<5HBBHHBBH8I8H")
 GAME = struct.Struct("<IBBBBHHH9H6I")
+PERSON = struct.Struct("<hhHBBHBBhhHHHBBHH")
+CHEST = struct.Struct("<hhHBBHHHHHHI")
+Person = namedtuple("Person", "x y figure facing bits pause pace over left top width height says pages reserved row keeps")
+Chest = namedtuple("Chest", "x y mark bits pages picture says row number count reserved gil")
 
 
 def _require(test, detail):
@@ -53,10 +58,32 @@ class Map:
         self.width, self.height, self.start = w, h, (x, y, facing)
         self.tiles, self.squares, self.colours, self.layers = tiles, squares, colours, layers
         self.palette, self.pictures, self.blocks, self.cells = palette, pictures, blocks, cells
+        self.wall_offset, self.person_offset, self.chest_offset = walls, people, chests
         self.walls = blob[walls:ways]
         self.exits = list(struct.iter_unpack("<hhHH8x", blob[ways:people]))
         self.people = list(struct.iter_unpack("<hh3xB20x", blob[people:chests]))
         self.chests = list(struct.iter_unpack("<hh2xB17x", blob[chests:chests+24*boxes]))
+
+    def person(self, index):
+        if not 0 <= index < len(self.people):
+            raise ValueError("Choose a person on this map.")
+        return Person(*PERSON.unpack_from(self.blob, self.person_offset + index*PERSON.size))
+
+    def chest(self, index):
+        if not 0 <= index < len(self.chests):
+            raise ValueError("Choose a chest on this map.")
+        return Chest(*CHEST.unpack_from(self.blob, self.chest_offset + index*CHEST.size))
+
+    def cell(self, x, y):
+        if not 0 <= x < self.width or not 0 <= y < self.height:
+            raise ValueError("Choose a square inside the map.")
+        return y*self.width+x
+
+    def square(self, layer, x, y):
+        if not 0 <= layer < self.layers:
+            raise ValueError("Choose a layer on this map.")
+        at = self.cells + 2*(layer*self.width*self.height+self.cell(x, y))
+        return struct.unpack_from("<H", self.blob, at)[0]
 
     def check_start(self, x, y, facing):
         if not (all(type(v) is int for v in (x, y, facing))
@@ -92,6 +119,7 @@ class Cartridge:
         self.base = base
         self.maps, self.fields, self.party = {}, [], []
         self.bag, self.pages = [], []
+        self.limits = {}
         self.slots = self.initial_page = 0
         view = memoryview(self.data)[base:]
         parts = {}
@@ -132,6 +160,7 @@ class Cartridge:
             _require(most and many and first+many <= names and len(limits)+many <= slots, "bag range")
             limits.update(dict.fromkeys(range(first, first+many), most))
         _require(len(limits) == slots, "overlapping or missing bag ranges")
+        self.limits = limits
         places, items = set(), set()
         for i, (place, number, count) in enumerate(struct.iter_unpack("<HHB3x", blob[bag:commands])):
             _require(place < slots and place not in places and number not in items
@@ -147,9 +176,13 @@ class Cartridge:
             if self.fields[index+1].read(data) > self.fields[index+2].read(data):
                 raise ValueError("Starting HP cannot exceed maximum HP.")
 
-    def edited(self, changes, start=None):
+    def edited(self, changes, start=None, draft=None):
         """Apply only known field indices and a single optional (map, x, y, facing)."""
         result = bytearray(self.data)
+        if draft is not None:
+            if draft.cart is not self:
+                raise ValueError("These edits belong to another cartridge.")
+            draft.write(result, start)
         for index, value in changes.items():
             if type(index) is not int or not 0 <= index < len(self.fields):
                 raise ValueError("Unknown cartridge field")
@@ -162,17 +195,17 @@ class Cartridge:
             number, x, y, facing = start
             if type(number) is not int or number not in self.maps:
                 raise ValueError("Choose a map included in this cartridge.")
-            land = self.maps[number]
+            land = draft.land(number) if draft is not None else self.maps[number]
             land.check_start(x, y, facing)
             struct.pack_into("<H", result, self.base+12, number)
             struct.pack_into("<HHB", result, land.offset+12, x, y, facing)
         return bytes(result)
 
-    def save_copy(self, path, changes, start=None):
+    def save_copy(self, path, changes, start=None, draft=None):
         path = Path(path)
         if path.suffix.lower() != ".gba":
             raise ValueError("Choose a new .gba filename.")
-        data = self.edited(changes, start)
+        data = self.edited(changes, start, draft)
         Cartridge(data)  # Re-read before creating any file.
         with path.open("xb") as stream:
             stream.write(data)

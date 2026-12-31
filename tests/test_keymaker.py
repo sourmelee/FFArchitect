@@ -10,6 +10,7 @@ from unittest.mock import patch
 from PIL import Image
 
 from ffarchitect.games.seraph.cartridge import Cartridge
+from ffarchitect.games.seraph.cartridge_field import FieldDraft
 from ffarchitect.games.seraph.cartridge_map import assess, preview
 from ffarchitect.games.seraph.cartridge_window import CartridgeWindow
 
@@ -41,6 +42,95 @@ def sample(game=True):
 
 
 class CartridgeTests(unittest.TestCase):
+    def test_interaction_checks_chest_reward_once(self):
+        from tools.check_keymaker_play import check_interaction, interaction
+        cart = Cartridge(sample())
+        draft = FieldDraft(cart)
+        draft.chest(7, 0, x=1, y=1, solid=True, item=3, count=4, gil=0)
+        edited = Cartridge(cart.edited({}, draft=draft))
+        target = interaction(edited, "RIGHT")
+        first, repeat = bytearray(64), bytearray(64)
+        struct.pack_into("<h", first, 26, -2)
+        struct.pack_into("<h", repeat, 26, -1)
+        game = bytearray(72)
+        struct.pack_into("<I", game, 4, 30)
+        struct.pack_into("<HBB", game, 56, 3, 6, 1)
+        check_interaction(edited, [first, repeat], [game, game], target)
+        second = bytearray(game)
+        second[58] += 1
+        with self.assertRaises(ValueError):
+            check_interaction(edited, [first, repeat], [game, second], target)
+        with self.assertRaises(ValueError):
+            interaction(edited, "UP")
+
+    def test_rectangle_painting_and_undo(self):
+        cart = Cartridge(sample())
+        draft = FieldDraft(cart)
+        draft.paint(7, 1, 1, 0, None, 2, width=3)
+        self.assertEqual(draft.land(7).walls[4:8], bytes([0, 2, 2, 2]))
+        with self.assertRaises(ValueError):
+            draft.paint(7, 1, 1, 0, 0, 1, width=4)
+        with self.assertRaises(ValueError):
+            draft.paint(7, 1, 0, 0, 0, 1, width=3, height=2)
+        self.assertEqual(len(draft.history), 1)
+        draft.undo()
+        self.assertEqual(draft.land(7).walls, cart.maps[7].walls)
+
+    def test_map_edits_keep_packed_sections_and_original_bytes(self):
+        source = sample()
+        cart = Cartridge(source)
+        draft = FieldDraft(cart)
+        draft.paint(7, 1, 1, 0, 0, 1)
+        draft.person(7, 0, x=2, y=1, facing=3, bits=3, pause=5, pace=6, over=1)
+        draft.chest(7, 0, x=3, y=1, solid=True, item=3, count=4, gil=0)
+        copy = Cartridge(cart.edited({0: 91}, (7, 0, 1, 2), draft))
+        land = copy.maps[7]
+        self.assertEqual(land.walls[5], 1)
+        self.assertEqual(land.person(0)[:2], (2, 1))
+        self.assertEqual(land.person(0).pause, 5)
+        self.assertEqual(land.chest(0).count, 4)
+        self.assertEqual(land.chest(0).mark, cart.maps[7].chest(0).mark)
+        self.assertEqual(copy.fields[0].read(copy.data), 91)
+        self.assertEqual(cart.data, source)
+        self.assertEqual(len(copy.data), len(source))
+        for i in range(3):
+            self.assertEqual(draft.undo(), 7)
+        self.assertEqual(cart.edited({}, draft=draft), source)
+
+    def test_reject_invalid_field_changes_without_partial_writes(self):
+        cart = Cartridge(sample())
+        draft = FieldDraft(cart)
+        for square, wall in ((1, 0), (0, 4), (0, 31)):
+            with self.assertRaises(ValueError):
+                draft.paint(7, 1, 1, 0, square, wall)
+        for x, y in ((-1, 1), (0, 0), (1, 0), (3, 0)):
+            with self.assertRaises(ValueError):
+                draft.person(7, 0, x=x, y=y, facing=0, bits=1, pause=1, pace=1, over=0)
+        for item, count, gil in ((4, 1, 0), (3, 10, 0), (3, 1, 60), (65535, 0, -1)):
+            with self.assertRaises(ValueError):
+                draft.chest(7, 0, x=3, y=1, solid=True, item=item, count=count, gil=gil)
+        self.assertFalse(draft.history)
+        draft.paint(7, 0, 1, 0, None, 1)
+        with self.assertRaises(ValueError):
+            cart.edited({}, draft=draft)
+        with self.assertRaises(ValueError):
+            cart.edited({}, (7, 0, 1, 0), draft)
+        with self.assertRaises(ValueError):
+            Cartridge(sample()).edited({}, draft=draft)
+        self.assertEqual(Cartridge(cart.edited({}, (7, 1, 1, 0), draft)).maps[7].start, (1, 1, 0))
+
+    def test_new_reward_replaces_stale_message_and_preserves_flags(self):
+        data = bytearray(sample())
+        offset = Cartridge(data).maps[7].offset+224
+        struct.pack_into("<hhHBBHHHHHHI", data, offset, 3, 0, 22, 7, 1, 0, 5, 1, 3, 2, 0, 0)
+        cart = Cartridge(data)
+        draft = FieldDraft(cart)
+        draft.chest(7, 0, x=3, y=1, solid=False, item=65535, count=0, gil=345)
+        box = draft.land(7).chest(0)
+        self.assertEqual((box.says, box.pages, box.mark, box.bits, box.gil), (0, 0, 22, 6, 345))
+        draft.chest(7, 0, x=3, y=1, solid=True, item=3, count=2, gil=0)
+        self.assertEqual(draft.land(7).chest(0).says, 5)
+
     def test_emulator_check_compares_actual_new_game_state(self):
         from tools.check_keymaker_play import check, script
         cart = Cartridge(sample())

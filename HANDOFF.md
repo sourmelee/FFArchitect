@@ -2,6 +2,18 @@
 
 Updated 2026-12-31. Released version **0.8.0** (`ffarchitect/__init__.py`).
 
+**Unreleased · FFKeymaker field editor.** The cartridge window now paints
+rectangles using the map's own squares and collision rules. NPC and chest
+forms edit existing records and support field undo. The form 8 editor
+preserves section lengths and chest marks. A changed reward without an
+existing matching message opens silently. Windows GUI edits were tested in
+mGBA 0.10.5 using FFKeymaker `f4ef9e1`. The [cartridge guide](docs/ffkeymaker.md)
+records the pixel comparison, blocked step, NPC speech and item and gil
+rewards. The runner's `--ask` option verifies adjacent interactions.
+The Windows regression run passed 791 tests with the two gated retail
+classes skipped. The final focused cartridge run passed all 12 tests,
+including the new interaction test added during the full run.
+
 **Unreleased · Gameplay checks.** Windows F9 walks through the new links
 from Lux to Abyssal Shrine and from Ur to the world map, returning both
 times. Slatewatch opened the new equipment shop and collected 555 gil

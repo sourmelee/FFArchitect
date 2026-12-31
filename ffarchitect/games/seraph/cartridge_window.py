@@ -5,9 +5,10 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from PIL import ImageTk
 
+from .cartridge_dialogs import ChestDialog, DIRECTIONS, PersonDialog, SquareDialog
+from .cartridge_field import FieldDraft, WALLS
 from .cartridge_map import preview
 
-DIRECTIONS = ("Up", "Down", "Left", "Right")
 W, H = 25, 17
 
 
@@ -17,6 +18,7 @@ class CartridgeWindow(tk.Toplevel):
         self.title(f"FFKeymaker · {path.name} · Experimental")
         self.transient(parent)
         self.cart, self.path = cart, path
+        self.draft = FieldDraft(cart)
         self.changes, self.start = {}, None
         self.unsaved = False
         self.protocol("WM_DELETE_WINDOW", self.close)
@@ -29,7 +31,7 @@ class CartridgeWindow(tk.Toplevel):
                   "module and rebuild in FFKeymaker.").pack(anchor="w", pady=(3, 10))
         panes = ttk.Frame(body)
         panes.pack(fill="both", expand=True)
-        left = ttk.LabelFrame(panes, text="Starting location", padding=8)
+        left = ttk.LabelFrame(panes, text="Map", padding=8)
         left.pack(side="left", fill="y")
         self.ids = sorted(cart.maps)
         self.choice = ttk.Combobox(left, state="readonly", values=[
@@ -40,7 +42,8 @@ class CartridgeWindow(tk.Toplevel):
         self.canvas = tk.Canvas(left, width=W*16, height=H*16, highlightthickness=0, bg="#171e2b")
         self.canvas.pack(pady=5)
         self.canvas.bind("<Button-1>", self.pick)
-        ttk.Label(left, text="Click a square.  Blue = person    Gold = chest    Green = exit").pack(anchor="w")
+        self.canvas.bind("<Double-1>", self.edit_at)
+        ttk.Label(left, text="Double-click to edit.  Blue = NPC    Gold = chest    Green = exit").pack(anchor="w")
         controls = ttk.Frame(left)
         controls.pack(fill="x", pady=6)
         for label, dx, dy in (("←", -1, 0), ("↑", 0, -1), ("↓", 0, 1), ("→", 1, 0)):
@@ -50,8 +53,18 @@ class CartridgeWindow(tk.Toplevel):
         ttk.Button(controls, text="Set as start", command=self.set_start).pack(side="right")
         self.note = ttk.Label(left, wraplength=W*16)
         self.note.pack(anchor="w")
-        right = ttk.LabelFrame(panes, text="New game", padding=8)
-        right.pack(side="left", fill="both", expand=True, padx=(10, 0))
+        actions = ttk.Frame(left)
+        actions.pack(fill="x", pady=(5, 0))
+        ttk.Button(actions, text="Edit square…", command=self.edit_square).pack(side="left")
+        self.walls = tk.BooleanVar(self)
+        ttk.Checkbutton(actions, text="Show walls", variable=self.walls,
+                        command=lambda: self.pan(0, 0)).pack(side="left", padx=6)
+        self.undo_button = ttk.Button(actions, text="Undo field edit", command=self.undo)
+        self.undo_button.pack(side="right")
+        self.tabs = ttk.Notebook(panes)
+        self.tabs.pack(side="left", fill="both", expand=True, padx=(10, 0))
+        right = ttk.Frame(self.tabs, padding=8)
+        self.tabs.add(right, text="New game")
         box = ttk.Frame(right)
         box.pack(fill="both", expand=True)
         self.rows = ttk.Treeview(box, columns=("value",), selectmode="browse", height=12)
@@ -73,6 +86,20 @@ class CartridgeWindow(tk.Toplevel):
         self.rows.bind("<Return>", self.edit)
         ttk.Button(right, text="Edit selected value…", command=self.edit,
                    state="normal" if cart.fields else "disabled").pack(fill="x", pady=(8, 0))
+        self.objects = {}
+        for label, dialog in (("NPCs", PersonDialog), ("Chests", ChestDialog)):
+            panel = ttk.Frame(self.tabs, padding=8)
+            self.tabs.add(panel, text=label)
+            listing = tk.Listbox(panel, width=34, height=12, exportselection=False)
+            self.objects[dialog] = listing
+            bar = ttk.Scrollbar(panel, command=listing.yview)
+            listing.configure(yscrollcommand=bar.set)
+            bar.pack(side="right", fill="y")
+            listing.pack(fill="both", expand=True)
+            listing.bind("<<ListboxSelect>>", lambda event, d=dialog: self.locate(d))
+            listing.bind("<Double-1>", lambda event, d=dialog: self.edit_object(d))
+            ttk.Button(panel, text="Edit selected…", command=lambda d=dialog: self.edit_object(d)).pack(
+                fill="x", pady=(8, 0))
         self.summary = ttk.Label(body)
         self.summary.pack(anchor="w", pady=8)
         buttons = ttk.Frame(body)
@@ -89,11 +116,12 @@ class CartridgeWindow(tk.Toplevel):
         self.update_summary()
 
     def select(self, event=None):
-        self.land = self.cart.maps[self.ids[self.choice.current()]]
+        self.land = self.draft.land(self.ids[self.choice.current()])
         x, y, facing = self.start[1:] if self.start and self.land.number == self.start[0] else self.land.start
         self.x, self.y = x, y
         self.facing.current(facing)
         self.left, self.top = x-W//2, y-H//2
+        self.refresh_objects()
         self.pan(0, 0)
 
     def pan(self, dx, dy):
@@ -109,6 +137,12 @@ class CartridgeWindow(tk.Toplevel):
             self.note.config(text="Preview unavailable")
             return
         self.canvas.create_image(0, 0, anchor="nw", image=self.photo)
+        if self.walls.get():
+            for y in range(self.top, min(m.height, self.top+H)):
+                for x in range(self.left, min(m.width, self.left+W)):
+                    wall = m.walls[m.cell(x, y)]
+                    if wall:
+                        self.mark(x, y, "#ed5555" if wall == 1 else "#e39bff")
         for x, y, w, h in m.exits:
             self.mark(x, y, "#62ee95", w, h)
         for group, colour in ((m.people, "#58bdff"), (m.chests, "#ffcb48")):
@@ -123,7 +157,8 @@ class CartridgeWindow(tk.Toplevel):
     def cursor(self):
         self.canvas.delete("white")
         self.mark(self.x, self.y, "white")
-        self.note.config(text=f"Selected square  ({self.x}, {self.y})")
+        wall = self.land.walls[self.land.cell(self.x, self.y)]
+        self.note.config(text=f"({self.x}, {self.y})   ·   {WALLS.get(wall, wall)}")
 
     def pick(self, event):
         x, y = self.left+event.x//16, self.top+event.y//16
@@ -145,10 +180,80 @@ class CartridgeWindow(tk.Toplevel):
         self.unsaved = True
         self.update_summary()
 
+    def refresh_objects(self):
+        for dialog, listing in self.objects.items():
+            listing.delete(0, "end")
+            if dialog is PersonDialog:
+                for i in range(len(self.land.people)):
+                    person = self.land.person(i)
+                    listing.insert("end", f"NPC {person.row}   ({person.x}, {person.y})   {DIRECTIONS[person.facing]}")
+            else:
+                for i in range(len(self.land.chests)):
+                    box = self.land.chest(i)
+                    reward = f"Item {box.number} × {box.count}" if box.number != 65535 else (
+                        f"{box.gil} gil" if box.gil else "Empty")
+                    listing.insert("end", f"Chest {box.row}   ({box.x}, {box.y})   {reward}")
+
+    def locate(self, dialog):
+        selected = self.objects[dialog].curselection()
+        if not selected:
+            return
+        group = self.land.people if dialog is PersonDialog else self.land.chests
+        x, y = group[selected[0]][:2]
+        if 0 <= x < self.land.width and 0 <= y < self.land.height:
+            self.x, self.y = x, y
+            self.left, self.top = x-W//2, y-H//2
+            self.pan(0, 0)
+
+    def edit_at(self, event):
+        self.pick(event)
+        for dialog, group in ((PersonDialog, self.land.people), (ChestDialog, self.land.chests)):
+            for index, (x, y, _) in enumerate(group):
+                if (x, y) == (self.x, self.y):
+                    self.tabs.select(1 if dialog is PersonDialog else 2)
+                    self.objects[dialog].selection_clear(0, "end")
+                    self.objects[dialog].selection_set(index)
+                    self.edit_object(dialog)
+                    return
+        self.edit_square()
+
+    def edit_square(self):
+        if self.photo and SquareDialog(self, f"Square ({self.x}, {self.y})").changed:
+            self.field_changed()
+
+    def edit_object(self, dialog):
+        listing = self.objects[dialog]
+        if not listing.curselection():
+            self.note.config(text="Select a record first.")
+            return
+        index = listing.curselection()[0]
+        if dialog(self, listing.get(index), index).changed:
+            self.field_changed()
+            listing.selection_set(index)
+            listing.see(index)
+            self.locate(dialog)
+
+    def field_changed(self):
+        self.unsaved = True
+        self.land = self.draft.land(self.land.number)
+        self.refresh_objects()
+        self.pan(0, 0)
+        self.update_summary()
+
+    def undo(self):
+        number = self.draft.undo()
+        if number is not None:
+            if number != self.land.number:
+                self.choice.current(self.ids.index(number))
+                self.select()
+            self.field_changed()
+
     def update_summary(self):
         n, x, y, direction = self.start or (self.cart.start, *self.cart.maps[self.cart.start].start)
-        self.summary.config(text=f"New game starts on map {n} at ({x}, {y}) facing {DIRECTIONS[direction]}   ·   "
-                            f"{len(self.changes)} changed values" + ("   ·   Unsaved" if self.unsaved else ""))
+        self.undo_button.config(state="normal" if self.draft.history else "disabled")
+        self.summary.config(text=f"Start on map {n} at ({x}, {y}) facing {DIRECTIONS[direction]}   ·   "
+                            f"{len(self.changes)} values   ·   {len(self.draft.maps)} edited maps"
+                            + ("   ·   Unsaved" if self.unsaved else ""))
 
     def edit(self, event=None):
         if not self.rows.selection():
@@ -174,6 +279,7 @@ class CartridgeWindow(tk.Toplevel):
         for i in self.changes:
             self.rows.set(str(i), "value", self.cart.fields[i].read(self.cart.data))
         self.changes.clear()
+        self.draft = FieldDraft(self.cart)
         self.start, self.unsaved = None, False
         self.show_start()
 
@@ -184,7 +290,7 @@ class CartridgeWindow(tk.Toplevel):
         if not chosen:
             return
         try:
-            self.cart.save_copy(chosen, self.changes, self.start)
+            self.cart.save_copy(chosen, self.changes, self.start, self.draft)
         except FileExistsError:
             messagebox.showerror("Choose a new name", "Existing files are never replaced.", parent=self)
         except (ValueError, OSError) as exc:

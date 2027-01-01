@@ -50,6 +50,7 @@ class MenuTests(unittest.TestCase):
         entries = [tools.entrycget(i, "label") for i in range(tools.index("end") + 1) if tools.type(i) != "separator"]
         self.assertIn("Brushes", entries)
         self.assertIn("Structures", entries)
+        self.assertIn("FFLmod", entries)
         self.assertEqual(entries[:2], ["Database...", "Messages..."])
 
     def test_mode_and_draw_menus_drive_the_editor_state(self):

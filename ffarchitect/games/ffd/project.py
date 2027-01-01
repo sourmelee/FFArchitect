@@ -673,6 +673,9 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
                  for key, edit in self.edits.items()}
         data = {"format": "ffarchitect", "version": 10, "game": GAME, "source": str(self.source), "edits": edits,
                 "database_edits": self.database_edits, "message_edits": self.message_edits}
+        if hasattr(self, "mod_digest"):
+            data["fflmod"] = self.mod_digest
+            data["fflmod_off"] = self.off
         if self.annotations:
             data["version"] = 11
             data["annotations"] = self.annotations
@@ -726,7 +729,14 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             raise ValueError("This project belongs to another game module")
         if not isinstance(data.get("source"), str) or not isinstance(data.get("edits"), dict):
             raise ValueError("Invalid project source or edits")
-        project = cls(Path(data["source"]))
+        if "fflmod" in data:
+            from .fflmod import ModProject
+            project = ModProject(Path(data["source"]), data["fflmod"])
+            project.off = data.get("fflmod_off", project.off)
+            if type(project.off) is not int or not 0 <= project.off < 4096:
+                raise ValueError("Invalid FFLmod switches")
+        else:
+            project = cls(Path(data["source"]))
         project._loading = True
         if (tilesets := data.get("tileset_edits")) is not None:       # before the maps, which can use new ones
             if data["version"] < game_file.PROJECT_FORMAT:
@@ -948,7 +958,7 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
 
         Returns the changed files, their original bytes and, when asked for, the event findings.
         """
-        copied = Project(staged)
+        copied = self._staged_project(staged)
         if copied.android != self.android:
             raise ValueError("Copied Android source assessment differs from the opened project")
         if copied.source_maps != self.source_maps:
@@ -1013,6 +1023,9 @@ class Project(DatabaseEdits, MessageEdits, encounters.EncounterEdits, formations
             if path.read_bytes() != data:
                 raise OSError(f"Verification failed while writing messages {filename}")
         return changed_files, original_files, report
+
+    def _staged_project(self, staged):
+        return Project(staged)
 
     def effective_chunk(self, m: MapData) -> bytes:
         """The whole map with every edit of the project, as it is built."""

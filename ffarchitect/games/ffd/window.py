@@ -469,6 +469,8 @@ class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAddi
         add(tools_menu, "Sound test...", self.open_sound_test)
         add(tools_menu, "Pictures and sounds...", self.open_own_assets)
         tools_menu.add_separator()
+        from .fflmod_window import add_menu
+        add_menu(self, tools_menu, add)
         add(tools_menu, "Search all story dialogue...", self.open_dialogue_search)
         add(tools_menu, "Names and notes...", lambda: browse_annotations(self) if self.project else None)
         tools_menu.add_separator()
@@ -794,6 +796,12 @@ class App(MapPanel, MapEditing, RecordEditing, BrushPanel, EventPanel, EventAddi
         if kind == "compared" and (window := self.tool_window("tilesets")) is not None:
             window.show()
         self.authored(kind, key)
+
+    def edit_state(self):
+        state = super().edit_state()
+        if hasattr(self.project, "mod_digest"):
+            state["fflmod_off"] = self.project.off
+        return state
 
     def mark_edited(self):
         super().mark_edited()

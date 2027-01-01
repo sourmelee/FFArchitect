@@ -88,6 +88,10 @@ Read the full [compatibility contract](docs/compatibility.md) and [build guide](
 | [Projects, builds and CLI](docs/projects-and-builds.md) | [Roadmap](docs/roadmap.md) |
 | [Documentation home](docs/README.md) | [Contributing](CONTRIBUTING.md) · [Handoff](HANDOFF.md) |
 
+## Android mod packs
+
+The Dimensions editor has a local [FFLmod exchange](docs/fflmod.md) under **Tools → FFLmod**. Import individual or merged snapshots, edit the Android copy and export a private ZIP for the manager. A separate FFSeraph module copy can send compatible tile and table edits back to its paired Android project.
+
 ## The project ecosystem
 
 - **FFArchitect** — visual inspection and editing.

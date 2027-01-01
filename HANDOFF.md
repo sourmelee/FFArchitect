@@ -2,6 +2,25 @@
 
 Updated 2026-12-31. Released version **0.8.0** (`ffarchitect/__init__.py`).
 
+**Local experiment · FFLmod exchange.** [Private pack guide](docs/fflmod.md).
+The Dimensions editor imports FFLP snapshots, keeps the packed originals,
+and exports replacement ZIPs for the local manager build. The optional module
+copy supports a limited return of tile and numeric changes. Retail source
+assessment remains separate. Cellar and Hollowmere each passed a map-edit
+round trip with a switch change. Android hardware gameplay remains unverified.
+The owner's scope is local work on FFArchitect and the FFLmod fork only.
+
+The final private build is under `output/FFLmod` beside the checkouts.
+Open `Android/Android.ffarchitect` for all 2,286 entries or
+`Module/Module.ffarchitect` for the paired 1,655-map copy. Keep the
+original source, snapshot and pairing file together. The Android project
+recompiled byte-for-byte. A temporary module edit to Lux and Goblin HP
+changed only the expected map pack and database in the returned build.
+The FFLmod ARM64 loader served every entry. Windows ran 797 tests with
+four skips. The local 1.2.0 round trip passed separately. The native
+monster table and ten map-area checks passed. See the private workspace
+handoff for the pack order, build inputs and remaining device checks.
+
 **Unreleased · FFKeymaker field editor.** The cartridge window now paints
 rectangles using the map's own squares and collision rules. NPC and chest
 forms edit existing records and support field undo. The form 8 editor
